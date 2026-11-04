@@ -107,11 +107,15 @@ async function loadConfig() {
 
 function choosePhoto(file, source) {
   if (!file || busy || saving || preparingBuilding) return;
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > (config?.max_image_bytes ?? 10485760)) {
+  const types = {'image/jpg': 'image/jpeg', 'image/pjpeg': 'image/jpeg'};
+  const extensions = {jpg: 'image/jpeg', jpeg: 'image/jpeg', jfif: 'image/jpeg', png: 'image/png', webp: 'image/webp'};
+  const reportedType = file.type.toLowerCase();
+  const mime = types[reportedType] || (reportedType && reportedType !== 'application/octet-stream' ? reportedType : extensions[file.name.split('.').pop().toLowerCase()]);
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(mime) || file.size > (config?.max_image_bytes ?? 10485760)) {
     showError('Escolha uma foto JPEG, PNG ou WebP dentro do limite indicado.');
     return;
   }
-  selectedFile = file;
+  selectedFile = file.type === mime ? file : new File([file], file.name, {type: mime, lastModified: file.lastModified});
   photoSource = source;
   savedId = null;
   analysis = null;

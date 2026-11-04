@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from .config import Settings
-from .images import ImageError, sanitize_image
+from .images import ImageError, sanitize_image, supported_upload
 from .providers import ProviderError, get_provider
 from .schemas import AnalysisResponse
 from .records import RecordInput, geojson
@@ -88,7 +88,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 record = RecordInput.model_validate_json(data)
             except ValidationError:
                 raise HTTPException(422, 'Informe os campos obrigatórios e uma localização válida e confirmada antes de salvar.') from None
-            if image.content_type not in {'image/jpeg', 'image/png', 'image/webp'}:
+            if not supported_upload(image.content_type, image.filename):
                 raise HTTPException(415, 'Use JPEG, PNG ou WebP.')
             raw = await image.read(settings.max_image_bytes + 1)
             if len(raw) > settings.max_image_bytes:
@@ -128,7 +128,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             if not consent:
                 raise HTTPException(400, 'Confirme o envio da imagem para análise com consent=true.')
-            if image.content_type not in {'image/jpeg', 'image/png', 'image/webp'}:
+            if not supported_upload(image.content_type, image.filename):
                 raise HTTPException(415, 'Use uma imagem JPEG, PNG ou WebP.')
             raw = await image.read(settings.max_image_bytes + 1)
             if len(raw) > settings.max_image_bytes:

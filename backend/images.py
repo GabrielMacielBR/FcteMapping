@@ -1,4 +1,5 @@
 from io import BytesIO
+from pathlib import Path
 import warnings
 
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -6,6 +7,13 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 class ImageError(ValueError):
     pass
+
+
+def supported_upload(content_type: str | None, filename: str | None) -> bool:
+    mime = (content_type or '').lower()
+    if mime in {'image/jpeg', 'image/jpg', 'image/pjpeg', 'image/png', 'image/webp'}:
+        return True
+    return mime in {'', 'application/octet-stream'} and Path(filename or '').suffix.lower() in {'.jpg', '.jpeg', '.jfif', '.png', '.webp'}
 
 
 def sanitize_image(raw: bytes) -> bytes:
