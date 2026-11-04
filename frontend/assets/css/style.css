@@ -64,7 +64,13 @@ h1:focus {
   border-radius:12px;
   width:42px;
   height:42px;
-  font-size:30px;
+  flex-shrink:0;
+  line-height:0;
+}
+.brand-icon svg {
+  display:block;
+  width:24px;
+  height:24px;
 }
 .brand strong {
   display:block;
