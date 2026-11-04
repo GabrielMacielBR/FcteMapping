@@ -1,0 +1,6 @@
+*
+!backend/
+!backend/**
+!requirements.lock.txt
+!Dockerfile
+backend/**/__pycache__/

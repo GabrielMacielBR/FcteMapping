@@ -1,0 +1,31 @@
+-- Execute no SQL Editor de um projeto Supabase dedicado a este protótipo.
+-- Não cria políticas públicas. Somente o backend com chave secreta acessa os dados.
+create table if not exists public.collections (
+    id uuid primary key,
+    created_at timestamptz not null default now(),
+    payload jsonb not null,
+    photo_path text not null unique,
+    photo_bytes integer not null check (photo_bytes > 0),
+    state text not null default 'uploading' check (state in ('uploading', 'ready')),
+    latitude double precision generated always as ((payload #>> '{location,latitude}')::double precision) stored,
+    longitude double precision generated always as ((payload #>> '{location,longitude}')::double precision) stored,
+    check (payload->>'id' = id::text),
+    check (photo_path = id::text || '.jpg'),
+    check (latitude between -90 and 90),
+    check (longitude between -180 and 180)
+);
+
+create index if not exists collections_created_at_idx on public.collections (created_at desc, id desc);
+alter table public.collections enable row level security;
+revoke all on table public.collections from anon, authenticated;
+grant select, insert, update, delete on table public.collections to service_role;
+
+-- Bucket NÃO público. Não coloque as fotos como BLOB ou Base64 no PostgreSQL.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('campus-photos', 'campus-photos', false, 10485760, array['image/jpeg'])
+on conflict (id) do update set public = false,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
+
+-- Não adicione políticas anon/authenticated para este bucket.
+-- Em projeto compartilhado, revise políticas existentes para que não abram este bucket.
