@@ -46,27 +46,13 @@ No nível pago, estime `(tokens de entrada / 1 milhão × preço de entrada) + (
 
 Fontes oficiais: [assinaturas](https://ai.google.dev/gemini-api/docs/google-ai-plans), [preços](https://ai.google.dev/gemini-api/docs/pricing), [cobrança](https://ai.google.dev/gemini-api/docs/billing) e [JSON Schema](https://ai.google.dev/gemini-api/docs/generate-content/structured-output).
 
-## Celular e deploy
-
-O tutorial completo está em [DEPLOY.md](DEPLOY.md): **Render Free + Supabase Free**, sem servidor próprio, domínio comprado ou disco Render. O `render.yaml` usa Python, HTTPS gerenciado e senha da equipe; `supabase/setup.sql` prepara tabela com RLS e bucket privado. As fotos ficam no Storage, os metadados no PostgreSQL. Os planos têm cotas e a publicação ainda depende da configuração das suas contas. Docker Compose + Caddy continua como alternativa para VPS.
+## Celular 
 
 No celular, `http://IP-DO-PC:8000` normalmente não permite GPS. Use HTTPS com certificado válido. No próprio computador, localhost permite testar geolocalização, cuja precisão pode ser baixa. Há mensagens para permissão negada, indisponibilidade e timeout.
 
 GPS representa a posição aproximada do dispositivo; não garante o ponto do objeto nem identifica sala ou andar. Acima de 30 m há aviso, sem garantia abaixo desse valor. Fotos de galeria não disparam GPS automaticamente e exigem confirmação do local. Esta versão não extrai localização EXIF. Se o mapa falhar, GPS/coordenadas manuais e salvamento sem ponto continuam disponíveis.
 
 Mapa genérico com Leaflet 1.9.4 e OpenStreetMap. Configure `MAP_TILE_URL` e `MAP_ATTRIBUTION`. Atribuição visível; sem download em massa ou mapas offline. Mosaicos públicos têm limites e disponibilidade de melhor esforço: [política OSM](https://operations.osmfoundation.org/policies/tiles/). CDN e provedor de mapas recebem acessos do navegador; a região consultada pode revelar a área da coleta. Esses acessos não vão ao Gemini.
-
-## Dados e segurança
-
-`STORAGE_PROVIDER=sqlite` é o padrão local: `DATA_DIR` define o diretório, por padrão `./data`, com registros e fotos no arquivo `collections.sqlite3`. No Docker, o volume local persistente é montado em `/app/data`. Não há pasta de fotos exposta publicamente.
-
-Para nuvem, configure `STORAGE_PROVIDER=supabase`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY` e `SUPABASE_BUCKET=campus-photos`. A chave secreta fica somente no backend. O adaptador usa REST com `httpx`, já instalado; não adiciona SDK. Não há fallback para SQLite em caso de falha Supabase. A integração salva JPEG em bucket privado e JSON/metadados em PostgreSQL; fotos não consomem a cota do banco como BLOB/Base64. SQL e instalação estão no [tutorial](DEPLOY.md).
-
-O backend valida o conteúdo real da imagem: até 10 MiB e 25 megapixels por padrão. Reencoda os pixels em JPEG até 1600 × 1600 sem EXIF. Só pixels e instrução são enviados ao Gemini, sem GPS, nome do arquivo ou campos do cadastro. Isso não anonimiza o que aparece na foto: evite pessoas, documentos, telas e áreas restritas. O protótipo não declara adequação automática à LGPD.
-
-GeoJSON inclui somente revisados e coordenadas `[longitude, latitude]`; sem ponto, a geometria é `null`. Não exporta fotos, segredos ou sugestões brutas. Para exportar os registros completos com fotos, use `scripts/export_dataset.py`, conforme [DEPLOY.md](DEPLOY.md). Fotos processadas têm até 1600 × 1600; originais em resolução integral não são preservados. Excluir remove a foto e o registro ativos; backups podem conservar cópias. PostgreSQL e Storage não compartilham transação; o adaptador tenta compensar falhas e o tutorial explica como identificar resíduos de operações interrompidas.
-
-Sem senha, use somente em `127.0.0.1`. Definir `APP_PASSWORD` protege página, fotos, exportação, documentação e API. No deploy, Compose força autenticação e a aplicação recusa senha com menos de 16 caracteres. A porta 8000 não é publicada. CORS permanece fechado e escritas vindas de outra origem são bloqueadas. Todos com a senha compartilham acesso aos registros e consumo da API; não há contas individuais ou rate limit por pessoa.
 
 ## Estrutura e testes
 
