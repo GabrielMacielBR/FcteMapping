@@ -1,6 +1,6 @@
 # Coleta FCTE — fotos e mapeamento
 
-Protótipo de pesquisa com interface responsiva, GPS, mapa, análise Gemini/mock e registros em SQLite. Não usa planta oficial nem inventa dados reais da UnB.
+Protótipo de pesquisa com interface mobile por etapas, GPS, mapa, análise Gemini/mock e registros em SQLite local ou Supabase. Não usa planta oficial nem inventa dados reais da UnB.
 
 ## Executar localmente
 
@@ -17,12 +17,14 @@ Não sobrescreva seu `.env` existente. As dependências já estão instaladas ne
 
 ## Coletar
 
-1. Tire uma foto pela câmera ou selecione JPEG/PNG/WebP da galeria.
-2. Toque em **Usar minha localização**. Confira coordenadas, precisão e horário. Se quiser, ative GPS automático para cada nova foto tirada agora, somente nesta sessão.
-3. Confirme o ponto ou corrija tocando no mapa, arrastando o marcador ou digitando coordenadas. Pode continuar sem coordenadas. GPS original e ponto corrigido ficam separados.
-4. Opcionalmente autorize e execute a análise de IA. Confira categoria e descrição finais; objetos e textos da IA continuam como sugestões, sem confirmação automática.
-5. Preencha nome, prédio, andar e observações. Marque a revisão humana se concluída e clique em **Salvar registro**. É possível salvar sem executar IA.
-6. Consulte fotos e pontos na lista/mapa. Exporte registros revisados em GeoJSON ou exclua uma coleta com sua foto. **Nova coleta** limpa foto, localização e sugestões, mantendo prédio e andar para agilizar.
+O cadastro é um fluxo de quatro telas, com avanço/volta e ações fixas na parte inferior. Os dados ficam preservados ao voltar etapas ou alternar para a lista na mesma aba.
+
+1. **Foto:** tire uma foto ou escolha JPEG/PNG/WebP da galeria. A prévia substitui o seletor; use **Trocar foto** para substituir. A origem é registrada automaticamente pelo botão usado, sem dropdown.
+2. **Local:** toque em **Usar minha localização**, marque no mapa ou informe coordenadas manualmente. Confira precisão e horário. **Confirmar localização** exige um ponto válido e consulta apenas o catálogo local de prédios, sem chamada de IA. Sem sugestão, o preenchimento é manual. GPS original e ponto corrigido ficam separados.
+3. **Análise:** clique em **Analisar com Gemini** para analisar a foto, sem checkbox adicional, ou avance por **Preencher sem IA** para preencher a descrição manualmente sem consumir Gemini. Uma nova análise da foto substitui categoria/descrição preenchidas pela análise anterior.
+4. **Revisão:** confira o prédio sugerido ou informe-o manualmente. Andar é uma lista com subsolo, térreo, 1º ao 10º andar e Outro, sem inferência pelo GPS ou mapa. Preencha nome, categoria, descrição e observações. Marque a revisão humana se concluída e toque em **Salvar coleta**. **Registrar outro espaço** mantém o andar, limpa o prédio e consulta novamente para o novo ponto.
+
+**Coletas salvas** abre uma seção separada com mapa, lista, exportação GeoJSON e exclusão. Registros antigos sem coordenadas continuam consultáveis; não é permitido criar novos registros sem ponto.
 
 Sugestão original e campos humanos ficam separados. Sem revisão, o registro fica pendente. Revise antes de salvar: edição posterior e histórico de alterações ainda não estão implementados.
 
@@ -50,11 +52,19 @@ Fontes oficiais: [assinaturas](https://ai.google.dev/gemini-api/docs/google-ai-p
 
 No celular, `http://IP-DO-PC:8000` normalmente não permite GPS. Use HTTPS com certificado válido. No próprio computador, localhost permite testar geolocalização, cuja precisão pode ser baixa. Há mensagens para permissão negada, indisponibilidade e timeout.
 
-GPS representa a posição aproximada do dispositivo; não garante o ponto do objeto nem identifica sala ou andar. Acima de 30 m há aviso, sem garantia abaixo desse valor. Fotos de galeria não disparam GPS automaticamente e exigem confirmação do local. Esta versão não extrai localização EXIF. Se o mapa falhar, GPS/coordenadas manuais e salvamento sem ponto continuam disponíveis.
+GPS representa a posição aproximada do dispositivo; não garante o ponto do objeto nem identifica sala ou andar. Acima de 30 m há aviso, sem garantia abaixo desse valor. Fotos de galeria não disparam GPS automaticamente e exigem confirmação do local. Esta versão não extrai localização EXIF. Se o mapa falhar, use GPS ou coordenadas manuais: a localização continua obrigatória.
 
-Mapa genérico com Leaflet 1.9.4 e OpenStreetMap. Configure `MAP_TILE_URL` e `MAP_ATTRIBUTION`. Atribuição visível; sem download em massa ou mapas offline. Mosaicos públicos têm limites e disponibilidade de melhor esforço: [política OSM](https://operations.osmfoundation.org/policies/tiles/). CDN e provedor de mapas recebem acessos do navegador; a região consultada pode revelar a área da coleta. Esses acessos não vão ao Gemini.
+Mapa genérico com Leaflet 1.9.4 e OpenStreetMap. Configure `MAP_TILE_URL` e `MAP_ATTRIBUTION`. Atribuição visível; sem download em massa ou mapas offline. Mosaicos públicos têm limites e disponibilidade de melhor esforço: [política OSM](https://operations.osmfoundation.org/policies/tiles/). CDN e provedor de mapas recebem acessos do navegador. O app não captura nem envia o mapa ao Gemini.
 
-## Estrutura e testes
+## Nome do prédio: catálogo local
+
+`config/buildings.geojson` é um catálogo de polígonos e nomes revisados pela equipe. Ele começa vazio para não inventar dados reais da UnB. Para cada edifício, adicione uma Feature GeoJSON com geometria `Polygon` em `[longitude, latitude]` e propriedades `id`, `name` e opcionalmente `source`. Use limites reais revisados, anéis fechados e reinicie o backend após alterar o arquivo. `BUILDING_CATALOG_PATH` pode apontar para outro arquivo.
+
+O backend sugere um prédio do catálogo apenas se o ponto estiver inequivocamente dentro da área cadastrada e afastado dos limites considerando a precisão GPS. Quando a precisão é desconhecida, usa margem conservadora de 25 m. Isso continua sendo sugestão e não confirma sala, andar ou identificação oficial.
+
+Se não houver sugestão no catálogo, informe o prédio manualmente. A identificação do prédio não consome Gemini. O andar sempre é informado pela pessoa. O backend não consulta Nominatim ou outro serviço externo de geocodificação. A captura e leitura de mapa por LLM foram removidas; o Gemini só é chamado no botão explícito de análise da foto.
+
+## Estrutura
 
 - `backend/main.py`: rotas, autenticação e proteção de origem.
 - `backend/config.py`: ambiente e validação do deploy.
@@ -62,20 +72,20 @@ Mapa genérico com Leaflet 1.9.4 e OpenStreetMap. Configure `MAP_TILE_URL` e `MA
 - `backend/providers.py`, `schemas.py`: Gemini/mock e validação da resposta.
 - `backend/records.py`: GPS, revisão, SQLite e GeoJSON.
 - `backend/cloud_store.py`: adaptador Supabase (metadados e fotos privadas).
+- `backend/buildings.py`: identificação por catálogo local.
+- `backend/web.py`: entrega do frontend na mesma origem da API.
+- `config/buildings.geojson`: catálogo revisado dos prédios, inicialmente vazio.
 - `supabase/setup.sql`: estrutura inicial e permissões.
 - `scripts/export_dataset.py`: exportação ZIP com registros, fotos e hashes.
-- `backend/static/`: interface, câmera, mapa e coleção.
-- `tests/`: verificações sem chamadas reais ao Gemini.
+- `frontend/index.html`: telas da coleta.
+- `frontend/assets/css/style.css`: estilos mobile.
+- `frontend/assets/js/app.js`: navegação e integração com a API.
 - `Dockerfile`, `compose.yaml`, `deploy/Caddyfile`: deploy preparado.
 - `render.yaml`, `.python-version`: deploy gerenciado no Render, sem servidor próprio.
 
-```powershell
-.\.venv\Scripts\python.exe -m pytest -q
-Get-Content -Raw -Encoding utf8 backend/static/app.js | node --check
-Get-Content -Raw -Encoding utf8 tests/frontend.test.cjs | node
-```
+Frontend e backend têm diretórios separados. O FastAPI entrega o HTML e `/assets` na mesma origem, mantendo um único serviço no Render e a mesma autenticação. O Dockerfile copia `backend`, `frontend` e `config`. Inclua as três pastas no GitHub; dados privados continuam fora do repositório.
 
-`requirements.lock.txt` fixa as versões instaladas. Foram aprovados 43 testes Python e 4 testes JavaScript, sem chamadas reais de IA ou Supabase. Cobrem o adaptador REST, separação arquivo/metadados, falhas e compensação, exportação ZIP, autenticação, GPS, imagens, persistência local e GeoJSON. Os testes de nuvem simulam as respostas HTTP; SQL, bucket e deploy precisam ser verificados na conta real seguindo o tutorial. O navegador de teste estava indisponível, portanto não houve validação visual automatizada. Câmera/GPS físicos também precisam de teste no celular.
+`requirements.lock.txt` fixa as dependências. A pasta de testes foi removida a pedido do usuário. Câmera e GPS precisam ser conferidos no navegador/celular. O navegador de controle não está disponível neste ambiente; não foi feita chamada real ao Gemini nesta alteração.
 
 ## Limitações e evolução
 

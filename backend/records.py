@@ -31,7 +31,7 @@ class RecordInput(BaseModel):
     notes: str = Field(default='', max_length=3000)
     photo_source: Literal['camera', 'gallery']
     original_location: GPSPoint | None = None
-    location: Point | None = None
+    location: Point
     location_source: Literal['gps', 'manual', 'unknown'] = 'unknown'
     location_confirmed: bool = False
     analysis: AnalysisResponse | None = None

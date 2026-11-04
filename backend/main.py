@@ -1,13 +1,11 @@
-from pathlib import Path
 import base64
 import secrets
 from urllib.parse import urlsplit
 from uuid import UUID
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import JSONResponse, Response
 from pydantic import ValidationError
-from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
 from .config import Settings
@@ -16,6 +14,8 @@ from .providers import ProviderError, get_provider
 from .schemas import AnalysisResponse
 from .records import RecordInput, geojson
 from .cloud_store import StoreError, get_store
+from .web import mount_frontend
+from .buildings import BuildingCatalog, BuildingLookup
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -23,6 +23,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title='Coleta FCTE — preparação Gemini', version='0.1.0')
     provider = get_provider(settings)
     store = get_store(settings)
+    buildings = BuildingCatalog(settings.building_catalog_path)
 
     @app.exception_handler(StoreError)
     async def storage_error(request, exc):
@@ -58,12 +59,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response.headers['X-Content-Type-Options'] = 'nosniff'
         response.headers['Permissions-Policy'] = 'geolocation=(self), camera=(self)'
         return response
-    static_dir = Path(__file__).resolve().parent / 'static'
-    app.mount('/static', StaticFiles(directory=static_dir), name='static')
+    mount_frontend(app)
 
-    @app.get('/', include_in_schema=False)
-    def home():
-        return FileResponse(static_dir / 'index.html')
+    @app.post('/api/buildings/suggest')
+    def suggest_building(point: BuildingLookup):
+        return buildings.suggest(point)
 
     @app.get('/health')
     def health():
@@ -87,7 +87,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             try:
                 record = RecordInput.model_validate_json(data)
             except ValidationError:
-                raise HTTPException(422, 'Confira os campos e confirme a localização antes de salvar.') from None
+                raise HTTPException(422, 'Informe os campos obrigatórios e uma localização válida e confirmada antes de salvar.') from None
             if image.content_type not in {'image/jpeg', 'image/png', 'image/webp'}:
                 raise HTTPException(415, 'Use JPEG, PNG ou WebP.')
             raw = await image.read(settings.max_image_bytes + 1)

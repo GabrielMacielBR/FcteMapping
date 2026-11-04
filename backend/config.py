@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     vision_timeout_seconds: int = Field(default=90, ge=1, le=120)
     max_image_bytes: int = Field(default=10 * 1024 * 1024, ge=1, le=20 * 1024 * 1024)
     data_dir: Path = Path(__file__).resolve().parents[1] / 'data'
+    building_catalog_path: Path = Path(__file__).resolve().parents[1] / 'config' / 'buildings.geojson'
     storage_provider: Literal['sqlite', 'supabase'] = 'sqlite'
     supabase_url: str = ''
     supabase_secret_key: SecretStr = SecretStr('')

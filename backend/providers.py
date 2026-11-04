@@ -47,7 +47,7 @@ class GeminiVisionProvider:
     def __init__(self, settings: Settings):
         self.settings = settings
 
-    def analyze(self, image: bytes) -> AnalysisResponse:
+    def _generate(self, image: bytes, schema, prompt: str, max_tokens: int):
         if not self.settings.gemini_api_key.get_secret_value().strip():
             raise ProviderError('Configure GEMINI_API_KEY no .env do backend.', 503)
         try:
@@ -62,24 +62,13 @@ class GeminiVisionProvider:
                     model=self.settings.vision_model,
                     contents=[types.Part.from_bytes(data=image, mime_type='image/jpeg')],
                     config=types.GenerateContentConfig(
-                        system_instruction=PROMPT,
+                        system_instruction=prompt,
                         response_mime_type='application/json',
-                        response_json_schema=VisionSuggestion.model_json_schema(),
-                        max_output_tokens=4096,
+                        response_json_schema=schema.model_json_schema(),
+                        max_output_tokens=max_tokens,
                     ),
                 )
-            suggestion = VisionSuggestion.model_validate_json(response.text or '')
-            usage = response.usage_metadata
-            return AnalysisResponse(
-                provider='gemini', model=self.settings.vision_model, simulated=False,
-                suggestion=suggestion,
-                usage={
-                    'input_tokens': usage.prompt_token_count,
-                    'output_tokens': usage.candidates_token_count,
-                    'thinking_tokens': usage.thoughts_token_count,
-                    'total_tokens': usage.total_token_count,
-                } if usage else None,
-            )
+            return response, schema.model_validate_json(response.text or '')
         except errors.APIError as exc:
             if exc.code == 429:
                 raise ProviderError('Limite do Gemini atingido. Confira sua cota no AI Studio.', 429) from None
@@ -98,6 +87,20 @@ class GeminiVisionProvider:
             raise ProviderError('Não foi possível conectar ao Gemini.', 503) from None
         except (ValidationError, ValueError):
             raise ProviderError('O Gemini retornou uma resposta inválida ou bloqueada.') from None
+
+    def analyze(self, image: bytes) -> AnalysisResponse:
+        response, suggestion = self._generate(image, VisionSuggestion, PROMPT, 4096)
+        usage = response.usage_metadata
+        return AnalysisResponse(
+            provider='gemini', model=self.settings.vision_model, simulated=False,
+            suggestion=suggestion,
+            usage={
+                'input_tokens': usage.prompt_token_count,
+                'output_tokens': usage.candidates_token_count,
+                'thinking_tokens': usage.thoughts_token_count,
+                'total_tokens': usage.total_token_count,
+            } if usage else None,
+        )
 
 
 def get_provider(settings: Settings) -> VisionProvider:
