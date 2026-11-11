@@ -45,11 +45,57 @@
       <p id="c-info"></p>
       <p id="c-feito" class="pl-done" hidden></p>
       <a id="fotografar" class="pl-photo" href="/">Fotografar este ambiente</a>
+      <button id="ver-ficha" class="pl-ficha-btn" type="button">Fotos e propostas</button>
       <button id="copiar" class="pl-copy-link" type="button">Copiar localização</button>
     </section>
 
     <p id="aviso" class="pl-note">Posições aproximadas, geradas da planta.</p>
     <p id="progresso" class="pl-progress" hidden></p>
+    <section id="ficha" class="pl-sheet" hidden aria-labelledby="f-nome">
+      <header class="pl-sheet-top">
+        <div><span id="f-tipo" class="pl-chip"></span><h2 id="f-nome"></h2><p id="f-info"></p>
+          <button id="f-renomear" class="pl-link" type="button" hidden>Renomear ou mudar o tipo</button></div>
+        <button id="f-fechar" class="pl-close" type="button" aria-label="Fechar">×</button>
+      </header>
+      <form id="form-renomear" class="pl-form pl-renomear" hidden>
+        <label for="r-nome">Nome da sala<input id="r-nome" maxlength="120" required autocomplete="off"></label>
+        <label for="r-tipo">Tipo<select id="r-tipo"></select></label>
+        <div class="pl-acoes">
+          <button id="r-cancelar" type="button" class="pl-ficha-btn">Cancelar</button>
+          <button id="r-salvar" type="submit" class="pl-photo">Salvar</button>
+        </div>
+        <p id="r-status" class="pl-hint" role="status"></p>
+      </form>
+      <div class="pl-tabs" role="tablist">
+        <button id="aba-fotos" role="tab" type="button" aria-selected="true" aria-controls="painel-fotos">Fotos <span id="n-fotos"></span></button>
+        <button id="aba-propostas" role="tab" type="button" aria-selected="false" aria-controls="painel-propostas">Propostas <span id="n-propostas"></span></button>
+      </div>
+      <div id="painel-fotos" class="pl-panel" role="tabpanel" aria-labelledby="aba-fotos">
+        <a id="f-adicionar" class="pl-photo" href="/">Adicionar fotos deste ambiente</a>
+        <p id="galeria-vazia" class="pl-hint">Nenhuma foto ainda. Na coleta, use “+ Adicionar outra foto” para mandar várias de uma vez.</p>
+        <div id="galeria" class="pl-galeria"></div>
+      </div>
+      <div id="painel-propostas" class="pl-panel" role="tabpanel" aria-labelledby="aba-propostas" hidden>
+        <form id="form-proposta" class="pl-form">
+          <div class="pl-tipos" role="radiogroup" aria-label="Tipo de proposta">
+            <label><input type="radio" name="tipo" value="melhoria" checked><span>Melhoria</span></label>
+            <label><input type="radio" name="tipo" value="problema"><span>Problema</span></label>
+            <label><input type="radio" name="tipo" value="ideia"><span>Ideia</span></label>
+          </div>
+          <label for="p-texto" class="pl-sr">O que você propõe para este ambiente?</label>
+          <textarea id="p-texto" maxlength="1000" rows="3" required placeholder="O que você propõe para este ambiente? Ex.: mais tomadas perto das mesas"></textarea>
+          <button id="p-enviar" class="pl-photo" type="submit">Enviar proposta</button>
+          <p id="p-status" class="pl-hint" role="status"></p>
+        </form>
+        <ul id="lista-propostas" class="pl-propostas"></ul>
+      </div>
+    </section>
+
+    <dialog id="visor" class="pl-visor" aria-label="Foto ampliada">
+      <img id="visor-img" alt="">
+      <button id="visor-fechar" class="pl-close" type="button" aria-label="Fechar">×</button>
+    </dialog>
+
     <div id="vazio" class="pl-empty" hidden>
       <strong>Nenhum ambiente desenhado neste andar.</strong>
       <span>Desenhe as salas sobre a planta ou sobre o mapa da rua no editor.</span>

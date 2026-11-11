@@ -243,6 +243,11 @@ class RecordStore:
                 row = db.execute('SELECT photo FROM photos WHERE record_id = ? AND idx = ?', (record_id, index)).fetchone()
         return row[0] if row else None
 
+    def add_photo(self, record_id: str, index: int, data: bytes):
+        """Foto enviada depois da coleta, na posição `index` (reenvio sobrescreve a mesma)."""
+        with self.connect() as db:
+            db.execute('INSERT OR REPLACE INTO photos (record_id, idx, photo) VALUES (?, ?, ?)', (record_id, index, data))
+
     def replace_photo(self, record_id: str, index: int, data: bytes) -> bool:
         with self.connect() as db:
             if index == 0:

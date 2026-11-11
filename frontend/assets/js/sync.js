@@ -36,10 +36,17 @@ function ready(item, force) {
   return force || !item.nextAttempt || item.nextAttempt <= Date.now();
 }
 
+/* Quantas fotos extras vão junto com a coleta; as demais seguem uma a uma depois. */
+export function extrasNoEnvio(item) {
+  return Math.max(0, (item.maxPerRequest ?? 4) - 1);
+}
+
 async function send(item) {
   const body = new FormData();
   body.append('image', item.photo, item.photoName || 'coleta.jpg');
-  for (const [index, extra] of (item.extraPhotos || []).entries()) body.append('extra_images', extra, `extra-${index + 1}.jpg`);
+  for (const [index, extra] of (item.extraPhotos || []).slice(0, extrasNoEnvio(item)).entries()) {
+    body.append('extra_images', extra, `extra-${index + 1}.jpg`);
+  }
   body.append('data', JSON.stringify(item.record));
   body.append('analyze', item.analyzeOnSync ? 'true' : 'false');
   const slow = setTimeout(() => {
@@ -53,6 +60,28 @@ async function send(item) {
   } finally {
     clearTimeout(slow);
   }
+}
+
+/* Fotos que não couberam no envio da coleta: uma por requisição, guardando o progresso.
+   Devolve null quando todas chegaram, ou {response, data} da que falhou. */
+async function sendRest(item) {
+  const extras = item.extraPhotos || [];
+  let current = item;
+  while ((current.extrasSent || 0) < extras.length) {
+    const index = current.extrasSent || 0;
+    await announce({state: 'sending', message: `Enviando foto ${index + 2} de ${extras.length + 1}: ${item.record.name}`});
+    const body = new FormData();
+    body.append('image', extras[index], `extra-${index + 1}.jpg`);
+    body.append('key', current.photoKeys?.[index] || `${item.client_id}-${index}`);
+    const response = await fetch(`/api/records/${current.savedId}/photos`, {method: 'POST', body, credentials: 'same-origin',
+      signal: AbortSignal.timeout(TIMEOUT_MS)});
+    let data = null;
+    try { data = await response.json(); } catch { data = null; }
+    if (!response.ok) return {response, data, item: current};
+    current = {...current, extrasSent: index + 1};
+    await db.put(current);
+  }
+  return {response: null, data: null, item: current};
 }
 
 /* Roda com a trava: se outra aba ou o service worker já está enviando, não faz nada. */
@@ -84,18 +113,30 @@ async function run(force) {
     return;
   }
   await announce({state: 'sending', sent: 0, failed: 0, remaining: items.length, message: `Enviando ${items.length} coleta(s)…`});
-  for (const [index, item] of items.entries()) {
+  for (const [index, original] of items.entries()) {
+    let item = original;
     await db.put({...item, state: db.STATES.sending, startedAt: Date.now(), lastError: ''});
     await announce({state: 'sending', remaining: items.length - index,
                     message: `Enviando ${index + 1} de ${items.length}: ${item.record.name}`});
     try {
-      const {response, data} = await send(item);
+      let {response, data} = item.savedId ? {response: {ok: true}, data: {id: item.savedId}} : await send(item);
+      if (response.ok && !item.savedId) {
+        // A coleta chegou: daqui em diante só faltam as fotos extras (se houver).
+        item = {...item, savedId: data?.id || null, duplicate: Boolean(data?.duplicate), privacy: data?.privacy || null,
+                analysisError: data?.analysis_error || '',
+                extrasSent: Math.min(extrasNoEnvio(item), (item.extraPhotos || []).length)};
+        await db.put({...item, state: db.STATES.sending});
+      }
+      if (response.ok && item.savedId) {
+        const rest = await sendRest(item);
+        item = rest.item;
+        if (rest.response) ({response, data} = rest);
+      }
       if (response.ok) {
         sent++;
         // As fotos saem do celular assim que o servidor confirma: libera espaço e reduz risco.
-        await db.put({...item, photo: undefined, extraPhotos: undefined, state: db.STATES.done, savedId: data?.id || null,
-                      duplicate: Boolean(data?.duplicate), privacy: data?.privacy || null,
-                      analysisError: data?.analysis_error || '', sentAt: new Date().toISOString(), lastError: ''});
+        await db.put({...item, photo: undefined, extraPhotos: undefined, state: db.STATES.done,
+                      sentAt: new Date().toISOString(), lastError: ''});
         await db.setting('lastSync', new Date().toISOString());
       } else if (response.status === 401 || response.status === 403) {
         failed++;

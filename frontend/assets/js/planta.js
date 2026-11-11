@@ -38,6 +38,8 @@ let mapa, dados, andares = [], andarAtual = 0, selecionado = null, podeEditar = 
 let marcadores = [];
 // código do ambiente -> quantas coletas já existem (fila do celular + servidor)
 let feitos = new Map();
+// código do ambiente -> fotos [{url, fila}] e propostas
+let fotos = new Map(), propostas = new Map(), urlsFila = [];
 const visiveis = new Set(Object.keys(CATEGORIAS));
 
 function ambientes() {
@@ -119,6 +121,14 @@ function criarRotulo(f) {
     nome.append(ok);
   }
   nome.append(p.nome);
+  const nProp = (propostas.get(p.id) || []).filter((x) => x.situacao === 'aberta' || x.situacao === 'em_andamento').length;
+  if (nProp) {
+    const prop = document.createElement('span');
+    prop.className = 'prop';
+    prop.textContent = `💬${nProp}`;
+    prop.title = `${nProp} proposta(s) em aberto`;
+    nome.append(prop);
+  }
   el.append(nome);
   el.addEventListener('click', (ev) => { ev.stopPropagation(); selecionar(p.id); });
   return new maplibregl.Marker({element: el, anchor: 'center'}).setLngLat(rotuloDe(f));
@@ -174,31 +184,265 @@ function evitarSobreposicao() {
   }
 }
 
-/* Ambientes já fotografados: o que está na fila do celular e o que já chegou ao servidor. */
+/* Ambientes já fotografados, com as fotos de cada um: o que está na fila do celular
+   e o que já chegou ao servidor. E as propostas do prédio. */
 async function carregarFeitos() {
-  const contagem = new Map();
-  const somar = (registro) => {
-    if (!registro?.code || semAcento((registro.building || '').trim()) !== semAcento(PREDIO)) return;
-    contagem.set(registro.code, (contagem.get(registro.code) || 0) + 1);
+  const contagem = new Map(), galeria = new Map();
+  const doPredio = (r) => r?.code && semAcento((r.building || '').trim()) === semAcento(PREDIO);
+  const somar = (codigo, lista) => {
+    contagem.set(codigo, (contagem.get(codigo) || 0) + 1);
+    galeria.set(codigo, [...(galeria.get(codigo) || []), ...lista]);
   };
-  const vistos = new Set();
+  urlsFila.forEach((u) => URL.revokeObjectURL(u));
+  urlsFila = [];
+  // Coletas contadas pela fila do celular não entram de novo pelo servidor.
+  const daFila = new Set();
   try {
     for (const item of await db.all()) {
-      vistos.add(item.client_id);
-      somar(item.record);
+      if (!doPredio(item.record)) continue;
+      if (item.state === 'done' && item.savedId) continue;  // já está no servidor: as fotos vêm de lá
+      daFila.add(item.client_id);
+      const blobs = [item.photo, ...(item.extraPhotos || [])].filter(Boolean);
+      const lista = blobs.map((b) => {
+        const url = URL.createObjectURL(b);
+        urlsFila.push(url);
+        return {url, fila: true};
+      });
+      somar(item.record.code, lista);
     }
   } catch { /* sem IndexedDB: segue só com o servidor */ }
   try {
     const resposta = await fetch(`/api/records?building=${encodeURIComponent(PREDIO)}`, {credentials: 'same-origin', signal: AbortSignal.timeout(8000)});
     if (resposta.ok) {
       for (const registro of await resposta.json()) {
-        if (!vistos.has(registro.client_id)) somar(registro);
+        if (!doPredio(registro)) continue;
+        if (registro.client_id && daFila.has(registro.client_id)) continue;
+        const v = encodeURIComponent(registro.updated_at || registro.created_at || '');
+        const lista = Array.from({length: registro.photo_count || 1},
+          (_, i) => ({url: `/api/records/${registro.id}/photo?index=${i}&v=${v}`, fila: false}));
+        somar(registro.code, lista);
       }
     }
   } catch { /* offline: fica com o que está no celular */ }
   feitos = contagem;
+  fotos = galeria;
+  await carregarPropostas();
   atualizarRotulos();
   atualizarProgresso();
+}
+
+async function carregarPropostas() {
+  try {
+    const resposta = await fetch(`/api/propostas?predio=${encodeURIComponent(predioId)}`, {credentials: 'same-origin', signal: AbortSignal.timeout(8000)});
+    if (!resposta.ok) return;
+    const porSala = new Map();
+    for (const p of await resposta.json()) porSala.set(p.sala, [...(porSala.get(p.sala) || []), p]);
+    propostas = porSala;
+  } catch { /* offline: mantém o que já tinha */ }
+}
+
+/* ---------------------------------------------------------------- ficha do ambiente */
+
+const TIPOS = {melhoria: 'Melhoria', problema: 'Problema', ideia: 'Ideia'};
+const SITUACOES = {aberta: 'Aberta', em_andamento: 'Em andamento', feita: 'Feita', descartada: 'Descartada'};
+
+function guardado(chave, padrao) {
+  try { return JSON.parse(localStorage.getItem(chave)) ?? padrao; } catch { return padrao; }
+}
+function guardar(chave, valor) {
+  try { localStorage.setItem(chave, JSON.stringify(valor)); } catch { /* navegação privativa */ }
+}
+
+/* Código deste aparelho, para o mesmo celular não apoiar duas vezes (sem conta individual). */
+function aparelho() {
+  let id = guardado('aparelho', null);
+  if (!id) { id = crypto.randomUUID(); guardar('aparelho', id); }
+  return id;
+}
+
+let fichaAberta = null;
+
+function abrirFicha(id, aba = 'fotos') {
+  const f = ambientes().find((x) => x.properties.id === id);
+  if (!f) return;
+  fichaAberta = id;
+  const p = f.properties;
+  const info = CATEGORIAS[p.categoria] || CATEGORIAS.outro;
+  $('f-tipo').textContent = info.um;
+  $('f-tipo').style.background = info.cor;
+  $('f-nome').textContent = p.nome;
+  $('f-info').textContent = `${PREDIO} · ${nomeAndar(p.andar)} · código ${p.id}`;
+  $('f-adicionar').href = $('fotografar').href;
+  $('f-renomear').hidden = !podeEditar;
+  $('form-renomear').hidden = true;
+  desenharGaleria();
+  desenharPropostas();
+  trocarAba(aba);
+  $('cartao').hidden = true;
+  $('ficha').hidden = false;
+}
+
+function fecharFicha() {
+  fichaAberta = null;
+  $('ficha').hidden = true;
+  if (selecionado) $('cartao').hidden = false;
+}
+
+function trocarAba(aba) {
+  for (const [nome, painel] of [['fotos', 'painel-fotos'], ['propostas', 'painel-propostas']]) {
+    $(`aba-${nome}`).setAttribute('aria-selected', String(nome === aba));
+    $(painel).hidden = nome !== aba;
+  }
+}
+
+function desenharGaleria() {
+  const lista = fotos.get(fichaAberta) || [];
+  $('n-fotos').textContent = lista.length ? `(${lista.length})` : '';
+  $('galeria-vazia').hidden = Boolean(lista.length);
+  $('galeria').replaceChildren(...lista.map((foto, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('aria-label', `Ampliar foto ${i + 1} de ${lista.length}`);
+    const img = document.createElement('img');
+    img.src = foto.url;
+    img.loading = 'lazy';
+    img.alt = '';
+    b.append(img);
+    if (foto.fila) {
+      const tag = document.createElement('span');
+      tag.className = 'fila';
+      tag.textContent = 'na fila';
+      b.append(tag);
+    }
+    b.addEventListener('click', () => { $('visor-img').src = foto.url; $('visor').showModal(); });
+    return b;
+  }));
+}
+
+function desenharPropostas() {
+  const lista = propostas.get(fichaAberta) || [];
+  const apoiadas = new Set(guardado('apoiadas', []));
+  $('n-propostas').textContent = lista.length ? `(${lista.length})` : '';
+  $('lista-propostas').replaceChildren(...lista.map((p) => {
+    const li = document.createElement('li');
+    const topo = document.createElement('div');
+    topo.className = 'linha';
+    const tag = document.createElement('span');
+    tag.className = `tag ${p.tipo}`;
+    tag.textContent = TIPOS[p.tipo] || p.tipo;
+    const situacao = document.createElement('span');
+    situacao.className = 'situacao';
+    situacao.textContent = SITUACOES[p.situacao] || p.situacao;
+    topo.append(tag, situacao);
+    const texto = document.createElement('p');
+    texto.textContent = p.texto;
+    const rodape = document.createElement('div');
+    rodape.className = 'linha';
+    const quando = document.createElement('span');
+    quando.textContent = `${p.autor ? `${p.autor} · ` : ''}${new Date(p.criado_em).toLocaleDateString('pt-BR')}`;
+    const apoiar = document.createElement('button');
+    apoiar.type = 'button';
+    apoiar.className = 'apoiar';
+    const ja = apoiadas.has(p.id);
+    apoiar.setAttribute('aria-pressed', String(ja));
+    apoiar.textContent = `${ja ? 'Apoiado' : 'Apoiar'} · ${p.apoios}`;
+    apoiar.addEventListener('click', () => apoiarProposta(p, apoiar));
+    rodape.append(quando, apoiar);
+    li.append(topo, texto, rodape);
+    return li;
+  }));
+}
+
+/* ---------------------------------------------------------------- renomear no mapa */
+
+function abrirRenomear() {
+  const f = ambientes().find((x) => x.properties.id === fichaAberta);
+  if (!f) return;
+  $('r-tipo').replaceChildren(...Object.entries(CATEGORIAS).map(([valor, info]) => {
+    const op = document.createElement('option');
+    op.value = valor;
+    op.textContent = info.um;
+    op.selected = valor === f.properties.categoria;
+    return op;
+  }));
+  $('r-nome').value = f.properties.nome;
+  $('r-status').textContent = '';
+  $('form-renomear').hidden = false;
+  $('r-nome').focus();
+  $('r-nome').select();
+}
+
+async function salvarNome(ev) {
+  ev.preventDefault();
+  const id = fichaAberta;
+  const nome = $('r-nome').value.trim();
+  if (!nome) return;
+  $('r-salvar').disabled = true;
+  $('r-status').textContent = 'Salvando…';
+  try {
+    const resposta = await fetch(`/api/plantas/${encodeURIComponent(predioId)}/ambientes/${encodeURIComponent(id)}`, {
+      method: 'PATCH', credentials: 'same-origin', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({nome, categoria: $('r-tipo').value})});
+    const corpo = await resposta.json().catch(() => ({}));
+    if (!resposta.ok) throw new Error(typeof corpo.detail === 'string' ? corpo.detail : `erro ${resposta.status}`);
+    const f = ambientes().find((x) => x.properties.id === id);
+    Object.assign(f.properties, {nome: corpo.ambiente.properties.nome, categoria: corpo.ambiente.properties.categoria, nomeado: true});
+    dados.properties.versao = corpo.versao;
+    mapa.getSource('ued').setData(dados);
+    $('form-renomear').hidden = true;
+    atualizarRotulos();
+    selecionar(id);
+    abrirFicha(id);
+  } catch (erro) {
+    $('r-status').textContent = `Não foi salvo: ${erro.message}.`;
+  } finally {
+    $('r-salvar').disabled = false;
+  }
+}
+
+async function enviarProposta(ev) {
+  ev.preventDefault();
+  const texto = $('p-texto').value.trim();
+  if (texto.length < 3) { $('p-status').textContent = 'Escreva a proposta antes de enviar.'; return; }
+  const tipo = document.querySelector('input[name=tipo]:checked').value;
+  $('p-enviar').disabled = true;
+  $('p-status').textContent = 'Enviando…';
+  try {
+    const resposta = await fetch('/api/propostas', {method: 'POST', credentials: 'same-origin',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({predio: predioId, sala: fichaAberta, tipo, texto, quem: aparelho()})});
+    const corpo = await resposta.json().catch(() => ({}));
+    if (!resposta.ok) throw new Error(typeof corpo.detail === 'string' ? corpo.detail : `erro ${resposta.status}`);
+    propostas.set(fichaAberta, [corpo, ...(propostas.get(fichaAberta) || [])]);
+    guardar('apoiadas', [...guardado('apoiadas', []), corpo.id]);
+    $('p-texto').value = '';
+    $('p-status').textContent = 'Proposta enviada.';
+    desenharPropostas();
+    atualizarRotulos();
+  } catch (erro) {
+    $('p-status').textContent = navigator.onLine
+      ? `Não foi possível enviar: ${erro.message}.`
+      : 'Sem internet agora. O texto continua aqui: envie quando a conexão voltar.';
+  } finally {
+    $('p-enviar').disabled = false;
+  }
+}
+
+async function apoiarProposta(p, botao) {
+  if (botao.getAttribute('aria-pressed') === 'true') return;
+  botao.disabled = true;
+  try {
+    const resposta = await fetch(`/api/propostas/${p.id}/apoio`, {method: 'POST', credentials: 'same-origin',
+      headers: {'Content-Type': 'application/json'}, body: JSON.stringify({quem: aparelho()})});
+    if (!resposta.ok) throw new Error();
+    Object.assign(p, await resposta.json());
+    guardar('apoiadas', [...guardado('apoiadas', []), p.id]);
+    desenharPropostas();
+  } catch {
+    botao.textContent = 'Sem conexão';
+  } finally {
+    botao.disabled = false;
+  }
 }
 
 function atualizarProgresso() {
@@ -240,9 +484,12 @@ function selecionar(id, voar = false) {
   $('c-feito').textContent = `✓ ${total === 1 ? '1 coleta' : `${total} coletas`} deste ambiente`;
   $('fotografar').textContent = total ? 'Fotografar de novo' : 'Fotografar este ambiente';
   $('fotografar').href = `/?predio=${encodeURIComponent(predioId)}&sala=${encodeURIComponent(p.id)}`;
+  const nFotos = (fotos.get(p.id) || []).length, nProp = (propostas.get(p.id) || []).length;
+  $('ver-ficha').textContent = `Fotos (${nFotos}) e propostas (${nProp})`;
   $('cartao').hidden = false;
   history.replaceState(null, '', `${location.pathname}${location.search}#${id}`);
   marcarRotuloAtivo();
+  if (fichaAberta) abrirFicha(id);
   if (voar) mapa.flyTo({center: rotuloDe(f), zoom: Math.max(mapa.getZoom(), 19.6), duration: 700});
 }
 
@@ -250,6 +497,7 @@ function fecharCartao() {
   if (selecionado) mapa.setFeatureState({source: 'ued', id: selecionado}, {sel: false});
   selecionado = null;
   $('cartao').hidden = true;
+  if (fichaAberta) fecharFicha();
   history.replaceState(null, '', location.pathname + location.search);
   marcarRotuloAtivo();
 }
@@ -478,6 +726,16 @@ async function iniciar() {
     carregarFeitos().then(() => { if (selecionado) selecionar(selecionado); });
   });
   $('fechar').addEventListener('click', fecharCartao);
+  $('ver-ficha').addEventListener('click', () => abrirFicha(selecionado));
+  $('f-fechar').addEventListener('click', fecharFicha);
+  $('aba-fotos').addEventListener('click', () => trocarAba('fotos'));
+  $('aba-propostas').addEventListener('click', () => trocarAba('propostas'));
+  $('form-proposta').addEventListener('submit', enviarProposta);
+  $('f-renomear').addEventListener('click', abrirRenomear);
+  $('r-cancelar').addEventListener('click', () => { $('form-renomear').hidden = true; });
+  $('form-renomear').addEventListener('submit', salvarNome);
+  $('visor-fechar').addEventListener('click', () => $('visor').close());
+  $('visor').addEventListener('click', (ev) => { if (ev.target === $('visor')) $('visor').close(); });
   $('copiar').addEventListener('click', copiar);
 }
 

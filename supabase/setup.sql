@@ -49,3 +49,18 @@ create table if not exists public.plantas (
 alter table public.plantas enable row level security;
 revoke all on table public.plantas from anon, authenticated;
 grant select, insert, update, delete on table public.plantas to service_role;
+
+-- Propostas por ambiente (melhoria, problema, ideia). `apoios` guarda quem apoiou
+-- (conta ou código do aparelho) só para não contar duas vezes; o app recebe a contagem.
+create table if not exists public.propostas (
+    id uuid primary key,
+    predio text not null,
+    sala text not null,
+    doc jsonb not null,
+    created_at timestamptz not null default now(),
+    check (doc->>'id' = id::text)
+);
+create index if not exists propostas_predio_sala_idx on public.propostas (predio, sala);
+alter table public.propostas enable row level security;
+revoke all on table public.propostas from anon, authenticated;
+grant select, insert, update, delete on table public.propostas to service_role;

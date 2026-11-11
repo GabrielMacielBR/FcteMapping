@@ -18,7 +18,10 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr = SecretStr('')
     vision_timeout_seconds: int = Field(default=90, ge=1, le=120)
     max_image_bytes: int = Field(default=10 * 1024 * 1024, ge=1, le=20 * 1024 * 1024)
+    # Fotos que vão junto no envio da coleta. As demais seguem uma a uma depois.
     max_photos_per_record: int = Field(default=4, ge=1, le=10)
+    # Total de fotos de uma coleta (a principal e as enviadas depois, uma a uma).
+    max_photos_total: int = Field(default=500, ge=1, le=2000)
     data_dir: Path = ROOT / 'data'
     building_catalog_path: Path = ROOT / 'config' / 'buildings.geojson'
     form_config_path: Path = ROOT / 'config' / 'form.json'

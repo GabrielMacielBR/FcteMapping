@@ -155,7 +155,7 @@ function updateControls() {
   $('save-record').textContent = saving ? 'Guardando…' : 'Salvar coleta →';
   for (const id of ['previous-step', 'nav-collect', 'nav-queue', 'nav-records', 'new-record', 'reset-draft', 'change-photo', 'image', 'camera', 'quick-mode', 'duplicate-record']) $(id).disabled = locked;
   for (const id of ['take-photo', 'choose-photo']) $(id).disabled = locked || !consentOk;
-  const maxExtra = Math.max(0, (config?.max_photos_per_record ?? 4) - 1);
+  const maxExtra = Math.max(0, (config?.max_photos_total ?? 500) - 1);
   for (const id of ['add-photo', 'quick-add-photo']) $(id).disabled = locked || !selectedFile || extraFiles.length >= maxExtra;
   $('get-location').disabled = locked || locating;
   $('latitude').disabled = locked;
@@ -228,7 +228,7 @@ async function showView(view) {
 function applyConfig(data, fromCache) {
   config = data;
   if (config.app_version) document.documentElement.dataset.version = config.app_version;
-  $('extra-limit').textContent = `até ${Math.max(0, (config.max_photos_per_record ?? 4) - 1)} além da principal`;
+  $('extra-limit').textContent = 'quantas quiser';
   $('provider').textContent = `${config.simulated ? 'Simulação' : 'Gemini'} · ${config.model}${fromCache ? ' · cópia local' : ''}`;
   $('file-hint').textContent = `JPEG, PNG ou WebP · até ${(config.max_image_bytes / 1048576).toLocaleString('pt-BR')} MiB`;
   const faces = config.faces || {};
@@ -416,7 +416,7 @@ function restorePoint(saved) {
 
 function addExtraPhoto(file) {
   if (!file) return;
-  const max = Math.max(0, (config?.max_photos_per_record ?? 4) - 1);
+  const max = Math.max(0, (config?.max_photos_total ?? 500) - 1);
   const type = (file.type || '').toLowerCase();
   if (!/^image\/(jpe?g|pjpeg|png|webp)$/.test(type) && !/\.(jpe?g|jfif|png|webp)$/i.test(file.name)) { showError('Use uma foto JPEG, PNG ou WebP.'); return; }
   if (file.size > (config?.max_image_bytes ?? 10485760)) { showError('Foto adicional maior que o limite.'); return; }
@@ -450,8 +450,9 @@ function paintExtras() {
 
 function pickExtra(useCamera) {
   const input = $('extra-camera');
-  if (useCamera) input.setAttribute('capture', 'environment');
-  else input.removeAttribute('capture');
+  // Câmera: uma por vez. Galeria: várias de uma vez.
+  if (useCamera) { input.setAttribute('capture', 'environment'); input.removeAttribute('multiple'); }
+  else { input.removeAttribute('capture'); input.setAttribute('multiple', ''); }
   input.value = '';
   input.click();
 }
@@ -823,6 +824,9 @@ async function enqueueRecord(name) {
     record,
     photo: selectedFile,
     extraPhotos: [...extraFiles],
+    // Até este número de fotos vai junto com a coleta; as outras seguem uma a uma (sync.js).
+    maxPerRequest: config?.max_photos_per_record ?? 4,
+    photoKeys: extraFiles.map(() => crypto.randomUUID()),
     photoName: selectedFile.name || 'coleta.jpg',
     analyzeOnSync: $('analyze-on-sync').checked && !analysis,
     state: db.STATES.pending,
@@ -1314,7 +1318,7 @@ $('watch-gps').addEventListener('change', () => setWatch($('watch-gps').checked)
 $('duplicate-record').addEventListener('click', duplicateRecord);
 $('add-photo').addEventListener('click', () => pickExtra(false));
 $('quick-add-photo').addEventListener('click', () => pickExtra(true));
-$('extra-camera').addEventListener('change', () => addExtraPhoto($('extra-camera').files[0]));
+$('extra-camera').addEventListener('change', () => { for (const file of $('extra-camera').files) addExtraPhoto(file); });
 $('same-point').addEventListener('change', () => { if (!$('same-point').checked) burstPoint = null; db.setting('samePoint', $('same-point').checked).catch(() => {}); });
 $('check-server').addEventListener('click', checkServer);
 $('export-queue').addEventListener('click', exportQueue);

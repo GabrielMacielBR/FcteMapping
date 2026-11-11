@@ -145,6 +145,12 @@ class SupabaseStore:
         response = self.request('GET', f"/storage/v1/object/authenticated/{self.bucket}/{path}", allow_missing=True)
         return response.content if response is not None else None
 
+    def add_photo(self, record_id, index: int, data: bytes):
+        """Foto enviada depois da coleta, em <id>-<index>.jpg (reenvio sobrescreve a mesma)."""
+        path = self.photo_paths(str(UUID(record_id)), index + 1)[index]
+        self.request('POST', f'/storage/v1/object/{self.bucket}/{path}', content=data,
+                     headers={'Content-Type': 'image/jpeg', 'x-upsert': 'true'})
+
     def replace_photo(self, record_id, index: int, data: bytes) -> bool:
         row = self.row(record_id)
         if not row or row['state'] != 'ready' or index >= (row['payload'].get('photo_count') or 1):

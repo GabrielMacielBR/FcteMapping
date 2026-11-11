@@ -14,7 +14,9 @@ from io import BytesIO
 import json
 from pathlib import Path
 import re
+import copy
 import sqlite3
+import threading
 import unicodedata
 
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -128,6 +130,20 @@ class PlantaInput(BaseModel):
         if len({a.nivel for a in andares}) != len(andares) or len({a.codigo for a in andares}) != len(andares):
             raise ValueError('Cada andar precisa de nível e código diferentes.')
         return sorted(andares, key=lambda a: a.nivel)
+
+
+class AmbienteEdit(BaseModel):
+    """Correção rápida feita no próprio mapa: nome e/ou tipo de uma sala."""
+    model_config = ConfigDict(extra='forbid')
+    nome: str | None = Field(default=None, min_length=1, max_length=120)
+    categoria: str | None = None
+
+    @field_validator('categoria')
+    @classmethod
+    def categoria_valida(cls, v):
+        if v is not None and v not in CATEGORIAS:
+            raise ValueError(f'Categoria desconhecida: {v}.')
+        return v
 
 
 class NovaPlanta(BaseModel):
@@ -322,6 +338,7 @@ def get_planta_store(settings, record_store):
 
 def registrar(app: FastAPI, store, iniciais: dict[str, dict], pode_editar, autor):
     """`pode_editar(request)` diz se a conta edita mapas; `autor(request)` quem assina a mudança."""
+    trava = threading.Lock()
 
     def salvo(pid: str) -> dict | None:
         # Sem a tabela no Supabase (SQL ainda não rodado) o mapa continua abrindo
@@ -395,6 +412,27 @@ def registrar(app: FastAPI, store, iniciais: dict[str, dict], pode_editar, autor
         if not store.salvar(doc, versao):
             raise HTTPException(409, 'Outra pessoa salvou este prédio agora há pouco. Recarregue e refaça a mudança.')
         return doc
+
+    @app.patch('/api/plantas/{pid}/ambientes/{aid}')
+    def editar_ambiente(pid: str, aid: str, request: Request, edicao: AmbienteEdit):
+        """Muda só esta sala, em cima da versão mais nova do prédio (sem conflito com quem edita outra)."""
+        exigir_edicao(request)
+        with trava:
+            doc = copy.deepcopy(atual(pid, editar=True))
+            sala = next((f for f in doc['features'] if f['properties'].get('tipo') == 'ambiente'
+                         and f['properties'].get('id') == aid), None)
+            if sala is None:
+                raise HTTPException(404, 'Ambiente não encontrado neste prédio.')
+            if edicao.nome is not None:
+                sala['properties']['nome'] = edicao.nome.strip()
+                sala['properties']['nomeado'] = True
+            if edicao.categoria is not None:
+                sala['properties']['categoria'] = edicao.categoria
+            versao = doc['properties'].get('versao', 0)
+            doc['properties'] |= {'versao': versao + 1, 'atualizado_em': agora(), 'atualizado_por': autor(request)}
+            if not store.salvar(doc, versao):
+                raise HTTPException(409, 'O prédio acabou de ser salvo por outra pessoa. Tente de novo.')
+        return {'versao': doc['properties']['versao'], 'ambiente': sala}
 
     @app.get('/api/plantas/{pid}/fundos/{nivel}')
     def obter_fundo(pid: str, nivel: int):

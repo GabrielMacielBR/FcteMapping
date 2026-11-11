@@ -143,3 +143,17 @@ def test_sem_tabela_no_supabase_o_mapa_abre_e_so_a_edicao_avisa(tmp_path):
             assert r.status_code == 503 and 'setup.sql' in r.json()['detail']
     finally:
         cloud.httpx.Client = original
+
+
+def test_renomear_sala_no_mapa_sem_mandar_o_predio(tmp_path):
+    with TestClient(create_app(make_settings(tmp_path))) as client:
+        r = client.patch('/api/plantas/ued/ambientes/T-010', json={'nome': 'Recepção técnica', 'categoria': 'sala'})
+        assert r.status_code == 200, r.text
+        assert r.json()['versao'] == 1
+        doc = client.get('/api/plantas/ued').json()
+        sala = next(f for f in doc['features'] if f['properties'].get('id') == 'T-010')
+        assert sala['properties']['nome'] == 'Recepção técnica' and sala['properties']['categoria'] == 'sala'
+        assert len(doc['features']) > 100  # o resto do prédio continua lá
+        assert client.patch('/api/plantas/ued/ambientes/X-999', json={'nome': 'Nada'}).status_code == 404
+        assert client.patch('/api/plantas/ued/ambientes/T-010', json={'categoria': 'boate'}).status_code == 422
+        assert client.patch('/api/plantas/ued/ambientes/T-010', json={'nome': ''}).status_code == 422

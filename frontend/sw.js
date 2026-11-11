@@ -137,7 +137,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   // Mapas internos e plantas de fundo: rede primeiro, última cópia quando offline.
-  if (DATA_PATHS.includes(url.pathname) || url.pathname.startsWith('/api/plantas')) {
+  if (DATA_PATHS.includes(url.pathname) || url.pathname.startsWith('/api/plantas') || url.pathname === '/api/propostas') {
     event.respondWith(dataFirst(request));
     return;
   }
@@ -208,7 +208,9 @@ async function backgroundFlush() {
   const items = (await tx(db, 'queue', 'readonly', (store) => store.index('createdAt').getAll()))
     .filter((item) => item.state !== 'done' && !item.permanent && item.photo
       && !(item.state === 'sending' && Date.now() - (item.startedAt || 0) < 120000)
-      && (!item.nextAttempt || item.nextAttempt <= Date.now()));
+      && (!item.nextAttempt || item.nextAttempt <= Date.now())
+      // Coleta com mais fotos do que cabe num envio, ou já meio enviada: fica para a página (sync.js).
+      && !item.savedId && (item.extraPhotos || []).length <= Math.max(0, (item.maxPerRequest ?? 4) - 1));
   let sent = 0;
   for (const item of items) {
     const body = new FormData();

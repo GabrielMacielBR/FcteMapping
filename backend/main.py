@@ -5,6 +5,7 @@ import base64
 import json
 import logging
 import secrets
+import threading
 import time
 from urllib.parse import urlsplit
 from uuid import UUID
@@ -28,6 +29,7 @@ from .records import (STATUSES, RecordEdit, RecordInput, ReviewInput, add_histor
 from .schemas import AnalysisResponse, Privacy
 from .tiles import TileCache, TileError
 from .plantas import carregar_iniciais, get_planta_store, registrar as registrar_plantas
+from .propostas import get_proposta_store, registrar as registrar_propostas
 from .web import mount_frontend
 
 log = logging.getLogger('coleta')
@@ -44,7 +46,7 @@ class Region(BaseModel):
 
 class RedactInput(BaseModel):
     model_config = ConfigDict(extra='forbid')
-    index: int = Field(default=0, ge=0, le=20)
+    index: int = Field(default=0, ge=0, le=1999)
     regions: list[Region] = Field(min_length=1, max_length=50)
 
 
@@ -141,6 +143,8 @@ def create_app(settings: Settings | None = None, *, tile_transport=None) -> Fast
     reviewers = settings.reviewers()
     limits = {'records': RateLimiter(settings.rate_limit_records),
               'analyze': RateLimiter(settings.rate_limit_analyze),
+              # Fotos enviadas uma a uma depois da coleta: muitas por minuto é normal.
+              'photos': RateLimiter(max(240, settings.rate_limit_records * 4)),
               'errors': RateLimiter(30)}
     client_errors: deque = deque(maxlen=200)
     try:
@@ -244,6 +248,7 @@ def create_app(settings: Settings | None = None, *, tile_transport=None) -> Fast
             'credentials_configured': bool(settings.gemini_api_key.get_secret_value().strip()),
             'max_image_bytes': settings.max_image_bytes,
             'max_photos_per_record': settings.max_photos_per_record,
+            'max_photos_total': settings.max_photos_total,
             'timeout_seconds': settings.vision_timeout_seconds,
             'map_tile_url': settings.tiles_url(),
             'map_attribution': settings.map_attribution,
@@ -268,6 +273,8 @@ def create_app(settings: Settings | None = None, *, tile_transport=None) -> Fast
 
     registrar_plantas(app, get_planta_store(settings, store), carregar_iniciais(settings.plantas_config_path),
                       pode_editar=pode_editar_mapas, autor=lambda request: author(request) or request.state.user)
+    registrar_propostas(app, get_proposta_store(settings, store), pode_moderar=pode_editar_mapas,
+                        autor=author, individual=individual, throttle=throttle)
 
     @app.get('/api/form')
     def form_config():
@@ -352,6 +359,43 @@ def create_app(settings: Settings | None = None, *, tile_transport=None) -> Fast
             for extra_image in extra_images:
                 await extra_image.close()
 
+    photo_lock = threading.Lock()
+
+    @app.post('/api/records/{record_id}/photos')
+    async def add_record_photo(record_id: UUID, request: Request, image: UploadFile = File(...),
+                               key: str = Form(..., pattern=r'^[A-Za-z0-9-]{8,64}$')):
+        """Mais uma foto de uma coleta já salva. A `key` vem do celular: reenviar não duplica."""
+        try:
+            throttle(request, 'photos')
+            record = await run_in_threadpool(load, record_id)
+            if key in record.get('photo_keys', []):
+                return {'id': record['id'], 'photo_count': record.get('photo_count', 1), 'duplicate': True}
+            if (record.get('photo_count') or 1) >= settings.max_photos_total:
+                raise HTTPException(413, f'Esta coleta já tem {settings.max_photos_total} fotos, o máximo do servidor.')
+            require_detector()
+            clean = await clean_photo(image)
+
+            def gravar():
+                # Leitura, gravação da foto e atualização do registro sem outra foto no meio.
+                with photo_lock:
+                    current = load(record_id)
+                    if key in current.get('photo_keys', []):
+                        return current, True
+                    index = current.get('photo_count') or 1
+                    store.add_photo(str(record_id), index, clean.data)
+                    privacy = dict(current.get('privacy') or {})
+                    for field in ('faces_blurred', 'plates_blurred', 'text_blurred'):
+                        privacy[field] = privacy.get(field, 0) + getattr(clean, field)
+                    current = current | {'photo_count': index + 1, 'privacy': privacy,
+                                         'photo_keys': [*current.get('photo_keys', []), key]}
+                    store.update(str(record_id), current)
+                    return current, False
+            updated, duplicate = await run_in_threadpool(gravar)
+            return {'id': updated['id'], 'photo_count': updated['photo_count'], 'duplicate': duplicate,
+                    'privacy': updated.get('privacy')}
+        finally:
+            await image.close()
+
     @app.get('/api/records')
     def records(q: str = Query('', max_length=200), status: str = Query('', pattern=STATUS_PATTERN),
                 building: str = Query('', max_length=100), collected_by: str = Query('', max_length=100),
@@ -428,7 +472,7 @@ def create_app(settings: Settings | None = None, *, tile_transport=None) -> Fast
         return updated
 
     @app.get('/api/records/{record_id}/photo')
-    def record_photo(record_id: UUID, index: int = Query(0, ge=0, le=20)):
+    def record_photo(record_id: UUID, index: int = Query(0, ge=0, le=1999)):
         photo = store.photo(str(record_id), index)
         if photo is None:
             raise HTTPException(404, 'Registro não encontrado.')
