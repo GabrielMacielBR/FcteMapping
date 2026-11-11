@@ -3,34 +3,88 @@ import secrets
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from .config import Settings
-from .images import ImageError, sanitize_image, supported_upload
+from .faces import FaceRedactor
+from .images import ImageError, Sanitized, sanitize_image, supported_upload
 from .providers import ProviderError, get_provider
-from .schemas import AnalysisResponse
-from .records import RecordInput, geojson
+from .schemas import AnalysisResponse, Privacy
+from .records import RecordInput, geojson, suggestions
 from .cloud_store import StoreError, get_store
 from .web import mount_frontend
 from .buildings import BuildingCatalog, BuildingLookup
 
 
+def content_security_policy(settings: Settings) -> str:
+    """Permite só o necessário: o próprio servidor e o host de mosaicos configurado."""
+    tiles = urlsplit(settings.map_tile_url)
+    host = f'{tiles.scheme}://{tiles.netloc}' if tiles.scheme in ('http', 'https') and tiles.netloc else ''
+    return '; '.join([
+        "default-src 'self'",
+        "base-uri 'none'",
+        "object-src 'none'",
+        "frame-ancestors 'none'",
+        "form-action 'self'",
+        "script-src 'self'",
+        # O Leaflet escreve estilos diretamente nos elementos do mapa.
+        "style-src 'self' 'unsafe-inline'",
+        f"img-src 'self' data: blob: {host}".strip(),
+        f"connect-src 'self' {host}".strip(),
+        "worker-src 'self'",
+        "manifest-src 'self'",
+    ])
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
-    app = FastAPI(title='Coleta FCTE — preparação Gemini', version='0.1.0')
+    app = FastAPI(title='Coleta FCTE — preparação Gemini', version='0.2.0')
     provider = get_provider(settings)
     store = get_store(settings)
     buildings = BuildingCatalog(settings.building_catalog_path)
+    redactor = FaceRedactor(settings.face_model_path if settings.face_blur != 'off' else None)
+    policy = content_security_policy(settings)
+
+    def face_status():
+        if settings.face_blur == 'off':
+            return {'mode': 'off', 'engine': 'desativado', 'available': False,
+                    'message': 'Censura automática desligada no servidor (FACE_BLUR=off).'}
+        if redactor.available:
+            return {'mode': settings.face_blur, 'engine': redactor.engine, 'available': True,
+                    'message': 'Rostos são borrados automaticamente no servidor, antes de salvar '
+                               'e antes de qualquer análise. Nenhum detector acerta sempre: '
+                               'continue evitando fotografar pessoas.'}
+        return {'mode': settings.face_blur, 'engine': 'unavailable', 'available': False,
+                'message': f'Censura automática indisponível. {redactor.reason}'}
+
+    def require_detector():
+        if settings.face_blur == 'required' and not redactor.available:
+            raise HTTPException(503, 'A censura automática de rostos é obrigatória neste servidor '
+                                     'e o detector não está disponível. Avise a equipe.')
+
+    async def clean_photo(image: UploadFile) -> Sanitized:
+        if not supported_upload(image.content_type, image.filename):
+            raise HTTPException(415, 'Use uma imagem JPEG, PNG ou WebP.')
+        raw = await image.read(settings.max_image_bytes + 1)
+        if len(raw) > settings.max_image_bytes:
+            raise HTTPException(413, 'Imagem maior que o limite configurado.')
+        try:
+            return await run_in_threadpool(
+                sanitize_image, raw,
+                redactor=redactor, blur_faces=settings.face_blur != 'off',
+            )
+        except ImageError as exc:
+            raise HTTPException(415, str(exc)) from None
 
     @app.exception_handler(StoreError)
     async def storage_error(request, exc):
         return JSONResponse({'detail': str(exc)}, status_code=503)
 
     @app.middleware('http')
-    async def protect(request, call_next):
+    async def protect(request: Request, call_next):
         if request.url.path == '/ping':
             return JSONResponse({'status': 'ok'})
         password = settings.app_password.get_secret_value()
@@ -57,13 +111,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response = await call_next(request)
         response.headers['Cache-Control'] = 'no-store'
         response.headers['X-Content-Type-Options'] = 'nosniff'
+        response.headers['Referrer-Policy'] = 'same-origin'
+        response.headers['Content-Security-Policy'] = policy
         response.headers['Permissions-Policy'] = 'geolocation=(self), camera=(self)'
         return response
-    mount_frontend(app)
+    mount_frontend(app, settings)
 
     @app.post('/api/buildings/suggest')
     def suggest_building(point: BuildingLookup):
         return buildings.suggest(point)
+
+    @app.get('/api/buildings')
+    def building_names():
+        """Baixado uma vez e guardado no celular para autocompletar sem rede."""
+        return {'names': buildings.names()}
+
+    @app.get('/api/suggestions')
+    def collection_suggestions():
+        """Nomes, prédios, andares e etiquetas já usados, para digitar menos."""
+        return suggestions(store.list())
 
     @app.get('/health')
     def health():
@@ -77,10 +143,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             'map_tile_url': settings.map_tile_url,
             'map_attribution': settings.map_attribution,
             'storage_provider': settings.storage_provider,
+            'app_version': settings.app_version,
+            'offline_tile_budget': settings.offline_tile_budget,
+            'faces': face_status(),
         }
 
-    @app.post('/api/records', status_code=201)
-    async def save_record(image: UploadFile = File(...), data: str = Form(...)):
+    @app.post('/api/records')
+    async def save_record(image: UploadFile = File(...), data: str = Form(...),
+                          analyze: bool = Form(False)):
+        """Salva uma coleta. Reenviar o mesmo client_id devolve o registro já salvo."""
         try:
             if len(data) > 100000:
                 raise HTTPException(413, 'Dados do registro muito grandes.')
@@ -88,16 +159,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 record = RecordInput.model_validate_json(data)
             except ValidationError:
                 raise HTTPException(422, 'Informe os campos obrigatórios e uma localização válida e confirmada antes de salvar.') from None
-            if not supported_upload(image.content_type, image.filename):
-                raise HTTPException(415, 'Use JPEG, PNG ou WebP.')
-            raw = await image.read(settings.max_image_bytes + 1)
-            if len(raw) > settings.max_image_bytes:
-                raise HTTPException(413, 'Imagem maior que o limite configurado.')
-            try:
-                clean = await run_in_threadpool(sanitize_image, raw)
-            except ImageError as exc:
-                raise HTTPException(415, str(exc)) from None
-            return await run_in_threadpool(store.save, record, clean)
+            require_detector()
+            existing = await run_in_threadpool(store.find, str(record.client_id) if record.client_id else None)
+            if existing:
+                return JSONResponse(existing | {'duplicate': True}, status_code=200)
+            clean = await clean_photo(image)
+            extra: dict = {}
+            if analyze and record.analysis is None:
+                # A análise é um extra: se falhar, a coleta ainda precisa ser salva.
+                try:
+                    record.analysis = await run_in_threadpool(provider.analyze, clean.data)
+                except ProviderError as exc:
+                    extra['analysis_error'] = str(exc)
+            privacy = Privacy(faces_blurred=clean.faces_blurred, engine=clean.engine)
+            saved = await run_in_threadpool(store.save, record, clean.data, privacy, extra)
+            return JSONResponse(saved, status_code=200 if saved.get('duplicate') else 201)
         finally:
             await image.close()
 
@@ -128,16 +204,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             if not consent:
                 raise HTTPException(400, 'Confirme o envio da imagem para análise com consent=true.')
-            if not supported_upload(image.content_type, image.filename):
-                raise HTTPException(415, 'Use uma imagem JPEG, PNG ou WebP.')
-            raw = await image.read(settings.max_image_bytes + 1)
-            if len(raw) > settings.max_image_bytes:
-                raise HTTPException(413, 'Imagem maior que o limite configurado (padrão: 10 MiB).')
+            require_detector()
+            # A foto é borrada antes de sair para o Gemini, não só antes de ser salva.
+            clean = await clean_photo(image)
             try:
-                clean = await run_in_threadpool(sanitize_image, raw)
-                return await run_in_threadpool(provider.analyze, clean)
-            except ImageError as exc:
-                raise HTTPException(415, str(exc)) from None
+                return await run_in_threadpool(provider.analyze, clean.data)
             except ProviderError as exc:
                 raise HTTPException(exc.status, str(exc)) from None
         finally:

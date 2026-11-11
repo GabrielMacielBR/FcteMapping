@@ -5,6 +5,7 @@ import httpx
 
 from .config import Settings
 from .records import RecordInput, RecordStore, record_payload
+from .schemas import Privacy
 
 
 class StoreError(Exception):
@@ -53,17 +54,38 @@ class SupabaseStore:
         rows = self.json(response)
         return rows[0] if rows else None
 
+    def find(self, client_id: str | None):
+        """Reenvio da mesma coleta devolve o registro já salvo em vez de duplicar."""
+        if not client_id:
+            return None
+        response = self.request('GET', '/rest/v1/collections', params={
+            'client_id': f'eq.{UUID(client_id)}', 'state': 'eq.ready', 'select': 'payload', 'limit': 1,
+        })
+        rows = self.json(response)
+        return rows[0]['payload'] if rows else None
+
     def remove_object(self, path):
         self.request('DELETE', f'/storage/v1/object/{self.bucket}', json={'prefixes': [path]})
 
-    def save(self, record: RecordInput, photo: bytes):
-        payload = record_payload(record)
+    def save(self, record: RecordInput, photo: bytes, privacy: Privacy | None = None, extra: dict | None = None):
+        client_id = str(record.client_id) if record.client_id else None
+        existing = self.find(client_id)
+        if existing:
+            return existing | {'duplicate': True}
+        payload = record_payload(record, privacy, extra)
         path = f"{payload['id']}.jpg"
         # Uma linha provisória permite localizar operações interrompidas sem expô-las como salvas.
-        self.request('POST', '/rest/v1/collections', json={
-            'id': payload['id'], 'payload': payload, 'photo_path': path,
-            'photo_bytes': len(photo), 'state': 'uploading',
-        }, headers={'Prefer': 'return=minimal'})
+        try:
+            self.request('POST', '/rest/v1/collections', json={
+                'id': payload['id'], 'payload': payload, 'photo_path': path,
+                'photo_bytes': len(photo), 'state': 'uploading', 'client_id': client_id,
+            }, headers={'Prefer': 'return=minimal'})
+        except StoreError:
+            # Pode ser a restrição de client_id: outro envio da mesma coleta chegou antes.
+            duplicate = self.find(client_id)
+            if duplicate:
+                return duplicate | {'duplicate': True}
+            raise
         try:
             self.request('POST', f'/storage/v1/object/{self.bucket}/{path}', content=photo,
                          headers={'Content-Type': 'image/jpeg', 'x-upsert': 'false'})

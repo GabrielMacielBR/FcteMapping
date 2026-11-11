@@ -73,6 +73,12 @@ class BuildingCatalog:
         except (OSError, ValidationError):
             pass
 
+    def names(self):
+        """Catálogo em texto para autocompletar no celular, inclusive offline."""
+        if self.catalog is None:
+            return []
+        return sorted({feature.properties.name for feature in self.catalog.features})
+
     def suggest(self, point: BuildingLookup):
         if self.catalog is None:
             return {'status': 'unavailable', 'building': None, 'message': 'Catálogo indisponível. Informe o prédio manualmente.'}

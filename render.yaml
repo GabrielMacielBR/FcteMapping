@@ -33,3 +33,9 @@ services:
         value: "90"
       - key: MAX_IMAGE_BYTES
         value: "10485760"
+      # auto: borra rostos se o detector carregar. required: recusa a foto sem detector.
+      - key: FACE_BLUR
+        value: auto
+      # Altere a cada deploy para o app offline buscar a versão nova.
+      - key: APP_VERSION
+        value: "2"

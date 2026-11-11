@@ -2,14 +2,29 @@
 from pathlib import Path
 
 from fastapi import FastAPI
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
+from .config import Settings
 
-def mount_frontend(app: FastAPI):
-    frontend = Path(__file__).resolve().parents[1] / 'frontend'
-    app.mount('/assets', StaticFiles(directory=frontend / 'assets'), name='assets')
+FRONTEND = Path(__file__).resolve().parents[1] / 'frontend'
+
+
+def mount_frontend(app: FastAPI, settings: Settings | None = None):
+    version = (settings or Settings()).app_version
+    app.mount('/assets', StaticFiles(directory=FRONTEND / 'assets'), name='assets')
 
     @app.get('/', include_in_schema=False)
     def home():
-        return FileResponse(frontend / 'index.html')
+        return FileResponse(FRONTEND / 'index.html')
+
+    @app.get('/manifest.webmanifest', include_in_schema=False)
+    def manifest():
+        return FileResponse(FRONTEND / 'manifest.webmanifest', media_type='application/manifest+json')
+
+    @app.get('/sw.js', include_in_schema=False)
+    def service_worker():
+        """Precisa ficar na raiz para controlar todo o app, inclusive offline."""
+        source = (FRONTEND / 'sw.js').read_text(encoding='utf-8').replace('__APP_VERSION__', version)
+        return Response(source, media_type='text/javascript',
+                        headers={'Service-Worker-Allowed': '/'})

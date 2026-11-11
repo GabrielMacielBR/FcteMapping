@@ -5,10 +5,12 @@ from urllib.parse import urlsplit
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+ROOT = Path(__file__).resolve().parents[1]
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=Path(__file__).resolve().parents[1] / '.env',
+        env_file=ROOT / '.env',
         env_file_encoding='utf-8', extra='ignore',
     )
     vision_provider: Literal['mock', 'gemini'] = 'mock'
@@ -16,22 +18,105 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr = SecretStr('')
     vision_timeout_seconds: int = Field(default=90, ge=1, le=120)
     max_image_bytes: int = Field(default=10 * 1024 * 1024, ge=1, le=20 * 1024 * 1024)
-    data_dir: Path = Path(__file__).resolve().parents[1] / 'data'
-    building_catalog_path: Path = Path(__file__).resolve().parents[1] / 'config' / 'buildings.geojson'
+    max_photos_per_record: int = Field(default=4, ge=1, le=10)
+    data_dir: Path = ROOT / 'data'
+    building_catalog_path: Path = ROOT / 'config' / 'buildings.geojson'
+    form_config_path: Path = ROOT / 'config' / 'form.json'
+
+    # --- censura automática ---
+    # off: nunca detecta. auto: censura se o detector existir. required: recusa envio sem detector.
+    face_blur: Literal['off', 'auto', 'required'] = 'auto'
+    face_model_path: Path = ROOT / 'config' / 'models' / 'face_detection_yunet_2023mar.onnx'
+    # Placas de veículo: detecção por cascata, bem menos confiável que a de rostos.
+    plate_blur: bool = True
+    # Borrar blocos de texto apaga também placa de sala e cartaz: desligado por padrão.
+    text_blur: Literal['off', 'auto'] = 'off'
+
+    # --- app offline ---
+    # Mude a cada deploy para o service worker trocar o cache do app offline.
+    app_version: str = Field(default='3', pattern=r'^[A-Za-z0-9._-]{1,40}$')
+    offline_tile_budget: int = Field(default=400, ge=0, le=4000)
+    # Mosaicos servidos pelo próprio backend, com cache em disco.
+    tile_cache_enabled: bool = True
+    tile_upstream_url: str = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+    tile_cache_max_files: int = Field(default=20000, ge=0, le=200000)
+    tile_min_zoom: int = Field(default=12, ge=0, le=19)
+    tile_max_zoom: int = Field(default=19, ge=0, le=19)
+    # Caixa do campus: fora dela o backend não busca mosaico. oeste,sul,leste,norte
+    tile_bbox: str = '-180,-90,180,90'
+
+    # --- dados ---
     storage_provider: Literal['sqlite', 'supabase'] = 'sqlite'
     supabase_url: str = ''
     supabase_secret_key: SecretStr = SecretStr('')
     supabase_bucket: str = Field(default='campus-photos', pattern=r'^[a-z0-9-]+$')
+    # 0 desliga o expurgo. Acima disso, coletas mais antigas são apagadas com a foto.
+    retention_days: int = Field(default=0, ge=0, le=3650)
+    duplicate_radius_meters: float = Field(default=12, ge=0, le=200)
+    page_size: int = Field(default=50, ge=1, le=500)
+
+    # --- acesso ---
     app_username: str = 'equipe'
     app_password: SecretStr = SecretStr('')
+    # Contas individuais: "ana:senha-da-ana,bruno:senha-do-bruno". Vence APP_USERNAME/APP_PASSWORD.
+    app_users: SecretStr = SecretStr('')
+    # Quem pode aprovar ou devolver coleta de outra pessoa: "ana,bruno". Vazio: qualquer conta.
+    app_reviewers: str = ''
     app_require_auth: bool = False
-    map_tile_url: str = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+    # Limites por conta (ou IP, sem senha configurada), por minuto.
+    rate_limit_records: int = Field(default=60, ge=0, le=1000)
+    rate_limit_analyze: int = Field(default=12, ge=0, le=1000)
+
+    # --- textos obrigatórios ---
+    # Suba este número quando o texto de finalidade e consentimento mudar.
+    consent_version: str = Field(default='1', pattern=r'^[A-Za-z0-9._-]{1,20}$')
+
+    map_tile_url: str = ''
     map_attribution: str = '© OpenStreetMap contributors'
+
+    def users(self) -> dict[str, str]:
+        """Contas válidas. Sem APP_USERS, cai para a conta única compartilhada."""
+        raw = self.app_users.get_secret_value().strip()
+        if raw:
+            accounts = {}
+            for entry in raw.split(','):
+                name, _, password = entry.partition(':')
+                if name.strip() and password:
+                    accounts[name.strip()] = password
+            return accounts
+        password = self.app_password.get_secret_value()
+        return {self.app_username: password} if password else {}
+
+    def reviewers(self) -> set[str]:
+        return {name.strip() for name in self.app_reviewers.split(',') if name.strip()}
+
+    def tiles_url(self) -> str:
+        """URL que o navegador usa. Com cache próprio, aponta para o backend."""
+        return '/tiles/{z}/{x}/{y}.png' if self.tile_cache_enabled else (self.map_tile_url or self.tile_upstream_url)
+
+    def bbox(self) -> tuple[float, float, float, float]:
+        west, south, east, north = (float(part) for part in self.tile_bbox.split(','))
+        return west, south, east, north
 
     @model_validator(mode='after')
     def secure_deployment(self):
-        if self.app_require_auth and len(self.app_password.get_secret_value()) < 16:
-            raise ValueError('Deploy exige APP_PASSWORD com pelo menos 16 caracteres.')
+        accounts = self.users()
+        if self.app_require_auth:
+            if not accounts:
+                raise ValueError('Deploy exige APP_PASSWORD ou APP_USERS configurado.')
+            if any(len(password) < 16 for password in accounts.values()):
+                raise ValueError('Deploy exige senha com pelo menos 16 caracteres em cada conta.')
+        unknown = self.reviewers() - set(accounts)
+        if accounts and unknown:
+            raise ValueError(f'APP_REVIEWERS cita conta inexistente: {", ".join(sorted(unknown))}.')
+        if self.tile_min_zoom > self.tile_max_zoom:
+            raise ValueError('TILE_MIN_ZOOM não pode ser maior que TILE_MAX_ZOOM.')
+        try:
+            west, south, east, north = self.bbox()
+        except ValueError:
+            raise ValueError('TILE_BBOX deve ser "oeste,sul,leste,norte" em graus.') from None
+        if not (-180 <= west < east <= 180 and -90 <= south < north <= 90):
+            raise ValueError('TILE_BBOX fora de faixa ou com cantos invertidos.')
         if self.storage_provider == 'supabase':
             url = urlsplit(self.supabase_url)
             if url.scheme != 'https' or not url.hostname or url.username or url.password or url.query or url.fragment or url.path not in ('', '/'):

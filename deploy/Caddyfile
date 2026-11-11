@@ -1,0 +1,26 @@
+# Proxy HTTPS do compose.yaml. Caddy obtém e renova o certificado sozinho.
+# Exige APP_DOMAIN no .env apontando para este servidor.
+{$APP_DOMAIN} {
+	encode zstd gzip
+
+	# A coleta envia foto: o limite acompanha MAX_IMAGE_BYTES com folga.
+	request_body {
+		max_size 12MB
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		-Server
+	}
+
+	# O service worker precisa ser servido da raiz, sem cache do proxy.
+	@sw path /sw.js
+	header @sw Cache-Control "no-store"
+
+	reverse_proxy app:8000 {
+		health_uri /ping
+		health_interval 30s
+	}
+}

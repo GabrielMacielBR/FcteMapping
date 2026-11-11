@@ -3,6 +3,13 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class Privacy(BaseModel):
+    """Registro auditável da censura automática aplicada a esta foto."""
+    model_config = ConfigDict(extra='forbid')
+    faces_blurred: int = Field(default=0, ge=0)
+    engine: str = 'unavailable'
+
+
 class VisibleObject(BaseModel):
     model_config = ConfigDict(extra='forbid')
     tipo: str = Field(max_length=100)

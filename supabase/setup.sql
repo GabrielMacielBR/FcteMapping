@@ -15,6 +15,11 @@ create table if not exists public.collections (
     check (longitude between -180 and 180)
 );
 
+-- Reenvio da fila offline: o mesmo client_id nunca vira duas coletas.
+alter table public.collections add column if not exists client_id uuid;
+create unique index if not exists collections_client_id_idx on public.collections (client_id)
+    where client_id is not null;
+
 create index if not exists collections_created_at_idx on public.collections (created_at desc, id desc);
 alter table public.collections enable row level security;
 revoke all on table public.collections from anon, authenticated;

@@ -5,7 +5,7 @@
   font-synthesis:none;
   line-height:1.5;
   --green:#174c3c;
-  --muted:#6b7d73;
+  --muted:#4d5f55;
   --line:#dbe5dc;
   --lime:#dcecad;
 }
@@ -79,11 +79,11 @@ h1:focus {
 }
 .brand div>span {
   display:block;
-  font-size:11px;
+  font-size:12px;
   color:var(--muted);
 }
 .pilot {
-  font-size:9px;
+  font-size:11px;
   letter-spacing:1.4px;
   border:1px solid var(--line);
   padding:4px 7px;
@@ -119,7 +119,7 @@ main {
   min-height:28px;
 }
 #step-caption {
-  font-size:10px;
+  font-size:11px;
   font-weight:750;
   letter-spacing:1.6px;
   color:var(--muted);
@@ -156,9 +156,9 @@ main {
   place-items:center;
   background:#eaf0e9;
   border-radius:50%;
-  width:20px;
-  height:20px;
-  font-size:10px;
+  width:22px;
+  height:22px;
+  font-size:11px;
 }
 .progress li.current {
   border-color:var(--green);
@@ -177,10 +177,10 @@ main {
   color:var(--green);
 }
 .eyebrow {
-  font-size:10px;
+  font-size:11px;
   font-weight:750;
   letter-spacing:1.8px;
-  color:#6b7e5e;
+  color:#4f5e41;
   margin:0 0 10px;
 }
 h1 {
@@ -269,7 +269,7 @@ h3 {
 }
 .file-hint {
   display:block;
-  font-size:10px;
+  font-size:12px;
   color:var(--muted);
   margin-top:18px;
 }
@@ -340,7 +340,7 @@ figcaption button {
   margin:10px 0 4px;
 }
 .note,.status {
-  font-size:12px;
+  font-size:13px;
   color:var(--muted);
   overflow-wrap:anywhere;
   line-height:1.65;
@@ -461,7 +461,7 @@ details .field-row {
   line-height:1.7;
 }
 .badge {
-  font-size:10px!important;
+  font-size:11px!important;
   display:inline-block;
   padding:4px 8px;
   border-radius:5px;
@@ -497,13 +497,13 @@ pre {
   overflow-wrap:anywhere;
 }
 .review-summary .note {
-  font-size:10px;
+  font-size:12px;
 }
 .required {
   color:#a24c31;
 }
 .optional {
-  font-size:10px;
+  font-size:12px;
   font-weight:400;
   color:var(--muted);
   margin-left:5px;
@@ -603,7 +603,7 @@ pre {
   font-size:12px;
 }
 .leaflet-control-attribution {
-  font-size:9px!important;
+  font-size:11px!important;
 }
 .leaflet-container a {
   color:var(--green);
@@ -611,8 +611,8 @@ pre {
 footer {
   display:flex;
   justify-content:space-between;
-  font-size:10px;
-  color:#829083;
+  font-size:11px;
+  color:var(--muted);
   border-top:1px solid var(--line);
   padding-top:18px;
   margin-top:32px;
@@ -675,7 +675,128 @@ footer {
     gap:6px;
   }
   .progress li {
-    font-size:10px;
+    font-size:11px;
     gap:4px;
   }
+}
+
+/* ---------- estado de rede, fila e modo rápido ---------- */
+.pilot.offline {
+  background:#a24c31;
+  border-color:#a24c31;
+  color:#fff;
+  font-weight:700;
+}
+.badge {
+  display:inline-block;
+  min-width:18px;
+  padding:1px 6px;
+  margin-left:4px;
+  border-radius:9px;
+  background:var(--green);
+  color:#fff;
+  font-size:11px;
+  font-weight:700;
+}
+.sync-bar {
+  margin:0;
+  padding:10px 24px;
+  font-size:13px;
+  background:#eef3e9;
+  color:#173e32;
+  border-bottom:1px solid var(--line);
+}
+.sync-bar.sending { background:var(--lime); }
+.sync-bar.offline { background:#f3ece4; }
+.sync-bar.blocked,.sync-bar.partial { background:#f7e3dc; }
+.mode-switch {
+  display:flex;
+  gap:10px;
+  align-items:flex-start;
+  margin:16px 24px 0;
+  padding:12px 14px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  background:#fff;
+  font-size:13px;
+  line-height:1.5;
+}
+.mode-switch input { margin-top:2px; width:20px; height:20px; }
+
+/* ---------- chips ---------- */
+.chip-field {
+  border:0;
+  padding:0;
+  margin:18px 0 0;
+}
+.chip-field legend {
+  padding:0;
+  font-size:13px;
+  font-weight:650;
+  margin-bottom:8px;
+}
+.chips {
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+}
+.chip {
+  padding:10px 14px;
+  min-height:44px;
+  border:1px solid var(--line);
+  border-radius:22px;
+  background:#fff;
+  color:#173e32;
+  font-size:14px;
+  line-height:1.2;
+}
+.chip.selected {
+  background:var(--green);
+  border-color:var(--green);
+  color:#fff;
+  font-weight:600;
+}
+
+/* ---------- modo rápido ---------- */
+.quick-panel .quick-photo {
+  width:100%;
+  border-radius:12px;
+  display:block;
+  background:#eef3e9;
+}
+.quick-grid { margin-bottom:8px; }
+.quick-actions {
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  margin-top:18px;
+}
+
+/* ---------- fila ---------- */
+.queue-item { border-left:4px solid var(--line); }
+.queue-item.state-pending { border-left-color:#8aa08f; }
+.queue-item.state-sending { border-left-color:var(--green); }
+.queue-item.state-failed { border-left-color:#a24c31; }
+.queue-item.state-done { border-left-color:#7d9a4e; opacity:.75; }
+.queue-error {
+  font-size:13px;
+  color:#8c3a22;
+  background:#f7e3dc;
+  padding:8px 10px;
+  border-radius:8px;
+}
+.offline-tiles {
+  margin:16px 0;
+  padding:14px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  background:#fff;
+}
+.photo-caption {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  font-size:12px;
+  color:var(--muted);
 }
