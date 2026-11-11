@@ -147,7 +147,7 @@ main {
   gap:6px;
   align-items:center;
   font-size:11px;
-  color:#6f8177;
+  color:#4f6157;
   border-top:3px solid #dce5dd;
   padding-top:10px;
 }
@@ -800,3 +800,91 @@ footer {
   font-size:12px;
   color:var(--muted);
 }
+
+/* ---------- cabeçalho ---------- */
+.header-tools { display:flex; align-items:center; gap:8px; }
+.icon-button {
+  min-width:44px; min-height:44px; border-radius:22px; border:1px solid var(--line);
+  background:#fff; color:var(--green); font-size:18px; font-weight:700; line-height:1;
+}
+.icon-button[aria-pressed=true] { background:var(--green); color:#fff; border-color:var(--green); }
+
+/* ---------- diálogos ---------- */
+dialog {
+  width:min(560px, calc(100vw - 32px)); max-height:calc(100dvh - 32px); overflow:auto;
+  border:1px solid var(--line); border-radius:16px; padding:22px; color:#173e32; background:#fff;
+}
+dialog::backdrop { background:rgba(15,32,26,.55); }
+dialog h2 { margin-top:0; }
+dialog ul, dialog ol { padding-left:20px; font-size:14px; }
+dialog li { margin:8px 0; }
+#scan-video { width:100%; max-height:50vh; border-radius:12px; background:#000; object-fit:cover; }
+
+/* ---------- coleta ---------- */
+.code-row { display:flex; gap:10px; align-items:end; flex-wrap:wrap; }
+.code-row label { flex:1 1 200px; }
+.scan-button { width:auto; flex:0 0 auto; min-height:48px; }
+.dictate { display:block; margin:-4px 0 10px; }
+.extra-list { display:flex; flex-wrap:wrap; gap:10px; margin:6px 0 10px; }
+.extra-item { margin:0; display:flex; flex-direction:column; align-items:center; }
+.extra-item img { width:84px; height:84px; object-fit:cover; border-radius:10px; border:1px solid var(--line); }
+.nearby-warning {
+  background:#fff6e5; border:1px solid #e8c98a; border-radius:12px; padding:12px 14px; font-size:13px; margin:10px 0;
+}
+.nearby-warning ul { margin:6px 0 0; padding-left:18px; }
+
+/* ---------- fila ---------- */
+.queue-tools { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:10px 0 18px; }
+.queue-tools .secondary { width:auto; flex:1 1 180px; }
+.sync-bar.waking { background:#fff6e5; }
+
+/* ---------- coletas salvas ---------- */
+.records-toolbar.exports { flex-wrap:wrap; gap:12px; justify-content:flex-start; }
+.filter-bar { display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:10px; align-items:end; margin-bottom:12px; }
+.filter-actions { display:flex; gap:10px; align-items:center; }
+.filter-actions .primary { min-height:46px; }
+.coverage-panel { margin:10px 0 16px; }
+.table-wrap { overflow-x:auto; }
+.coverage-table { width:100%; border-collapse:collapse; font-size:13px; }
+.coverage-table th, .coverage-table td { text-align:left; padding:8px; border-bottom:1px solid var(--line); vertical-align:top; }
+.coverage-table tr.empty th { color:#9a5b14; }
+.pager { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:16px 0; font-size:13px; }
+.pager .secondary { width:auto; }
+.record-photos { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+.record-photos img { width:80px; height:80px; object-fit:cover; border-radius:10px; }
+.record-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:12px 0; }
+.record .record-actions button, .record-actions .primary, .record-actions .secondary { width:auto; min-height:44px; padding:10px 14px; }
+.text-button.danger { color:#a8321d; }
+.status-pill { display:inline-block; font-size:12px; font-weight:650; padding:3px 9px; border-radius:999px; background:#eef3e9; }
+.status-pill.approved { background:var(--green); color:#fff; }
+.status-pill.returned { background:#f7e3dc; color:#8c2a17; }
+.status-pill.reviewed { background:var(--lime); }
+.record.status-returned { border-left:4px solid #c0583d; }
+.edit-form, .return-form { border-top:1px solid var(--line); padding-top:12px; margin-top:8px; }
+.history ol { padding-left:20px; font-size:13px; }
+.history li { margin:6px 0; }
+
+/* ---------- censura manual ---------- */
+.redact-dialog { width:min(900px, calc(100vw - 16px)); padding:14px; }
+.redact-stage { position:relative; touch-action:none; user-select:none; -webkit-user-select:none; cursor:crosshair; line-height:0; }
+.redact-stage img { width:100%; height:auto; display:block; border-radius:8px; pointer-events:none; }
+.redact-boxes { position:absolute; inset:0; pointer-events:none; }
+.redact-box { position:absolute; background:rgba(20,20,20,.55); outline:2px solid #fff; box-shadow:0 0 0 1px #000; }
+.redact-box.drawing { background:rgba(20,20,20,.3); outline-style:dashed; }
+
+/* ---------- sol forte: alto contraste ---------- */
+html.sun { font-size:112%; }
+html.sun, html.sun body { background:#fff; color:#000; }
+html.sun :focus-visible { outline:4px solid #000; }
+html.sun .note, html.sun .status, html.sun .intro, html.sun .eyebrow, html.sun .pilot, html.sun .brand div>span,
+html.sun .file-hint, html.sun .optional, html.sun label, html.sun .check-row { color:#000; }
+html.sun .primary, html.sun .chip.selected, html.sun .status-pill.approved { background:#000; border-color:#000; color:#fff; }
+html.sun .secondary, html.sun .chip, html.sun .icon-button, html.sun input:not([type=file]):not([type=checkbox]),
+html.sun select, html.sun textarea, html.sun .record, html.sun .photo-picker, html.sun dialog {
+  border:2px solid #000; color:#000; background:#fff;
+}
+html.sun .text-button, html.sun a { color:#000; text-decoration-thickness:2px; }
+html.sun .nav-item.active { color:#000; border-color:#000; }
+html.sun .sync-bar { background:#000; color:#fff; }
+html.sun .queue-error, html.sun .error { color:#8c0000; font-weight:700; }
+html.sun .progress li { color:#000; }

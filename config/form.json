@@ -1,0 +1,19 @@
+{
+  "categories": [
+    {"value": "sala_de_aula", "label": "Sala de aula"},
+    {"value": "espaco_de_estudo", "label": "Espaço de estudo"},
+    {"value": "laboratorio", "label": "Laboratório"},
+    {"value": "corredor", "label": "Corredor"},
+    {"value": "area_externa", "label": "Área externa"},
+    {"value": "biblioteca", "label": "Biblioteca"},
+    {"value": "lanchonete", "label": "Lanchonete"},
+    {"value": "banheiro", "label": "Banheiro"},
+    {"value": "outro", "label": "Outro"},
+    {"value": "desconhecido", "label": "Desconhecido"}
+  ],
+  "floors": ["Subsolo", "Térreo", "1º andar", "2º andar", "3º andar", "4º andar", "5º andar",
+             "6º andar", "7º andar", "8º andar", "9º andar", "10º andar"],
+  "tags": ["Com tomadas", "Sem tomada", "Ar-condicionado", "Ventilador", "Projetor", "Quadro branco",
+           "Mesas coletivas", "Lotado", "Vazio", "Pouca luz", "Barulhento", "Rampa de acesso",
+           "Sem acessibilidade", "Wi-Fi fraco"]
+}

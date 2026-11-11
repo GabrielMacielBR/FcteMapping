@@ -79,6 +79,12 @@ class BuildingCatalog:
             return []
         return sorted({feature.properties.name for feature in self.catalog.features})
 
+    def geojson(self):
+        """Catálogo inteiro, para o celular sugerir o prédio sem internet."""
+        if self.catalog is None:
+            return {'type': 'FeatureCollection', 'features': [], 'available': False}
+        return self.catalog.model_dump(mode='json') | {'available': True}
+
     def suggest(self, point: BuildingLookup):
         if self.catalog is None:
             return {'status': 'unavailable', 'building': None, 'message': 'Catálogo indisponível. Informe o prédio manualmente.'}

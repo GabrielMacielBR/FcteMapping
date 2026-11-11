@@ -5,5 +5,7 @@ pydantic-settings>=2.7,<3
 python-multipart>=0.0.20,<1
 Pillow>=11.1,<13
 httpx>=0.28,<1
+# Exportação XLSX.
+openpyxl>=3.1,<4
 # Censura automática de rostos. Sem ele o app sobe, mas não borra nada.
 opencv-python-headless>=4.10,<5

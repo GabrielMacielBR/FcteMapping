@@ -33,9 +33,24 @@ services:
         value: "90"
       - key: MAX_IMAGE_BYTES
         value: "10485760"
-      # auto: borra rostos se o detector carregar. required: recusa a foto sem detector.
+      # required: sem detector, a foto é recusada em vez de salva sem censura.
       - key: FACE_BLUR
-        value: auto
+        value: required
+      # Prazo de guarda em dias. 0 nunca apaga; ajuste ao que a universidade definir.
+      - key: RETENTION_DAYS
+        value: "0"
+      # Contas individuais "nome:senha,nome:senha". Substitui APP_PASSWORD quando definido.
+      - key: APP_USERS
+        sync: false
       # Altere a cada deploy para o app offline buscar a versão nova.
       - key: APP_VERSION
-        value: "2"
+        value: "4"
+      # Caixa do campus (oeste,sul,leste,norte): fora dela o servidor não busca mosaicos.
+      # Valor aproximado da FCTE/Gama; confira no mapa antes do deploy.
+      - key: TILE_BBOX
+        value: "-48.06,-16.00,-48.03,-15.98"
+      - key: TILE_MIN_ZOOM
+        value: "14"
+      # Quem pode aprovar ou devolver coletas: "ana,bruno". Vazio: qualquer conta.
+      - key: APP_REVIEWERS
+        sync: false

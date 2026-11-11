@@ -1,4 +1,5 @@
 """Supabase REST: metadados PostgreSQL e JPEG em bucket privado, sem SDK extra."""
+from datetime import datetime, timezone
 from uuid import UUID
 
 import httpx
@@ -67,13 +68,24 @@ class SupabaseStore:
     def remove_object(self, path):
         self.request('DELETE', f'/storage/v1/object/{self.bucket}', json={'prefixes': [path]})
 
-    def save(self, record: RecordInput, photo: bytes, privacy: Privacy | None = None, extra: dict | None = None):
+    def get(self, record_id):
+        row = self.row(record_id)
+        return row['payload'] if row and row['state'] == 'ready' else None
+
+    @staticmethod
+    def photo_paths(record_id: str, count: int) -> list[str]:
+        """Principal em <id>.jpg; adicionais em <id>-1.jpg, <id>-2.jpg…"""
+        return [f'{record_id}.jpg'] + [f'{record_id}-{index}.jpg' for index in range(1, max(1, count))]
+
+    def save(self, record: RecordInput, photo: bytes, privacy: Privacy | None = None, extra: dict | None = None,
+             extra_photos: list[bytes] = ()):
         client_id = str(record.client_id) if record.client_id else None
         existing = self.find(client_id)
         if existing:
             return existing | {'duplicate': True}
-        payload = record_payload(record, privacy, extra)
+        payload = record_payload(record, privacy, extra, photo_count=1 + len(extra_photos))
         path = f"{payload['id']}.jpg"
+        paths = self.photo_paths(payload['id'], payload['photo_count'])
         # Uma linha provisória permite localizar operações interrompidas sem expô-las como salvas.
         try:
             self.request('POST', '/rest/v1/collections', json={
@@ -87,8 +99,9 @@ class SupabaseStore:
                 return duplicate | {'duplicate': True}
             raise
         try:
-            self.request('POST', f'/storage/v1/object/{self.bucket}/{path}', content=photo,
-                         headers={'Content-Type': 'image/jpeg', 'x-upsert': 'false'})
+            for object_path, data in zip(paths, [photo, *extra_photos]):
+                self.request('POST', f'/storage/v1/object/{self.bucket}/{object_path}', content=data,
+                             headers={'Content-Type': 'image/jpeg', 'x-upsert': 'false'})
             self.request('PATCH', '/rest/v1/collections',
                          params={'id': f"eq.{payload['id']}"}, json={'state': 'ready'},
                          headers={'Prefer': 'return=minimal'})
@@ -96,7 +109,7 @@ class SupabaseStore:
             # Banco e Storage não compartilham transação: compensação de melhor esforço.
             # Se a rede impedir a limpeza, a linha provisória fica para reconciliação.
             try:
-                self.remove_object(path)
+                self.request('DELETE', f'/storage/v1/object/{self.bucket}', json={'prefixes': paths})
                 self.request('DELETE', '/rest/v1/collections', params={'id': f"eq.{payload['id']}"})
             except StoreError:
                 pass
@@ -117,21 +130,56 @@ class SupabaseStore:
                 return result
             offset += len(page)
 
-    def photo(self, record_id):
+    def update(self, record_id, payload) -> bool:
+        if not self.get(record_id):
+            return False
+        self.request('PATCH', '/rest/v1/collections', params={'id': f'eq.{UUID(record_id)}'},
+                     json={'payload': payload}, headers={'Prefer': 'return=minimal'})
+        return True
+
+    def photo(self, record_id, index: int = 0):
         row = self.row(record_id)
-        if not row or row['state'] != 'ready':
+        if not row or row['state'] != 'ready' or index >= (row['payload'].get('photo_count') or 1):
             return None
-        response = self.request('GET', f"/storage/v1/object/authenticated/{self.bucket}/{row['photo_path']}", allow_missing=True)
+        path = self.photo_paths(row['id'], index + 1)[index]
+        response = self.request('GET', f"/storage/v1/object/authenticated/{self.bucket}/{path}", allow_missing=True)
         return response.content if response is not None else None
+
+    def replace_photo(self, record_id, index: int, data: bytes) -> bool:
+        row = self.row(record_id)
+        if not row or row['state'] != 'ready' or index >= (row['payload'].get('photo_count') or 1):
+            return False
+        path = self.photo_paths(row['id'], index + 1)[index]
+        # PUT sobrescreve o objeto: a versão sem censura deixa de existir no bucket.
+        self.request('PUT', f'/storage/v1/object/{self.bucket}/{path}', content=data,
+                     headers={'Content-Type': 'image/jpeg', 'x-upsert': 'true'})
+        return True
 
     def delete(self, record_id):
         row = self.row(record_id)
         if not row:
             return False
         # Mantém a referência no banco caso a remoção de arquivo falhe, para permitir repetir.
-        self.remove_object(row['photo_path'])
+        count = (row.get('payload') or {}).get('photo_count') or 1
+        self.request('DELETE', f'/storage/v1/object/{self.bucket}', json={'prefixes': self.photo_paths(row['id'], count)})
         self.request('DELETE', '/rest/v1/collections', params={'id': f'eq.{record_id}'})
         return True
+
+    def purge(self, before: datetime) -> int:
+        """Apaga coletas antigas em lotes: primeiro as fotos, depois as linhas."""
+        cutoff = before.astimezone(timezone.utc).isoformat()
+        removed = 0
+        while True:
+            rows = self.json(self.request('GET', '/rest/v1/collections', params={
+                'created_at': f'lt.{cutoff}', 'select': 'id,photo_path,photo_count:payload->photo_count', 'limit': 100,
+            }))
+            if not rows:
+                return removed
+            paths = [path for row in rows for path in self.photo_paths(row['id'], row.get('photo_count') or 1)]
+            self.request('DELETE', f'/storage/v1/object/{self.bucket}', json={'prefixes': paths})
+            ids = ','.join(str(UUID(row['id'])) for row in rows)
+            self.request('DELETE', '/rest/v1/collections', params={'id': f'in.({ids})'})
+            removed += len(rows)
 
 
 def get_store(settings: Settings):

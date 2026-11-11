@@ -38,17 +38,19 @@ def main():
                 archive.writestr('records.json', json.dumps(records, ensure_ascii=False, indent=2))
                 for record in records:
                     record_id = str(UUID(record['id']))
-                    path = f'photos/{record_id}.jpg'
-                    digest = hashlib.sha256()
-                    with client.stream('GET', f'/api/records/{record_id}/photo') as photo:
-                        photo.raise_for_status()
-                        with archive.open(path, 'w') as target:
-                            for block in photo.iter_bytes():
-                                target.write(block)
-                                digest.update(block)
-                    manifest.append({'record_id': record_id, 'photo': path, 'sha256': digest.hexdigest()})
+                    # Principal em <id>.jpg; adicionais em <id>-1.jpg, <id>-2.jpg…
+                    for index in range(int(record.get('photo_count') or 1)):
+                        path = f'photos/{record_id}.jpg' if index == 0 else f'photos/{record_id}-{index}.jpg'
+                        digest = hashlib.sha256()
+                        with client.stream('GET', f'/api/records/{record_id}/photo', params={'index': index}) as photo:
+                            photo.raise_for_status()
+                            with archive.open(path, 'w') as target:
+                                for block in photo.iter_bytes():
+                                    target.write(block)
+                                    digest.update(block)
+                        manifest.append({'record_id': record_id, 'index': index, 'photo': path, 'sha256': digest.hexdigest()})
                 archive.writestr('manifest.json', json.dumps({
-                    'schema_version': 1, 'exported_at': datetime.now(timezone.utc).isoformat(),
+                    'schema_version': 2, 'exported_at': datetime.now(timezone.utc).isoformat(),
                     'photos': manifest,
                 }, ensure_ascii=False, indent=2))
             partial.replace(output)

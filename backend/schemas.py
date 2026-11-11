@@ -7,6 +7,8 @@ class Privacy(BaseModel):
     """Registro auditável da censura automática aplicada a esta foto."""
     model_config = ConfigDict(extra='forbid')
     faces_blurred: int = Field(default=0, ge=0)
+    plates_blurred: int = Field(default=0, ge=0)
+    text_blurred: int = Field(default=0, ge=0)
     engine: str = 'unavailable'
 
 

@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     data_dir: Path = ROOT / 'data'
     building_catalog_path: Path = ROOT / 'config' / 'buildings.geojson'
     form_config_path: Path = ROOT / 'config' / 'form.json'
+    consent_path: Path = ROOT / 'config' / 'consent.json'
 
     # --- censura automática ---
     # off: nunca detecta. auto: censura se o detector existir. required: recusa envio sem detector.
@@ -34,7 +35,7 @@ class Settings(BaseSettings):
 
     # --- app offline ---
     # Mude a cada deploy para o service worker trocar o cache do app offline.
-    app_version: str = Field(default='3', pattern=r'^[A-Za-z0-9._-]{1,40}$')
+    app_version: str = Field(default='4', pattern=r'^[A-Za-z0-9._-]{1,40}$')
     offline_tile_budget: int = Field(default=400, ge=0, le=4000)
     # Mosaicos servidos pelo próprio backend, com cache em disco.
     tile_cache_enabled: bool = True
@@ -44,6 +45,8 @@ class Settings(BaseSettings):
     tile_max_zoom: int = Field(default=19, ge=0, le=19)
     # Caixa do campus: fora dela o backend não busca mosaico. oeste,sul,leste,norte
     tile_bbox: str = '-180,-90,180,90'
+    # O OSM exige um User-Agent que identifique o aplicativo.
+    tile_user_agent: str = Field(default='ColetaFCTE/1.0 (levantamento academico)', min_length=8, max_length=200)
 
     # --- dados ---
     storage_provider: Literal['sqlite', 'supabase'] = 'sqlite'

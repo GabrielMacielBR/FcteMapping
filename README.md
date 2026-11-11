@@ -2,7 +2,7 @@
 
 Protótipo de pesquisa com interface mobile por etapas, GPS, mapa, análise Gemini/mock e registros em SQLite local ou Supabase. Não usa planta oficial nem inventa dados reais da UnB.
 
-O app funciona **offline**: instalado no celular, ele abre sem rede, guarda cada coleta numa fila local e envia tudo quando houver internet. Ao chegar no servidor, a foto passa por **censura automática de rostos** antes de ser salva ou analisada. Quem coleta não precisa marcar nada.
+O app funciona **offline**: instalado no celular, ele abre sem rede, guarda cada coleta numa fila local e envia tudo quando houver internet. Ao chegar no servidor, a foto passa por **censura automática de rostos e placas** antes de ser salva ou analisada. Outra pessoa da equipe revisa, aprova ou devolve cada coleta.
 
 ## Executar localmente
 
@@ -15,48 +15,94 @@ Copy-Item .env.example .env
 .\.venv\Scripts\python.exe -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
-Não sobrescreva seu `.env` existente. As dependências já estão instaladas nesta máquina. Abra http://127.0.0.1:8000. Documentação da API em `/docs`.
+Não sobrescreva seu `.env` existente. Abra http://127.0.0.1:8000. Documentação da API em `/docs`.
+
+Testes: `python -m pip install pytest` e `python -m pytest`. Cobrem gravação, idempotência, várias fotos, contas, revisão, edição com histórico, censura obrigatória e manual, limite de envios, filtros, exportação, expurgo, mosaicos, Supabase (simulado) e, com Node instalado, a leitura de GPS da foto e a sugestão de prédio offline.
+
+## Contas, revisão e prazo de guarda
+
+`APP_USERS=ana:senha,bruno:senha` cria uma conta por pessoa (senhas com 16+ caracteres no deploy). Cada coleta guarda em `collected_by` quem enviou. Sem `APP_USERS`, vale a conta única `APP_USERNAME`/`APP_PASSWORD` e o autor fica vazio, porque a senha compartilhada não diz quem é.
+
+**Revisão por outra pessoa.** Em **Salvas**, cada coleta pode ser **aprovada** ou **devolvida** com um motivo. Com contas individuais, ninguém revisa a própria coleta. `APP_REVIEWERS=ana,bruno` restringe quem pode revisar. Situações: `pending` (pendente), `reviewed` (conferida por quem coletou), `approved` (aprovada por outra pessoa), `returned` (devolvida).
+
+**Edição com histórico.** **Editar** corrige nome, prédio, andar, categoria, etiquetas, código, descrição e observações. Cada mudança entra em `history` com autor, data e valor antes/depois. Mudar uma coleta aprovada ou devolvida tira a aprovação: ela volta para revisão. Ponto e fotos não são editáveis.
+
+`RATE_LIMIT_RECORDS` (padrão 60) e `RATE_LIMIT_ANALYZE` (padrão 12) limitam envios por minuto por conta, ou por IP sem senha. Acima do limite o servidor responde 429 com `Retry-After` e a fila do celular espera esse tempo. O limite fica na memória do processo: vale para uma instância só, como no Render Free.
+
+`RETENTION_DAYS` define o prazo de guarda. Coletas mais antigas são apagadas com as fotos ao subir o servidor e, depois, no máximo a cada 6 horas. O padrão `0` nunca apaga; defina o prazo combinado com a universidade.
+
+## Termo de finalidade
+
+Na primeira abertura, o app mostra `config/consent.json` (finalidade, base legal, cuidados) e só libera a câmera depois de **Li e concordo**. Cada coleta guarda `consent_version`. Ao mudar o texto, suba `CONSENT_VERSION`: todos aceitam de novo. **O texto atual é um rascunho**, com a base legal marcada como “a definir”: valide com a universidade antes de coletar em campo.
+
+O botão **?** no topo abre as orientações de coleta (o que fotografar, cópia da galeria, GPS, andar, revisão). Elas também aparecem uma vez depois do termo.
+
+## Formulário configurável
+
+`config/form.json` define categorias (`value` e `label`), andares e etiquetas. Mudar o arquivo e reiniciar o servidor muda o app, sem tocar no código; o celular guarda a versão mais recente para uso offline. As categorias que a IA sugere (`sala_de_aula`, `corredor` etc.) continuam sempre válidas. Arquivo inválido impede o servidor de subir, com a mensagem do erro.
+
+## Consultar e exportar
+
+Em **Salvas**: busca por texto, filtro por situação e prédio, 20 coletas por página, mapa da página atual e o painel **Cobertura do campus**, com coletas e aprovadas por prédio e andar, incluindo prédios do catálogo ainda sem nenhuma.
+
+`/api/records` aceita `q`, `status`, `building`, `collected_by`, `limit` e `offset`; o total filtrado vem em `X-Total-Count` e, sem `limit`, devolve tudo. `/api/coverage` traz a cobertura. `/api/export.csv` e `/api/export.xlsx` trazem todas as coletas com os mesmos filtros; texto que começa com `=`, `+`, `-` ou `@` sai com apóstrofo, para a planilha não executar como fórmula. `/api/export.geojson` traz só as conferidas ou aprovadas.
+
+Cada registro novo traz `schema_version` (hoje 3). Sem o campo: versão 1, anterior ao bloco `privacy` completo e ao autor. Versão 2: sem várias fotos, código, histórico e revisão.
 
 ## Offline: fila no celular
 
-O app é instalável (PWA). Na primeira visita com internet ele guarda a interface, o Leaflet e os ícones; depois disso abre sem rede.
+O app é instalável (PWA). Na primeira visita com internet ele guarda a interface, o Leaflet, os ícones, o formulário, o termo e o catálogo de prédios; depois disso abre sem rede.
 
-**Toda coleta vai primeiro para a fila local**, mesmo com internet. A foto fica no IndexedDB do aparelho e sobrevive a fechar o app. A aba **Fila** mostra o que está aguardando, o que falhou e por quê, com reenvio e descarte item a item.
+**Toda coleta vai primeiro para a fila local**, mesmo com internet. As fotos ficam no IndexedDB do aparelho e sobrevivem a fechar o app. O app pede ao navegador armazenamento persistente, para a fila não ser apagada quando faltar espaço.
 
-O envio é uma coleta por requisição, na ordem. Cada uma leva um `client_id` gerado no celular: reenviar a mesma coleta devolve o registro já salvo em vez de duplicar, tanto no SQLite quanto no Supabase. Falha de rede e erro 5xx voltam para a fila com espera crescente (15 s a 10 min); erro 4xx marca a coleta como recusada e espera correção manual. Assim que o servidor confirma, a foto é apagada do celular.
+O envio é uma coleta por requisição, na ordem, com um `client_id` gerado no celular: reenviar a mesma coleta devolve o registro já salvo em vez de duplicar. Falha de rede e erro 5xx voltam para a fila com espera crescente (15 s a 10 min); erro 4xx marca a coleta como recusada até correção manual. Assim que o servidor confirma, as fotos são apagadas do celular.
 
-O envio em segundo plano apenas acorda abas abertas: **com o app fechado, nada é enviado**. Abrir o app, voltar para ele ou reconectar dispara o envio.
+**Segundo plano.** Quando o sistema acorda o service worker (Background Sync ao reconectar e, no Chrome com o app instalado, Periodic Background Sync), ele mesmo envia a fila, sem aba aberta. Página e service worker usam a mesma trava e nunca enviam juntos. Isso depende do navegador: funciona no Chrome/Android; no iPhone (Safari) não existe, e o envio acontece ao abrir o app.
 
-No mapa, **Baixar este pedaço do mapa** guarda os mosaicos da área visível (zoom atual e o seguinte) para uso offline, limitado por `OFFLINE_TILE_BUDGET` (padrão 400) e com pausa entre pedidos, porque a [política do OSM](https://operations.osmfoundation.org/policies/tiles/) desencoraja download em massa. Para áreas grandes, sirva mosaicos próprios em `MAP_TILE_URL`.
+**Servidor dormindo.** O Render Free hiberna. O app acorda o servidor ao abrir (`/ping`) e, se um envio demora mais de 6 s, avisa que o servidor está acordando (até 1 minuto) em vez de mostrar erro.
 
-Sem internet, a consulta ao catálogo de prédios é adiada e o nome é informado por quem coleta. A análise com Gemini também exige rede: marque **analisar ao enviar** e o servidor faz a análise no momento em que a coleta chega. Se a análise falhar, a coleta ainda é salva e o erro fica registrado em `analysis_error`.
+Na aba **Fila**:
+- último envio e última conferência com o servidor;
+- espaço usado do navegador, com aviso acima de 80% e recusa de nova coleta quando não cabe;
+- **Conferir com o servidor**: pergunta quais coletas da fila já estão lá (`/api/records/status`), marca como enviadas as que chegaram sem o celular saber e avisa das que sumiram (excluídas ou expiradas);
+- **Salvar cópia da fila**: baixa um JSON com as coletas não enviadas, fotos incluídas. **Restaurar cópia da fila** junta o arquivo de volta, sem duplicar. Use no fim do dia ou antes de trocar de celular.
 
-## Censura de rostos
+**Mapa offline.** Com `TILE_CACHE_ENABLED=true` (padrão), o mapa vem do próprio servidor (`/tiles/z/x/y.png`), que busca cada mosaico no OpenStreetMap uma vez só para toda a equipe e guarda em disco (`TILE_CACHE_MAX_FILES`). Só serve dentro de `TILE_BBOX` (caixa do campus) e entre `TILE_MIN_ZOOM` e `TILE_MAX_ZOOM`, o que respeita a [política do OSM](https://operations.osmfoundation.org/policies/tiles/). **Baixar este pedaço do mapa** guarda no celular os mosaicos da área visível (limite `OFFLINE_TILE_BUDGET`). No Render Free o disco é apagado a cada deploy; o cache se refaz sozinho. Confira `TILE_BBOX` no `render.yaml`: o valor é aproximado.
 
-A foto é reprocessada no servidor em toda entrada (`/api/records` e `/api/analyze`): só os pixels são reencodados, EXIF e GPS nunca passam, e os rostos encontrados são pixelizados, borrados e marcados com um retângulo branco. A operação é irreversível e acontece **antes** de salvar e **antes** de qualquer envio ao Gemini.
+**Prédio sem internet.** O catálogo de prédios (`/api/buildings/catalog`) fica guardado no celular e a sugestão roda no aparelho com a mesma regra do servidor.
 
-O detector é o YuNet (`config/models/face_detection_yunet_2023mar.onnx`, MIT; veja `config/models/NOTICE.md`), rodando pelo OpenCV em duas escalas para pegar rostos próximos e ao fundo. Sem o arquivo do modelo, cai para as cascatas Haar do OpenCV, que erram muito mais. Sem o OpenCV instalado, não há censura: `/health` informa o estado em `faces` e a interface repete o aviso.
+A análise com Gemini exige rede: marque **analisar ao enviar** e o servidor analisa quando a coleta chega. Se falhar, a coleta é salva e o erro fica em `analysis_error`.
 
-`FACE_BLUR` controla o comportamento: `auto` censura quando o detector existe, `required` recusa o envio quando ele não existe, `off` desliga. Cada registro guarda quantos rostos foram borrados e com qual detector, em `privacy`.
+## Censura
 
-**Nenhum detector acerta sempre.** Rosto de perfil, de longe, parcialmente coberto ou em foto escura escapa. Continue evitando fotografar pessoas: a censura automática reduz o risco, não o elimina. A cópia sem censura continua na galeria do celular, fora do alcance do app.
+A foto é reprocessada no servidor em toda entrada (`/api/records` e `/api/analyze`): só os pixels são reencodados, EXIF e GPS nunca passam, e rostos e placas encontrados são pixelizados, borrados e marcados com um retângulo branco. A operação é irreversível e acontece **antes** de salvar e **antes** de qualquer envio ao Gemini.
+
+O detector de rostos é o YuNet (`config/models/face_detection_yunet_2023mar.onnx`, MIT; veja `config/models/NOTICE.md`), em duas escalas. Sem o modelo, cai para cascatas Haar, que erram muito mais. Placas usam cascatas do OpenCV treinadas em placas russas (`PLATE_BLUR`, ligado): bem menos confiáveis em placa brasileira. Blocos de texto (`TEXT_BLUR=auto`) ficam desligados por padrão, porque apagam também placas de sala e cartazes.
+
+`FACE_BLUR`: `auto` censura quando o detector existe; `required` recusa a foto sem detector (padrão no `render.yaml`); `off` desliga. Cada registro guarda em `privacy` quantos rostos e placas foram borrados, com qual detector, e quantas áreas foram borradas à mão.
+
+**Censura manual.** Em **Salvas**, **Borrar área da foto** abre a foto; arraste o dedo sobre o que precisa sumir e toque em **Aplicar censura**. A foto salva é substituída (no Supabase, o objeto é sobrescrito) e a ação entra no histórico. Não tem volta.
+
+**Medir o acerto.** `python -m scripts.medir_censura PASTA --marcacoes rostos.json --saida PASTA_SAIDA` roda o detector em fotos reais, conta quantos rostos marcados à mão foram pegos e os falsos alarmes, e grava as versões censuradas para conferência. O formato das marcações está no topo do script. Faça isso com fotos do campus antes de prometer qualquer taxa de acerto, e apague as fotos de teste depois.
+
+**Nenhum detector acerta sempre.** Rosto de perfil, de longe, coberto ou em foto escura escapa. Continue evitando fotografar pessoas. A cópia sem censura continua na galeria do celular, fora do alcance do app: o termo e as orientações avisam disso.
 
 ## Coletar
 
-**Modo rápido** (interruptor no topo) reduz a coleta a uma tela: tirou a foto, o GPS já vem do rastreamento contínuo, categoria e andar são toques em chips, o nome é montado sozinho a partir de prédio, andar e categoria. **Salvar e tirar a próxima** guarda na fila e já abre a câmera, mantendo prédio, andar e categoria. Dá para passar ao formulário completo a qualquer momento.
+**Modo rápido** (interruptor no topo): uma tela só. O GPS contínuo já deixa o ponto pronto quando a foto é tirada; categoria e andar são toques em chips; o nome se monta sozinho. **Salvar e tirar a próxima** guarda na fila e abre a câmera. **Rajada** reaproveita o ponto da coleta anterior, sem esperar o GPS (útil dentro de um prédio). **Mais uma foto deste espaço** acrescenta fotos.
 
-No fluxo completo, categoria, andar e etiquetas também são chips, prédio e nome têm autocompletar com o que já foi usado (baixado de `/api/suggestions` e `/api/buildings` e guardado para uso offline), e **Guardar prédio, andar e categoria** repete o contexto na coleta seguinte.
+Fluxo completo em quatro telas:
 
-O cadastro é um fluxo de quatro telas, com avanço/volta e ações fixas na parte inferior. Os dados ficam preservados ao voltar etapas ou alternar para a lista na mesma aba.
+1. **Foto:** câmera ou galeria. Foto da galeria com GPS gravado pela câmera já vem com o ponto de onde foi tirada (`location_source: exif`), com aviso para conferir.
+2. **Local:** GPS, toque no mapa ou coordenadas. Ao confirmar, o app sugere o prédio pelo catálogo e avisa se já há coletas a menos de `DUPLICATE_RADIUS_METERS` (padrão 12 m) no mesmo andar — possível duplicata.
+3. **Análise:** Gemini/mock opcional, ou **Preencher sem IA**.
+4. **Revisão:** prédio, andar, categoria, etiquetas, **código da sala ou patrimônio** (com **Ler QR/código** onde o navegador oferece leitor, como Chrome no Android), descrição e observações (com **Ditar**, por voz, onde houver reconhecimento de fala; no Chrome precisa de internet), e **Mais fotos** (até `MAX_PHOTOS_PER_RECORD`, padrão 4 no total).
 
-1. **Foto:** tire uma foto ou escolha JPEG/PNG/WebP da galeria. A prévia substitui o seletor; use **Trocar foto** para substituir. A origem é registrada automaticamente pelo botão usado, sem dropdown.
-2. **Local:** toque em **Usar minha localização**, marque no mapa ou informe coordenadas manualmente. Confira precisão e horário. **Confirmar localização** exige um ponto válido e consulta apenas o catálogo local de prédios, sem chamada de IA. Sem sugestão, o preenchimento é manual. GPS original e ponto corrigido ficam separados.
-3. **Análise:** clique em **Analisar com Gemini** para analisar a foto, sem checkbox adicional, ou avance por **Preencher sem IA** para preencher a descrição manualmente sem consumir Gemini. Uma nova análise da foto substitui categoria/descrição preenchidas pela análise anterior.
-4. **Revisão:** confira o prédio sugerido ou informe-o manualmente. Andar é um conjunto de chips com subsolo, térreo, 1º ao 10º andar e Outro, sem inferência pelo GPS ou mapa. Preencha nome, categoria, descrição e observações. Marque a revisão humana se concluída e toque em **Salvar coleta**. **Registrar outro espaço** mantém o andar, limpa o prédio e consulta novamente para o novo ponto.
+Depois de salvar, **Duplicar esta coleta com nova foto** copia todos os campos e abre a câmera: útil para salas iguais em sequência.
 
-**Fila** mostra o que ainda não saiu do celular. **Coletas salvas** abre uma seção separada com mapa, lista, exportação GeoJSON e exclusão, e exige internet. Registros antigos sem coordenadas continuam consultáveis; não é permitido criar novos registros sem ponto.
+O botão **☀** no topo liga o alto contraste para sol forte (preto no branco, letras maiores, bordas grossas). A escolha fica guardada no aparelho.
 
-Sugestão original e campos humanos ficam separados. Sem revisão, o registro fica pendente. Revise antes de salvar: edição posterior e histórico de alterações ainda não estão implementados.
+Erros de JavaScript no celular são enviados ao servidor (até 10 por sessão), aparecem no log como “Erro no celular” e ficam em `/api/client-errors` (últimos 200 desde que o servidor subiu).
 
 ## Gemini e custo
 
@@ -78,57 +124,53 @@ No nível pago, estime `(tokens de entrada / 1 milhão × preço de entrada) + (
 
 Fontes oficiais: [assinaturas](https://ai.google.dev/gemini-api/docs/google-ai-plans), [preços](https://ai.google.dev/gemini-api/docs/pricing), [cobrança](https://ai.google.dev/gemini-api/docs/billing) e [JSON Schema](https://ai.google.dev/gemini-api/docs/generate-content/structured-output).
 
-## Celular 
+## Celular
 
-No celular, `http://IP-DO-PC:8000` normalmente não permite GPS. Use HTTPS com certificado válido. No próprio computador, localhost permite testar geolocalização, cuja precisão pode ser baixa. Há mensagens para permissão negada, indisponibilidade e timeout.
+GPS no celular exige HTTPS com certificado válido; `http://IP-DO-PC:8000` normalmente não permite. Localhost permite testar no computador. GPS dá a posição aproximada do aparelho: não identifica sala nem andar. Acima de 30 m há aviso. Se o mapa falhar, use GPS ou coordenadas: a localização continua obrigatória.
 
-GPS representa a posição aproximada do dispositivo; não garante o ponto do objeto nem identifica sala ou andar. Acima de 30 m há aviso, sem garantia abaixo desse valor. Fotos de galeria não disparam GPS automaticamente e exigem confirmação do local. Esta versão não extrai localização EXIF. Se o mapa falhar, use GPS ou coordenadas manuais: a localização continua obrigatória.
-
-Mapa genérico com Leaflet 1.9.4 e OpenStreetMap. Configure `MAP_TILE_URL` e `MAP_ATTRIBUTION`. Atribuição visível; sem download em massa ou mapas offline. Mosaicos públicos têm limites e disponibilidade de melhor esforço: [política OSM](https://operations.osmfoundation.org/policies/tiles/). CDN e provedor de mapas recebem acessos do navegador. O app não captura nem envia o mapa ao Gemini.
+Antes de levar a campo, siga o roteiro de [docs/teste-celular.md](docs/teste-celular.md): câmera, GPS, instalação, mapa offline, envio em segundo plano, leitor de código, ditado e leitor de tela só podem ser confirmados num aparelho real.
 
 ## Nome do prédio: catálogo local
 
-`config/buildings.geojson` é um catálogo de polígonos e nomes revisados pela equipe. Ele começa vazio para não inventar dados reais da UnB. Para cada edifício, adicione uma Feature GeoJSON com geometria `Polygon` em `[longitude, latitude]` e propriedades `id`, `name` e opcionalmente `source`. Use limites reais revisados, anéis fechados e reinicie o backend após alterar o arquivo. `BUILDING_CATALOG_PATH` pode apontar para outro arquivo.
+`config/buildings.geojson` é um catálogo de polígonos e nomes revisados pela equipe. Ele começa vazio para não inventar dados reais da UnB. Para cada edifício, adicione uma Feature GeoJSON com geometria `Polygon` em `[longitude, latitude]` e propriedades `id`, `name` e opcionalmente `source`. Use limites reais revisados, anéis fechados e reinicie o backend após alterar o arquivo.
 
-O backend sugere um prédio do catálogo apenas se o ponto estiver inequivocamente dentro da área cadastrada e afastado dos limites considerando a precisão GPS. Quando a precisão é desconhecida, usa margem conservadora de 25 m. Isso continua sendo sugestão e não confirma sala, andar ou identificação oficial.
-
-Se não houver sugestão no catálogo, informe o prédio manualmente. A identificação do prédio não consome Gemini. O andar sempre é informado pela pessoa. O backend não consulta Nominatim ou outro serviço externo de geocodificação. A captura e leitura de mapa por LLM foram removidas; o Gemini só é chamado no botão explícito de análise da foto.
+Um prédio só é sugerido se o ponto estiver inequivocamente dentro da área e afastado dos limites considerando a precisão do GPS (25 m quando desconhecida). Continua sendo sugestão. Nenhum serviço externo de geocodificação é consultado e o Gemini não participa.
 
 ## Estrutura
 
-- `backend/main.py`: rotas, autenticação e proteção de origem.
+- `backend/main.py`: rotas, autenticação, revisão, edição, censura manual e proteção de origem.
 - `backend/config.py`: ambiente e validação do deploy.
-- `backend/images.py`: validação e processamento da foto.
-- `backend/providers.py`, `schemas.py`: Gemini/mock e validação da resposta.
-- `backend/records.py`: GPS, revisão, SQLite e GeoJSON.
+- `backend/records.py`: validação, SQLite, histórico, revisão, filtros, proximidade, cobertura e GeoJSON.
 - `backend/cloud_store.py`: adaptador Supabase (metadados e fotos privadas).
-- `backend/buildings.py`: identificação por catálogo local.
-- `backend/faces.py`: detecção de rostos (YuNet ou Haar), sem chamada de rede.
-- `config/models/`: modelo YuNet e sua licença.
+- `backend/images.py`, `backend/faces.py`: processamento da foto e censura automática e manual.
+- `backend/form.py`, `config/form.json`: formulário configurável.
+- `config/consent.json`: termo de finalidade (rascunho).
+- `backend/tiles.py`: mosaicos do mapa com cache em disco.
+- `backend/buildings.py`, `config/buildings.geojson`: catálogo de prédios.
+- `backend/exports.py`, `backend/limits.py`: planilhas e limite de envios.
+- `backend/providers.py`, `backend/schemas.py`: Gemini/mock.
 - `backend/web.py`: entrega do frontend na mesma origem da API.
-- `config/buildings.geojson`: catálogo revisado dos prédios, inicialmente vazio.
-- `supabase/setup.sql`: estrutura inicial e permissões.
 - `scripts/export_dataset.py`: exportação ZIP com registros, fotos e hashes.
-- `frontend/index.html`: telas da coleta, da fila e do modo rápido.
-- `frontend/assets/css/style.css`: estilos mobile.
-- `frontend/assets/js/app.js`: navegação e integração com a API.
-- `frontend/assets/js/db.js`: fila e preferências no IndexedDB.
-- `frontend/assets/js/sync.js`: envio da fila, repetição e idempotência.
-- `frontend/sw.js`, `frontend/manifest.webmanifest`: app instalável e cache offline.
-- `frontend/assets/vendor/leaflet/`: Leaflet 1.9.4 local, para o mapa abrir sem rede.
-- `Dockerfile`, `compose.yaml`, `deploy/Caddyfile`: deploy preparado.
-- `render.yaml`, `.python-version`: deploy gerenciado no Render, sem servidor próprio.
+- `scripts/medir_censura.py`: medição do acerto da censura.
+- `frontend/index.html`, `frontend/assets/css/style.css`: telas e estilos.
+- `frontend/assets/js/app.js`: coleta, fila e navegação.
+- `frontend/assets/js/records.js`: coletas salvas, revisão, edição, cobertura e censura manual.
+- `frontend/assets/js/db.js`, `sync.js`: fila no IndexedDB, cópia de segurança e envio.
+- `frontend/assets/js/exif.js`, `geo.js`, `tools.js`, `errors.js`: GPS da foto, prédio offline, ditado/leitor de código, erros do celular.
+- `frontend/sw.js`, `frontend/manifest.webmanifest`: app instalável, cache offline e envio em segundo plano.
+- `frontend/assets/vendor/leaflet/`: Leaflet 1.9.4 local.
+- `supabase/setup.sql`: estrutura e permissões.
+- `Dockerfile`, `compose.yaml`, `deploy/Caddyfile`, `render.yaml`: deploy.
+- `tests/`: testes (`python -m pytest`).
 
-Frontend e backend têm diretórios separados. O FastAPI entrega o HTML e `/assets` na mesma origem, mantendo um único serviço no Render e a mesma autenticação. O Dockerfile copia `backend`, `frontend` e `config`. Inclua as três pastas no GitHub; dados privados continuam fora do repositório.
+O Dockerfile copia `backend`, `frontend` e `config`. Inclua as três pastas no GitHub; dados privados continuam fora do repositório.
 
-`requirements.lock.txt` fixa as dependências, incluindo `opencv-python-headless` e `numpy`, usados só pela censura de rostos. A pasta de testes foi removida a pedido do usuário: fila, idempotência e censura não têm proteção automática contra regressão. Câmera e GPS precisam ser conferidos no navegador/celular. O navegador de controle não está disponível neste ambiente; não foi feita chamada real ao Gemini nesta alteração.
+## Limitações
 
-## Limitações e evolução
-
-A censura automática não foi medida com fotos reais do campus: sabe-se que o detector carrega e que o borrão altera os pixels certos, não quantos rostos ele encontra num corredor cheio. Placas de veículo, crachás e telas com dados pessoais **não** são censurados. Não há tela para revisar e corrigir a censura depois do envio.
-
-Com o app fechado a fila não é enviada. A fila ocupa espaço no celular sem avisar quando a cota do navegador acabar, e não pode ser exportada: limpar os dados do site perde o que ainda não foi enviado. Câmera, GPS, instalação do app e mapa offline precisam ser conferidos em aparelho real; não foi possível testar aqui.
-
-Uma coleta carrega uma foto só. Não há leitura de QR, ditado de voz, uso de coordenada EXIF nem formulário configurável pela equipe. Listagem sem paginação, busca ou filtro, adequada a pequenos levantamentos.
-
-Edição posterior, histórico de revisão, revisão por outra pessoa, exportação CSV/XLSX e usuários individuais ficam pendentes. Não há limite de taxa nos endpoints nem política de retenção das fotos. `deploy/Caddyfile`, citado no `compose.yaml`, não está no repositório. `/api/records` permite consultar o conjunto em JSON. Para crescer: PostgreSQL/PostGIS, armazenamento de objetos, autenticação individual e histórico. `VisionProvider` permite adicionar OpenAI; esse adaptador ainda não foi implementado. RAG, transporte, matrícula e sistema multiagentes ficam para fases futuras.
+- **Censura:** o acerto não foi medido com fotos reais do campus; use `scripts/medir_censura.py`. Placa brasileira é mal detectada; crachás e telas só saem com censura manual.
+- **Termo:** o texto e a base legal são rascunho e precisam ser validados pela universidade.
+- **Segundo plano:** não existe no Safari/iPhone; lá a fila sai ao abrir o app.
+- **Aparelho real:** câmera, GPS, instalação, mapa offline, leitor de código, ditado e leitor de tela foram testados só em Chromium simulado (Playwright), não num celular. Siga [docs/teste-celular.md](docs/teste-celular.md).
+- **Escala:** filtros e cobertura rodam em memória no servidor; bom para milhares de coletas, não para centenas de milhares. Limite de envios e erros do celular ficam na memória de uma instância.
+- **Mosaicos no Render Free:** o cache em disco some a cada deploy.
+- `VisionProvider` permite adicionar OpenAI; esse adaptador não foi implementado.

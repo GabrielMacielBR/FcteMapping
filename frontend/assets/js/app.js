@@ -1,11 +1,36 @@
 import * as db from './db.js';
 import * as sync from './sync.js';
+import * as errors from './errors.js';
+import * as geo from './geo.js';
+import * as records from './records.js';
+import * as tools from './tools.js';
+import {readGps} from './exif.js';
 
 const $ = (id) => document.getElementById(id);
-const labels = {sala_de_aula: 'Sala de aula', espaco_de_estudo: 'Espaço de estudo', corredor: 'Corredor', area_externa: 'Área externa', biblioteca: 'Biblioteca', lanchonete: 'Lanchonete', outro: 'Outro', desconhecido: 'Desconhecido', visivel: 'visível', nao_verificado: 'não verificado'};
-const CATEGORIES = ['sala_de_aula', 'espaco_de_estudo', 'corredor', 'area_externa', 'biblioteca', 'lanchonete', 'outro', 'desconhecido'];
-const FLOORS = ['Subsolo', 'Térreo', '1º andar', '2º andar', '3º andar', '4º andar', '5º andar', '6º andar', '7º andar', '8º andar', '9º andar', '10º andar', 'outro'];
-const QUICK_TAGS = ['Com tomadas', 'Sem tomada', 'Ar-condicionado', 'Ventilador', 'Projetor', 'Quadro branco', 'Mesas coletivas', 'Lotado', 'Vazio', 'Pouca luz', 'Barulhento', 'Rampa de acesso', 'Sem acessibilidade', 'Wi-Fi fraco'];
+const labels = {visivel: 'visível', nao_verificado: 'não verificado', desconhecido: 'desconhecido'};
+// Formulário padrão; o servidor manda o atual em /api/form (config/form.json).
+const DEFAULT_FORM = {
+  categories: [['sala_de_aula', 'Sala de aula'], ['espaco_de_estudo', 'Espaço de estudo'], ['corredor', 'Corredor'],
+    ['area_externa', 'Área externa'], ['biblioteca', 'Biblioteca'], ['lanchonete', 'Lanchonete'], ['outro', 'Outro'],
+    ['desconhecido', 'Desconhecido']].map(([value, label]) => ({value, label})),
+  floors: ['Subsolo', 'Térreo', '1º andar', '2º andar', '3º andar', '4º andar', '5º andar', '6º andar', '7º andar', '8º andar', '9º andar', '10º andar'],
+  tags: ['Com tomadas', 'Sem tomada', 'Ar-condicionado', 'Ventilador', 'Projetor', 'Quadro branco', 'Mesas coletivas', 'Lotado', 'Vazio', 'Pouca luz', 'Barulhento', 'Rampa de acesso', 'Sem acessibilidade', 'Wi-Fi fraco'],
+};
+let form = DEFAULT_FORM;
+let CATEGORIES = [], FLOORS = [], QUICK_TAGS = [];
+let consent = null, consentOk = false, catalog = null;
+let extraFiles = [], extraUrls = [], burstPoint = null, lastFields = null, nearbyGeneration = 0;
+
+function applyForm(next) {
+  form = next?.categories?.length ? next : DEFAULT_FORM;
+  CATEGORIES = form.categories.map((choice) => choice.value);
+  if (!CATEGORIES.includes('desconhecido')) CATEGORIES.push('desconhecido');
+  for (const choice of form.categories) labels[choice.value] = choice.label;
+  labels.desconhecido = labels.desconhecido || 'Desconhecido';
+  FLOORS = [...form.floors, 'outro'];
+  QUICK_TAGS = form.tags;
+}
+applyForm(DEFAULT_FORM);
 const DEFAULT_CONFIG = {simulated: true, model: 'simulacao-v1', max_image_bytes: 10485760, timeout_seconds: 90,
   map_tile_url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', map_attribution: '© OpenStreetMap contributors',
   faces: {available: false, engine: 'desconhecido', mode: 'auto', message: ''}, offline: true};
@@ -16,7 +41,7 @@ let busy = false, saving = false, savedId = null, confirmedLocation = false;
 let originalLocation = null, locationSource = 'unknown', locating = false, gpsGeneration = 0;
 let map, marker, accuracyCircle, recordsMap, recordsLayer;
 let buildingEdited = false, buildingLookupGeneration = 0, buildingLookupKey = null;
-let preparingBuilding = false, quickMode = false, watchId = null;
+let preparingBuilding = false, quickMode = false, watchId = null, locateStartedAt = 0, lastWatchFix = null;
 let selectedTags = new Set(), context = {building: '', floor: '', category: 'desconhecido'};
 let queueObjectUrls = [];
 
@@ -34,7 +59,7 @@ function point() {
   if (!$('latitude').value.trim() || !$('longitude').value.trim()) return null;
   const latitude = Number($('latitude').value), longitude = Number($('longitude').value);
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
-  return locationSource === 'gps' && originalLocation
+  return (locationSource === 'gps' || locationSource === 'exif') && originalLocation
     ? {latitude: originalLocation.latitude, longitude: originalLocation.longitude}
     : {latitude, longitude};
 }
@@ -118,13 +143,17 @@ function autoName() {
 
 function updateControls() {
   const locked = busy || saving || preparingBuilding;
+  for (const id of ['take-photo', 'choose-photo']) $(id).title = consentOk ? '' : 'Aceite o termo antes de coletar.';
   $('next-step').textContent = currentStep === 2 ? 'Confirmar localização →' : currentStep === 3 ? (analysis ? 'Revisar coleta →' : 'Preencher sem IA →') : 'Continuar →';
   $('next-step').disabled = locked || !selectedFile || (currentStep === 2 && (locating || !point())) || (currentStep === 3 && (!confirmedLocation || !point()));
   $('submit').disabled = locked || !config || !selectedFile || !confirmedLocation || !point() || !!savedId || !online();
   $('submit').textContent = busy ? 'Analisando a foto…' : !online() ? 'Análise indisponível sem internet' : analysis ? 'Analisar novamente' : config?.simulated ? 'Testar análise simulada' : 'Analisar com Gemini';
   $('save-record').disabled = locked || locating || !selectedFile || !point() || !!savedId;
   $('save-record').textContent = saving ? 'Guardando…' : 'Salvar coleta →';
-  for (const id of ['previous-step', 'nav-collect', 'nav-queue', 'nav-records', 'new-record', 'reset-draft', 'take-photo', 'choose-photo', 'change-photo', 'image', 'camera', 'quick-mode']) $(id).disabled = locked;
+  for (const id of ['previous-step', 'nav-collect', 'nav-queue', 'nav-records', 'new-record', 'reset-draft', 'change-photo', 'image', 'camera', 'quick-mode', 'duplicate-record']) $(id).disabled = locked;
+  for (const id of ['take-photo', 'choose-photo']) $(id).disabled = locked || !consentOk;
+  const maxExtra = Math.max(0, (config?.max_photos_per_record ?? 4) - 1);
+  for (const id of ['add-photo', 'quick-add-photo']) $(id).disabled = locked || !selectedFile || extraFiles.length >= maxExtra;
   $('get-location').disabled = locked || locating;
   $('latitude').disabled = locked;
   $('longitude').disabled = locked;
@@ -154,7 +183,7 @@ function showStep(step, focus = true) {
   $('step-actions').hidden = currentView !== 'collect' || step === 5 || quickActive;
   if (step === 4) {
     const location = point();
-    $('review-location').textContent = location ? `${location.latitude.toFixed(6)}, ${location.longitude.toFixed(6)} · ${locationSource === 'gps' ? 'GPS' : 'ponto manual'}` : 'Selecione uma localização.';
+    $('review-location').textContent = location ? `${location.latitude.toFixed(6)}, ${location.longitude.toFixed(6)} · ${locationSource === 'gps' ? 'GPS' : locationSource === 'exif' ? 'GPS gravado na foto' : 'ponto manual'}` : 'Selecione uma localização.';
     $('review-analysis').textContent = analysis ? `${analysis.simulated ? 'Sugestão simulada' : 'Sugestão da IA'} · confira os campos abaixo` : 'Preenchimento manual · sem análise de IA';
   }
   if (step === 2 && map) requestAnimationFrame(() => map.invalidateSize());
@@ -195,6 +224,8 @@ async function showView(view) {
 
 function applyConfig(data, fromCache) {
   config = data;
+  if (config.app_version) document.documentElement.dataset.version = config.app_version;
+  $('extra-limit').textContent = `até ${Math.max(0, (config.max_photos_per_record ?? 4) - 1)} além da principal`;
   $('provider').textContent = `${config.simulated ? 'Simulação' : 'Gemini'} · ${config.model}${fromCache ? ' · cópia local' : ''}`;
   $('file-hint').textContent = `JPEG, PNG ou WebP · até ${(config.max_image_bytes / 1048576).toLocaleString('pt-BR')} MiB`;
   const faces = config.faces || {};
@@ -228,12 +259,71 @@ function fillDatalist(id, values) {
   }));
 }
 
+/* Busca do servidor e guarda no celular; sem rede, usa a última cópia. */
+async function cachedJson(path, key) {
+  if (online()) {
+    try {
+      const response = await fetch(path, {credentials: 'same-origin'});
+      if (response.ok) {
+        const data = await response.json();
+        await db.setting(key, data).catch(() => {});
+        return data;
+      }
+    } catch { /* cai para a cópia local */ }
+  }
+  return db.setting(key).catch(() => null);
+}
+
+async function loadForm() {
+  applyForm(await cachedJson('/api/form', 'form'));
+  paintChipGroups();
+  fillDatalist('floor-options', form.floors);
+}
+
+/* ---------- termo de finalidade e orientações ---------- */
+
+async function loadConsent() {
+  consent = await cachedJson('/api/consent', 'consent');
+  const accepted = await db.setting('consentAccepted').catch(() => null);
+  const version = consent?.version || config?.consent_version || '1';
+  consentOk = accepted === version;
+  if (!consentOk) {
+    $('consent-purpose').textContent = consent?.purpose || 'Levantamento acadêmico dos espaços do campus.';
+    $('consent-legal').textContent = consent?.legal_basis || 'a definir com a universidade.';
+    $('consent-items').replaceChildren(...(consent?.items || []).map((text) => { const li = document.createElement('li'); li.textContent = text; return li; }));
+    $('consent-contact').textContent = consent?.contact || '';
+    $('consent-dialog').showModal();
+  }
+  updateControls();
+}
+
+async function acceptConsent() {
+  const version = consent?.version || config?.consent_version || '1';
+  await db.setting('consentAccepted', version).catch(() => {});
+  consentOk = true;
+  $('consent-dialog').close();
+  updateControls();
+  if (!(await db.setting('guideSeen').catch(() => false))) openGuide();
+}
+
+function openGuide() {
+  $('guide-dialog').showModal();
+  db.setting('guideSeen', true).catch(() => {});
+}
+
+async function setSun(enabled) {
+  document.documentElement.classList.toggle('sun', enabled);
+  $('toggle-sun').setAttribute('aria-pressed', String(enabled));
+  await db.setting('sun', enabled).catch(() => {});
+}
+
 async function loadSuggestions() {
   const cached = await db.setting('suggestions').catch(() => null);
   if (cached) {
     fillDatalist('building-options', cached.buildings || []);
     fillDatalist('name-options', cached.names || []);
   }
+  catalog = await cachedJson('/api/buildings/catalog', 'catalog');
   if (!online()) return;
   try {
     const [catalog, used] = await Promise.all([
@@ -278,7 +368,88 @@ function choosePhoto(file, source) {
   $('preview-wrap').hidden = false;
   showError('');
   showStep(1, quickMode);
+  $('exif-note').hidden = true;
+  if (quickMode && $('same-point').checked && burstPoint) { restorePoint(burstPoint); return; }
+  if (source === 'gallery') { useExif(selectedFile); return; }
   if (quickMode || (source === 'camera' && $('auto-gps').checked)) getLocation();
+}
+
+/* Foto da galeria com GPS gravado pela câmera: o ponto é o de onde ela foi tirada. */
+async function useExif(file) {
+  const fix = await readGps(file);
+  if (file !== selectedFile) return;
+  if (!fix) {
+    if (quickMode) getLocation();
+    return;
+  }
+  if (locationSource === 'manual') return;
+  gpsGeneration++;
+  locating = false;
+  originalLocation = fix;
+  setPoint(fix.latitude, fix.longitude, 'exif');
+  const when = new Date(fix.captured_at).toLocaleString('pt-BR');
+  const accuracy = fix.accuracy === null ? 'precisão desconhecida' : `±${Math.round(fix.accuracy)} m`;
+  $('exif-note').textContent = `Ponto lido da própria foto (${accuracy}, ${when}). Confira no mapa; arraste para corrigir.`;
+  $('exif-note').hidden = false;
+  $('gps-status').textContent = 'Localização gravada na foto pela câmera.';
+  $('quick-gps').textContent = `Ponto da foto · ${accuracy}.`;
+  if (map) map.setView([fix.latitude, fix.longitude], 18);
+  if (quickMode) { confirmedLocation = true; suggestBuilding(); checkNearby(); }
+}
+
+/* Rajada: repete o ponto da coleta anterior sem esperar o GPS. */
+function restorePoint(saved) {
+  gpsGeneration++;
+  locating = false;
+  originalLocation = saved.originalLocation;
+  setPoint(saved.latitude, saved.longitude, saved.source);
+  confirmedLocation = true;
+  $('quick-gps').textContent = 'Mesmo ponto da coleta anterior (rajada).';
+  suggestBuilding();
+}
+
+/* ---------- fotos adicionais ---------- */
+
+function addExtraPhoto(file) {
+  if (!file) return;
+  const max = Math.max(0, (config?.max_photos_per_record ?? 4) - 1);
+  const type = (file.type || '').toLowerCase();
+  if (!/^image\/(jpe?g|pjpeg|png|webp)$/.test(type) && !/\.(jpe?g|jfif|png|webp)$/i.test(file.name)) { showError('Use uma foto JPEG, PNG ou WebP.'); return; }
+  if (file.size > (config?.max_image_bytes ?? 10485760)) { showError('Foto adicional maior que o limite.'); return; }
+  if (extraFiles.length >= max) { showError(`No máximo ${max} fotos além da principal.`); return; }
+  extraFiles.push(file);
+  paintExtras();
+}
+
+function paintExtras() {
+  for (const url of extraUrls) URL.revokeObjectURL(url);
+  extraUrls = extraFiles.map((file) => URL.createObjectURL(file));
+  for (const id of ['extra-list', 'quick-extra-list']) {
+    $(id).replaceChildren(...extraFiles.map((file, index) => {
+      const item = document.createElement('figure');
+      item.className = 'extra-item';
+      const image = document.createElement('img');
+      image.src = extraUrls[index];
+      image.alt = `Foto adicional ${index + 1}`;
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'text-button';
+      remove.textContent = 'Remover';
+      remove.setAttribute('aria-label', `Remover foto adicional ${index + 1}`);
+      remove.addEventListener('click', () => { extraFiles.splice(index, 1); paintExtras(); });
+      item.append(image, remove);
+      return item;
+    }));
+  }
+  updateControls();
+}
+
+function pickExtra(useCamera) {
+  const input = $('extra-camera');
+  if (useCamera) input.setAttribute('capture', 'environment');
+  else input.removeAttribute('capture');
+  input.value = '';
+  input.click();
 }
 
 /* ---------- localização ---------- */
@@ -308,7 +479,7 @@ function setPoint(lat, lng, source) {
   locationSource = source;
   confirmedLocation = false;
   invalidateBuildingSuggestion();
-  $('point-summary').textContent = `${lat.toFixed(6)}, ${lng.toFixed(6)} · ${source === 'gps' ? 'GPS' : 'Ponto manual'}`;
+  $('point-summary').textContent = `${lat.toFixed(6)}, ${lng.toFixed(6)} · ${source === 'gps' ? 'GPS' : source === 'exif' ? 'GPS da foto' : 'Ponto manual'}`;
   if (map) {
     if (!marker) {
       marker = L.marker([lat, lng], {draggable: true}).addTo(map);
@@ -338,7 +509,7 @@ function acceptFix(position) {
     if (accuracy !== null) accuracyCircle = L.circle([originalLocation.latitude, originalLocation.longitude], {radius: accuracy, color: '#56806a', weight: 1}).addTo(map);
   }
   // No modo rápido não existe etapa de confirmação: o ponto vale assim que chega.
-  if (quickMode) { confirmedLocation = true; suggestBuilding(); }
+  if (quickMode) { confirmedLocation = true; suggestBuilding(); checkNearby(); }
 }
 
 const GPS_ERRORS = {1: 'Permissão negada. Libere o GPS nas configurações do navegador ou marque no mapa.', 2: 'Localização indisponível. Tente em uma área aberta ou marque no mapa.', 3: 'O GPS demorou a responder. Tente novamente ou marque no mapa.'};
@@ -350,8 +521,16 @@ function getLocation() {
     $('quick-gps').textContent = 'GPS exige HTTPS. Marque o ponto no mapa pelo formulário completo.';
     return;
   }
+  // GPS contínuo com leitura recente: usa na hora, sem pedir outra.
+  if (watchId !== null && lastWatchFix && Date.now() - lastWatchFix.timestamp < 15000) {
+    gpsGeneration++;
+    locating = false;
+    acceptFix(lastWatchFix);
+    return;
+  }
   const generation = ++gpsGeneration;
   locating = true;
+  locateStartedAt = Date.now();
   confirmedLocation = false;
   $('gps-status').textContent = 'Obtendo uma leitura nova do GPS…';
   $('quick-gps').textContent = 'Obtendo o ponto…';
@@ -371,13 +550,23 @@ function getLocation() {
 
 /* GPS contínuo: o ponto já está pronto quando a foto é tirada. */
 function setWatch(enabled) {
-  if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+  if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; lastWatchFix = null; }
   if (!enabled || !window.isSecureContext || !navigator.geolocation) return;
   watchId = navigator.geolocation.watchPosition((position) => {
-    if (locating || saving) return;
+    lastWatchFix = position;
+    if (saving) return;
+    if (locating) {
+      // Leitura contínua feita depois do pedido também é nova: não espera o pedido avulso.
+      if (position.timestamp >= locateStartedAt - 1000 && locationSource !== 'manual' && locationSource !== 'exif') {
+        gpsGeneration++;
+        locating = false;
+        acceptFix(position);
+      }
+      return;
+    }
     // Só assume sozinho quando ainda não há ponto ou quando a leitura é melhor.
     const better = !originalLocation || (position.coords.accuracy ?? 1e9) < (originalLocation.accuracy ?? 1e9);
-    if (locationSource !== 'manual' && better) { gpsGeneration++; acceptFix(position); }
+    if (locationSource !== 'manual' && locationSource !== 'exif' && !(quickMode && $('same-point').checked && burstPoint) && better) { gpsGeneration++; acceptFix(position); }
   }, () => {}, {enableHighAccuracy: true, maximumAge: 15000, timeout: 30000});
 }
 
@@ -393,7 +582,7 @@ function initMaps() {
   attribution.href = 'https://www.openstreetmap.org/copyright';
   attribution.textContent = config.map_attribution;
   for (const current of [map, recordsMap]) {
-    L.tileLayer(config.map_tile_url, {maxZoom: 19, attribution: attribution.outerHTML}).addTo(current)
+    L.tileLayer(config.map_tile_url, {maxZoom: config.map_max_zoom || 19, attribution: attribution.outerHTML}).addTo(current)
       .on('tileerror', () => { $('map-status').textContent = 'Mapa base indisponível ou fora da área baixada. GPS e coordenadas manuais continuam funcionando.'; });
   }
   recordsLayer = L.featureGroup().addTo(recordsMap);
@@ -518,6 +707,8 @@ function buildRecord(name) {
     floor: currentFloor(),
     notes: $('notes').value,
     tags: [...selectedTags],
+    code: $('code').value.trim(),
+    consent_version: consent?.version || config?.consent_version || null,
     photo_source: photoSource,
     original_location: originalLocation,
     location,
@@ -530,12 +721,24 @@ function buildRecord(name) {
   };
 }
 
+/* Recusa antes de perder a foto: avisa quando o espaço do navegador está acabando. */
+async function checkSpace() {
+  const space = await db.storage();
+  if (!space) return;
+  const needed = (selectedFile?.size || 0) + extraFiles.reduce((sum, file) => sum + file.size, 0);
+  if (space.free < needed * 2) {
+    throw new Error('o espaço do navegador acabou. Envie a fila ou salve uma cópia dela antes de continuar');
+  }
+}
+
 async function enqueueRecord(name) {
+  await checkSpace();
   const record = buildRecord(name);
   await db.enqueue({
     client_id: record.client_id,
     record,
     photo: selectedFile,
+    extraPhotos: [...extraFiles],
     photoName: selectedFile.name || 'coleta.jpg',
     analyzeOnSync: $('analyze-on-sync').checked && !analysis,
     state: db.STATES.pending,
@@ -544,15 +747,29 @@ async function enqueueRecord(name) {
     lastError: '',
   });
   await refreshQueueBadge();
+  lastFields = {name, nameEdited: Boolean($('place-name').dataset.edited || $('quick-name').dataset.edited),
+    building: currentBuilding(), floor: $('floor').value, floorOther: $('floor-other').value,
+    category: $('final-category').value, tags: [...selectedTags], notes: $('notes').value,
+    description: $('final-description').value, code: $('code').value};
+  const location = point();
+  burstPoint = location ? {...location, source: locationSource, originalLocation} : null;
   sync.flush();
   sync.registerBackgroundSync();
+  warnSpace();
   return record;
+}
+
+async function warnSpace() {
+  const space = await db.storage();
+  if (space && space.ratio > 0.8) {
+    showError(`O espaço do navegador está ${Math.round(space.ratio * 100)}% cheio. Envie a fila ou salve uma cópia dela em “Fila”.`);
+  }
 }
 
 function validateBeforeSave() {
   if (!selectedFile) { showError('Escolha uma foto.'); return false; }
   if (locating || !point()) { showError('A localização é obrigatória. Use o GPS ou marque no mapa.'); return false; }
-  if (locationSource === 'gps' && !originalLocation) { showError('Leitura de GPS incompleta. Tente obter a localização de novo.'); return false; }
+  if ((locationSource === 'gps' || locationSource === 'exif') && !originalLocation) { showError('Leitura de GPS incompleta. Tente obter a localização de novo.'); return false; }
   if ($('floor').value === 'outro' && !currentFloor()) { showError('Informe o andar escolhido em Outro.'); $('floor-other').focus(); return false; }
   return true;
 }
@@ -616,6 +833,11 @@ async function quickSave(takeNext) {
 function resetDraft(keepContext) {
   selectedFile = null; savedId = null; analysis = null; photoSource = 'gallery';
   buildingEdited = false;
+  extraFiles = [];
+  paintExtras();
+  $('code').value = '';
+  $('exif-note').hidden = true;
+  $('nearby-warning').hidden = true;
   clearLocation();
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = null;
@@ -652,6 +874,33 @@ function newRecord() {
   resetDraft($('keep-context').checked);
 }
 
+/* Duplicar: mesmos dados da coleta anterior, só falta a foto nova (VEL-07). */
+function duplicateRecord() {
+  if (busy || saving || !lastFields) return;
+  const fields = lastFields;
+  resetDraft(false);
+  $('building').value = fields.building;
+  $('quick-building').value = fields.building;
+  buildingEdited = Boolean(fields.building);
+  $('floor').value = fields.floor;
+  $('floor-other').value = fields.floorOther;
+  $('floor-other-wrap').hidden = fields.floor !== 'outro';
+  $('final-category').value = fields.category;
+  selectedTags = new Set(fields.tags);
+  $('notes').value = fields.notes;
+  $('final-description').value = fields.description;
+  $('code').value = fields.code;
+  for (const id of ['place-name', 'quick-name']) {
+    $(id).value = fields.name;
+    if (fields.nameEdited) $(id).dataset.edited = 'true';
+  }
+  paintChipGroups();
+  if (!fields.nameEdited) autoName();
+  $('save-status').textContent = 'Dados copiados da coleta anterior. Tire a foto nova e confira nome e código.';
+  $('camera').value = '';
+  $('camera').click();
+}
+
 /* ---------- fila ---------- */
 
 const QUEUE_LABELS = {pending: 'Na fila', sending: 'Enviando', failed: 'Falhou', done: 'Enviada'};
@@ -663,6 +912,72 @@ async function refreshQueueBadge() {
   $('queue-badge').hidden = counts.waiting === 0;
 }
 
+function formatBytes(bytes) {
+  if (bytes >= 1073741824) return `${(bytes / 1073741824).toLocaleString('pt-BR', {maximumFractionDigits: 1})} GB`;
+  return `${Math.round(bytes / 1048576).toLocaleString('pt-BR')} MB`;
+}
+
+async function paintQueueInfo() {
+  const [lastSync, lastCheck, space] = await Promise.all([
+    db.setting('lastSync').catch(() => null), db.setting('lastCheck').catch(() => null), db.storage()]);
+  const parts = [lastSync ? `Último envio: ${new Date(lastSync).toLocaleString('pt-BR')}.` : 'Nenhum envio feito deste celular ainda.'];
+  if (lastCheck) parts.push(`Última conferência com o servidor: ${new Date(lastCheck).toLocaleString('pt-BR')}.`);
+  $('sync-info').textContent = parts.join(' ');
+  const storage = $('storage-status');
+  if (!space) { storage.textContent = 'O navegador não informa o espaço livre. Salve uma cópia da fila ao fim do dia.'; return; }
+  const percent = Math.round(space.ratio * 100);
+  storage.textContent = `Espaço do navegador: ${formatBytes(space.usage)} usados de ${formatBytes(space.quota)} (${percent}%).`
+    + (space.persisted ? ' Protegido contra limpeza automática.' : ' O navegador pode apagar a fila se o celular ficar sem espaço: salve uma cópia.');
+  storage.classList.toggle('queue-error', space.ratio > 0.8);
+}
+
+async function checkServer() {
+  if (!online()) { $('queue-status').textContent = 'Sem internet: não dá para conferir com o servidor agora.'; return; }
+  $('check-server').disabled = true;
+  $('queue-status').textContent = 'Conferindo com o servidor…';
+  try {
+    const result = await sync.checkServer();
+    await renderQueue();
+    $('queue-status').textContent = `Conferidas ${result.checked}: ${result.confirmed + result.recovered} estão no servidor`
+      + (result.recovered ? ` (${result.recovered} chegaram sem o celular saber)` : '')
+      + (result.missing ? `, ${result.missing} enviada(s) não estão mais lá` : '') + '.';
+  } catch (error) {
+    $('queue-status').textContent = `Não foi possível conferir: ${error.message}`;
+  } finally {
+    $('check-server').disabled = false;
+  }
+}
+
+async function exportQueue() {
+  try {
+    const {blob, count} = await db.exportQueue();
+    if (!count) { $('queue-status').textContent = 'Nada para copiar: não há coletas esperando envio.'; return; }
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `fila-coleta-fcte-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.json`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    $('queue-status').textContent = `Cópia com ${count} coleta(s) salva em Downloads. Guarde fora do navegador (Drive, computador).`;
+  } catch (error) {
+    $('queue-status').textContent = `Não foi possível salvar a cópia: ${error.message}`;
+  }
+}
+
+async function importQueue(file) {
+  if (!file) return;
+  try {
+    const {added, skipped} = await db.importQueue(file);
+    await refreshQueueBadge();
+    await renderQueue();
+    $('queue-status').textContent = `${added} coleta(s) restaurada(s) na fila${skipped ? `, ${skipped} já estavam aqui ou inválidas` : ''}.`;
+    if (added) sync.flush();
+  } catch (error) {
+    $('queue-status').textContent = `Não foi possível restaurar: ${error.message}`;
+  }
+}
+
 async function renderQueue() {
   for (const url of queueObjectUrls) URL.revokeObjectURL(url);
   queueObjectUrls = [];
@@ -672,6 +987,7 @@ async function renderQueue() {
   $('queue-status').textContent = items.length
     ? `${counts.waiting} aguardando envio · ${counts.done} já enviada(s).`
     : 'A fila está vazia. Tudo que você coletou já foi enviado.';
+  paintQueueInfo();
   $('queue-list').replaceChildren(...items.slice().reverse().map((item) => {
     const article = document.createElement('article');
     article.className = `record queue-item state-${item.state}`;
@@ -685,9 +1001,21 @@ async function renderQueue() {
     const title = document.createElement('h2');
     title.textContent = item.record.name;
     const info = document.createElement('p');
-    const privacy = item.privacy ? ` · ${item.privacy.faces_blurred || 0} rosto(s) borrado(s)` : '';
-    info.textContent = `${QUEUE_LABELS[item.state] || item.state} · ${item.record.building || 'sem prédio'} · ${item.record.floor || 'sem andar'} · ${new Date(item.createdAt).toLocaleString('pt-BR')}${privacy}`;
+    const privacy = item.privacy ? ` · ${item.privacy.faces_blurred || 0} rosto(s) e ${item.privacy.plates_blurred || 0} placa(s) borrados` : '';
+    const extras = item.extraPhotos?.length ? ` · +${item.extraPhotos.length} foto(s)` : '';
+    info.textContent = `${QUEUE_LABELS[item.state] || item.state} · ${item.record.building || 'sem prédio'} · ${item.record.floor || 'sem andar'} · ${new Date(item.createdAt).toLocaleString('pt-BR')}${extras}${privacy}`;
     article.append(title, info);
+    if (item.serverMissing) {
+      const note = document.createElement('p');
+      note.className = 'queue-error';
+      note.textContent = 'Foi enviada, mas não está mais no servidor (excluída ou apagada pelo prazo de guarda).';
+      article.append(note);
+    } else if (item.serverChecked && item.state === db.STATES.done) {
+      const note = document.createElement('p');
+      note.className = 'note';
+      note.textContent = `Confirmada no servidor em ${new Date(item.serverChecked).toLocaleString('pt-BR')}.`;
+      article.append(note);
+    }
     if (item.duplicate) {
       const note = document.createElement('p');
       note.className = 'note';
@@ -729,47 +1057,10 @@ async function renderQueue() {
   }));
 }
 
-/* ---------- coletas salvas ---------- */
+/* ---------- coletas salvas: ver records.js ---------- */
 
-async function loadRecords() {
-  $('records-status').textContent = 'Carregando coletas…';
-  if (!online()) {
-    $('records-status').textContent = 'Sem internet: a lista do servidor não pode ser consultada. A fila do celular continua disponível.';
-    return;
-  }
-  try {
-    const response = await fetch('/api/records');
-    const records = await response.json();
-    if (!response.ok) throw new Error(typeof records.detail === 'string' ? records.detail : 'Falha ao consultar registros.');
-    $('records-list').replaceChildren();
-    if (recordsLayer) recordsLayer.clearLayers();
-    $('records-status').textContent = records.length ? `${records.length} coleta(s) salva(s). O GeoJSON inclui as revisadas.` : 'Nenhuma coleta ainda. Registre o primeiro espaço!';
-    for (const record of records) {
-      const item = document.createElement('article'); item.className = 'record';
-      const image = document.createElement('img'); image.src = `/api/records/${record.id}/photo`; image.alt = `Foto: ${record.name}`; image.loading = 'lazy';
-      const title = document.createElement('h2'); title.textContent = record.name;
-      const info = document.createElement('p'); info.textContent = `${record.building || 'Prédio não informado'} · ${record.floor || 'Andar não informado'} · ${record.status === 'reviewed' ? 'Revisado' : 'Pendente'} · ${new Date(record.created_at).toLocaleString('pt-BR')}`;
-      const coordinates = document.createElement('p'); coordinates.textContent = record.location ? `${record.location.latitude.toFixed(6)}, ${record.location.longitude.toFixed(6)} · ${record.location_source}` : 'Registro antigo sem coordenadas';
-      const privacy = document.createElement('p'); privacy.className = 'note';
-      privacy.textContent = record.privacy
-        ? `Censura automática: ${record.privacy.faces_blurred || 0} rosto(s) borrado(s) (${record.privacy.engine}).`
-        : 'Registro anterior à censura automática de rostos.';
-      const details = document.createElement('details'); const summary = document.createElement('summary'); summary.textContent = 'Ver detalhes'; const pre = document.createElement('pre'); pre.textContent = JSON.stringify(record, null, 2); details.append(summary, pre);
-      const remove = document.createElement('button'); remove.className = 'secondary'; remove.textContent = 'Excluir coleta e foto';
-      remove.addEventListener('click', async () => {
-        if (!confirm(`Excluir definitivamente a coleta “${record.name}” e sua foto?`)) return;
-        remove.disabled = true;
-        try {
-          const result = await fetch(`/api/records/${record.id}`, {method: 'DELETE', credentials: 'same-origin'});
-          if (!result.ok) throw new Error();
-          await loadRecords();
-        } catch { $('records-status').textContent = 'Não foi possível excluir. Tente novamente.'; remove.disabled = false; }
-      });
-      item.append(image, title, info, coordinates, privacy, details, remove); $('records-list').append(item);
-      if (recordsLayer && record.location) L.marker([record.location.latitude, record.location.longitude]).bindPopup(title.cloneNode(true)).addTo(recordsLayer);
-    }
-    if (recordsLayer && recordsLayer.getLayers().length) recordsMap.fitBounds(recordsLayer.getBounds(), {maxZoom: 18, padding: [20, 20]});
-  } catch (error) { $('records-status').textContent = `Não foi possível carregar as coletas. ${error.message}`; }
+function loadRecords() {
+  return records.load();
 }
 
 /* ---------- catálogo de prédios ---------- */
@@ -789,12 +1080,11 @@ async function suggestBuilding() {
     $('building-progress').textContent = 'O nome informado por você foi mantido. Confira se corresponde ao novo ponto.';
     return;
   }
+  const accuracy = locationSource === 'gps' || locationSource === 'exif' ? originalLocation?.accuracy ?? null : null;
   if (!online()) {
-    $('building-status').textContent = 'Sem internet: o catálogo não foi consultado. Informe o prédio ou deixe em branco.';
-    $('building-progress').textContent = 'Consulta ao catálogo adiada: você está offline.';
+    applyBuildingSuggestion(geo.suggest(catalog, {...location, accuracy}), true);
     return;
   }
-  const accuracy = locationSource === 'gps' ? originalLocation?.accuracy ?? null : null;
   const key = JSON.stringify({...location, accuracy});
   if (key === buildingLookupKey) return;
   buildingLookupKey = key;
@@ -810,24 +1100,56 @@ async function suggestBuilding() {
     const data = await response.json();
     if (generation !== buildingLookupGeneration || saving || savedId) return;
     if (buildingEdited) return;
-    if (data.status === 'match' && data.building) {
-      $('building').value = data.building.name;
-      $('quick-building').value = data.building.name;
-      $('building-status').textContent = `${data.message} Fonte: ${data.building.source}. Andar deve ser informado por você.`;
-      $('building-progress').textContent = `Prédio sugerido pelo catálogo: ${data.building.name}. Confira na revisão.`;
-      autoName();
-    } else {
-      $('building').value = '';
-      $('quick-building').value = '';
-      $('building-status').textContent = data.message || 'Prédio não identificado. Preencha o nome manualmente.';
-      $('building-progress').textContent = 'Sem sugestão no catálogo. Informe o prédio na revisão.';
-    }
+    applyBuildingSuggestion(data, false);
   } catch {
     if (generation !== buildingLookupGeneration || saving || savedId || buildingEdited) return;
     buildingLookupKey = null;
-    $('building-status').textContent = 'Não foi possível consultar o catálogo. Informe o nome do prédio manualmente.';
-    $('building-progress').textContent = 'Catálogo indisponível. Informe o prédio na revisão.';
+    // Servidor fora do ar: usa o catálogo guardado no celular.
+    applyBuildingSuggestion(geo.suggest(catalog, {...location, accuracy}), true);
   }
+}
+
+function applyBuildingSuggestion(data, local) {
+  if (buildingEdited) return;
+  const where = local ? 'catálogo guardado no celular' : 'catálogo';
+  if (data.status === 'match' && data.building) {
+    $('building').value = data.building.name;
+    $('quick-building').value = data.building.name;
+    $('building-status').textContent = `${data.message} Fonte: ${data.building.source || 'catálogo da equipe'}. Andar deve ser informado por você.`;
+    $('building-progress').textContent = `Prédio sugerido pelo ${where}: ${data.building.name}. Confira na revisão.`;
+    autoName();
+  } else {
+    $('building').value = '';
+    $('quick-building').value = '';
+    $('building-status').textContent = data.message || 'Prédio não identificado. Preencha o nome manualmente.';
+    $('building-progress').textContent = `Sem sugestão no ${where}. Informe o prédio na revisão.`;
+  }
+}
+
+/* ---------- possível duplicata ---------- */
+
+async function checkNearby() {
+  const location = point();
+  const box = $('nearby-warning');
+  if (!location || !online()) { box.hidden = true; return; }
+  const generation = ++nearbyGeneration;
+  try {
+    const params = new URLSearchParams({latitude: location.latitude, longitude: location.longitude, floor: currentFloor()});
+    const response = await fetch(`/api/records/nearby?${params}`, {credentials: 'same-origin', signal: AbortSignal.timeout(8000)});
+    if (!response.ok || generation !== nearbyGeneration) return;
+    const data = await response.json();
+    if (!data.records.length) { box.hidden = true; return; }
+    const title = document.createElement('strong');
+    title.textContent = `Já há ${data.records.length} coleta(s) a menos de ${Math.round(data.radius_m)} m daqui. Não é o mesmo espaço?`;
+    const list = document.createElement('ul');
+    for (const record of data.records.slice(0, 5)) {
+      const item = document.createElement('li');
+      item.textContent = `${record.name} · ${record.floor || 'sem andar'} · ${record.distance_m} m${record.collected_by ? ` · ${record.collected_by}` : ''}`;
+      list.append(item);
+    }
+    box.replaceChildren(title, list);
+    box.hidden = false;
+  } catch { box.hidden = true; }
 }
 
 async function goNext() {
@@ -838,6 +1160,7 @@ async function goNext() {
     confirmedLocation = true;
     preparingBuilding = true;
     updateControls();
+    checkNearby();
     try { await suggestBuilding(); }
     finally {
       preparingBuilding = false;
@@ -901,6 +1224,30 @@ $('suggest-name').addEventListener('click', () => { delete $('place-name').datas
 $('save-tiles').addEventListener('click', saveTiles);
 $('clear-tiles').addEventListener('click', () => navigator.serviceWorker?.controller?.postMessage({type: 'clear-tiles'}));
 $('watch-gps').addEventListener('change', () => setWatch($('watch-gps').checked));
+$('duplicate-record').addEventListener('click', duplicateRecord);
+$('add-photo').addEventListener('click', () => pickExtra(false));
+$('quick-add-photo').addEventListener('click', () => pickExtra(true));
+$('extra-camera').addEventListener('change', () => addExtraPhoto($('extra-camera').files[0]));
+$('same-point').addEventListener('change', () => { if (!$('same-point').checked) burstPoint = null; db.setting('samePoint', $('same-point').checked).catch(() => {}); });
+$('check-server').addEventListener('click', checkServer);
+$('export-queue').addEventListener('click', exportQueue);
+$('import-queue').addEventListener('click', () => { $('import-file').value = ''; $('import-file').click(); });
+$('import-file').addEventListener('change', () => importQueue($('import-file').files[0]));
+$('consent-accept').addEventListener('click', acceptConsent);
+$('consent-dialog').addEventListener('cancel', (event) => event.preventDefault());  // não fecha com Esc
+$('open-guide').addEventListener('click', openGuide);
+$('guide-close').addEventListener('click', () => $('guide-dialog').close());
+$('toggle-sun').addEventListener('click', () => setSun(!document.documentElement.classList.contains('sun')));
+$('scan-cancel').addEventListener('click', () => $('scan-dialog').close());
+$('scan-code').hidden = !tools.canScan;
+$('scan-code').addEventListener('click', async () => {
+  const code = await tools.scan($('scan-dialog'), $('scan-video'), $('scan-status'));
+  if (code) { $('code').value = code; $('dictate-status').textContent = `Código lido: ${code}`; }
+});
+for (const button of document.querySelectorAll('.dictate')) {
+  button.hidden = !tools.canDictate;
+  button.addEventListener('click', () => tools.dictate($(button.dataset.target), button, (text) => { $('dictate-status').textContent = text; }));
+}
 for (const id of ['place-name', 'quick-name']) {
   $(id).addEventListener('input', () => { $(id).dataset.edited = 'true'; });
 }
@@ -942,6 +1289,10 @@ sync.onChange(async (state) => {
 });
 
 async function start() {
+  errors.start();
+  records.init({config: () => config || DEFAULT_CONFIG, form: () => form, map: () => recordsMap, layer: () => recordsLayer});
+  if (await db.setting('sun').catch(() => false)) setSun(true);
+  $('same-point').checked = Boolean(await db.setting('samePoint').catch(() => false));
   paintChipGroups();
   paintNetState();
   showStep(1, false);
@@ -954,7 +1305,10 @@ async function start() {
     showError('O armazenamento local do navegador está bloqueado. Sem ele não é possível coletar offline: saia da navegação privativa.');
   }
   await loadConfig();
+  await loadForm();
+  await loadConsent();
   await loadSuggestions();
+  db.persist();
   await refreshQueueBadge();
   const savedQuick = await db.setting('quickMode').catch(() => false);
   if (savedQuick) { $('quick-mode').checked = true; setQuickMode(true); }

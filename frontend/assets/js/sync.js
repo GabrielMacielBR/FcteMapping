@@ -1,10 +1,14 @@
 /* Envio da fila: uma coleta por requisição, na ordem, sem duplicar.
-   O client_id vai junto; reenviar a mesma coleta devolve o registro já salvo. */
+   O client_id vai junto; reenviar a mesma coleta devolve o registro já salvo.
+   A página e o service worker enviam com a mesma trava, nunca ao mesmo tempo. */
 import * as db from './db.js';
 
 const listeners = new Set();
 let flushing = false;
 let lastReport = {state: 'idle', sent: 0, failed: 0, remaining: 0, message: ''};
+// O Render Free hiberna: o primeiro pedido pode levar quase um minuto.
+const SLOW_MS = 6000;
+const TIMEOUT_MS = 100000;
 
 export function onChange(listener) {
   listeners.add(listener);
@@ -35,12 +39,26 @@ function ready(item, force) {
 async function send(item) {
   const body = new FormData();
   body.append('image', item.photo, item.photoName || 'coleta.jpg');
+  for (const [index, extra] of (item.extraPhotos || []).entries()) body.append('extra_images', extra, `extra-${index + 1}.jpg`);
   body.append('data', JSON.stringify(item.record));
   body.append('analyze', item.analyzeOnSync ? 'true' : 'false');
-  const response = await fetch('/api/records', {method: 'POST', body, credentials: 'same-origin'});
-  let data = null;
-  try { data = await response.json(); } catch { data = null; }
-  return {response, data};
+  const slow = setTimeout(() => {
+    announce({state: 'waking', message: 'O servidor estava dormindo e está acordando. Pode levar até 1 minuto; a coleta continua guardada.'});
+  }, SLOW_MS);
+  try {
+    const response = await fetch('/api/records', {method: 'POST', body, credentials: 'same-origin', signal: AbortSignal.timeout(TIMEOUT_MS)});
+    let data = null;
+    try { data = await response.json(); } catch { data = null; }
+    return {response, data};
+  } finally {
+    clearTimeout(slow);
+  }
+}
+
+/* Roda com a trava: se outra aba ou o service worker já está enviando, não faz nada. */
+async function withLock(task) {
+  if (!navigator.locks) return task();
+  return navigator.locks.request('coleta-flush', {ifAvailable: true}, (lock) => (lock ? task() : null));
 }
 
 export async function flush({force = false} = {}) {
@@ -50,65 +68,69 @@ export async function flush({force = false} = {}) {
     return lastReport;
   }
   flushing = true;
-  let sent = 0, failed = 0;
   try {
-    const items = (await db.all()).filter((item) => ready(item, force));
-    if (!items.length) {
-      await announce({state: 'idle', sent: 0, failed: 0, message: ''});
-      return lastReport;
-    }
-    await announce({state: 'sending', sent: 0, failed: 0, remaining: items.length,
-                    message: `Enviando ${items.length} coleta(s)…`});
-    for (const [index, item] of items.entries()) {
-      await db.put({...item, state: db.STATES.sending, startedAt: Date.now(), lastError: ''});
-      await announce({state: 'sending', remaining: items.length - index,
-                      message: `Enviando ${index + 1} de ${items.length}: ${item.record.name}`});
-      try {
-        const {response, data} = await send(item);
-        if (response.ok) {
-          sent++;
-          // A foto sai do celular assim que o servidor confirma: libera espaço e reduz risco.
-          await db.put({...item, photo: undefined, state: db.STATES.done, savedId: data?.id || null,
-                        duplicate: Boolean(data?.duplicate), privacy: data?.privacy || null,
-                        analysisError: data?.analysis_error || '', sentAt: new Date().toISOString(),
-                        lastError: ''});
-        } else if (response.status === 401 || response.status === 403) {
-          await db.put({...item, state: db.STATES.failed, attempts: (item.attempts || 0) + 1,
-                        nextAttempt: Date.now() + 60000,
-                        lastError: 'Sessão expirada ou acesso negado. Recarregue a página e entre novamente.'});
-          failed++;
-          await announce({state: 'blocked', sent, failed,
-                          message: 'Acesso negado pelo servidor. Recarregue a página e entre de novo; a fila continua salva.'});
-          return lastReport;
-        } else if (response.status >= 400 && response.status < 500 && response.status !== 429) {
-          failed++;
-          await db.put({...item, state: db.STATES.failed, permanent: true,
-                        attempts: (item.attempts || 0) + 1,
-                        lastError: data?.detail || `O servidor recusou esta coleta (${response.status}). Corrija e reenvie.`});
-        } else {
-          failed++;
-          const attempts = (item.attempts || 0) + 1;
-          await db.put({...item, state: db.STATES.failed, attempts, nextAttempt: Date.now() + backoff(attempts),
-                        lastError: data?.detail || `Servidor indisponível (${response.status}). Tentaremos de novo.`});
-        }
-      } catch (error) {
-        failed++;
-        const attempts = (item.attempts || 0) + 1;
-        await db.put({...item, state: db.STATES.failed, attempts, nextAttempt: Date.now() + backoff(attempts),
-                      lastError: 'Falha de conexão durante o envio. A coleta continua na fila.'});
-      }
-    }
-    const counts = await db.counts();
-    await announce({
-      state: counts.waiting ? 'partial' : 'done', sent, failed, remaining: counts.waiting,
-      message: counts.waiting
-        ? `${sent} enviada(s), ${counts.waiting} ainda na fila.`
-        : `${sent} coleta(s) enviada(s) e salva(s) no servidor.`,
-    });
+    await withLock(() => run(force));
   } finally {
     flushing = false;
   }
   return lastReport;
+}
+
+async function run(force) {
+  let sent = 0, failed = 0;
+  const items = (await db.all()).filter((item) => ready(item, force));
+  if (!items.length) {
+    await announce({state: 'idle', sent: 0, failed: 0, message: ''});
+    return;
+  }
+  await announce({state: 'sending', sent: 0, failed: 0, remaining: items.length, message: `Enviando ${items.length} coleta(s)…`});
+  for (const [index, item] of items.entries()) {
+    await db.put({...item, state: db.STATES.sending, startedAt: Date.now(), lastError: ''});
+    await announce({state: 'sending', remaining: items.length - index,
+                    message: `Enviando ${index + 1} de ${items.length}: ${item.record.name}`});
+    try {
+      const {response, data} = await send(item);
+      if (response.ok) {
+        sent++;
+        // As fotos saem do celular assim que o servidor confirma: libera espaço e reduz risco.
+        await db.put({...item, photo: undefined, extraPhotos: undefined, state: db.STATES.done, savedId: data?.id || null,
+                      duplicate: Boolean(data?.duplicate), privacy: data?.privacy || null,
+                      analysisError: data?.analysis_error || '', sentAt: new Date().toISOString(), lastError: ''});
+        await db.setting('lastSync', new Date().toISOString());
+      } else if (response.status === 401 || response.status === 403) {
+        failed++;
+        await db.put({...item, state: db.STATES.failed, attempts: (item.attempts || 0) + 1, nextAttempt: Date.now() + 60000,
+                      lastError: data?.detail || 'Sessão expirada ou acesso negado. Recarregue a página e entre novamente.'});
+        await announce({state: 'blocked', sent, failed,
+                        message: 'Acesso negado pelo servidor. Recarregue a página e entre de novo; a fila continua salva.'});
+        return;
+      } else if (response.status >= 400 && response.status < 500 && response.status !== 429 && response.status !== 408) {
+        failed++;
+        await db.put({...item, state: db.STATES.failed, permanent: true, attempts: (item.attempts || 0) + 1,
+                      lastError: data?.detail || `O servidor recusou esta coleta (${response.status}). Corrija e reenvie.`});
+      } else {
+        failed++;
+        const attempts = (item.attempts || 0) + 1;
+        const retryAfter = Number(response.headers.get('Retry-After')) * 1000;
+        await db.put({...item, state: db.STATES.failed, attempts,
+                      nextAttempt: Date.now() + (retryAfter > 0 ? retryAfter : backoff(attempts)),
+                      lastError: data?.detail || `Servidor indisponível (${response.status}). Tentaremos de novo.`});
+        if (response.status === 429) break;  // limite de envios: espera em vez de insistir
+      }
+    } catch (error) {
+      failed++;
+      const attempts = (item.attempts || 0) + 1;
+      const timedOut = error?.name === 'TimeoutError';
+      await db.put({...item, state: db.STATES.failed, attempts, nextAttempt: Date.now() + (timedOut ? 15000 : backoff(attempts)),
+                    lastError: timedOut ? 'O servidor demorou demais (provavelmente acordando). Tentaremos de novo em instantes.'
+                      : 'Falha de conexão durante o envio. A coleta continua na fila.'});
+    }
+  }
+  const counts = await db.counts();
+  await announce({
+    state: counts.waiting ? 'partial' : 'done', sent, failed, remaining: counts.waiting,
+    message: counts.waiting ? `${sent} enviada(s), ${counts.waiting} ainda na fila.` : `${sent} coleta(s) enviada(s) e salva(s) no servidor.`,
+  });
 }
 
 export async function retry(clientId) {
@@ -118,11 +140,55 @@ export async function retry(clientId) {
   return flush({force: true});
 }
 
+/* Pergunta ao servidor quais coletas da fila ele já tem (OFF-06). */
+export async function checkServer() {
+  const items = await db.all();
+  if (!items.length) return {checked: 0, confirmed: 0, recovered: 0, missing: 0};
+  const response = await fetch('/api/records/status', {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, credentials: 'same-origin',
+    body: JSON.stringify({client_ids: items.map((item) => item.client_id)}), signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (!response.ok) throw new Error(`O servidor respondeu ${response.status}.`);
+  const {found, checked_at: checkedAt} = await response.json();
+  let confirmed = 0, recovered = 0, missing = 0;
+  for (const item of items) {
+    const serverId = found[item.client_id];
+    if (serverId && item.state !== db.STATES.done) {
+      // Chegou ao servidor mas o celular não soube (envio interrompido): marca como enviada.
+      recovered++;
+      await db.put({...item, photo: undefined, extraPhotos: undefined, state: db.STATES.done, savedId: serverId,
+                    sentAt: checkedAt, lastError: '', serverChecked: checkedAt});
+    } else if (serverId) {
+      confirmed++;
+      await db.put({...item, serverChecked: checkedAt});
+    } else if (item.state === db.STATES.done) {
+      // Enviada, mas não está mais lá: apagada por alguém ou pelo prazo de guarda.
+      missing++;
+      await db.put({...item, serverMissing: checkedAt});
+    }
+  }
+  await db.setting('lastCheck', checkedAt);
+  return {checked: items.length, confirmed, recovered, missing};
+}
+
 export async function registerBackgroundSync() {
   try {
     const registration = await navigator.serviceWorker?.ready;
     await registration?.sync?.register('coleta-flush');
   } catch { /* sem Background Sync: o envio acontece quando o app estiver aberto */ }
+  try {
+    // Chrome com o app instalado: tenta de tempos em tempos mesmo sem abrir.
+    const registration = await navigator.serviceWorker?.ready;
+    if (registration?.periodicSync) {
+      const permission = await navigator.permissions?.query({name: 'periodic-background-sync'}).catch(() => null);
+      if (!permission || permission.state === 'granted') await registration.periodicSync.register('coleta-flush', {minInterval: 15 * 60 * 1000});
+    }
+  } catch { /* opcional */ }
+}
+
+/* Acorda o servidor assim que o app abre, antes de alguém precisar dele. */
+export function wake() {
+  fetch('/ping', {cache: 'no-store'}).catch(() => {});
 }
 
 export function start() {
@@ -131,7 +197,9 @@ export function start() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) flush(); });
   navigator.serviceWorker?.addEventListener('message', (event) => {
     if (event.data?.type === 'flush-queue') flush();
+    if (event.data?.type === 'queue-changed') announce({state: 'done', message: event.data.message || ''});
   });
   setInterval(() => { if (navigator.onLine) flush(); }, 60000);
+  wake();
   flush();
 }

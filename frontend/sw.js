@@ -1,5 +1,7 @@
 /* Service worker da Coleta FCTE: app utilizável sem rede.
-   Não guarda fotos nem coletas aqui — isso fica no IndexedDB, em db.js. */
+   Fotos e coletas ficam no IndexedDB (db.js). Quando o sistema acorda o
+   service worker (Background Sync), ele mesmo envia a fila, sem precisar
+   de aba aberta. */
 const VERSION = '__APP_VERSION__';
 const SHELL = `coleta-shell-${VERSION}`;
 const DATA = `coleta-dados-${VERSION}`;
@@ -14,6 +16,11 @@ const SHELL_FILES = [
   '/assets/js/app.js',
   '/assets/js/db.js',
   '/assets/js/sync.js',
+  '/assets/js/exif.js',
+  '/assets/js/geo.js',
+  '/assets/js/errors.js',
+  '/assets/js/tools.js',
+  '/assets/js/records.js',
   '/assets/vendor/leaflet/leaflet.js',
   '/assets/vendor/leaflet/leaflet.css',
   '/assets/vendor/leaflet/images/marker-icon.png',
@@ -26,7 +33,7 @@ const SHELL_FILES = [
 ];
 
 // Respostas pequenas que valem guardar para o app abrir configurado offline.
-const DATA_PATHS = ['/health', '/api/buildings', '/api/suggestions'];
+const DATA_PATHS = ['/health', '/api/buildings', '/api/buildings/catalog', '/api/suggestions', '/api/form', '/api/consent'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
@@ -107,6 +114,10 @@ self.addEventListener('fetch', (event) => {
     if (request.destination === 'image') event.respondWith(cacheTile(request).catch(() => Response.error()));
     return;
   }
+  if (url.pathname.startsWith('/tiles/')) {
+    event.respondWith(cacheTile(request).catch(() => Response.error()));
+    return;
+  }
   if (request.mode === 'navigate') {
     event.respondWith(shellFirst(new Request('/', {credentials: 'same-origin'})));
     return;
@@ -115,7 +126,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(dataFirst(request));
     return;
   }
-  if (url.pathname === '/sw.js' || url.pathname.startsWith('/api/')) return;
+  if (url.pathname === '/sw.js' || url.pathname === '/ping' || url.pathname.startsWith('/api/')) return;
   event.respondWith(shellFirst(request));
 });
 
@@ -148,13 +159,82 @@ self.addEventListener('message', (event) => {
   }
 });
 
-// A sincronização em segundo plano apenas acorda as abas abertas: o envio
-// acontece na página, que é quem tem as credenciais da sessão.
-self.addEventListener('sync', (event) => {
-  if (event.tag !== 'coleta-flush') return;
-  event.waitUntil((async () => {
-    for (const client of await self.clients.matchAll({includeUncontrolled: true})) {
-      client.postMessage({type: 'flush-queue'});
+/* ---------- envio da fila em segundo plano ---------- */
+
+function idb() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open('coleta-fcte', 1);
+    request.onupgradeneeded = () => {
+      // O app ainda não criou o banco: cria igual a db.js.
+      const db = request.result;
+      if (!db.objectStoreNames.contains('queue')) {
+        const queue = db.createObjectStore('queue', {keyPath: 'client_id'});
+        queue.createIndex('state', 'state');
+        queue.createIndex('createdAt', 'createdAt');
+      }
+      if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv', {keyPath: 'key'});
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function tx(db, store, mode, action) {
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(store, mode);
+    const result = action(transaction.objectStore(store));
+    transaction.oncomplete = () => resolve(result && 'result' in result ? result.result : result);
+    transaction.onerror = () => reject(transaction.error);
+  });
+}
+
+async function backgroundFlush() {
+  const db = await idb();
+  const items = (await tx(db, 'queue', 'readonly', (store) => store.index('createdAt').getAll()))
+    .filter((item) => item.state !== 'done' && !item.permanent && item.photo
+      && !(item.state === 'sending' && Date.now() - (item.startedAt || 0) < 120000)
+      && (!item.nextAttempt || item.nextAttempt <= Date.now()));
+  let sent = 0;
+  for (const item of items) {
+    const body = new FormData();
+    body.append('image', item.photo, item.photoName || 'coleta.jpg');
+    for (const [index, extra] of (item.extraPhotos || []).entries()) body.append('extra_images', extra, `extra-${index + 1}.jpg`);
+    body.append('data', JSON.stringify(item.record));
+    body.append('analyze', item.analyzeOnSync ? 'true' : 'false');
+    let response;
+    try {
+      response = await fetch('/api/records', {method: 'POST', body, credentials: 'same-origin'});
+    } catch {
+      break;  // sem rede: o sistema chama de novo depois
     }
-  })());
+    if (response.status === 401 || response.status === 403 || response.status === 429) break;  // a página resolve
+    if (!response.ok) continue;  // erro de validação ou servidor: a página mostra e tenta de novo
+    const data = await response.json().catch(() => null);
+    sent++;
+    await tx(db, 'queue', 'readwrite', (store) => store.put({...item, photo: undefined, extraPhotos: undefined, state: 'done',
+      savedId: data?.id || null, duplicate: Boolean(data?.duplicate), privacy: data?.privacy || null,
+      analysisError: data?.analysis_error || '', sentAt: new Date().toISOString(), lastError: '', sentBy: 'segundo-plano'}));
+    await tx(db, 'kv', 'readwrite', (store) => store.put({key: 'lastSync', value: new Date().toISOString()}));
+  }
+  db.close();
+  if (sent) {
+    for (const client of await self.clients.matchAll({includeUncontrolled: true})) {
+      client.postMessage({type: 'queue-changed', message: `${sent} coleta(s) enviada(s) em segundo plano.`});
+    }
+  }
+  return sent;
+}
+
+async function flushWithLock() {
+  // Mesma trava da página: nunca enviam ao mesmo tempo.
+  if (self.navigator?.locks) return self.navigator.locks.request('coleta-flush', {ifAvailable: true}, (lock) => (lock ? backgroundFlush() : 0));
+  return backgroundFlush();
+}
+
+self.addEventListener('sync', (event) => {
+  if (event.tag === 'coleta-flush') event.waitUntil(flushWithLock());
+});
+
+self.addEventListener('periodicsync', (event) => {
+  if (event.tag === 'coleta-flush') event.waitUntil(flushWithLock());
 });

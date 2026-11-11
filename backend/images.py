@@ -98,3 +98,28 @@ def sanitize_image(raw: bytes, *, redactor: FaceRedactor | None = None,
     return Sanitized(data=output.getvalue(), width=width, height=height,
                      faces_blurred=counted['face'], plates_blurred=counted['plate'],
                      text_blurred=counted['text'], engine=engine)
+
+
+def censor_regions(jpeg: bytes, regions: Sequence[tuple[float, float, float, float]]) -> bytes:
+    """Censura manual: regiões em frações da imagem (x, y, largura, altura), de 0 a 1.
+
+    Usada quando o detector deixou passar um rosto ou placa. Sobrescreve a foto
+    salva; a versão anterior não é guardada em lugar nenhum.
+    """
+    try:
+        with Image.open(BytesIO(jpeg)) as image:
+            image.load()
+            clean = image.convert('RGB')
+    except (UnidentifiedImageError, OSError, ValueError):
+        raise ImageError('A foto salva não pôde ser aberta.') from None
+    width, height = clean.size
+    boxes = []
+    for x, y, w, h in regions:
+        left, top = int(max(0.0, x) * width), int(max(0.0, y) * height)
+        right, bottom = int(min(1.0, x + w) * width), int(min(1.0, y + h) * height)
+        if right - left >= 2 and bottom - top >= 2:
+            boxes.append(Box(left, top, right - left, bottom - top, 'face'))
+    censor(clean, boxes)
+    output = BytesIO()
+    clean.save(output, format='JPEG', quality=85)
+    return output.getvalue()
