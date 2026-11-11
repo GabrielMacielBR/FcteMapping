@@ -7,7 +7,7 @@ import {CENTRO_FGA, areaAnel, caixaDe, cantosFundo, plano} from './geoplanta.js'
 
 const CATEGORIAS = [
   ['sala', 'Sala', '#f2d39c'], ['laboratorio', 'Laboratório', '#a3c4ec'], ['banheiro', 'Banheiro', '#7ccdbd'],
-  ['escada', 'Escada', '#f29a6c'], ['elevador', 'Elevador', '#e2706f'], ['convivencia', 'Cantina e convivência', '#f3a8bf'],
+  ['escada', 'Escada', '#f29a6c'], ['elevador', 'Elevador', '#e2706f'], ['rampa', 'Rampa', '#f6c177'], ['convivencia', 'Cantina e convivência', '#f3a8bf'],
   ['servico', 'Apoio técnico e serviço', '#cbc3dc'], ['circulacao', 'Circulação', '#efe9dc'], ['jardim', 'Jardim', '#a8d08d'],
   ['patio', 'Pátio', '#e7dfcd'], ['outro', 'Outro', '#dad6cd'],
 ];

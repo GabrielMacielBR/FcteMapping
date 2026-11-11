@@ -43,7 +43,8 @@ CATEGORIAS = [  # ordem importa: a primeira palavra que bater vence
     ('elevador', ('elevador',)),
     ('jardim', ('jardim',)),
     ('patio', ('patio', 'patamar')),
-    ('circulacao', ('circulacao', 'hall', 'acesso', 'rampa', 'corredor')),
+    ('rampa', ('rampa',)),
+    ('circulacao', ('circulacao', 'hall', 'acesso', 'corredor')),
     ('laboratorio', ('lab',)),
     ('convivencia', ('cantina', 'copa', 'estar', 'convivencia')),
     ('servico', ('tecnica', 'rack', 'shaft', 'quadro', 'deposito', 'almoxarifado', 'limpeza', 'reparos', 'apoio tecnico')),
@@ -637,6 +638,79 @@ def blocos(mask, limites, folga=FOLGA):
     return {'aneis': [anel(contornos[ext])] + [anel(contornos[i]) for i in furos], 'centro': centro}
 
 
+def contorno(mask, limites, folga=FOLGA, precisao=0.25):
+    """Contorno real simplificado: guarda as diagonais da planta e endireita o que é quase reto."""
+    X0, Y0, _, _ = limites
+    m = mask.astype(np.uint8)
+    recuo = int(round(folga * R))
+    if recuo:
+        m = cv2.erode(m, np.ones((2 * recuo + 1, 2 * recuo + 1), np.uint8))
+    contornos, hier = cv2.findContours(m, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
+    if not contornos:
+        return None
+    externos = [i for i, hh in enumerate(hier[0]) if hh[3] < 0]
+    ext = max(externos, key=lambda i: cv2.contourArea(contornos[i]))
+    if cv2.contourArea(contornos[ext]) < 1.0 * R * R:
+        return None
+    furos = [i for i, hh in enumerate(hier[0]) if hh[3] == ext and cv2.contourArea(contornos[i]) > 0.5 * R * R]
+
+    def limpo(c):
+        pts = cv2.approxPolyDP(c, precisao * R, True)[:, 0, :].astype(float)
+        tg = np.tan(np.radians(8))
+        for _ in range(2):  # lados quase retos viram retos (duas passadas acertam os cantos)
+            for i in range(len(pts)):
+                a, b = pts[i], pts[(i + 1) % len(pts)]
+                dx, dy = b - a
+                if abs(dy) <= tg * abs(dx):
+                    a[1] = b[1] = (a[1] + b[1]) / 2
+                elif abs(dx) <= tg * abs(dy):
+                    a[0] = b[0] = (a[0] + b[0]) / 2
+        saida = []
+        for i, p in enumerate(pts):  # tira pontos repetidos e no meio de um lado reto
+            ant, prox = pts[i - 1], pts[(i + 1) % len(pts)]
+            if np.allclose(p, ant):
+                continue
+            if abs((p[0] - ant[0]) * (prox[1] - ant[1]) - (p[1] - ant[1]) * (prox[0] - ant[0])) < 1e-6:
+                continue
+            saida.append((X0 + (p[0] + 0.5) / R, Y0 + (p[1] + 0.5) / R))
+        return saida if len(saida) >= 3 else None
+
+    externo = limpo(contornos[ext])
+    if not externo:
+        return None
+    dist = cv2.distanceTransform(m, cv2.DIST_L2, 3)
+    cy, cx = np.unravel_index(int(dist.argmax()), dist.shape)
+    return {'aneis': [externo] + [a for a in (limpo(contornos[i]) for i in furos) if a],
+            'centro': (X0 + cx / R, Y0 + cy / R)}
+
+
+def forma_manual(r, limites, shape):
+    """Máscara de um retângulo ou polígono (com furos) desenhado à mão no arquivo de configuração."""
+    X0, Y0, _, _ = limites
+    H, W = shape
+    if 'retangulo' in r:
+        x0, y0, x1, y1 = r['retangulo']
+        externo = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+    elif 'circulo' in r:
+        (cx, cy), raio = r['circulo']['centro'], r['circulo']['raio']
+        externo = [[cx + raio * np.cos(a), cy + raio * np.sin(a)] for a in np.linspace(0, 2 * np.pi, 48, endpoint=False)]
+    else:
+        externo = r['poligono']
+    def anel(f):  # furo como [x0, y0, x1, y1] ou como lista de pontos
+        if len(f) == 4 and not isinstance(f[0], list):
+            a, b, c, d = f
+            return [[a, b], [c, b], [c, d], [a, d]]
+        return f
+    furos = [anel(f) for f in r.get('furos', [])]
+    def px(anel):
+        return np.array([[(x - X0) * R, (y - Y0) * R] for x, y in anel], np.int32)
+    m = np.zeros((H, W), np.uint8)
+    cv2.fillPoly(m, [px(externo)], 1)
+    for furo in furos:
+        cv2.fillPoly(m, [px(furo)], 0)
+    return m > 0
+
+
 def retangulo(r):
     x0, y0, x1, y1 = r['retangulo']
     f = FOLGA
@@ -692,28 +766,56 @@ def gerar(config_path, conferencia=None):
         ignorar = set(andar.get('ignorar_textos', []))
         carimbos = [c for c in carimbos_do_texto(textos, limites) if c['nome'] not in ignorar]
         rotulos = carimbos + [r for r in manuais if 'em' in r]
-        retangulos = [r for r in manuais if 'retangulo' in r]
+        formas = [r for r in manuais if 'retangulo' in r or 'poligono' in r or 'circulo' in r]
 
-        # Retângulos manuais têm prioridade: viram parede para a detecção.
+        # Formas desenhadas à mão (retângulos e polígonos medidos na planta) têm prioridade:
+        # viram parede para a detecção automática.
         X0, Y0 = limites[0], limites[1]
-        for r in retangulos:
-            x0, y0, x1, y1 = r['retangulo']
-            cv2.rectangle(paredes, (int((x0 - X0) * R), int((y0 - Y0) * R)),
-                          (int((x1 - X0) * R), int((y1 - Y0) * R)), 255, -1)
+        mascaras_manuais = [(r, forma_manual(r, limites, paredes.shape)) for r in formas]
+        paredes_reais = paredes.copy()
+        for _, m in mascaras_manuais:
+            paredes[m] = 255
 
-        itens = []
+        salas = []
         for rotulo, mask, info in salas_por_carimbo(paredes, rotulos, limites, sobras=andar.get('sobras', []),
                                                     vazios=andar.get('vazios', [])):
-            bloco = blocos(preenche(mask, paredes), limites) if mask is not None else None
-            if bloco:
-                info['area_bloco'] = round(area_bloco(bloco), 1)
-                itens.append((rotulo, bloco))
-            elif info['status'] != 'falhou':
-                info['status'] = 'falhou'
             rotulo['_status'] = info['status']
             relatorio.append({'andar': andar['nome'], 'nome': rotulo.get('nome') or 'Sala sem nome',
                               'em': [round(v, 1) for v in rotulo['em']], **info})
-        itens += [(r, retangulo(r)) for r in retangulos]
+            if mask is not None:
+                salas.append((rotulo, preenche(mask, paredes), info))
+        salas += [(r, m, {'status': 'manual'}) for r, m in mascaras_manuais]
+
+        def cat_de(rotulo):
+            return rotulo.get('categoria') or (categoria(rotulo['nome']) if rotulo.get('nome') else 'sala')
+
+        # Corredores e halls se encostam: crescem sobre paredes e vãos, nunca sobre outra sala.
+        ocupado = np.zeros(paredes.shape, bool)
+        for rotulo, m, _ in salas:
+            if cat_de(rotulo) != 'circulacao':
+                ocupado |= m
+        k = np.ones((int(0.7 * R) | 1, int(0.7 * R) | 1), np.uint8)
+        salas = [(r, (cv2.dilate(m.astype(np.uint8), k) > 0) & ~ocupado if cat_de(r) == 'circulacao' else m, i)
+                 for r, m, i in salas]
+
+        itens = []
+        for rotulo, mask, info in salas:
+            circ = cat_de(rotulo) == 'circulacao'
+            folga = 0 if circ else FOLGA
+            if 'circulo' in rotulo:
+                bloco = contorno(mask, limites, 0.05, precisao=0.04)  # curva: muitos pontos, quase sem recuo
+            elif 'poligono' in rotulo:
+                bloco = contorno(mask, limites, folga)
+            else:
+                bloco = blocos(mask, limites, folga=folga)
+                # Sala que não é retangular (diagonal, recorte): usa o contorno real.
+                if bloco and area_bloco(bloco) < 0.9 * mask.sum() / (R * R) * (0.95 if folga else 1):
+                    bloco = contorno(mask, limites, folga) or bloco
+            if bloco:
+                info['area_bloco'] = round(area_bloco(bloco), 1)
+                itens.append((rotulo, bloco))
+            elif info['status'] not in ('falhou',):
+                rotulo['_status'] = info['status'] = 'falhou'
 
         # contorno do pavimento: tudo que é prédio, em blocos
         piso = cv2.morphologyEx(paredes, cv2.MORPH_CLOSE, np.ones((int(2 * R), int(2 * R)), np.uint8))
@@ -772,7 +874,7 @@ def gerar(config_path, conferencia=None):
                 cv2.fillPoly(camada, aneis, cores.get(rotulo.get('_status'), (200, 200, 120)))
                 cv2.polylines(camada, aneis, True, (60, 60, 60), 1)
             img = cv2.addWeighted(camada, 0.55, img, 0.45, 0)
-            img[paredes > 0] = (40, 40, 40)
+            img[paredes_reais > 0] = (40, 40, 40)
             for rotulo, bloco in itens:
                 if rotulo.get('nome'):
                     cx, cy = int((bloco['centro'][0] - X0) * R), int((bloco['centro'][1] - Y0) * R)

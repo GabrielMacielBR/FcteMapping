@@ -178,58 +178,6 @@
           ]
         },
         {
-          "nome": "Jardim Pátio",
-          "em": [
-            19.0,
-            16.49
-          ],
-          "area": 193.5
-        },
-        {
-          "nome": "Pátio",
-          "em": [
-            24.77,
-            17.83
-          ],
-          "area": 97.85
-        },
-        {
-          "nome": "Escada Central",
-          "categoria": "escada",
-          "retangulo": [
-            30.38,
-            14.48,
-            32.31,
-            20.59
-          ]
-        },
-        {
-          "nome": "Elevador",
-          "categoria": "elevador",
-          "retangulo": [
-            32.31,
-            16.49,
-            34.48,
-            18.66
-          ]
-        },
-        {
-          "nome": "Jardim Pátio",
-          "em": [
-            40.01,
-            17.07
-          ],
-          "area": 144.25
-        },
-        {
-          "nome": "Pátio",
-          "em": [
-            41.85,
-            20.17
-          ],
-          "area": 53.05
-        },
-        {
           "nome": "Lab. de Termociência e Energia - Módulo 2",
           "em": [
             49.05,
@@ -260,22 +208,6 @@
             19.25
           ],
           "area": 26.95
-        },
-        {
-          "nome": "Jardim Pátio",
-          "em": [
-            71.56,
-            11.8
-          ],
-          "area": 108.3
-        },
-        {
-          "nome": "Rampa",
-          "categoria": "circulacao",
-          "em": [
-            73.4,
-            19.5
-          ]
         },
         {
           "nome": "Lab. de Mockup",
@@ -379,16 +311,6 @@
           ]
         },
         {
-          "nome": "Jardim Rampa",
-          "categoria": "jardim",
-          "retangulo": [
-            -0.18,
-            6.83,
-            7.4,
-            28.12
-          ]
-        },
-        {
           "nome": "Jardim Sul",
           "categoria": "jardim",
           "retangulo": [
@@ -442,6 +364,285 @@
             59.8,
             35.32
           ]
+        },
+        {
+          "nome": "Pátio",
+          "categoria": "patio",
+          "area": 97.85,
+          "poligono": [
+            [
+              24.38,
+              10.25
+            ],
+            [
+              28.15,
+              10.25
+            ],
+            [
+              28.15,
+              24.8
+            ],
+            [
+              24.4,
+              24.8
+            ],
+            [
+              24.4,
+              21.28
+            ],
+            [
+              15.2,
+              21.28
+            ],
+            [
+              15.2,
+              18.75
+            ],
+            [
+              20.5,
+              18.75
+            ]
+          ]
+        },
+        {
+          "nome": "Jardim Pátio",
+          "categoria": "jardim",
+          "poligono": [
+            [
+              15.2,
+              10.25
+            ],
+            [
+              24.38,
+              10.25
+            ],
+            [
+              20.5,
+              18.75
+            ],
+            [
+              15.2,
+              18.75
+            ]
+          ]
+        },
+        {
+          "nome": "Jardim Pátio",
+          "categoria": "jardim",
+          "retangulo": [
+            15.2,
+            21.28,
+            24.4,
+            24.8
+          ]
+        },
+        {
+          "nome": "Jardim Pátio",
+          "categoria": "jardim",
+          "retangulo": [
+            28.15,
+            10.25,
+            34.4,
+            24.8
+          ],
+          "furos": [
+            [
+              30.2,
+              14.9,
+              34.45,
+              20.75
+            ]
+          ]
+        },
+        {
+          "nome": "Escada Central",
+          "categoria": "escada",
+          "retangulo": [
+            30.25,
+            14.95,
+            34.4,
+            20.7
+          ],
+          "furos": [
+            [
+              32.4,
+              16.55,
+              34.45,
+              18.45
+            ]
+          ]
+        },
+        {
+          "nome": "Elevador",
+          "categoria": "elevador",
+          "retangulo": [
+            32.4,
+            16.55,
+            34.4,
+            18.45
+          ]
+        },
+        {
+          "nome": "Rampa",
+          "categoria": "rampa",
+          "poligono": [
+            [
+              60.1,
+              22.68
+            ],
+            [
+              71.9,
+              22.22
+            ],
+            [
+              72.3,
+              12.9
+            ],
+            [
+              74.75,
+              12.9
+            ],
+            [
+              74.75,
+              15.4
+            ],
+            [
+              74.0,
+              15.4
+            ],
+            [
+              74.0,
+              24.25
+            ],
+            [
+              60.1,
+              24.25
+            ]
+          ]
+        },
+        {
+          "nome": "Jardim Pátio",
+          "categoria": "jardim",
+          "area": 108.3,
+          "poligono": [
+            [
+              60.1,
+              10.25
+            ],
+            [
+              74.75,
+              10.25
+            ],
+            [
+              74.75,
+              12.9
+            ],
+            [
+              72.3,
+              12.9
+            ],
+            [
+              71.9,
+              22.22
+            ],
+            [
+              60.1,
+              22.68
+            ]
+          ],
+          "furos": [
+            [
+              [
+                60.75,
+                13.6
+              ],
+              [
+                69.4,
+                13.6
+              ],
+              [
+                69.4,
+                21.4
+              ],
+              [
+                60.75,
+                21.4
+              ]
+            ]
+          ]
+        },
+        {
+          "nome": "Rampa",
+          "categoria": "rampa",
+          "retangulo": [
+            0.8,
+            7.0,
+            6.28,
+            28.17
+          ],
+          "furos": [
+            [
+              2.5,
+              8.58,
+              4.58,
+              26.4
+            ]
+          ]
+        },
+        {
+          "nome": "Jardim Rampa",
+          "categoria": "jardim",
+          "retangulo": [
+            -0.18,
+            6.83,
+            7.4,
+            28.12
+          ],
+          "furos": [
+            [
+              0.8,
+              7.0,
+              6.28,
+              28.17
+            ]
+          ]
+        },
+        {
+          "nome": "Jardim Rampa",
+          "categoria": "jardim",
+          "retangulo": [
+            2.5,
+            8.58,
+            4.58,
+            26.4
+          ]
+        },
+        {
+          "nome": "Jardim Pátio",
+          "em": [
+            40.0,
+            17.1
+          ],
+          "area": 144.25
+        },
+        {
+          "nome": "Pátio",
+          "em": [
+            41.9,
+            20.2
+          ],
+          "area": 53.05
+        },
+        {
+          "nome": "Escada Caracol",
+          "categoria": "escada",
+          "circulo": {
+            "centro": [
+              51.42,
+              18.58
+            ],
+            "raio": 0.87
+          }
         }
       ],
       "_retangulos": "Espaços sem parede de fechamento (jardins, halls abertos) e salas cortadas por prateleiras: medidos na planta. As áreas batem com os carimbos."
@@ -469,26 +670,6 @@
           ]
         },
         {
-          "nome": "Escada Central",
-          "categoria": "escada",
-          "retangulo": [
-            30.38,
-            14.48,
-            32.31,
-            20.59
-          ]
-        },
-        {
-          "nome": "Elevador",
-          "categoria": "elevador",
-          "retangulo": [
-            32.31,
-            16.49,
-            34.48,
-            18.66
-          ]
-        },
-        {
           "nome": "Escada Leste Sul",
           "categoria": "escada",
           "retangulo": [
@@ -505,6 +686,44 @@
             9.8,
             82.8,
             16.0
+          ]
+        },
+        {
+          "nome": "Escada Central",
+          "categoria": "escada",
+          "retangulo": [
+            30.25,
+            14.95,
+            34.4,
+            20.7
+          ],
+          "furos": [
+            [
+              32.4,
+              16.55,
+              34.45,
+              18.45
+            ]
+          ]
+        },
+        {
+          "nome": "Elevador",
+          "categoria": "elevador",
+          "retangulo": [
+            32.4,
+            16.55,
+            34.4,
+            18.45
+          ]
+        },
+        {
+          "nome": "Rampa",
+          "categoria": "rampa",
+          "retangulo": [
+            0.95,
+            6.9,
+            6.4,
+            28.1
           ]
         }
       ],
@@ -573,5 +792,6 @@
     }
   ],
   "_areas": "'area' é a área do carimbo da planta (m²). O gerador cresce cada sala a partir do rótulo até a área bater; o relatório mostra o que precisa de conferência.",
-  "_escala": "Escala medida nos degraus das escadas (0,30 m cada): 0,029528 m por ponto no térreo; pilares a 7,50 m."
+  "_escala": "Escala medida nos degraus das escadas (0,30 m cada): 0,029528 m por ponto no térreo; pilares a 7,50 m.",
+  "_formas": "'retangulo' [x0,y0,x1,y1], 'poligono' [[x,y],...] (diagonais) ou 'circulo' {centro, raio} (curvas), com 'furos' opcionais; medidos na planta com grade de 1 m. Têm prioridade sobre a detecção."
 }

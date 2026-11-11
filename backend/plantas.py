@@ -26,7 +26,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from .cloud_store import StoreError
 
 ROOT = Path(__file__).resolve().parents[1]
-CATEGORIAS = ('sala', 'laboratorio', 'banheiro', 'escada', 'elevador', 'convivencia', 'servico',
+CATEGORIAS = ('sala', 'laboratorio', 'banheiro', 'escada', 'elevador', 'rampa', 'convivencia', 'servico',
               'circulacao', 'jardim', 'patio', 'outro')
 ID_PREDIO = r'^[a-z0-9][a-z0-9-]{0,59}$'
 MAX_FUNDO = 4096  # maior lado da imagem de fundo, em pixels

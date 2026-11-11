@@ -459,7 +459,7 @@ function pickExtra(useCamera) {
 
 /* ---------- coleta guiada pela planta da UED ---------- */
 
-const CATEGORIA_DA_PLANTA = {laboratorio: 'laboratorio', banheiro: 'banheiro', circulacao: 'corredor',
+const CATEGORIA_DA_PLANTA = {laboratorio: 'laboratorio', banheiro: 'banheiro', circulacao: 'corredor', rampa: 'corredor',
   jardim: 'area_externa', patio: 'area_externa', convivencia: 'lanchonete'};
 
 function andarDaPlanta(nivel) {
