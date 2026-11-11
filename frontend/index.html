@@ -18,6 +18,7 @@
   <header class="app-header">
     <div class="brand"><span class="brand-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="12" r="5"/><path d="M12 3v18M3 12h18"/></svg></span><div><strong>Coleta FCTE</strong><span>Mapeando o campus, juntos.</span></div></div>
     <div class="header-tools">
+      <a class="icon-button header-link" href="/planta" aria-label="Mapa interno da UED" title="Mapa interno da UED"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg></a>
       <button id="open-guide" class="icon-button" type="button" aria-label="Como coletar">?</button>
       <button id="toggle-sun" class="icon-button" type="button" aria-pressed="false" aria-label="Alto contraste para sol forte">☀</button>
       <span id="net-state" class="pilot" role="status">PILOTO</span>
@@ -31,6 +32,11 @@
   <p id="sync-bar" class="sync-bar" role="status" hidden></p>
   <main>
     <div id="collect-view">
+      <div id="room-banner" class="room-banner" hidden>
+        <div><span class="eyebrow">COLETANDO PELO MAPA INTERNO</span><strong id="room-name"></strong><span id="room-info" class="note"></span></div>
+        <a id="room-change" class="secondary room-change" href="/planta">Trocar sala</a>
+        <button id="room-exit" class="text-button" type="button">Coletar sem a planta</button>
+      </div>
       <label class="mode-switch"><input id="quick-mode" type="checkbox"><span><strong>Modo rápido</strong>Uma tela só: foto, ponto e dois toques para salvar.</span></label>
 
       <div id="progress-wrap" class="progress-wrap">
@@ -189,6 +195,7 @@
       <section id="success-panel" class="success-panel" aria-labelledby="success-heading" hidden>
         <span class="success-icon" aria-hidden="true">✓</span><p class="eyebrow">MAIS UM PONTO NO MAPA</p>
         <h1 id="success-heading" tabindex="-1">Coleta na fila!</h1><p id="success-message" class="intro"></p>
+        <a id="next-room" class="primary next-room" href="/planta" hidden>Escolher a próxima sala no mapa →</a>
         <button id="new-record" class="primary" type="button">Registrar outro espaço →</button>
         <button id="duplicate-record" class="secondary" type="button">Duplicar esta coleta com nova foto</button>
         <button id="see-queue" class="secondary" type="button">Ver a fila</button>

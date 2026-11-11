@@ -34,3 +34,18 @@ on conflict (id) do update set public = false,
 
 -- Não adicione políticas anon/authenticated para este bucket.
 -- Em projeto compartilhado, revise políticas existentes para que não abram este bucket.
+
+-- Mapas internos dos prédios (editor em /planta/editar). Um documento GeoJSON por prédio;
+-- `versao` impede que uma edição antiga apague outra mais nova.
+-- As imagens de fundo (plantas) ficam no mesmo bucket privado, em plantas/<id>/<andar>.jpg.
+create table if not exists public.plantas (
+    id text primary key check (id ~ '^[a-z0-9][a-z0-9-]{0,59}$'),
+    doc jsonb not null,
+    versao integer not null check (versao > 0),
+    updated_at timestamptz not null default now(),
+    check (doc #>> '{properties,id}' = id),
+    check ((doc #>> '{properties,versao}')::integer = versao)
+);
+alter table public.plantas enable row level security;
+revoke all on table public.plantas from anon, authenticated;
+grant select, insert, update, delete on table public.plantas to service_role;

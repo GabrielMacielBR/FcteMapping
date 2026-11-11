@@ -872,6 +872,7 @@ label.mode-switch strong { display:block; color:#173e32; font-size:14px; }
   background:#fff; color:var(--green); font-size:18px; font-weight:700; line-height:1;
 }
 .icon-button[aria-pressed=true] { background:var(--green); color:#fff; border-color:var(--green); }
+.header-link { display:inline-flex; align-items:center; justify-content:center; text-decoration:none; }
 
 /* ---------- diálogos ---------- */
 dialog {
@@ -952,6 +953,20 @@ html.sun .nav-item.active { color:#000; border-color:#000; }
 html.sun .sync-bar { background:#000; color:#fff; }
 html.sun .queue-error, html.sun .error { color:#8c0000; font-weight:700; }
 html.sun .progress li { color:#000; }
+
+/* ---------- coleta guiada pela planta da UED ---------- */
+.room-banner {
+  display:grid; grid-template-columns:1fr auto; align-items:center; gap:8px 12px;
+  margin-bottom:14px; padding:14px 16px; border-radius:16px;
+  background:var(--lime); border:1px solid var(--line);
+}
+.room-banner strong { display:block; font-size:17px; line-height:1.25; color:var(--green); }
+.room-banner .eyebrow { margin:0; }
+.room-banner .note { display:block; margin:0; }
+.room-banner .room-change { width:auto; min-height:40px; padding:0 14px; text-decoration:none; }
+.room-banner .text-button { grid-column:1 / -1; justify-self:start; }
+.next-room { text-decoration:none; margin-bottom:10px; }
+.next-room + #new-record { background:#fff; color:var(--green); border:1px solid var(--line); }
 
 /* ---------- cabeçalho estreito ---------- */
 .brand strong { white-space:nowrap; }

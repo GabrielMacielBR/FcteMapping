@@ -6,6 +6,7 @@ __pycache__/
 .pytest_cache/
 *.pyc
 data/
+!frontend/assets/data/
 *.sqlite3
 *.sqlite3-journal
 *.sqlite3-wal

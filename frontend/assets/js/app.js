@@ -44,6 +44,8 @@ let buildingEdited = false, buildingLookupGeneration = 0, buildingLookupKey = nu
 let preparingBuilding = false, quickMode = false, watchId = null, locateStartedAt = 0, lastWatchFix = null;
 let selectedTags = new Set(), context = {building: '', floor: '', category: 'desconhecido'};
 let queueObjectUrls = [];
+// Sala escolhida no mapa interno (/planta): preenche prédio, andar, nome, código e ponto.
+let sala = null;
 
 function showError(message) {
   $('error').textContent = message;
@@ -370,6 +372,7 @@ function choosePhoto(file, source) {
   showError('');
   showStep(1, quickMode);
   $('exif-note').hidden = true;
+  if (sala) { usarPontoDaSala(); return; }
   if (quickMode && $('same-point').checked && burstPoint) { restorePoint(burstPoint); return; }
   if (source === 'gallery') { useExif(selectedFile); return; }
   if (quickMode || (source === 'camera' && $('auto-gps').checked)) getLocation();
@@ -451,6 +454,86 @@ function pickExtra(useCamera) {
   else input.removeAttribute('capture');
   input.value = '';
   input.click();
+}
+
+/* ---------- coleta guiada pela planta da UED ---------- */
+
+const CATEGORIA_DA_PLANTA = {laboratorio: 'laboratorio', banheiro: 'banheiro', circulacao: 'corredor',
+  jardim: 'area_externa', patio: 'area_externa', convivencia: 'lanchonete'};
+
+function andarDaPlanta(nivel) {
+  return nivel === 0 ? 'Térreo' : `${nivel}º andar`;
+}
+
+async function carregarSala() {
+  const params = new URLSearchParams(location.search);
+  const id = params.get('sala');
+  const predioId = params.get('predio') || 'ued';
+  if (!id) return;
+  try {
+    const resposta = await fetch(`/api/plantas/${encodeURIComponent(predioId)}`, {credentials: 'same-origin'});
+    if (!resposta.ok) throw new Error('prédio não encontrado');
+    const dados = await resposta.json();
+    const f = dados.features.find((item) => item.properties.tipo === 'ambiente' && item.properties.id === id);
+    if (!f) throw new Error('ambiente não encontrado');
+    const p = f.properties;
+    const [lng, lat] = typeof p.rotulo === 'string' ? JSON.parse(p.rotulo) : p.rotulo;
+    const andar = (dados.properties?.andares || []).find((a) => a.nivel === p.andar)?.nome || andarDaPlanta(p.andar);
+    sala = {id: p.id, nome: p.nome, nivel: p.andar, andar, categoria: p.categoria, lat, lng,
+      predioId, predio: dados.properties?.nome || predioId.toUpperCase()};
+  } catch {
+    showError('Não foi possível abrir a sala escolhida no mapa. Abra o mapa interno de novo ou colete sem a planta.');
+    return;
+  }
+  $('room-name').textContent = sala.nome;
+  $('room-info').textContent = `${sala.predio} · ${sala.andar} · código ${sala.id}`;
+  const volta = `/planta?predio=${encodeURIComponent(predioId)}#${encodeURIComponent(sala.id)}`;
+  $('room-change').href = volta;
+  $('next-room').href = volta;
+  $('room-banner').querySelector('.eyebrow').textContent = `COLETANDO PELO MAPA INTERNO · ${sala.predio}`;
+  $('room-banner').hidden = false;
+  $('next-room').hidden = false;
+  aplicarSala();
+}
+
+/* Campos da coleta a partir da sala. Chamado de novo a cada coleta nova da mesma sala. */
+function aplicarSala() {
+  if (!sala) return;
+  buildingEdited = true;
+  $('building').value = sala.predio;
+  $('quick-building').value = sala.predio;
+  setFloor(andarDaPlanta(sala.nivel));
+  $('code').value = sala.id;
+  for (const id of ['place-name', 'quick-name']) { $(id).value = sala.nome; $(id).dataset.edited = 'true'; }
+  if (CATEGORIA_DA_PLANTA[sala.categoria]) setCategory(CATEGORIA_DA_PLANTA[sala.categoria]);
+}
+
+/* O ponto é o centro da sala na planta: dentro do prédio o GPS erra mais do que isso. */
+function usarPontoDaSala() {
+  gpsGeneration++;
+  locating = false;
+  originalLocation = null;
+  setPoint(sala.lat, sala.lng, 'manual');
+  confirmedLocation = true;
+  $('gps-status').textContent = `Ponto da sala ${sala.nome} no mapa interno (${sala.predio}, aproximado). Arraste no mapa se precisar.`;
+  $('quick-gps').textContent = `Ponto da planta: ${sala.nome}.`;
+  if (map) map.setView([sala.lat, sala.lng], 19);
+  checkNearby();
+}
+
+function sairDaSala() {
+  sala = null;
+  $('room-banner').hidden = true;
+  $('next-room').hidden = true;
+  buildingEdited = false;
+  $('code').value = '';
+  for (const id of ['place-name', 'quick-name']) { $(id).value = ''; delete $(id).dataset.edited; }
+  history.replaceState(null, '', location.pathname);
+  autoName();
+  if (selectedFile && !savedId) {
+    clearLocation();
+    if (photoSource === 'camera' && $('auto-gps').checked) getLocation();
+  }
 }
 
 /* ---------- localização ---------- */
@@ -863,6 +946,7 @@ function resetDraft(keepContext) {
     $('final-category').value = 'desconhecido';
     $('save-status').textContent = 'A coleta ainda não foi salva.';
   }
+  aplicarSala();
   paintChipGroups();
   autoName();
   showError('');
@@ -1169,6 +1253,7 @@ async function goNext() {
     }
     if (!confirmedLocation || !point()) return;
   }
+  if (currentStep === 1 && sala && point()) { confirmedLocation = true; showStep(3); return; }
   if (currentStep === 3 && (!point() || !confirmedLocation)) { showStep(2); showError('Confirme a localização antes de continuar.'); return; }
   if (currentStep < 4) showStep(currentStep + 1);
 }
@@ -1208,6 +1293,7 @@ $('previous-step').addEventListener('click', () => { if (!busy && !saving && !pr
 $('submit').addEventListener('click', analyzePhoto);
 $('details-form').addEventListener('submit', saveRecord);
 $('new-record').addEventListener('click', newRecord);
+$('room-exit').addEventListener('click', () => { if (!busy && !saving) sairDaSala(); });
 $('reset-draft').addEventListener('click', newRecord);
 $('nav-collect').addEventListener('click', () => showView('collect'));
 $('nav-queue').addEventListener('click', () => showView('queue'));
@@ -1309,6 +1395,7 @@ async function start() {
   await loadForm();
   await loadConsent();
   await loadSuggestions();
+  await carregarSala();
   db.persist();
   await refreshQueueBadge();
   const savedQuick = await db.setting('quickMode').catch(() => false);

@@ -18,6 +18,16 @@ def mount_frontend(app: FastAPI, settings: Settings | None = None):
     def home():
         return FileResponse(FRONTEND / 'index.html')
 
+    @app.get('/planta', include_in_schema=False)
+    def planta():
+        """Mapa interno da UED (salas, banheiros e escadas por andar)."""
+        return FileResponse(FRONTEND / 'planta.html')
+
+    @app.get('/planta/editar', include_in_schema=False)
+    def editor_planta():
+        """Editor dos mapas internos: blocos, nomes, andares e planta de fundo."""
+        return FileResponse(FRONTEND / 'editor.html')
+
     @app.get('/manifest.webmanifest', include_in_schema=False)
     def manifest():
         return FileResponse(FRONTEND / 'manifest.webmanifest', media_type='application/manifest+json')

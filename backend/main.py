@@ -27,6 +27,7 @@ from .records import (STATUSES, RecordEdit, RecordInput, ReviewInput, add_histor
                       coverage, filter_records, geojson, nearby, suggestions)
 from .schemas import AnalysisResponse, Privacy
 from .tiles import TileCache, TileError
+from .plantas import carregar_iniciais, get_planta_store, registrar as registrar_plantas
 from .web import mount_frontend
 
 log = logging.getLogger('coleta')
@@ -254,10 +255,19 @@ def create_app(settings: Settings | None = None, *, tile_transport=None) -> Fast
             'user': request.state.user,
             'individual_accounts': individual,
             'can_review': request.state.user in reviewers if reviewers else True,
+            'can_edit_maps': pode_editar_mapas(request),
             'retention_days': settings.retention_days,
             'duplicate_radius_meters': settings.duplicate_radius_meters,
             'consent_version': settings.consent_version,
         }
+
+    # ---------- mapas internos dos prédios ----------
+
+    def pode_editar_mapas(request: Request) -> bool:
+        return request.state.user in reviewers if reviewers else True
+
+    registrar_plantas(app, get_planta_store(settings, store), carregar_iniciais(settings.plantas_config_path),
+                      pode_editar=pode_editar_mapas, autor=lambda request: author(request) or request.state.user)
 
     @app.get('/api/form')
     def form_config():

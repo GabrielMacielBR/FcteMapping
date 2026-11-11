@@ -130,6 +130,16 @@ GPS no celular exige HTTPS com certificado válido; `http://IP-DO-PC:8000` norma
 
 Antes de levar a campo, siga o roteiro de [docs/teste-celular.md](docs/teste-celular.md): câmera, GPS, instalação, mapa offline, envio em segundo plano, leitor de código, ditado e leitor de tela só podem ser confirmados num aparelho real.
 
+## Mapa interno dos prédios
+
+`/planta` mostra cada prédio em 3D, andar por andar, no estilo de mapa de shopping: salas, laboratórios, banheiros, escadas e elevador com cor e ícone. Ao tocar numa sala, **Fotografar este ambiente** abre a coleta já preenchida (prédio, andar, nome, código da sala e o ponto da sala no lugar do GPS). Depois de salvar, **Escolher a próxima sala no mapa** volta ao mapa, que marca com ✓ as salas já fotografadas e mostra quantas faltam no andar.
+
+Os prédios iniciais estão em `config/plantas/predios.json` (UED, UAC, LDTEA, Quadra, Praça dos Containers Norte e Sul, Praça Salar). A UED já vem com as salas geradas da planta em PDF; os outros começam vazios.
+
+`/planta/editar` é o editor. Nele dá para subir a planta do andar (PDF, PNG ou JPG) e encaixá-la sobre o mapa da rua, desenhar salas arrastando, renomear, trocar o tipo, mover, redimensionar e excluir. Também dá para criar andares e prédios novos e mover ou girar o prédio inteiro. Tudo fica no servidor (SQLite local ou tabela `plantas` do Supabase; rode de novo o `supabase/setup.sql`). Com `APP_REVIEWERS` definido, só essas contas editam. Se duas pessoas editarem o mesmo prédio, a segunda a salvar recebe aviso em vez de apagar o trabalho da primeira.
+
+Para gerar um rascunho a partir de um PDF vetorial de arquitetura: `python -m scripts.planta_para_geojson config/plantas/ued.json --saida frontend/assets/data/ued.geojson` (precisa de `pip install pymupdf`; veja o cabeçalho do script).
+
 ## Nome do prédio: catálogo local
 
 `config/buildings.geojson` é um catálogo de polígonos e nomes revisados pela equipe. Ele começa vazio para não inventar dados reais da UnB. Para cada edifício, adicione uma Feature GeoJSON com geometria `Polygon` em `[longitude, latitude]` e propriedades `id`, `name` e opcionalmente `source`. Use limites reais revisados, anéis fechados e reinicie o backend após alterar o arquivo.

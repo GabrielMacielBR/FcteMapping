@@ -21,6 +21,15 @@ const SHELL_FILES = [
   '/assets/js/errors.js',
   '/assets/js/tools.js',
   '/assets/js/records.js',
+  '/planta',
+  '/assets/js/planta.js',
+  '/assets/css/planta.css',
+  '/planta/editar',
+  '/assets/js/editor.js',
+  '/assets/css/editor.css',
+  '/assets/vendor/maplibre/maplibre-gl-csp.js',
+  '/assets/vendor/maplibre/maplibre-gl-csp-worker.js',
+  '/assets/vendor/maplibre/maplibre-gl.css',
   '/assets/vendor/leaflet/leaflet.js',
   '/assets/vendor/leaflet/leaflet.css',
   '/assets/vendor/leaflet/images/marker-icon.png',
@@ -31,6 +40,9 @@ const SHELL_FILES = [
   '/assets/icons/icon-192.png',
   '/assets/icons/icon-512.png',
 ];
+
+// Páginas com HTML próprio (navegar para elas não abre a tela principal).
+const PAGES = ['/planta', '/planta/editar'];
 
 // Respostas pequenas que valem guardar para o app abrir configurado offline.
 const DATA_PATHS = ['/health', '/api/buildings', '/api/buildings/catalog', '/api/suggestions', '/api/form', '/api/consent'];
@@ -119,10 +131,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (request.mode === 'navigate') {
-    event.respondWith(shellFirst(new Request('/', {credentials: 'same-origin'})));
+    // Cada página tem a sua cópia; o resto cai na tela principal.
+    const page = PAGES.includes(url.pathname) ? url.pathname : '/';
+    event.respondWith(shellFirst(new Request(page, {credentials: 'same-origin'})));
     return;
   }
-  if (DATA_PATHS.includes(url.pathname)) {
+  // Mapas internos e plantas de fundo: rede primeiro, última cópia quando offline.
+  if (DATA_PATHS.includes(url.pathname) || url.pathname.startsWith('/api/plantas')) {
     event.respondWith(dataFirst(request));
     return;
   }

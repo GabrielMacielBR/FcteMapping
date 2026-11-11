@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#174c3c">
+  <title>Mapa interno</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/assets/icons/icon-192.png" sizes="192x192">
+  <link rel="stylesheet" href="/assets/vendor/maplibre/maplibre-gl.css">
+  <link rel="stylesheet" href="/assets/css/planta.css">
+  <!-- Build "CSP" do MapLibre: o worker vem de arquivo local, sem blob: nem eval. -->
+  <script src="/assets/vendor/maplibre/maplibre-gl-csp.js" defer></script>
+  <script src="/assets/js/planta.js" type="module"></script>
+</head>
+<body>
+  <header class="pl-top">
+    <a class="pl-back" href="/" aria-label="Voltar para a coleta">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </a>
+    <div class="pl-title">
+      <select id="predio" class="pl-select" aria-label="Prédio"></select>
+      <span id="titulo"></span>
+    </div>
+    <div class="pl-search">
+      <input id="busca" type="search" placeholder="Buscar sala, banheiro, escada…" autocomplete="off" aria-label="Buscar ambiente" aria-controls="resultados">
+      <ul id="resultados" class="pl-results" role="listbox" hidden></ul>
+    </div>
+    <a id="editar" class="pl-edit" href="/planta/editar" hidden>Editar</a>
+  </header>
+
+  <main class="pl-main">
+    <div id="mapa" class="pl-map" aria-label="Mapa 3D dos andares da UED"></div>
+
+    <nav class="pl-floors" aria-label="Andar">
+      <!-- preenchido pelo planta.js a partir do GeoJSON -->
+    </nav>
+
+    <div class="pl-legend" id="legenda" aria-label="Legenda e filtro por tipo"></div>
+
+    <section id="cartao" class="pl-card" hidden aria-live="polite">
+      <button id="fechar" class="pl-close" type="button" aria-label="Fechar">×</button>
+      <span id="c-tipo" class="pl-chip"></span>
+      <h2 id="c-nome"></h2>
+      <p id="c-info"></p>
+      <p id="c-feito" class="pl-done" hidden></p>
+      <a id="fotografar" class="pl-photo" href="/">Fotografar este ambiente</a>
+      <button id="copiar" class="pl-copy-link" type="button">Copiar localização</button>
+    </section>
+
+    <p id="aviso" class="pl-note">Posições aproximadas, geradas da planta.</p>
+    <p id="progresso" class="pl-progress" hidden></p>
+    <div id="vazio" class="pl-empty" hidden>
+      <strong>Nenhum ambiente desenhado neste andar.</strong>
+      <span>Desenhe as salas sobre a planta ou sobre o mapa da rua no editor.</span>
+      <a id="vazio-editar" href="/planta/editar">Abrir o editor</a>
+    </div>
+  </main>
+</body>
+</html>

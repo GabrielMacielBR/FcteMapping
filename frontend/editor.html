@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#174c3c">
+  <title>Editor do mapa interno</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/assets/icons/icon-192.png" sizes="192x192">
+  <link rel="stylesheet" href="/assets/vendor/maplibre/maplibre-gl.css">
+  <link rel="stylesheet" href="/assets/css/editor.css">
+  <script src="/assets/vendor/maplibre/maplibre-gl-csp.js" defer></script>
+  <script src="/assets/js/editor.js" type="module"></script>
+</head>
+<body>
+  <header class="ed-top">
+    <a id="voltar" class="ed-back" href="/planta" aria-label="Voltar ao mapa interno">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </a>
+    <div class="ed-predio">
+      <label for="predio" class="ed-mini">Prédio</label>
+      <select id="predio"></select>
+    </div>
+    <div class="ed-predio">
+      <label for="andar" class="ed-mini">Andar</label>
+      <select id="andar"></select>
+    </div>
+    <span id="estado" class="ed-estado" role="status">Carregando…</span>
+    <button id="salvar" class="ed-salvar" type="button" disabled>Salvar</button>
+  </header>
+
+  <main class="ed-main">
+    <div id="mapa" class="ed-mapa" aria-label="Mapa para desenhar os ambientes"></div>
+
+    <div class="ed-ferramentas" role="group" aria-label="Ferramenta">
+      <button id="modo-selecionar" type="button" aria-pressed="true">Selecionar e mover</button>
+      <button id="modo-desenhar" type="button" aria-pressed="false">Desenhar sala</button>
+    </div>
+
+    <aside class="ed-painel" aria-label="Propriedades">
+      <p id="erro" class="ed-erro" role="alert" hidden></p>
+
+      <section id="sec-ambiente" class="ed-sec" hidden>
+        <h2>Ambiente</h2>
+        <label for="a-nome">Nome<input id="a-nome" maxlength="120" autocomplete="off"></label>
+        <label for="a-categoria">Tipo<select id="a-categoria"></select></label>
+        <p class="ed-nota">Código <strong id="a-codigo"></strong> · <span id="a-area"></span></p>
+        <div class="ed-linha">
+          <button id="a-retangulo" type="button" class="ed-sec-btn">Virar retângulo</button>
+          <button id="a-excluir" type="button" class="ed-perigo">Excluir</button>
+        </div>
+        <p class="ed-nota">Arraste o bloco para mover. Nos retângulos, arraste os cantos para mudar o tamanho.</p>
+      </section>
+
+      <section class="ed-sec">
+        <h2>Planta de fundo deste andar</h2>
+        <p class="ed-nota">PDF, PNG ou JPG. Ajuste por cima do mapa da rua: arraste o centro (✥) para mover e o canto (◢) para girar e mudar a escala.</p>
+        <div class="ed-linha">
+          <label for="f-arquivo" class="ed-arquivo">Escolher arquivo<input id="f-arquivo" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp"></label>
+          <label for="f-pagina" class="ed-curto">Página do PDF<input id="f-pagina" type="number" min="1" value="1" inputmode="numeric"></label>
+        </div>
+        <div id="f-ajustes" hidden>
+          <label for="f-largura">Largura real (m)<input id="f-largura" type="number" min="2" max="3000" step="0.5" inputmode="decimal"></label>
+          <label for="f-rotacao">Giro (graus)<input id="f-rotacao" type="number" min="-180" max="180" step="0.5" inputmode="decimal"></label>
+          <label for="f-opacidade">Transparência<input id="f-opacidade" type="range" min="0.1" max="1" step="0.05"></label>
+          <div class="ed-linha">
+            <button id="f-centralizar" type="button" class="ed-sec-btn">Trazer para o centro da tela</button>
+            <button id="f-remover" type="button" class="ed-perigo">Remover planta</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="ed-sec">
+        <h2>Prédio</h2>
+        <label for="p-nome">Nome curto (vai na coleta)<input id="p-nome" maxlength="100" autocomplete="off"></label>
+        <label for="p-titulo">Nome completo<input id="p-titulo" maxlength="160" autocomplete="off"></label>
+        <label for="p-andar-nome">Nome deste andar<input id="p-andar-nome" maxlength="40" autocomplete="off"></label>
+        <p class="ed-nota">Para encaixar o prédio no lugar certo do mapa da rua, use “Mover o prédio inteiro” e gire em passos. Salas, andares e plantas andam juntos.</p>
+        <div class="ed-linha">
+          <button id="modo-tudo" type="button" class="ed-sec-btn" aria-pressed="false">Mover o prédio inteiro</button>
+        </div>
+        <div class="ed-linha ed-giro" role="group" aria-label="Girar o prédio inteiro">
+          <button id="girar-menos5" type="button" class="ed-sec-btn">↺ 5°</button>
+          <button id="girar-menos" type="button" class="ed-sec-btn">↺ 0,5°</button>
+          <button id="girar-mais" type="button" class="ed-sec-btn">↻ 0,5°</button>
+          <button id="girar-mais5" type="button" class="ed-sec-btn">↻ 5°</button>
+        </div>
+        <div class="ed-linha">
+          <button id="novo-andar" type="button" class="ed-sec-btn">+ Andar acima</button>
+          <button id="novo-predio" type="button" class="ed-sec-btn">+ Novo prédio ou espaço</button>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <dialog id="dlg-predio" class="ed-dialogo" aria-labelledby="dlg-titulo">
+    <form id="form-predio" method="dialog">
+      <h2 id="dlg-titulo">Novo prédio ou espaço</h2>
+      <label for="np-nome">Nome curto<input id="np-nome" maxlength="100" required placeholder="Ex.: Biblioteca"></label>
+      <label for="np-titulo">Nome completo <span class="ed-mini">opcional</span><input id="np-titulo" maxlength="160"></label>
+      <p id="np-erro" class="ed-erro" role="alert" hidden></p>
+      <div class="ed-linha">
+        <button id="np-cancelar" type="button" class="ed-sec-btn">Cancelar</button>
+        <button id="np-criar" type="submit" class="ed-salvar">Criar</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

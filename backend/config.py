@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     data_dir: Path = ROOT / 'data'
     building_catalog_path: Path = ROOT / 'config' / 'buildings.geojson'
     form_config_path: Path = ROOT / 'config' / 'form.json'
+    # Prédios que aparecem no mapa interno antes de qualquer edição.
+    plantas_config_path: Path = ROOT / 'config' / 'plantas' / 'predios.json'
     consent_path: Path = ROOT / 'config' / 'consent.json'
 
     # --- censura automática ---

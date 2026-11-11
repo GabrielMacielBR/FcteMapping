@@ -1,0 +1,12 @@
+{
+  "_comentario": "Prédios e espaços que aparecem no mapa interno antes de qualquer edição. O que for editado no app fica salvo no servidor e passa a valer no lugar daqui. 'geojson' aponta um mapa já gerado (ex.: pelo scripts/planta_para_geojson.py).",
+  "predios": [
+    {"id": "ued", "nome": "UED", "titulo": "Unidade de Ensino e Docência", "geojson": "frontend/assets/data/ued.geojson"},
+    {"id": "uac", "nome": "UAC", "titulo": "Unidade Acadêmica", "andares": [{"nivel": 0, "nome": "Térreo", "codigo": "T"}]},
+    {"id": "ldtea", "nome": "LDTEA", "titulo": "", "andares": [{"nivel": 0, "nome": "Térreo", "codigo": "T"}]},
+    {"id": "quadra", "nome": "Quadra", "titulo": "Quadra poliesportiva", "andares": [{"nivel": 0, "nome": "Térreo", "codigo": "Q"}]},
+    {"id": "praca-containers-norte", "nome": "Praça dos Containers Norte", "titulo": "", "andares": [{"nivel": 0, "nome": "Térreo", "codigo": "CN"}]},
+    {"id": "praca-containers-sul", "nome": "Praça dos Containers Sul", "titulo": "", "andares": [{"nivel": 0, "nome": "Térreo", "codigo": "CS"}]},
+    {"id": "praca-salar", "nome": "Praça Salar", "titulo": "", "andares": [{"nivel": 0, "nome": "Térreo", "codigo": "PS"}]}
+  ]
+}
