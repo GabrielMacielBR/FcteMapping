@@ -709,19 +709,52 @@ footer {
 .sync-bar.sending { background:var(--lime); }
 .sync-bar.offline { background:#f3ece4; }
 .sync-bar.blocked,.sync-bar.partial { background:#f7e3dc; }
-.mode-switch {
+/* Interruptor do modo rápido. "label." vence a regra genérica de label. */
+label.mode-switch {
   display:flex;
-  gap:10px;
-  align-items:flex-start;
-  margin:16px 24px 0;
+  gap:12px;
+  align-items:center;
+  margin:0 0 18px;
   padding:12px 14px;
   border:1px solid var(--line);
-  border-radius:10px;
+  border-radius:12px;
   background:#fff;
   font-size:13px;
-  line-height:1.5;
+  font-weight:400;
+  line-height:1.4;
+  color:var(--muted);
+  cursor:pointer;
 }
-.mode-switch input { margin-top:2px; width:20px; height:20px; }
+label.mode-switch strong { display:block; color:#173e32; font-size:14px; }
+.mode-switch input {
+  appearance:none;
+  -webkit-appearance:none;
+  flex:0 0 auto;
+  position:relative;
+  width:46px;
+  height:28px;
+  margin:0;
+  border-radius:14px;
+  background:#c9d5cb;
+  transition:background .15s;
+  cursor:pointer;
+}
+.mode-switch input::before {
+  content:"";
+  position:absolute;
+  top:3px;
+  left:3px;
+  width:22px;
+  height:22px;
+  border-radius:50%;
+  background:#fff;
+  box-shadow:0 1px 2px rgba(0,0,0,.25);
+  transition:transform .15s;
+}
+.mode-switch input:checked { background:var(--green); }
+.mode-switch input:checked::before { transform:translateX(18px); }
+.mode-switch:has(input:checked) { border-color:var(--green); background:#f1f6ee; }
+@media (prefers-reduced-motion: reduce) { .mode-switch input, .mode-switch input::before { transition:none; } }
 
 /* ---------- chips ---------- */
 .chip-field {
@@ -758,18 +791,49 @@ footer {
 }
 
 /* ---------- modo rápido ---------- */
+/* Foto pequena ao lado do título: o que importa é chegar rápido aos chips. */
+.quick-top { display:flex; gap:14px; align-items:center; margin-bottom:12px; }
 .quick-panel .quick-photo {
-  width:100%;
-  border-radius:12px;
+  flex:0 0 112px;
+  width:112px;
+  height:112px;
+  object-fit:cover;
+  border-radius:14px;
   display:block;
   background:#eef3e9;
 }
-.quick-grid { margin-bottom:8px; }
+.quick-top-text { min-width:0; }
+.quick-top-text .eyebrow { margin:0 0 2px; }
+.quick-top-text h1 { font-size:22px; margin:0 0 6px; }
+.quick-gps {
+  margin:0;
+  font-size:12px;
+  line-height:1.4;
+  color:var(--muted);
+}
+.quick-panel > label[for="quick-building"] { margin-top:4px; }
+.quick-grid { margin-bottom:16px; }
+.quick-grid .chip-field:first-child { margin-top:0; }
+.quick-tags { margin-top:16px; }
+.quick-tags summary { font-size:13px; font-weight:650; }
+.quick-tags .chips { margin-top:10px; }
+/* Botões de salvar sempre à mão, como a barra de etapas do fluxo completo. */
 .quick-actions {
+  position:fixed;
+  left:0;
+  right:0;
+  bottom:0;
+  z-index:900;
   display:flex;
-  flex-direction:column;
   gap:10px;
-  margin-top:18px;
+  padding:12px 24px calc(12px + env(safe-area-inset-bottom));
+  border-top:1px solid var(--line);
+  background:rgba(246,248,245,.97);
+}
+.quick-actions .secondary { flex:0 0 auto; width:auto; min-width:96px; }
+.quick-actions .primary { flex:1; }
+@media (min-width:600px) {
+  .quick-actions { padding-left:calc(50% - 276px); padding-right:calc(50% - 276px); }
 }
 
 /* ---------- fila ---------- */
@@ -888,3 +952,33 @@ html.sun .nav-item.active { color:#000; border-color:#000; }
 html.sun .sync-bar { background:#000; color:#fff; }
 html.sun .queue-error, html.sun .error { color:#8c0000; font-weight:700; }
 html.sun .progress li { color:#000; }
+
+/* ---------- cabeçalho estreito ---------- */
+.brand strong { white-space:nowrap; }
+@media (max-width:440px) {
+  .app-header { padding:16px 16px 14px; gap:8px; }
+  .view-nav { padding:0 16px; gap:22px; }
+  main { padding-left:16px; padding-right:16px; }
+  .brand div>span { display:none; }
+  .header-tools { gap:6px; }
+  .icon-button { min-width:40px; min-height:40px; font-size:16px; }
+  .pilot { font-size:10px; letter-spacing:1px; padding:3px 5px; }
+  .step-actions, .quick-actions { padding-left:16px; padding-right:16px; }
+}
+html.sun .quick-actions, html.sun .step-actions { background:#fff; border-top:2px solid #000; }
+html.sun .mode-switch input { background:#777; }
+html.sun .mode-switch input:checked { background:#000; }
+html.sun label.mode-switch strong, html.sun .quick-gps { color:#000; }
+body.quick #building-progress { display:none; }
+@media (max-width:380px) {
+  .quick-actions button { font-size:13px; padding:12px 10px; }
+  .quick-actions .secondary { min-width:0; }
+}
+@media (max-width:380px) {
+  .app-header { padding-left:12px; padding-right:12px; }
+  .brand { gap:8px; }
+  .brand-icon { width:36px; height:36px; }
+  .brand strong { font-size:15px; }
+  .header-tools { gap:4px; }
+  .icon-button { min-width:36px; min-height:36px; }
+}

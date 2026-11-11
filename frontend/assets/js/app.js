@@ -128,7 +128,8 @@ function currentBuilding() {
 
 /* Nome automático: ninguém precisa digitar para salvar. */
 function suggestedName() {
-  const parts = [currentBuilding(), currentFloor(), labels[$('final-category').value] || ''].filter(Boolean);
+  const category = $('final-category').value;
+  const parts = [currentBuilding(), currentFloor(), category === 'desconhecido' ? '' : labels[category] || ''].filter(Boolean);
   return parts.length ? parts.join(' · ') : 'Espaço sem identificação';
 }
 
@@ -180,7 +181,7 @@ function showStep(step, focus = true) {
   $('previous-step').hidden = step === 1 || quickMode;
   $('next-step').hidden = step >= 4 || quickActive;
   $('save-record').hidden = step !== 4 || quickMode;
-  $('step-actions').hidden = currentView !== 'collect' || step === 5 || quickActive;
+  $('step-actions').hidden = currentView !== 'collect' || step === 5 || quickMode;
   if (step === 4) {
     const location = point();
     $('review-location').textContent = location ? `${location.latitude.toFixed(6)}, ${location.longitude.toFixed(6)} · ${locationSource === 'gps' ? 'GPS' : locationSource === 'exif' ? 'GPS gravado na foto' : 'ponto manual'}` : 'Selecione uma localização.';
@@ -509,7 +510,7 @@ function acceptFix(position) {
     if (accuracy !== null) accuracyCircle = L.circle([originalLocation.latitude, originalLocation.longitude], {radius: accuracy, color: '#56806a', weight: 1}).addTo(map);
   }
   // No modo rápido não existe etapa de confirmação: o ponto vale assim que chega.
-  if (quickMode) { confirmedLocation = true; suggestBuilding(); checkNearby(); }
+  if (quickMode && selectedFile) { confirmedLocation = true; suggestBuilding(); checkNearby(); }
 }
 
 const GPS_ERRORS = {1: 'Permissão negada. Libere o GPS nas configurações do navegador ou marque no mapa.', 2: 'Localização indisponível. Tente em uma área aberta ou marque no mapa.', 3: 'O GPS demorou a responder. Tente novamente ou marque no mapa.'};

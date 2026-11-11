@@ -31,7 +31,7 @@
   <p id="sync-bar" class="sync-bar" role="status" hidden></p>
   <main>
     <div id="collect-view">
-      <label class="mode-switch"><input id="quick-mode" type="checkbox"><span><strong>Modo rápido</strong> — uma tela só: foto, ponto e dois toques para salvar.</span></label>
+      <label class="mode-switch"><input id="quick-mode" type="checkbox"><span><strong>Modo rápido</strong>Uma tela só: foto, ponto e dois toques para salvar.</span></label>
 
       <div id="progress-wrap" class="progress-wrap">
         <div class="progress-caption"><span id="step-caption" role="status">ETAPA 1 DE 4</span><button id="reset-draft" class="text-button" type="button" hidden>Recomeçar</button></div>
@@ -157,27 +157,33 @@
       </section>
 
       <section id="quick-panel" class="step-panel quick-panel" aria-labelledby="quick-heading" hidden>
-        <p class="eyebrow">MODO RÁPIDO</p>
-        <h1 id="quick-heading" tabindex="-1">Foto, ponto, salvar.</h1>
-        <img id="quick-preview" class="quick-photo" alt="Prévia da foto desta coleta">
-        <p id="quick-gps" class="status" role="status">GPS aguardando.</p>
-        <div class="quick-grid">
-          <fieldset class="chip-field"><legend>Categoria</legend><div id="quick-category-chips" class="chips" role="radiogroup" aria-label="Categoria"></div></fieldset>
-          <fieldset class="chip-field"><legend>Andar</legend><div id="quick-floor-chips" class="chips" role="radiogroup" aria-label="Andar"></div></fieldset>
-          <fieldset class="chip-field"><legend>Etiquetas</legend><div id="quick-tag-chips" class="chips" role="group" aria-label="Etiquetas"></div></fieldset>
+        <div class="quick-top">
+          <img id="quick-preview" class="quick-photo" alt="Prévia da foto desta coleta">
+          <div class="quick-top-text">
+            <p class="eyebrow">MODO RÁPIDO</p>
+            <h1 id="quick-heading" tabindex="-1">Foto, ponto, salvar.</h1>
+            <p id="quick-gps" class="quick-gps" role="status">GPS aguardando.</p>
+          </div>
         </div>
-        <label for="quick-name">Nome <span class="required">*</span><input id="quick-name" maxlength="160" autocomplete="off" list="name-options" placeholder="Preenchido sozinho; ajuste se quiser"></label>
-        <label for="quick-building">Prédio<input id="quick-building" maxlength="100" autocomplete="off" list="building-options" placeholder="Mantido da coleta anterior"></label>
-        <label class="check-row"><input id="same-point" type="checkbox"><span>Rajada: usar o mesmo ponto nas próximas fotos (não espera o GPS de novo).</span></label>
         <div id="quick-extra-list" class="extra-list"></div>
         <button id="quick-add-photo" class="text-button" type="button">+ Mais uma foto deste espaço</button>
-        <div class="quick-actions">
-          <button id="quick-save-next" class="primary" type="button">Salvar e tirar a próxima →</button>
-          <button id="quick-save" class="secondary" type="button">Salvar e parar</button>
-          <button id="quick-detail" class="text-button" type="button">Abrir formulário completo</button>
+        <label for="quick-building">Prédio<input id="quick-building" maxlength="100" autocomplete="off" list="building-options" placeholder="Nome ou sigla do prédio"></label>
+        <div class="quick-grid">
+          <fieldset class="chip-field"><legend>Andar</legend><div id="quick-floor-chips" class="chips" role="radiogroup" aria-label="Andar"></div></fieldset>
+          <fieldset class="chip-field"><legend>Categoria</legend><div id="quick-category-chips" class="chips" role="radiogroup" aria-label="Categoria"></div></fieldset>
+          <details class="quick-tags"><summary>Etiquetas <span class="optional">opcional</span></summary>
+            <div id="quick-tag-chips" class="chips" role="group" aria-label="Etiquetas"></div>
+          </details>
         </div>
+        <label for="quick-name">Nome <span class="required">*</span><input id="quick-name" maxlength="160" autocomplete="off" list="name-options" placeholder="Preenchido sozinho; ajuste se quiser"></label>
+        <label class="check-row"><input id="same-point" type="checkbox"><span>Rajada: usar o mesmo ponto nas próximas fotos (não espera o GPS de novo).</span></label>
         <p id="quick-status" class="status" role="status" aria-live="polite"></p>
+        <button id="quick-detail" class="text-button" type="button">Abrir formulário completo</button>
         <p class="note">Cada coleta entra na fila do celular. Nada depende de internet até você enviar.</p>
+        <div class="quick-actions">
+          <button id="quick-save" class="secondary" type="button">Salvar e parar</button>
+          <button id="quick-save-next" class="primary" type="button">Salvar e próxima foto →</button>
+        </div>
       </section>
 
       <section id="success-panel" class="success-panel" aria-labelledby="success-heading" hidden>
