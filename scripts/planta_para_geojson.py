@@ -9,9 +9,9 @@ Precisa de PyMuPDF só na hora de gerar (pip install pymupdf); o app não usa.
 Como funciona:
 1. Lê as linhas do PDF e converte para metros com a calibração de cada página
    (origem em pontos e metros por ponto, ver config/plantas/ued.json).
-2. Parede é linha que tem outra paralela a 7-36 cm cobrindo boa parte dela.
+2. Parede é linha que tem outra paralela a 6-30 cm cobrindo boa parte dela.
    Assim mesa, cadeira e cota quase sempre ficam de fora.
-3. Liga pontas de parede alinhadas com até 1,6 m de vão (portas) e trata
+3. Liga pontas de parede alinhadas com até 1,35 m de vão (portas) e trata
    cada espaço fechado como um ambiente.
 4. Dá nome com o texto do PDF ou com os rótulos manuais do arquivo de
    configuração. Um ambiente com dois nomes é dividido entre eles.
@@ -136,7 +136,7 @@ def rotulos_do_texto(textos, limites):
 # ---------------------------------------------------------------- paredes
 
 def faces_pareadas(seg, eixo):
-    """Marca linhas com outra paralela a 7-36 cm cobrindo 30% delas (faces de parede)."""
+    """Marca linhas com outra paralela a 6-30 cm cobrindo 30% delas (faces de parede)."""
     if eixo == 'h':
         c = (seg[:, 1] + seg[:, 3]) / 2
         a, b = np.minimum(seg[:, 0], seg[:, 2]), np.maximum(seg[:, 0], seg[:, 2])
@@ -148,11 +148,11 @@ def faces_pareadas(seg, eixo):
     cobertura = np.zeros(len(c))
     j0 = 0
     for i in range(len(c)):
-        while c[i] - c[j0] > 0.36:
+        while c[i] - c[j0] > 0.30:
             j0 += 1
         j = j0
-        while j < len(c) and c[j] - c[i] <= 0.36:
-            if 0.07 <= abs(c[j] - c[i]) and b[j] - a[j] >= 0.2:
+        while j < len(c) and c[j] - c[i] <= 0.30:
+            if 0.06 <= abs(c[j] - c[i]) and b[j] - a[j] >= 0.17:
                 cobertura[i] += max(0.0, min(b[i], b[j]) - max(a[i], a[j]))
             j += 1
     marca = np.zeros(len(c), bool)
@@ -161,7 +161,7 @@ def faces_pareadas(seg, eixo):
 
 
 def pontes(seg, eixo):
-    """Liga pontas de parede na mesma reta separadas por até 1,6 m (vão de porta)."""
+    """Liga pontas de parede na mesma reta separadas por até 1,35 m (vão de porta)."""
     if not len(seg):
         return []
     if eixo == 'h':
@@ -177,7 +177,7 @@ def pontes(seg, eixo):
             if abs(c[p] - c[q]) > 0.04:
                 continue
             vao = a[q] - b[p]
-            if 0.05 < vao <= 1.6:
+            if 0.05 < vao <= 1.35:
                 cc = (c[p] + c[q]) / 2
                 novas.append((b[p], cc, a[q], cc) if eixo == 'h' else (cc, b[p], cc, a[q]))
                 break
@@ -196,8 +196,8 @@ def mascara_paredes(seg, fills, limites):
     seg = seg[dentro]
     dx, dy = seg[:, 2] - seg[:, 0], seg[:, 3] - seg[:, 1]
     L = np.hypot(dx, dy)
-    hor = (np.abs(dy) < 0.02 * L) & (L > 0.15)
-    ver = (np.abs(dx) < 0.02 * L) & (L > 0.15)
+    hor = (np.abs(dy) < 0.02 * L) & (L > 0.13)
+    ver = (np.abs(dx) < 0.02 * L) & (L > 0.13)
     sh, sv = seg[hor], seg[ver]
     ph, pv = sh[faces_pareadas(sh, 'h')], sv[faces_pareadas(sv, 'v')]
 
@@ -217,14 +217,14 @@ def mascara_paredes(seg, fills, limites):
     for i in range(1, n):
         x, y, w, h, _a = st[i]
         comp = (lab[y:y + h, x:x + w] == i).astype(np.uint8)
-        manter = max(w, h) >= 15 * R
+        manter = max(w, h) >= 12.5 * R
         if not manter:
             contornos, hier = cv2.findContours(comp, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
             if hier is not None:
                 for k, hh in enumerate(hier[0]):
                     if hh[3] >= 0:
                         (_, (rw, rh), _) = cv2.minAreaRect(contornos[k])
-                        manter |= min(rw, rh) >= 0.8 * R and rw * rh >= 1.5 * R * R
+                        manter |= min(rw, rh) >= 0.67 * R and rw * rh >= 1.05 * R * R
         if manter:
             limpa[y:y + h, x:x + w][comp > 0] = 255
     return limpa
@@ -293,6 +293,226 @@ def ambientes(paredes, rotulos, limites):
     return saida
 
 
+# ---------------------------------------------------------------- sala por sala (carimbos)
+
+NUMERO = re.compile(r'^\d{1,4}[.,]\d{1,2}$')
+M2 = re.compile(r'^m\s*(2|²)$', re.I)
+
+
+def carimbos_do_texto(textos, limites):
+    """Carimbos de sala no texto do PDF: área ("7.65" seguido de "m 2") e o nome logo acima.
+
+    Um carimbo sem nome legível vira "Sala sem nome": a área já basta para achar o espaço.
+    """
+    x0, y0, x1, y1 = limites
+    linhas = [(t.strip(), x, y) for t, (x, y) in textos if x0 < x < x1 and y0 < y < y1 and t.strip()]
+    carimbos = []
+    for t, x, y in linhas:
+        valor = t.replace('m2', '').replace('m²', '').strip()
+        if not NUMERO.match(valor):
+            continue
+        tem_m2 = t != valor or any(M2.match(u) and abs(v - y) < 0.2 and 0 < u_x - x < 2.2 for u, u_x, v in linhas)
+        if not tem_m2:
+            continue
+        # Nome: linha logo acima e alinhada com o número (o vizinho fica a ~3 m de lado).
+        acima = [(u, ux, uy) for u, ux, uy in linhas
+                 if 0.3 < y - uy < 1.6 and abs(ux - x) < 2.2 and sum(c.isalpha() for c in u) >= 3 and not RUIDO.match(u)]
+        acima.sort(key=lambda item: (y - item[2]) + 0.5 * abs(item[1] - x))
+        partes = []
+        if acima:
+            primeira = acima[0]
+            partes.append((primeira[0], primeira[2]))
+            # continuação de nome em duas linhas: logo acima e na mesma coluna
+            for u, ux, uy in acima[1:]:
+                if 0.2 < partes[-1][1] - uy <= 0.75 and abs(ux - primeira[1]) < 1.5:
+                    partes.append((u, uy))
+        nome = ' - '.join(u for u, _ in reversed(partes)) if partes else None
+        em = [acima[0][1], acima[0][2]] if acima else [x + 0.5, y]
+        carimbos.append({'nome': bonito(nome) if nome else None, 'em': em, 'area': float(valor.replace(',', '.'))})
+    return carimbos
+
+
+def dividir_por_area(xs, ys, pts, areas, ids):
+    """Reparte os pixels entre carimbos com cortes retos, cada parte com a área proporcional."""
+    dono = np.full(len(xs), ids[0])
+    if len(ids) == 1 or not len(xs):
+        return dono
+    sub = pts[ids]
+    eixo = 0 if np.ptp(sub[:, 0]) >= np.ptp(sub[:, 1]) else 1
+    if np.ptp(sub[:, eixo]) < 1.0 * R:
+        eixo = 1 - eixo
+    coord = (xs, ys)[eixo]
+    ordem = ids[np.argsort(pts[ids, eixo])]
+    # corta entre o primeiro e o resto, na posição que dá a área certa ao primeiro
+    fracao = areas[ordem[0]] / areas[ordem].sum()
+    ordenadas = np.sort(coord)
+    corte = ordenadas[min(len(ordenadas) - 1, max(0, int(round(fracao * len(ordenadas))) - 1))] + 0.5
+    lado = coord < corte if pts[ordem[0], eixo] < pts[ordem[-1], eixo] else coord >= corte
+    dono[lado] = ordem[0]
+    resto = ~lado
+    dono[resto] = dividir_por_area(xs[resto], ys[resto], pts, areas, ordem[1:])
+    return dono
+
+
+def dentro_de(regra, x, y):
+    """A regra de sobra vale só nas regiões dela (ex.: fileiras de escritórios), se houver."""
+    return not regra.get('regioes') or any(a <= x <= c and b <= y <= d for a, b, c, d in regra['regioes'])
+
+
+def salas_por_carimbo(paredes, rotulos, limites, tolerancia=0.2, sobras=(), vazios=()):
+    """Cresce cada sala a partir do carimbo, da menor para a maior, até a área bater.
+
+    Em cada sala tenta fechar vãos cada vez maiores (porta comum, porta dupla, abertura
+    larga). A sala aceita reserva o espaço, para a próxima não invadir. Carimbos que caem
+    no mesmo espaço sem parede (ex.: Reunião + Sala de Profs) dividem esse espaço com cortes
+    retos, proporcionais às áreas. Devolve [(rótulo, máscara, relatório)].
+    """
+    X0, Y0, _, _ = limites
+    H, W = paredes.shape
+    niveis = [0, 0.8, 1.2, 1.7, 2.5]
+    fechadas = []
+    for n in niveis:
+        if not n:
+            fechadas.append(paredes.copy())
+            continue
+        k = int(n * R)
+        c = cv2.morphologyEx(paredes, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (k, 1)))
+        c = cv2.morphologyEx(c, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (1, k)))
+        fechadas.append(np.maximum(c, paredes))
+    reservado = np.zeros((H, W), bool)
+
+    def px(x, y):
+        return int(round((x - X0) * R)), int(round((y - Y0) * R))
+
+    def semente(base, x, y):
+        livre = (base == 0) & ~reservado
+        for raio in range(0, int(1.5 * R), 2):
+            ya, yb, xa, xb = max(0, y - raio), y + raio + 1, max(0, x - raio), x + raio + 1
+            ys, xs = np.nonzero(livre[ya:yb, xa:xb])
+            if len(xs):
+                i = int(np.argmin((xs + xa - x) ** 2 + (ys + ya - y) ** 2))
+                return int(xs[i] + xa), int(ys[i] + ya)
+        return None
+
+    def regiao(base, p):
+        img = base.copy()
+        img[reservado] = 255
+        mascara = np.zeros((H + 2, W + 2), np.uint8)
+        cv2.floodFill(img, mascara, p, 128, flags=4 | cv2.FLOODFILL_MASK_ONLY | (1 << 8))
+        return mascara[1:-1, 1:-1] > 0
+
+    com_area = sorted([r for r in rotulos if r.get('area')], key=lambda r: r['area'])
+    sem_area = [r for r in rotulos if not r.get('area')]
+    pts_todos = np.array([px(*r['em']) for r in com_area], float).reshape(-1, 2)
+    areas = np.array([r['area'] for r in com_area], float)
+    feitos = [False] * len(com_area)
+    saida = []
+
+    for i, rotulo in enumerate(com_area):
+        if feitos[i]:
+            continue
+        melhor = None
+        for nivel, base in zip(niveis, fechadas):
+            p = semente(base, *px(*rotulo['em']))
+            if p is None:
+                continue
+            reg = regiao(base, p)
+            if reg[0].any() or reg[-1].any() or reg[:, 0].any() or reg[:, -1].any():
+                continue  # vazou para fora do prédio: com este fechamento a sala não está fechada
+            obtida = reg.sum() / (R * R)
+            # outros carimbos pendentes no mesmo espaço
+            juntos = [j for j in range(len(com_area)) if not feitos[j] and j != i
+                      and 0 <= int(pts_todos[j, 1]) < H and 0 <= int(pts_todos[j, 0]) < W
+                      and reg[int(pts_todos[j, 1]), int(pts_todos[j, 0])]]
+            grupo = [i, *juntos]
+            esperado = areas[grupo].sum()
+            razao = obtida / esperado
+            if melhor is None or abs(np.log(razao)) < abs(np.log(melhor[2])):
+                melhor = (nivel, reg, razao, grupo)
+            if abs(razao - 1) <= tolerancia:
+                break
+        if melhor is None:
+            saida.append((rotulo, None, {'status': 'falhou', 'area_planta': rotulo['area'],
+                                         'motivo': 'espaço aberto para fora em todos os fechamentos'}))
+            feitos[i] = True
+            continue
+        nivel, reg, razao, grupo = melhor
+        # Divisórias de box e a espessura das linhas comem área: sala menor ainda vale (conferir).
+        status = 'ok' if abs(razao - 1) <= tolerancia else 'conferir' if 0.45 <= razao <= 1.6 else 'falhou'
+        # Espaço com um carimbo só e área sobrando do tamanho de uma sala padrão (ex.: Reunião +
+        # Sala de Profs sem divisória no desenho): divide em duas com corte reto.
+        if status == 'falhou' and razao > 1.6 and len(grupo) == 1:
+            ys, xs = np.nonzero(reg)
+            resto = reg.sum() / (R * R) - rotulo['area']
+            cx, cy = (X0 + xs.mean() / R, Y0 + ys.mean() / R)
+            regra = next((r for r in sobras if r['area_min'] * 0.85 <= resto <= r['area_max'] * 1.15
+                          and dentro_de(r, cx, cy)), None)
+            if regra:
+                semente_px = np.array(px(*rotulo['em']), float)
+                longe = int(np.argmax((xs - semente_px[0]) ** 2 + (ys - semente_px[1]) ** 2))
+                pts2 = np.array([semente_px, [xs[longe], ys[longe]]], float)
+                dono = dividir_por_area(xs, ys, pts2, np.array([rotulo['area'], resto]), np.array([0, 1]))
+                reservado |= reg
+                for k, (rot, st) in enumerate([(rotulo, 'conferir'), ({'nome': regra['nome'], 'categoria': regra.get('categoria'),
+                                                                        'em': [X0 + xs[longe] / R, Y0 + ys[longe] / R]}, 'sem carimbo')]):
+                    parte = np.zeros((H, W), bool)
+                    parte[ys[dono == k], xs[dono == k]] = True
+                    saida.append((rot, parte, {'status': st, 'area_planta': rot.get('area'),
+                                               'area_obtida': round(parte.sum() / (R * R), 1), 'dividida_com': 1}))
+                feitos[i] = True
+                continue
+        if status == 'falhou':
+            # Não reserva nada: o espaço continua livre para os outros carimbos.
+            saida.append((rotulo, None, {'status': 'falhou', 'area_planta': rotulo['area'],
+                                         'area_obtida': round(reg.sum() / (R * R), 1), 'fechamento_m': nivel}))
+            feitos[i] = True
+            continue
+        reservado |= reg
+        ys, xs = np.nonzero(reg)
+        dono = dividir_por_area(xs, ys, pts_todos, areas, np.array(grupo))
+        for j in grupo:
+            parte = np.zeros((H, W), bool)
+            parte[ys[dono == j], xs[dono == j]] = True
+            feitos[j] = True
+            saida.append((com_area[j], parte, {'status': status, 'area_planta': com_area[j]['area'],
+                                               'area_obtida': round(parte.sum() / (R * R), 1),
+                                               'fechamento_m': nivel, 'dividida_com': len(grupo) - 1}))
+
+    # Rótulos sem área (manuais): ficam com o espaço livre que sobrou ao redor.
+    for rotulo in sem_area:
+        p = semente(paredes, *px(*rotulo['em']))
+        if p is None:
+            continue
+        reg = regiao(paredes, p)
+        if reg.sum() / (R * R) < 1 or reg[0].any() or reg[-1].any() or reg[:, 0].any() or reg[:, -1].any():
+            continue
+        reservado |= reg
+        saida.append((rotulo, reg, {'status': 'sem área', 'area_obtida': round(reg.sum() / (R * R), 1)}))
+
+    # Espaços fechados que nenhum carimbo pegou: salas cujo carimbo virou desenho no PDF.
+    livre = ((fechadas[1] == 0) & ~reservado).astype(np.uint8)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(livre, connectivity=4)
+    for k in range(1, n):
+        x, y, w, h, area_px = st[k]
+        area = area_px / (R * R)
+        if x == 0 or y == 0 or x + w >= W or y + h >= H or not 4 <= area <= 60:
+            continue
+        reg = lab == k
+        ys, xs = np.nonzero(reg)
+        (_, (rw, rh), _) = cv2.minAreaRect(np.column_stack([xs, ys]).astype(np.float32))
+        if min(rw, rh) < 1.2 * R:
+            continue  # faixa estreita: vão entre vigas, brise, sobra de desenho
+        cx, cy = X0 + (x + w / 2) / R, Y0 + (y + h / 2) / R
+        if any(a <= cx <= c and b <= cy <= d for a, b, c, d in vazios):
+            continue  # vazio do pé-direito duplo, passarela aberta, varanda
+        regra = next((r for r in sobras if r['area_min'] <= area <= r['area_max'] and dentro_de(r, cx, cy)), {})
+        rotulo = {'nome': regra.get('nome'), 'categoria': regra.get('categoria'),
+                  'em': [X0 + xs.mean() / R, Y0 + ys.mean() / R]}
+        reservado |= reg
+        saida.append((rotulo, reg, {'status': 'sem carimbo', 'area_obtida': round(area, 1)}))
+    return saida
+
+
 def divide_reto(xs, ys, pts, ids):
     """Reparte os pixels entre rótulos só com cortes horizontais e verticais.
 
@@ -358,7 +578,7 @@ def retangulos_maximos(celulas, max_ret=14):
 def preenche(mask, paredes):
     """Absorve bancadas e carteiras presas na parede (a sala sai em pente sem isso).
 
-    Fecha a máscara com 1,6 m, mas só cresce sobre pixels de parede: nunca invade
+    Fecha a máscara com 1,35 m, mas só cresce sobre pixels de parede: nunca invade
     outro ambiente.
     """
     ys, xs = np.nonzero(mask)
@@ -366,7 +586,7 @@ def preenche(mask, paredes):
     y0, y1 = max(0, ys.min() - m), ys.max() + m + 1
     x0, x1 = max(0, xs.min() - m), xs.max() + m + 1
     sub = mask[y0:y1, x0:x1].astype(np.uint8)
-    k = cv2.getStructuringElement(cv2.MORPH_RECT, (int(1.6 * R), int(1.6 * R)))
+    k = cv2.getStructuringElement(cv2.MORPH_RECT, (int(1.35 * R), int(1.35 * R)))
     fechado = cv2.morphologyEx(sub, cv2.MORPH_CLOSE, k) > 0
     out = mask.copy()
     out[y0:y1, x0:x1] |= fechado & (paredes[y0:y1, x0:x1] > 0)
@@ -381,12 +601,14 @@ def blocos(mask, limites, folga=FOLGA):
     h, w = H // passo, W // passo
     celulas = mask[:h * passo, :w * passo].reshape(h, passo, w, passo).mean((1, 3)) >= 0.5
     celulas = celulas.astype(np.uint8)
-    if celulas.sum() < 4:
+    if celulas.sum() < 2:
         return None
     # Só retângulos grandes: some com degrau de diagonal e sobra de desenho.
     rets = retangulos_maximos(celulas)
     if not rets:
-        return None
+        # Sala pequena ou estreita demais para a cobertura: vira o retângulo que a envolve.
+        ys, xs = np.nonzero(celulas)
+        rets = [(xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)]
     celulas = np.zeros_like(celulas)
     for x0, y0, x1, y1 in rets:
         celulas[y0:y1, x0:x1] = 1
@@ -461,14 +683,15 @@ def gerar(config_path, conferencia=None):
     conv = para_lonlat(cfg['ancora'])
     features = []
     andares = []
+    relatorio = []
     for andar in cfg['andares']:
         page = doc[andar['pagina']]
         seg, fills, textos = ler_pagina(page, andar)
         paredes = mascara_paredes(seg, fills, limites)
         manuais = andar.get('rotulos', [])
         ignorar = set(andar.get('ignorar_textos', []))
-        rotulos = [r for r in rotulos_do_texto(textos, limites) if r['nome'] not in ignorar]
-        rotulos += [r for r in manuais if 'em' in r]
+        carimbos = [c for c in carimbos_do_texto(textos, limites) if c['nome'] not in ignorar]
+        rotulos = carimbos + [r for r in manuais if 'em' in r]
         retangulos = [r for r in manuais if 'retangulo' in r]
 
         # Retângulos manuais têm prioridade: viram parede para a detecção.
@@ -479,10 +702,17 @@ def gerar(config_path, conferencia=None):
                           (int((x1 - X0) * R), int((y1 - Y0) * R)), 255, -1)
 
         itens = []
-        for rotulo, mask in ambientes(paredes, rotulos, limites):
-            bloco = blocos(mask, limites)
+        for rotulo, mask, info in salas_por_carimbo(paredes, rotulos, limites, sobras=andar.get('sobras', []),
+                                                    vazios=andar.get('vazios', [])):
+            bloco = blocos(preenche(mask, paredes), limites) if mask is not None else None
             if bloco:
+                info['area_bloco'] = round(area_bloco(bloco), 1)
                 itens.append((rotulo, bloco))
+            elif info['status'] != 'falhou':
+                info['status'] = 'falhou'
+            rotulo['_status'] = info['status']
+            relatorio.append({'andar': andar['nome'], 'nome': rotulo.get('nome') or 'Sala sem nome',
+                              'em': [round(v, 1) for v in rotulo['em']], **info})
         itens += [(r, retangulo(r)) for r in retangulos]
 
         # contorno do pavimento: tudo que é prédio, em blocos
@@ -502,12 +732,12 @@ def gerar(config_path, conferencia=None):
         sem_nome = 0
         for rotulo, bloco in sorted(itens, key=lambda it: (round(it[1]['centro'][1] / 3), it[1]['centro'][0])):
             nome = rotulo.get('nome')
-            cat = rotulo.get('categoria') or (categoria(nome) if nome else 'outro')
+            cat = rotulo.get('categoria') or (categoria(nome) if nome else 'sala')
             if cat == 'vazio':
                 continue
             if not nome:
                 sem_nome += 1
-                nome = f'Ambiente sem nome {sem_nome}'
+                nome = f'Sala sem nome {sem_nome}'
             cont += 1
             features.append({
                 'type': 'Feature',
@@ -529,14 +759,30 @@ def gerar(config_path, conferencia=None):
 
         if conferencia:
             Path(conferencia).mkdir(parents=True, exist_ok=True)
-            img = cv2.cvtColor(255 - paredes, cv2.COLOR_GRAY2BGR)
-            cores = np.random.default_rng(1)
+            H, W = paredes.shape
+            img = np.full((H, W, 3), 255, np.uint8)
+            dentro = ((seg[:, [0, 2]].min(1) > X0) & (seg[:, [1, 3]].min(1) > Y0))
+            for x1, y1, x2, y2 in seg[dentro]:  # desenho original, claro, ao fundo
+                cv2.line(img, (int((x1 - X0) * R), int((y1 - Y0) * R)), (int((x2 - X0) * R), int((y2 - Y0) * R)), (200, 200, 200), 1)
+            camada = img.copy()
+            cores = {'ok': (120, 200, 120), 'conferir': (60, 170, 250), 'sem área': (220, 180, 120),
+                     'sem carimbo': (230, 200, 160)}
             for rotulo, bloco in itens:
                 aneis = [np.array([[(x - X0) * R, (y - Y0) * R] for x, y in a], np.int32) for a in bloco['aneis']]
-                cv2.fillPoly(img, aneis, [int(v) for v in cores.integers(80, 230, 3)])
+                cv2.fillPoly(camada, aneis, cores.get(rotulo.get('_status'), (200, 200, 120)))
+                cv2.polylines(camada, aneis, True, (60, 60, 60), 1)
+            img = cv2.addWeighted(camada, 0.55, img, 0.45, 0)
+            img[paredes > 0] = (40, 40, 40)
+            for rotulo, bloco in itens:
                 if rotulo.get('nome'):
                     cx, cy = int((bloco['centro'][0] - X0) * R), int((bloco['centro'][1] - Y0) * R)
-                    cv2.putText(img, rotulo['nome'][:18], (int(cx) - 40, int(cy)), cv2.FONT_HERSHEY_SIMPLEX, 0.35, (0, 0, 0), 1)
+                    cv2.putText(img, sem_acento(rotulo['nome'])[:20], (cx - 45, cy), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (0, 0, 0), 1)
+            for item in relatorio:
+                if item['andar'] == andar['nome'] and item['status'] == 'falhou':
+                    x, y = item['em']
+                    c = (int((x - X0) * R), int((y - Y0) * R))
+                    cv2.circle(img, c, 9, (0, 0, 220), -1)
+                    cv2.putText(img, sem_acento(item['nome'])[:20], (c[0] + 11, c[1] + 4), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0, 0, 200), 1)
             cv2.imwrite(str(Path(conferencia) / f"conferencia_{andar['codigo']}.png"), img)
 
     return {
@@ -544,7 +790,7 @@ def gerar(config_path, conferencia=None):
         'properties': {'predio': cfg['predio'], 'andares': andares, 'fonte': cfg['pdf'],
                        'aviso': 'Gerado automaticamente a partir da planta; posições e áreas são aproximadas.'},
         'features': features,
-    }
+    }, relatorio
 
 
 def main():
@@ -553,7 +799,16 @@ def main():
     ap.add_argument('--saida', required=True)
     ap.add_argument('--conferencia', help='pasta para imagens de conferência da detecção')
     args = ap.parse_args()
-    geo = gerar(args.config, args.conferencia)
+    geo, relatorio = gerar(args.config, args.conferencia)
+    problemas = [r for r in relatorio if r['status'] in ('conferir', 'falhou')]
+    print(f"Salas por carimbo: {sum(r['status'] == 'ok' for r in relatorio)} ok, "
+          f"{sum(r['status'] == 'conferir' for r in relatorio)} para conferir, "
+          f"{sum(r['status'] == 'falhou' for r in relatorio)} falharam")
+    for r in problemas:
+        print(f"  [{r['status']}] {r['andar']} · {r['nome']} em {r['em']}: planta {r.get('area_planta')} m², "
+              f"obtido {r.get('area_obtida')} m²")
+    if args.conferencia:
+        Path(args.conferencia, 'relatorio.json').write_text(json.dumps(relatorio, ensure_ascii=False, indent=1), encoding='utf-8')
     Path(args.saida).parent.mkdir(parents=True, exist_ok=True)
     Path(args.saida).write_text(json.dumps(geo, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     print(f'Salvo em {args.saida}')
