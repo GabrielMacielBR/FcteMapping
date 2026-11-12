@@ -87,16 +87,25 @@ class Geometria(BaseModel):
 class Propriedades(BaseModel):
     model_config = ConfigDict(extra='forbid')
     # parede/divisoria/porta/janela/guarda: arquitetura gerada da planta, só para o 3D.
-    tipo: str = Field(pattern=r'^(ambiente|piso|parede|divisoria|porta|janela|guarda|pilar|degrau)$')
+    tipo: str = Field(pattern=r'^(ambiente|piso|parede|divisoria|porta|janela|guarda|pilar|degrau|rampa_trecho)$')
     andar: int = Field(ge=-5, le=40)
     id: str | None = Field(default=None, pattern=r'^[A-Za-z0-9-]{1,24}$')
     nome: str | None = Field(default=None, max_length=120)
     categoria: str | None = None
     area_m2: float | None = Field(default=None, ge=0, le=1_000_000)
     rotulo: tuple[float, float] | None = None
+    codigos_anteriores: list[str] | None = Field(default=None, max_length=20)
     nomeado: bool | None = None
     auto: bool | None = None  # piso calculado sozinho pelo editor
     subida: float | None = Field(default=None, ge=0, le=1)  # degrau: fração da altura da escada
+
+    andar_origem: int | None = Field(default=None, ge=-5, le=40)
+    base_subida: float | None = Field(default=None, ge=0, le=1)
+    altura_escada: float | None = Field(default=None, gt=0, le=20)
+    parte_escada: str | None = Field(default=None, max_length=30)
+    rampa_id: str | None = Field(default=None, max_length=40)
+    base_m: float | None = Field(default=None, ge=0, le=20)
+    altura_m: float | None = Field(default=None, ge=0, le=20)
 
     @field_validator('categoria')
     @classmethod

@@ -1010,6 +1010,49 @@ def retilineo(pts, minimo=0.15, diagonais=False):
     return out if len(out) >= 3 else None
 
 
+def fechar_recuos_pequenos(anel, limite):
+    """Fecha entalhes ortogonais pequenos; não corta saliências nem paredes diagonais."""
+    pts = [tuple(p) for p in anel]
+    for _ in range(len(pts)):
+        alterou = False
+        for i in range(len(pts)):
+            q = pts[i:] + pts[:i]
+            if len(q) < 6:
+                break
+            a, b, c, d = q[:4]
+            xs, ys = zip(a, b, c, d)
+            alinhado = abs(a[0]-d[0]) < .04 or abs(a[1]-d[1]) < .04
+            if not alinhado or max(xs)-min(xs) > limite or max(ys)-min(ys) > limite:
+                continue
+            novo = [a, d] + q[4:]
+            ganho = area_anel(novo) - area_anel(pts)
+            if ganho > .005 and ganho <= limite * limite:
+                pts = novo
+                alterou = True
+                break
+        if not alterou:
+            break
+    return pts
+
+
+def acabamento_visual(bloco, rotulo, andar, cfg):
+    if andar != 0 or not cfg.get('limpeza_visual_terreo'):
+        return bloco
+    regra = cfg['limpeza_visual_terreo']
+    cat = rotulo.get('categoria') or categoria(rotulo.get('nome') or '')
+    biblioteca = rotulo.get('nome') in regra['preencher_furos']
+    limite = regra['biblioteca_recuos_m'] if biblioteca else regra['remover_recuos'].get(cat)
+    if limite:
+        bloco['aneis'][0] = fechar_recuos_pequenos(bloco['aneis'][0], limite)
+    if biblioteca:
+        bloco['aneis'] = bloco['aneis'][:1]
+    if rotulo.get('volume_unico'):
+        x0, y0, x1, y1 = rotulo['retangulo']
+        bloco['aneis'] = [[(x0,y0),(x1,y0),(x1,y1),(x0,y1)]]
+        bloco['centro'] = ((x0+x1)/2, (y0+y1)/2)
+    return bloco
+
+
 def expandir(anel, d):
     """Desloca o anel `d` metros para fora (cantos em esquadria).
 
@@ -1149,6 +1192,59 @@ def para_lonlat(ancora):
     return conv
 
 
+def degraus_em_u(esc, andar, altura, conv):
+    """Dois lances opostos, patamar a meia altura e pisos sem recuo lateral artificial."""
+    features = []
+    espelhos = esc['espelhos_por_lance']
+    def peca(rect, subida, parte):
+        x0, y0, x1, y1 = rect
+        features.append({'type': 'Feature', 'properties': {
+            'tipo': 'degrau', 'andar': andar, 'andar_origem': 0, 'subida': subida,
+            'base_subida': max(0, subida - 0.15 / altura), 'altura_escada': altura,
+            'parte_escada': parte}, 'geometry': geometria({'aneis': [
+                [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]]}, conv)})
+    peca(esc['patamar'], 0.5, 'patamar')
+    for lance, regra in enumerate(esc['lances']):
+        x0, y0, x1, y1 = regra['retangulo']
+        pisos = espelhos - 1
+        for i in range(pisos):
+            j = i if regra['sentido'] > 0 else pisos - 1 - i
+            peca([x0 + j * (x1 - x0) / pisos, y0, x0 + (j + 1) * (x1 - x0) / pisos, y1],
+                 (lance * espelhos + i + 1) / (2 * espelhos), f'lance-{lance + 1}')
+    return features
+
+
+def trechos_rampa(regra, andar, conv):
+    """Tabuleiro fino em faixas de até 8 cm, subindo ao longo do trajeto em metros."""
+    caminho = []
+    for a, b in zip(regra['trajeto'], regra['trajeto'][1:]):
+        distancia = math.dist(a, b)
+        if distancia < 0.001:
+            continue
+        n = max(1, math.ceil(distancia / 0.08))
+        caminho.extend([(a[0] + (b[0]-a[0])*i/n, a[1] + (b[1]-a[1])*i/n) for i in range(n)])
+    caminho.append(tuple(regra['trajeto'][-1]))
+    comprimentos = [math.dist(a, b) for a, b in zip(caminho, caminho[1:])]
+    total = sum(comprimentos)
+    normais = [(-(b[1]-a[1])/d, (b[0]-a[0])/d) for a, b, d in zip(caminho, caminho[1:], comprimentos)]
+    bordas = []
+    for i, (x, y) in enumerate(caminho):
+        n1, n2 = normais[max(0, i-1)], normais[min(i, len(normais)-1)]
+        nx, ny = n1[0]+n2[0], n1[1]+n2[1]
+        fator = regra['largura_m'] / max(0.5, 1+n1[0]*n2[0]+n1[1]*n2[1]) / 2
+        bordas.append(((x+nx*fator, y+ny*fator), (x-nx*fator, y-ny*fator)))
+    features, percorrido = [], 0
+    for i, distancia in enumerate(comprimentos):
+        percorrido += distancia
+        topo = regra.get('nivel_inicial_m', 0.2) + regra['desnivel_m'] * percorrido / total
+        features.append({'type': 'Feature', 'properties': {
+            'tipo': 'rampa_trecho', 'andar': andar, 'andar_origem': regra['andar_origem'],
+            'rampa_id': regra['id'], 'base_m': round(max(0, topo-regra.get('espessura_m', 0.16)), 4),
+            'altura_m': round(topo, 4)}, 'geometry': geometria({'aneis': [[
+                bordas[i][0], bordas[i+1][0], bordas[i+1][1], bordas[i][1]]]}, conv)})
+    return features
+
+
 def gerar(config_path, conferencia=None):
     import pymupdf
 
@@ -1217,7 +1313,7 @@ def gerar(config_path, conferencia=None):
         # Forma manual que a parede partiu em pedaços: cada pedaço de 1 m² ou mais fica.
         partidas = []
         for rotulo, mask, info in salas:
-            if mask is not None and ('retangulo' in rotulo or 'poligono' in rotulo):
+            if mask is not None and not rotulo.get('volume_unico') and ('retangulo' in rotulo or 'poligono' in rotulo):
                 n_c, lab_c, st_c, _ = cv2.connectedComponentsWithStats(mask.astype(np.uint8), connectivity=4)
                 grandes = [k for k in range(1, n_c) if st_c[k, 4] >= R * R]
                 if len(grandes) > 1:
@@ -1226,13 +1322,22 @@ def gerar(config_path, conferencia=None):
             partidas.append((rotulo, mask, info))
         salas = partidas
 
+        # Fechar recortes dos boxes no volume do sanitário, mantendo o recuo do rack.
+        salas = [(r, cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_CLOSE,
+                  np.ones((int(r['unificar_contorno_m'] * R) | 1,) * 2, np.uint8)) > 0
+                  if r.get('unificar_contorno_m') and m is not None else m, info)
+                 for r, m, info in salas]
         itens = []
         for rotulo, mask, info in salas:
             livre = (cat_de(rotulo) in ('jardim', 'patio', 'rampa', 'vazio') or 'poligono' in rotulo
                      or cfg.get('salas_com_diagonal', False))
             bloco = contorno(mask, limites, 0, precisao=0.04 if 'circulo' in rotulo else PRECISAO,
                              retos='circulo' not in rotulo, diagonais=livre)
+            if bloco and rotulo.get('contorno_visual'):
+                # Contorno conferido na planta: volumes e ligações que a segmentação separou.
+                bloco['aneis'] = [rotulo['contorno_visual'], *rotulo.get('furos_visuais', [])]
             if bloco:
+                bloco = acabamento_visual(bloco, rotulo, andar['nivel'], cfg)
                 info['area_bloco'] = round(area_bloco(bloco), 1)
                 rotulo['_aud'] = medir(mask, bloco, limites, info)
                 itens.append((rotulo, bloco))
@@ -1260,6 +1365,10 @@ def gerar(config_path, conferencia=None):
             cheio[np.isin(lab_l, furos_vazio) & (cheio > 0)] = 0
         contorno_piso = contorno(cheio > 0, limites, 0, precisao=PRECISAO, diagonais=True)
         if contorno_piso:
+            if andar['nivel'] > 0:
+                for r in manuais:
+                    if r.get('rampa_3d'):
+                        contorno_piso['aneis'].append(r['contorno_visual'])
             features.append({
                 'type': 'Feature',
                 'properties': {'tipo': 'piso', 'andar': andar['nivel']},
@@ -1289,17 +1398,27 @@ def gerar(config_path, conferencia=None):
                     'area_m2': round(area_bloco(bloco), 1),
                     'rotulo': conv(*bloco['centro']),
                     'nomeado': rotulo.get('nome') is not None,
+                    **({'codigos_anteriores': rotulo['codigos_anteriores']} if rotulo.get('codigos_anteriores') else {}),
+                    **({'rampa_id': cfg['rampa_curva']['id']} if rotulo.get('rampa_3d') else {}),
                 },
                 'geometry': geometria(bloco, conv),
             })
             auditoria.append({'feicao': features[-1], 'andar': andar['nome'], 'nome': nome, 'categoria': cat,
                               'manual': 'retangulo' in rotulo or 'poligono' in rotulo or 'circulo' in rotulo,
                               **rotulo.get('_aud', {})})
+        if any(r.get('rampa_3d') for r in manuais):
+            features.extend(trechos_rampa(cfg['rampa_curva'], andar['nivel'], conv))
+
         # Escada: a área dela em faixas de 30 cm (piso de degrau), subindo ao longo do lado
         # maior. O sentido de subida não é lido da planta (pendente de validação).
         n_degraus = 0
         for rotulo, mask, _ in salas:
             if cat_de(rotulo) != 'escada' or mask is None:
+                continue
+            if rotulo.get('escada_u'):
+                novas = degraus_em_u(rotulo['escada_u'], andar['nivel'], cfg['pe_direito_m'], conv)
+                features.extend(novas)
+                n_degraus += len(novas)
                 continue
             ys, xs = np.nonzero(mask)
             if not len(xs):

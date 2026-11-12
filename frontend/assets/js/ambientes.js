@@ -21,6 +21,12 @@ export const CATEGORIAS = {
 };
 export const DISCRETOS = new Set(['circulacao', 'jardim', 'patio']);
 
+// A seleção muda a cor do piso sem elevar corredores sobre rampas ou escadas.
+export function elevacaoSelecao() {
+  return ['case', ['all', ['boolean', ['feature-state', 'sel'], false],
+    ['!', ['in', ['get', 'categoria'], ['literal', [...DISCRETOS, 'rampa', 'escada']]]]], 0.8, 0];
+}
+
 export const ICONES = {
   wc: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="7" cy="4.5" r="2"/><path d="M5 8h4l1 7H8.6l-.4 6H5.8l-.4-6H4z"/><circle cx="17" cy="4.5" r="2"/><path d="M15.2 8h3.6l2.2 8h-2.3l-.5 5h-2.4l-.5-5H13z"/></svg>',
   escada: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M3 20h5v-5h5v-5h5V5h3"/></svg>',
