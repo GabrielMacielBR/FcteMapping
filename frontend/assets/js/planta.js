@@ -92,12 +92,12 @@ function montarCamadas() {
   mapa.addLayer({
     id: 'piso', type: 'fill-extrusion', source: 'ued',
     filter: ['all', ['==', ['get', 'tipo'], 'piso'], filtroAndar()],
-    paint: {'fill-extrusion-color': '#d9d4c9', 'fill-extrusion-height': nivel(ESPESSURA_PISO), 'fill-extrusion-base': nivel(0)},
+    paint: {'fill-extrusion-color': '#d9dde3', 'fill-extrusion-height': nivel(ESPESSURA_PISO), 'fill-extrusion-base': nivel(0)},
   });
   mapa.addLayer({
     id: 'ambientes', type: 'fill-extrusion', source: 'ued', filter: filtroAmbientes(),
     paint: {
-      'fill-extrusion-color': ['case', ['boolean', ['feature-state', 'sel'], false], '#1f7a5a', porCategoria('cor', '#dad6cd')],
+      'fill-extrusion-color': ['case', ['boolean', ['feature-state', 'sel'], false], '#1767b3', porCategoria('cor', '#dad6cd')],
       'fill-extrusion-height': alturaBloco(),
       'fill-extrusion-base': nivel(ESPESSURA_PISO),
       'fill-extrusion-opacity': 0.96,
@@ -757,7 +757,7 @@ async function iniciar() {
         return p.x >= margem.left && p.x <= width - margem.right && p.y >= margem.top && p.y <= height - margem.bottom;
       });
     };
-    for (let i = 0; i < 20 && cabe(); i++) mapa.setZoom(mapa.getZoom() + 0.05);
+    for (let i = 0; i < 80 && cabe(); i++) mapa.setZoom(mapa.getZoom() + 0.05);
     if (!cabe()) mapa.setZoom(mapa.getZoom() - 0.05);
     mapa.setMinZoom(mapa.getZoom() - 1.5);
     montarAndares();
