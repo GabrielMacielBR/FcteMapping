@@ -80,6 +80,7 @@ body { display:flex; flex-direction:column; overflow:hidden; }
   box-shadow:0 2px 8px rgba(23,62,50,.10);
 }
 .pl-floors button[aria-pressed=true] { background:var(--pressed); color:#fff; border-color:var(--pressed); }
+.pl-floors button.vista { margin-bottom:6px; border-style:dashed; }
 
 .pl-legend {
   position:absolute; left:12px; right:12px; bottom:12px; z-index:2;

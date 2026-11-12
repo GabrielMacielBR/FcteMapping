@@ -1,0 +1,943 @@
+{
+  "_comentario": "Calibração e rótulos da planta da UAC (assets/UAC.pdf) para scripts/planta_para_geojson.py. Coordenadas em metros, origem no pilar do eixo 1/A (canto superior esquerdo da malha), x para a direita e y para baixo na prancha. Escala calibrada pela cota do superior (450+165+205+45 = 8,65 m medem 237,8 pt): 0,036372 m por ponto, 3,1% acima do 1:100 nominal da prancha A0; confirmada pela área dos carimbos das salas fechadas. Os dois pavimentos foram alinhados pelos eixos dos pilares (o superior está 56,8 pt mais abaixo na prancha).",
+  "pdf": "assets/UAC.pdf",
+  "predio": "UAC",
+  "ancora": {
+    "lat": -15.9903,
+    "lon": -48.0452,
+    "rotacao_graus": 0
+  },
+  "_ancora": "PROVISÓRIA: a posição real da UAC no campus não está no projeto. Ajuste lat/lon do pilar 1/A e a rotação quando tiver a localização.",
+  "limites_m": [
+    -8,
+    -8,
+    79,
+    68
+  ],
+  "pe_direito_m": 3.85,
+  "_pe_direito_m": "Níveis da planta: térreo +0,62 e superior +4,47.",
+  "salas_com_diagonal": true,
+  "_salas_com_diagonal": "Auditório, palco e hall da UAC têm paredes inclinadas de verdade: lados longos inclinados ficam como na planta.",
+  "angulo_min_diagonal": 3,
+  "camadas_extra": {
+    "parede": [
+      "AR-CBG-CRT"
+    ],
+    "janela": [
+      "AR-ESQ-V",
+      "AR-ESQ-VIDRO",
+      "AR-ESQ-BAGUETE",
+      "AR-ESC-VIDRO"
+    ],
+    "porta": [
+      "AR-ESQ-C"
+    ],
+    "borda": [
+      "AR-BRS-CRT"
+    ]
+  },
+  "_camadas_extra": "Na UAC: cobogó cortado (AR-CBG-CRT) separa ambientes como parede; a pele de vidro das fachadas está em AR-ESQ-V/VIDRO/BAGUETE. Os batentes das portas da UAC estão em AR-ESQ-C (na UED ficam em AR-POR-CRT). As galerias são abertas para os jardins: o limite delas é a linha de brises (AR-BRS-CRT), usada como borda.",
+  "andares": [
+    {
+      "pagina": 0,
+      "nivel": 0,
+      "nome": "Térreo",
+      "codigo": "T",
+      "origem_pt": [
+        500.0,
+        366.2
+      ],
+      "metros_por_pt": 0.036372,
+      "rotulos": [
+        {
+          "nome": "Biblioteca / Videoteca / Mediateca",
+          "em": [
+            15.98,
+            8.25
+          ],
+          "area": 278.4
+        },
+        {
+          "nome": "Sala de Aula (60 alunos)",
+          "em": [
+            25.26,
+            4.12
+          ],
+          "area": 64.99
+        },
+        {
+          "nome": "Sala de Aula (60 alunos)",
+          "em": [
+            35.06,
+            4.12
+          ],
+          "area": 64.99
+        },
+        {
+          "nome": "Sala de Aula (60 alunos)",
+          "em": [
+            45.37,
+            4.12
+          ],
+          "area": 64.99
+        },
+        {
+          "nome": "Sala de Aula (60 alunos)",
+          "em": [
+            55.16,
+            4.12
+          ],
+          "area": 64.99
+        },
+        {
+          "nome": "Sala de Aula (120 alunos)",
+          "em": [
+            66.51,
+            7.73
+          ],
+          "area": 132.91
+        },
+        {
+          "nome": "Sala de Aula (45 alunos)",
+          "em": [
+            25.26,
+            10.83
+          ],
+          "area": 48.28
+        },
+        {
+          "nome": "Sala de Aula (45 alunos)",
+          "em": [
+            35.57,
+            10.83
+          ],
+          "area": 48.28
+        },
+        {
+          "nome": "Sala de Aula (45 alunos)",
+          "em": [
+            45.37,
+            10.83
+          ],
+          "area": 48.28
+        },
+        {
+          "nome": "Sala de Aula (45 alunos)",
+          "em": [
+            55.16,
+            10.83
+          ],
+          "area": 48.28
+        },
+        {
+          "nome": "Circulação",
+          "em": [
+            37.64,
+            16.5
+          ],
+          "area": 205.73
+        },
+        {
+          "nome": "Jardim",
+          "em": [
+            3.61,
+            16.5
+          ],
+          "area": 52.52,
+          "categoria": "jardim"
+        },
+        {
+          "nome": "Jardim",
+          "em": [
+            19.59,
+            20.11
+          ],
+          "area": 60.82,
+          "categoria": "jardim"
+        },
+        {
+          "nome": "Jardim",
+          "em": [
+            51.55,
+            19.59
+          ],
+          "area": 58.75,
+          "categoria": "jardim"
+        },
+        {
+          "nome": "Pátio Descoberto",
+          "em": [
+            34.54,
+            21.14
+          ],
+          "area": 510.1,
+          "categoria": "patio"
+        },
+        {
+          "nome": "Teatro de Arena",
+          "em": [
+            35.06,
+            28.46
+          ],
+          "area": 99.65,
+          "categoria": "patio"
+        },
+        {
+          "nome": "Sanitário Masculino",
+          "em": [
+            6.19,
+            27.43
+          ],
+          "area": 20.09
+        },
+        {
+          "nome": "Rack",
+          "em": [
+            6.39,
+            28.87
+          ],
+          "area": 3.7,
+          "categoria": "servico"
+        },
+        {
+          "nome": "Sanitário Feminino",
+          "em": [
+            6.19,
+            31.45
+          ],
+          "area": 20.09
+        },
+        {
+          "nome": "Circulação",
+          "em": [
+            8.76,
+            31.55
+          ],
+          "area": 63.4
+        },
+        {
+          "nome": "Sanitário Masculino",
+          "em": [
+            65.99,
+            27.43
+          ],
+          "area": 20.09
+        },
+        {
+          "nome": "Rack",
+          "em": [
+            63.93,
+            29.18
+          ],
+          "area": 3.7,
+          "categoria": "servico"
+        },
+        {
+          "nome": "Sanitário Feminino",
+          "em": [
+            65.99,
+            31.45
+          ],
+          "area": 20.09
+        },
+        {
+          "nome": "Circulação",
+          "em": [
+            61.25,
+            28.36
+          ],
+          "area": 42.73
+        },
+        {
+          "nome": "Jardim",
+          "em": [
+            14.44,
+            31.96
+          ],
+          "area": 250.88,
+          "categoria": "jardim"
+        },
+        {
+          "nome": "Secretaria",
+          "retangulo": [
+            0.31,
+            32.48,
+            7.11,
+            40.21
+          ]
+        },
+        {
+          "nome": "SAA",
+          "retangulo": [
+            0.31,
+            40.21,
+            4.07,
+            45.83
+          ]
+        },
+        {
+          "nome": "Sala do Coordenador",
+          "retangulo": [
+            0.31,
+            45.83,
+            4.07,
+            47.69
+          ]
+        },
+        {
+          "nome": "Hall Recepção",
+          "em": [
+            7.73,
+            46.4
+          ],
+          "area": 90.19
+        },
+        {
+          "nome": "Cantina",
+          "categoria": "convivencia",
+          "retangulo": [
+            0.31,
+            47.69,
+            4.07,
+            53.36
+          ]
+        },
+        {
+          "nome": "Rack",
+          "categoria": "servico",
+          "retangulo": [
+            0.31,
+            53.36,
+            4.07,
+            55.42
+          ]
+        },
+        {
+          "nome": "Hall",
+          "em": [
+            22.17,
+            48.98
+          ],
+          "area": 137.1
+        },
+        {
+          "nome": "Entrada",
+          "em": [
+            21.65,
+            61.87
+          ],
+          "area": 108.11,
+          "categoria": "patio"
+        },
+        {
+          "nome": "Depósito de Material de Limpeza",
+          "em": [
+            48.46,
+            33.61
+          ],
+          "area": 11.35,
+          "categoria": "servico"
+        },
+        {
+          "nome": "Jardim",
+          "em": [
+            53.62,
+            38.98
+          ],
+          "area": 183.62,
+          "categoria": "jardim"
+        },
+        {
+          "nome": "Jardim",
+          "em": [
+            35.06,
+            45.88
+          ],
+          "area": 183.9,
+          "categoria": "jardim"
+        },
+        {
+          "nome": "Platéia",
+          "categoria": "sala",
+          "poligono": [
+            [
+              37.12,
+              38.1
+            ],
+            [
+              43.51,
+              39.34
+            ],
+            [
+              43.51,
+              51.81
+            ],
+            [
+              37.12,
+              52.96
+            ]
+          ]
+        },
+        {
+          "nome": "Subestação / Quadros",
+          "em": [
+            45.37,
+            53.41
+          ],
+          "area": 26.85,
+          "categoria": "servico"
+        },
+        {
+          "nome": "Sala de Informática - Apoio",
+          "em": [
+            64.96,
+            34.54
+          ],
+          "area": 17.17,
+          "categoria": "laboratorio"
+        },
+        {
+          "nome": "Sala de Informática (80 alunos)",
+          "em": [
+            64.96,
+            43.82
+          ],
+          "area": 194.8,
+          "categoria": "laboratorio"
+        },
+        {
+          "nome": "Escada",
+          "categoria": "escada",
+          "retangulo": [
+            2.17,
+            18.46,
+            7.53,
+            24.33
+          ]
+        },
+        {
+          "nome": "Escada",
+          "categoria": "escada",
+          "retangulo": [
+            62.38,
+            18.56,
+            68.57,
+            24.23
+          ]
+        },
+        {
+          "nome": "Plataforma Elevatória",
+          "categoria": "elevador",
+          "retangulo": [
+            5.26,
+            16.09,
+            6.91,
+            17.84
+          ]
+        },
+        {
+          "nome": "Palco",
+          "categoria": "sala",
+          "poligono": [
+            [
+              43.51,
+              39.34
+            ],
+            [
+              47.74,
+              40.16
+            ],
+            [
+              47.74,
+              51.09
+            ],
+            [
+              43.51,
+              51.81
+            ]
+          ]
+        },
+        {
+          "nome": "Apoio Palco",
+          "categoria": "servico",
+          "poligono": [
+            [
+              47.74,
+              40.16
+            ],
+            [
+              49.49,
+              40.52
+            ],
+            [
+              49.49,
+              50.78
+            ],
+            [
+              47.74,
+              51.09
+            ]
+          ]
+        },
+        {
+          "nome": "Rampa",
+          "categoria": "rampa",
+          "em": [
+            12.99,
+            39.7
+          ]
+        }
+      ],
+      "_rotulos": "Carimbos transcritos da planta: nesta prancha os textos são traços (sem texto no PDF). Ponto \"em\" dentro do ambiente, área do carimbo em m²."
+    },
+    {
+      "pagina": 1,
+      "nivel": 1,
+      "nome": "Superior",
+      "codigo": "S",
+      "origem_pt": [
+        500.5,
+        423.0
+      ],
+      "metros_por_pt": 0.036372,
+      "rotulos": [
+        {
+          "nome": "Sala de Aula (120 alunos)",
+          "em": [
+            5.16,
+            7.22
+          ],
+          "area": 129.24
+        },
+        {
+          "nome": "Sala de Aula (120 alunos)",
+          "em": [
+            14.95,
+            7.22
+          ],
+          "area": 128.36
+        },
+        {
+          "nome": "Sala de Aula (120 alunos)",
+          "em": [
+            24.75,
+            7.22
+          ],
+          "area": 128.36
+        },
+        {
+          "nome": "Sala de Aula (120 alunos)",
+          "em": [
+            35.06,
+            7.22
+          ],
+          "area": 128.36
+        },
+        {
+          "nome": "Sala de Aula (60 alunos)",
+          "em": [
+            45.37,
+            5.16
+          ],
+          "area": 64.99
+        },
+        {
+          "nome": "Sala de Aula (45 alunos)",
+          "em": [
+            45.37,
+            10.83
+          ],
+          "area": 48.28
+        },
+        {
+          "nome": "Sala de Aula (60 alunos)",
+          "em": [
+            55.16,
+            5.16
+          ],
+          "area": 64.99
+        },
+        {
+          "nome": "Sala de Aula (45 alunos)",
+          "em": [
+            55.16,
+            10.83
+          ],
+          "area": 48.28
+        },
+        {
+          "nome": "Sala de Aula (120 alunos)",
+          "em": [
+            65.99,
+            7.22
+          ],
+          "area": 129.24
+        },
+        {
+          "nome": "Circulação",
+          "em": [
+            36.09,
+            16.5
+          ],
+          "area": 229.49
+        },
+        {
+          "nome": "Circulação",
+          "em": [
+            61.45,
+            21.14
+          ],
+          "area": 40.12
+        },
+        {
+          "nome": "Sanitário Masculino",
+          "em": [
+            5.16,
+            27.43
+          ],
+          "area": 20.09
+        },
+        {
+          "nome": "Rack",
+          "em": [
+            6.39,
+            28.87
+          ],
+          "area": 3.7,
+          "categoria": "servico"
+        },
+        {
+          "nome": "Sanitário Feminino",
+          "em": [
+            5.16,
+            31.55
+          ],
+          "area": 20.09
+        },
+        {
+          "nome": "Sanitário Masculino",
+          "em": [
+            65.47,
+            27.43
+          ],
+          "area": 20.09
+        },
+        {
+          "nome": "Rack",
+          "em": [
+            63.93,
+            29.18
+          ],
+          "area": 3.7,
+          "categoria": "servico"
+        },
+        {
+          "nome": "Sanitário Feminino",
+          "em": [
+            65.47,
+            31.55
+          ],
+          "area": 20.09
+        },
+        {
+          "nome": "Sala Multiuso 2",
+          "em": [
+            5.67,
+            34.34
+          ],
+          "area": 8.26
+        },
+        {
+          "nome": "Circulação",
+          "em": [
+            5.67,
+            36.09
+          ],
+          "area": 5.18
+        },
+        {
+          "nome": "Circulação",
+          "em": [
+            8.87,
+            34.23
+          ],
+          "area": 78.97
+        },
+        {
+          "nome": "Sala Multiuso 3",
+          "em": [
+            3.61,
+            38.77
+          ],
+          "area": 24.24
+        },
+        {
+          "nome": "SOU",
+          "em": [
+            4.12,
+            42.28
+          ],
+          "area": 15.97
+        },
+        {
+          "nome": "Cluster",
+          "em": [
+            4.12,
+            45.37
+          ],
+          "area": 32.33
+        },
+        {
+          "nome": "Hall Atendimento",
+          "em": [
+            7.73,
+            51.55
+          ],
+          "area": 46.47
+        },
+        {
+          "nome": "Hall Auditório",
+          "em": [
+            17.53,
+            52.07
+          ],
+          "area": 80.43
+        },
+        {
+          "nome": "Depósito",
+          "em": [
+            24.23,
+            38.98
+          ],
+          "area": 13.55,
+          "categoria": "servico"
+        },
+        {
+          "nome": "Cabine de Tradução",
+          "em": [
+            24.23,
+            43.31
+          ],
+          "area": 6.46,
+          "categoria": "servico"
+        },
+        {
+          "nome": "Cabine de Projeção",
+          "em": [
+            24.23,
+            46.92
+          ],
+          "area": 6.46,
+          "categoria": "servico"
+        },
+        {
+          "nome": "Antecâmara",
+          "em": [
+            24.23,
+            52.07
+          ],
+          "area": 11.57,
+          "categoria": "circulacao"
+        },
+        {
+          "nome": "Platéia",
+          "categoria": "sala",
+          "poligono": [
+            [
+              25.78,
+              35.57
+            ],
+            [
+              43.51,
+              39.08
+            ],
+            [
+              43.51,
+              51.25
+            ],
+            [
+              25.78,
+              55.06
+            ]
+          ]
+        },
+        {
+          "nome": "Barrilete",
+          "em": [
+            47.95,
+            33.61
+          ],
+          "categoria": "servico"
+        },
+        {
+          "nome": "Apoio",
+          "em": [
+            64.96,
+            34.34
+          ],
+          "area": 17.16,
+          "categoria": "servico"
+        },
+        {
+          "nome": "Sala de Informática",
+          "em": [
+            63.93,
+            45.99
+          ],
+          "area": 194.8,
+          "categoria": "laboratorio"
+        },
+        {
+          "nome": null,
+          "categoria": "circulacao",
+          "em": [
+            4.12,
+            15.78
+          ]
+        },
+        {
+          "nome": "Escada",
+          "categoria": "escada",
+          "retangulo": [
+            2.17,
+            18.46,
+            7.53,
+            24.33
+          ]
+        },
+        {
+          "nome": "Escada",
+          "categoria": "escada",
+          "retangulo": [
+            62.38,
+            18.56,
+            68.57,
+            24.23
+          ]
+        },
+        {
+          "nome": "Plataforma Elevatória",
+          "categoria": "elevador",
+          "retangulo": [
+            5.26,
+            16.09,
+            6.91,
+            17.84
+          ]
+        },
+        {
+          "nome": "Palco",
+          "categoria": "sala",
+          "poligono": [
+            [
+              43.51,
+              39.34
+            ],
+            [
+              47.74,
+              40.16
+            ],
+            [
+              47.74,
+              51.09
+            ],
+            [
+              43.51,
+              51.81
+            ]
+          ]
+        },
+        {
+          "nome": "Apoio Palco",
+          "categoria": "servico",
+          "poligono": [
+            [
+              47.74,
+              40.16
+            ],
+            [
+              49.49,
+              40.52
+            ],
+            [
+              49.49,
+              50.78
+            ],
+            [
+              47.74,
+              51.09
+            ]
+          ]
+        },
+        {
+          "nome": "Rampa",
+          "categoria": "rampa",
+          "poligono": [
+            [
+              11.08,
+              35.88
+            ],
+            [
+              12.48,
+              33.77
+            ],
+            [
+              13.82,
+              33.61
+            ],
+            [
+              20.52,
+              34.8
+            ],
+            [
+              22.27,
+              37.02
+            ],
+            [
+              22.43,
+              43.41
+            ],
+            [
+              22.58,
+              47.43
+            ],
+            [
+              17.12,
+              48.46
+            ],
+            [
+              15.05,
+              48.87
+            ],
+            [
+              13.3,
+              47.84
+            ],
+            [
+              10.93,
+              47.43
+            ],
+            [
+              11.08,
+              45.63
+            ]
+          ]
+        }
+      ],
+      "_rotulos": "Carimbos transcritos da planta: nesta prancha os textos são traços (sem texto no PDF). Ponto \"em\" dentro do ambiente, área do carimbo em m².",
+      "_rampa": "Rampa curva do superior pelo contorno externo dos guarda-corpos (inclui os pequenos vãos entre os lances).",
+      "furos_piso": [
+        [
+          36.1,
+          26.8
+        ],
+        [
+          54.6,
+          47.4
+        ]
+      ],
+      "_furos_piso": "Pátio central e jardim leste são abertos (pé-direito até o céu): no superior não têm piso."
+    }
+  ],
+  "_auditorio": "Palco (+1,35) vai dos 3 degraus em x 42,2 até a parede em x 46,3; Apoio Palco de 46,3 até a parede leste; norte e sul são as paredes inclinadas. A Platéia (291,18 m² no carimbo) sobe em degraus até o superior e passa por cima do hall: em cada andar fica só a parte desenhada, sem forçar a área."
+}

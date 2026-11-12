@@ -7,20 +7,22 @@ Uso:
 Precisa de PyMuPDF só na hora de gerar (pip install pymupdf); o app não usa.
 
 Como funciona:
-1. Lê as linhas do PDF e converte para metros com a calibração de cada página
-   (origem em pontos e metros por ponto, ver config/plantas/ued.json).
-2. Parede é linha que tem outra paralela a 6-30 cm cobrindo boa parte dela.
-   Assim mesa, cadeira e cota quase sempre ficam de fora.
-3. Liga pontas de parede alinhadas com até 1,35 m de vão (portas) e trata
-   cada espaço fechado como um ambiente.
-4. Dá nome com o texto do PDF ou com os rótulos manuais do arquivo de
-   configuração. Um ambiente com dois nomes é dividido entre eles.
-5. Simplifica cada ambiente para blocos retos numa grade de 50 cm.
+1. Lê o PDF por camada do CAD (padrão AsBEA, ver CAMADAS): paredes, divisórias e
+   pilares cortados viram parede; esquadria cortada vira vidro; batente, folha e arco
+   de porta só servem para reconhecer o vão (nunca viram parede nem limite de sala);
+   guarda-corpo e borda de piso fecham ambientes; o X de vazio mantém o vazio vazio.
+2. O vão entre duas pontas de parede alinhadas, com desenho de porta, fecha o ambiente
+   na linha da parede, sem mexer no tamanho da sala.
+3. Cada carimbo de sala (nome + área) cresce até as paredes; a área obtida é comparada
+   com a da planta e o resultado vai no relatório (ok / conferir / falhou).
+4. O contorno de cada sala vai até a face da parede e é endireitado: só lados
+   horizontais e verticais (as salas da UED são retângulos encaixados). Diagonal só
+   em jardim, pátio e rampa.
+5. Os códigos dos ambientes (T-012...) do arquivo de saída existente são mantidos.
 
-O resultado é aproximado de propósito: serve para mostrar onde fica cada sala,
-banheiro e escada, não para medir. Corrija nomes e categorias no JSON de
-configuração (rótulo com "em" = ponto dentro da sala; com "retangulo" =
-bloco desenhado à mão, que tem prioridade sobre a detecção) e gere de novo.
+Corrija nomes e categorias no JSON de configuração (rótulo com "em" = ponto dentro
+da sala; com "retangulo"/"poligono" = forma desenhada à mão, que tem prioridade) e
+gere de novo. Use --conferencia para ver a detecção sobre a planta.
 """
 import argparse
 import json
@@ -32,9 +34,10 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-R = 20          # pixels por metro na rasterização
+R = 40          # pixels por metro na rasterização (2,5 cm)
 GRADE = 0.5     # tamanho da grade dos blocos, em metros
-FOLGA = 0.15    # recuo entre blocos vizinhos, em metros
+FOLGA = 0.15    # recuo entre blocos vizinhos, em metros (só no modo antigo em grade)
+PRECISAO = 0.05  # erro máximo ao simplificar o contorno de um ambiente, em metros
 
 CATEGORIAS = [  # ordem importa: a primeira palavra que bater vence
     ('vazio', ('vazio', 'pergolado', 'alcapao')),
@@ -48,7 +51,7 @@ CATEGORIAS = [  # ordem importa: a primeira palavra que bater vence
     ('laboratorio', ('lab',)),
     ('convivencia', ('cantina', 'copa', 'estar', 'convivencia')),
     ('servico', ('tecnica', 'rack', 'shaft', 'quadro', 'deposito', 'almoxarifado', 'limpeza', 'reparos', 'apoio tecnico')),
-    ('sala', ('sala', 'reuniao', 'profs', 'direcao', 'recepcao', 'apoio', 'secretaria', 'coordenacao')),
+    ('sala', ('sala', 'reuniao', 'profs', 'direcao', 'recepcao', 'apoio', 'secretaria', 'coordenacao', 'biblio')),
 ]
 
 
@@ -106,6 +109,233 @@ def ler_pagina(page, andar):
             c = pymupdf.Point((x0 + x1) / 2, (y0 + y1) / 2) * M
             textos.append((t, m(c)))
     return np.array(segs, float).reshape(-1, 4), np.array(fills, float).reshape(-1, 4), textos
+
+
+# ---------------------------------------------------------------- camadas do CAD
+#
+# O PDF da UED vem do CAD com as camadas (OCG) no padrão AsBEA: CRT = cortado pelo
+# plano de corte, PRJ = projeção, VT = vista, HTC = hachura. Paredes, divisórias,
+# pilares e esquadrias cortadas são a arquitetura; mobiliário, cotas, textos e as
+# folhas e arcos das portas ficam em outras camadas e nunca viram parede.
+
+RP = 40  # pixels por metro para paredes, portas e janelas (2,5 cm)
+
+CAMADAS = {
+    'parede': ('AR-ALV-CRT', 'AR-DIV-EST-CRT', 'AR-EST-CNC-CRT', 'AR-EST-CNC-HTC', 'AR-EST-MET-CRT'),
+    # Estrutura de novo, à parte: as peças pequenas e cheias são os pilares.
+    'pilar': ('AR-EST-CNC-CRT', 'AR-EST-CNC-HTC', 'AR-EST-MET-CRT'),
+    # Divisória de box de sanitário: é construída, mas fica dentro do ambiente (a área
+    # do sanitário inclui os boxes), então não separa ambientes.
+    'box': ('AR-DIV-REV-CRT',),
+    # Só o batente (cortado, nas pontas do vão) reconhece uma porta. Folha e arco
+    # (AR-POR-VT1/PRJ) ficam de fora: perto deles há passagem aberta que não é porta.
+    'porta': ('AR-POR-CRT',),
+    'janela': ('AR-ESQ-CRT',),
+    # Borda de piso (jardim, pátio, rampa): fecha ambiente, mas não é parede.
+    'borda': ('AR-PIS-VT1',),
+    # Guarda-corpo e corrimão (borda dos vazios, rampas e escadas): fecha ambiente e
+    # aparece no 3D como peça baixa.
+    'guarda': ('AR-COR-VT2',),
+    # X desenhado sobre vazio (pé-direito duplo): ali não se cria ambiente.
+    'vazio': ('AR-X',),
+}
+ESPESSURA_MAX = 0.36   # parede mais grossa da planta (m): une as duas faces desenhadas
+VAO_MAX = 2.7          # porta mais larga (m), contando porta dupla
+
+
+def ler_camadas(page, andar):
+    """Formas de cada grupo de CAMADAS em metros: ('linha', pts) ou ('area', pts)."""
+    M = page.rotation_matrix
+    ox, oy = andar['origem_pt']
+    k = andar['metros_por_pt']
+    grupos_de = {}
+    for g, cs in CAMADAS.items():
+        for c in cs:
+            grupos_de.setdefault(c, []).append(g)
+
+    def m(p):
+        p = p * M
+        return ((p.x - ox) * k, (p.y - oy) * k)
+
+    formas = {g: [] for g in CAMADAS}
+    for d in page.get_drawings():
+        gs = grupos_de.get(d.get('layer') or '')
+        if not gs:
+            continue
+        cheio = d['type'] in ('f', 'fs')
+        caminho = []
+        for item in d['items']:
+            if item[0] == 'l':
+                caminho.append((m(item[1]), m(item[2])))
+            elif item[0] == 'c':  # curva (arco de porta): basta a corda
+                caminho.append((m(item[1]), m(item[4])))
+            elif item[0] in ('re', 'qu'):
+                q = item[1].quad if item[0] == 're' else item[1]
+                for g in gs:
+                    formas[g].append(('area', [m(p) for p in (q.ul, q.ur, q.lr, q.ll)]))
+        for g in gs:
+            if cheio and len(caminho) >= 3:
+                formas[g].append(('area', [a for a, _ in caminho]))
+            else:
+                formas[g] += [('linha', [a, b]) for a, b in caminho]
+    return formas
+
+
+def rasterizar(formas, limites, escala, espessura=1):
+    X0, Y0, X1, Y1 = limites
+    H, W = int((Y1 - Y0) * R) * escala // R, int((X1 - X0) * R) * escala // R
+    img = np.zeros((H, W), np.uint8)
+
+    def px(pts):
+        return np.array([[(x - X0) * escala, (y - Y0) * escala] for x, y in pts], np.float64).round().astype(np.int32)
+
+    for tipo, pts in formas:
+        p = px(pts)
+        if tipo == 'area':
+            cv2.fillPoly(img, [p], 255)
+            cv2.polylines(img, [p], True, 255, espessura)
+        else:
+            cv2.line(img, tuple(p[0]), tuple(p[1]), 255, espessura)
+    return img
+
+
+def sem_migalhas(mask, area_min_px):
+    n, lab, st, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
+    manter = np.zeros(n, bool)
+    manter[1:] = st[1:, 4] >= area_min_px
+    return np.where(manter[lab], 255, 0).astype(np.uint8)
+
+
+def construtivos(formas, limites):
+    """Paredes, vãos de porta e janelas a partir das camadas, em máscaras de RP px/m.
+
+    Paredes: as duas faces de cada parede cortada são unidas (fechamento do tamanho da
+    parede mais grossa); pilares e divisórias entram cheios. O vão de uma porta é a
+    falha entre duas pontas de parede alinhadas, com a mesma espessura da parede, onde
+    há batente, folha ou arco de porta desenhado. O arco e a folha nunca entram na parede.
+    """
+    k = int(round(ESPESSURA_MAX * RP)) | 1
+    paredes = rasterizar(formas['parede'], limites, RP)
+    paredes = cv2.morphologyEx(paredes, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (k, k)))
+    paredes = sem_migalhas(paredes, int(0.01 * RP * RP))
+
+    box = rasterizar(formas['box'], limites, RP)
+    box = cv2.morphologyEx(box, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+    box[paredes > 0] = 0
+    box = sem_migalhas(box, int(0.01 * RP * RP))
+
+    # Esquadria cortada vem em traço simples (o vidro): vira uma faixa de ~12 cm.
+    janelas = rasterizar(formas['janela'], limites, RP)
+    janelas = cv2.morphologyEx(janelas, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (k, k)))
+    # Esquadria em fita vem picada entre montantes: une os trechos alinhados (até 60 cm).
+    j = int(0.6 * RP)
+    janelas = np.maximum(cv2.morphologyEx(janelas, cv2.MORPH_CLOSE, np.ones((1, j), np.uint8)),
+                         cv2.morphologyEx(janelas, cv2.MORPH_CLOSE, np.ones((j, 1), np.uint8)))
+    janelas = cv2.dilate(janelas, np.ones((5, 5), np.uint8))
+    janelas[paredes > 0] = 0
+    janelas = sem_migalhas(janelas, int(0.03 * RP * RP))
+
+    porta = rasterizar(formas['porta'], limites, RP)
+    porta = cv2.dilate(porta, np.ones((int(0.1 * RP) | 1,) * 2, np.uint8))
+
+    vaos = np.zeros_like(paredes)
+    L = int(VAO_MAX * RP)
+    for eixo in ('h', 'v'):
+        kern = cv2.getStructuringElement(cv2.MORPH_RECT, (L, 1) if eixo == 'h' else (1, L))
+        falha = cv2.morphologyEx(paredes, cv2.MORPH_CLOSE, kern)
+        falha[(paredes > 0) | (janelas > 0) | (box > 0)] = 0
+        n, lab, st, _ = cv2.connectedComponentsWithStats(falha, connectivity=4)
+        for i in range(1, n):
+            x, y, w, h, area = st[i]
+            ao_longo, atraves = (w, h) if eixo == 'h' else (h, w)
+            if not (0.05 * RP <= atraves <= (ESPESSURA_MAX + 0.1) * RP and 0.45 * RP <= ao_longo <= L):
+                continue
+            comp = lab[y:y + h, x:x + w] == i
+            if area < 0.8 * w * h:
+                continue  # vão torto: passagem aberta, fica aberto
+            # Porta tem batente nas duas pontas do vão; batente só numa ponta é de outra
+            # porta ao lado, e o vão é passagem aberta.
+            pedaco = porta[y:y + h, x:x + w] > 0
+            ponta = max(2, int(0.15 * RP))
+            if eixo == 'h':
+                lados = (pedaco[:, :ponta], pedaco[:, -ponta:])
+            else:
+                lados = (pedaco[:ponta, :], pedaco[-ponta:, :])
+            if not all(lado.any() for lado in lados):
+                continue
+            vaos[y:y + h, x:x + w][comp] = 255
+    # Pilar: peça de estrutura cheia, pequena (até 1,5 m²) e compacta.
+    est = rasterizar(formas['pilar'], limites, RP)
+    est = cv2.morphologyEx(est, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (k, k)))
+    contornos, _ = cv2.findContours(est, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    pilares = np.zeros_like(est)
+    for c in contornos:
+        x, y, w, h = cv2.boundingRect(c)
+        if 0.1 * RP <= min(w, h) and max(w, h) <= 1.3 * RP and w * h <= 1.5 * RP * RP:
+            cv2.drawContours(pilares, [c], -1, 255, -1)
+    guarda = rasterizar(formas['guarda'], limites, RP, espessura=2)
+    guarda = cv2.morphologyEx(guarda, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+    guarda[(paredes > 0) | (janelas > 0)] = 0
+    guarda = sem_migalhas(guarda, int(0.02 * RP * RP))
+    return {'paredes': paredes, 'janelas': janelas, 'vaos': vaos, 'box': box, 'guarda': guarda, 'pilares': pilares}
+
+
+def poligonos(mask, limites, escala, precisao=0.02, area_min=0.0):
+    """Máscara -> [{'aneis': [...], 'area': m²}], com furos, lados quase retos endireitados."""
+    X0, Y0 = limites[0], limites[1]
+    contornos, hier = cv2.findContours(mask, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
+    if hier is None:
+        return []
+    tg = np.tan(np.radians(4))
+
+    def anel(c):
+        pts = cv2.approxPolyDP(c, max(0.6, precisao * escala), True)[:, 0, :].astype(float)
+        for _ in range(2):
+            for i in range(len(pts)):
+                a, b = pts[i], pts[(i + 1) % len(pts)]
+                dx, dy = b - a
+                if abs(dy) <= tg * abs(dx):
+                    a[1] = b[1] = (a[1] + b[1]) / 2
+                elif abs(dx) <= tg * abs(dy):
+                    a[0] = b[0] = (a[0] + b[0]) / 2
+        saida = []
+        for i, p in enumerate(pts):
+            ant, prox = pts[i - 1], pts[(i + 1) % len(pts)]
+            if np.allclose(p, ant) or abs((p[0] - ant[0]) * (prox[1] - ant[1]) - (p[1] - ant[1]) * (prox[0] - ant[0])) < 1e-6:
+                continue
+            saida.append((X0 + (p[0] + 0.5) / escala, Y0 + (p[1] + 0.5) / escala))
+        return saida if len(saida) >= 3 else None
+
+    saida = []
+    for i, hh in enumerate(hier[0]):
+        if hh[3] >= 0:
+            continue
+        externo = anel(contornos[i])
+        if not externo:
+            continue
+        furos = [anel(contornos[j]) for j, h2 in enumerate(hier[0]) if h2[3] == i and cv2.contourArea(contornos[j]) > 4]
+        externo = retilineo(externo, minimo=0.05, diagonais=True) if len(externo) >= 4 else externo
+        furos = [retilineo(f, minimo=0.05, diagonais=True) if f and len(f) >= 4 else f for f in furos]
+        if not externo:
+            continue
+        bloco = {'aneis': [externo] + [f for f in furos if f]}
+        bloco['area'] = area_bloco(bloco)
+        if bloco['area'] >= area_min:
+            saida.append(bloco)
+    return saida
+
+
+def barreira(cons, formas, limites):
+    """O que separa um ambiente do outro, na grade de R px/m: paredes, portas, janelas e bordas de piso."""
+    tudo = cons['paredes'] | cons['vaos'] | cons['janelas'] | cons['guarda']
+    # Falha de até ~10 cm entre peças do desenho (pilar e esquadria, por exemplo) não é passagem.
+    tudo = cv2.morphologyEx(tudo, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+    f = RP // R
+    H, W = tudo.shape
+    tudo = tudo[:H - H % f, :W - W % f].reshape(H // f, f, W // f, f).max((1, 3))
+    borda = rasterizar(formas['borda'], limites, R, espessura=2)
+    tudo = np.maximum(tudo[:borda.shape[0], :borda.shape[1]], borda[:tudo.shape[0], :tudo.shape[1]])
+    return cv2.morphologyEx(tudo, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
 
 
 RUIDO = re.compile(r'^(m2|m²|[A-Z]{1,4}\s?\d+[A-Z]?|[IVX]+\d*[A-Z]?|[+-]?\s?\d+([.,]\d+)?|D|S|.*\bi\s*=.*|PROJ\..*|ÁREA TOTAL.*|PLANTA .*)$')
@@ -355,12 +585,42 @@ def dividir_por_area(xs, ys, pts, areas, ids):
     return dono
 
 
+def dividir_pelo_caminho(reg, xs, ys, pts, ids):
+    """Voronoi geodésico: cada pixel da região vai para a semente mais perto pelo caminho."""
+    from collections import deque
+    H, W = reg.shape
+    dono_img = np.full((H, W), -1, np.int32)
+    fila = deque()
+    for j in ids:
+        x, y = int(pts[j, 0]), int(pts[j, 1])
+        # semente: pixel da região mais perto do carimbo
+        if not (0 <= y < H and 0 <= x < W and reg[y, x]):
+            k = int(np.argmin((xs - x) ** 2 + (ys - y) ** 2))
+            x, y = int(xs[k]), int(ys[k])
+        if dono_img[y, x] < 0:
+            dono_img[y, x] = j
+            fila.append(y * W + x)
+    plano = reg.ravel()
+    dono_flat = dono_img.ravel()
+    while fila:
+        i = fila.popleft()
+        d = dono_flat[i]
+        y, x = divmod(i, W)
+        for v in ((i - 1) if x else -1, (i + 1) if x + 1 < W else -1, i - W, i + W):
+            if 0 <= v < H * W and plano[v] and dono_flat[v] < 0:
+                dono_flat[v] = d
+                fila.append(v)
+    dono = dono_flat.reshape(H, W)[ys, xs]
+    dono[dono < 0] = ids[0]
+    return dono
+
+
 def dentro_de(regra, x, y):
     """A regra de sobra vale só nas regiões dela (ex.: fileiras de escritórios), se houver."""
     return not regra.get('regioes') or any(a <= x <= c and b <= y <= d for a, b, c, d in regra['regioes'])
 
 
-def salas_por_carimbo(paredes, rotulos, limites, tolerancia=0.2, sobras=(), vazios=()):
+def salas_por_carimbo(paredes, rotulos, limites, tolerancia=0.2, sobras=(), vazios=(), marca_vazio=None, construido=None):
     """Cresce cada sala a partir do carimbo, da menor para a maior, até a área bater.
 
     Em cada sala tenta fechar vãos cada vez maiores (porta comum, porta dupla, abertura
@@ -440,6 +700,10 @@ def salas_por_carimbo(paredes, rotulos, limites, tolerancia=0.2, sobras=(), vazi
         nivel, reg, razao, grupo = melhor
         # Divisórias de box e a espessura das linhas comem área: sala menor ainda vale (conferir).
         status = 'ok' if abs(razao - 1) <= tolerancia else 'conferir' if 0.45 <= razao <= 1.6 else 'falhou'
+        # Jardim e pátio fechados por bordas de piso: área do carimbo é aproximada, o espaço fica.
+        if status == 'falhou' and (rotulo.get('categoria') or categoria(rotulo.get('nome') or '')) in ('jardim', 'patio') \
+                and 0.2 <= razao <= 3 and len(grupo) == 1:
+            status = 'conferir'
         # Espaço com um carimbo só e área sobrando do tamanho de uma sala padrão (ex.: Reunião +
         # Sala de Profs sem divisória no desenho): divide em duas com corte reto.
         if status == 'falhou' and razao > 1.6 and len(grupo) == 1:
@@ -470,7 +734,30 @@ def salas_por_carimbo(paredes, rotulos, limites, tolerancia=0.2, sobras=(), vazi
             continue
         reservado |= reg
         ys, xs = np.nonzero(reg)
-        dono = dividir_por_area(xs, ys, pts_todos, areas, np.array(grupo))
+        def _cat(r):
+            return r.get('categoria') or categoria(r.get('nome') or '')
+        circ = [j for j in grupo if _cat(com_area[j]) == 'circulacao'
+                and com_area[j]['area'] >= 0.5 * areas[grupo].sum()]
+        if len(grupo) > 1 and circ and all(_cat(com_area[j]) == 'circulacao' for j in grupo) \
+                and all(areas[j] < 0.05 * areas[grupo].sum() for j in grupo if j != circ[0]):
+            # Hall bem pequeno (< 5%) dentro do corredor, sem parede que o separe: o corredor
+            # fica inteiro (cortar uma fatia dele seria inventar forma) e o hall vira pendência.
+            for j in grupo:
+                feitos[j] = True
+                if j == circ[0]:
+                    saida.append((com_area[j], reg, {'status': status, 'area_planta': com_area[j]['area'],
+                                                     'area_obtida': round(reg.sum() / (R * R), 1),
+                                                     'fechamento_m': nivel}))
+                else:
+                    saida.append((com_area[j], None, {'status': 'falhou', 'area_planta': com_area[j]['area'],
+                                                      'motivo': 'sem parede separando do corredor'}))
+            continue
+        if all(_cat(com_area[j]) == 'circulacao' for j in grupo):
+            # Corredor e halls contínuos (sem parede entre eles): cada trecho fica com o
+            # carimbo mais próximo andando pelo próprio corredor, não com um corte reto.
+            dono = dividir_pelo_caminho(reg, xs, ys, pts_todos, np.array(grupo))
+        else:
+            dono = dividir_por_area(xs, ys, pts_todos, areas, np.array(grupo))
         for j in grupo:
             parte = np.zeros((H, W), bool)
             parte[ys[dono == j], xs[dono == j]] = True
@@ -496,19 +783,32 @@ def salas_por_carimbo(paredes, rotulos, limites, tolerancia=0.2, sobras=(), vazi
     for k in range(1, n):
         x, y, w, h, area_px = st[k]
         area = area_px / (R * R)
-        if x == 0 or y == 0 or x + w >= W or y + h >= H or not 4 <= area <= 60:
+        cx, cy = X0 + (x + w / 2) / R, Y0 + (y + h / 2) / R
+        # Regra com região própria na configuração (ex.: faixas da rampa) vale mesmo
+        # para faixa estreita ou pequena.
+        especial = any(r.get('regioes') and r['area_min'] <= area <= r['area_max'] and dentro_de(r, cx, cy)
+                       and r.get('categoria') in ('rampa', 'escada', 'circulacao') for r in sobras)
+        if x == 0 or y == 0 or x + w >= W or y + h >= H or not (4 <= area <= 60 or especial):
             continue
         reg = lab == k
         ys, xs = np.nonzero(reg)
         (_, (rw, rh), _) = cv2.minAreaRect(np.column_stack([xs, ys]).astype(np.float32))
-        if min(rw, rh) < 1.2 * R:
+        if min(rw, rh) < 1.2 * R and not especial:
             continue  # faixa estreita: vão entre vigas, brise, sobra de desenho
-        cx, cy = X0 + (x + w / 2) / R, Y0 + (y + h / 2) / R
         if any(a <= cx <= c and b <= cy <= d for a, b, c, d in vazios):
             continue  # vazio do pé-direito duplo, passarela aberta, varanda
+        if marca_vazio is not None and (marca_vazio & reg).sum() > 0.3 * R:
+            continue  # tem o X de vazio desenhado: continua vazio
         regra = next((r for r in sobras if r['area_min'] <= area <= r['area_max'] and dentro_de(r, cx, cy)), {})
         rotulo = {'nome': regra.get('nome'), 'categoria': regra.get('categoria'),
                   'em': [X0 + xs.mean() / R, Y0 + ys.mean() / R]}
+        if construido is not None and not regra:
+            # Cercado mais por borda de piso do que por parede: é área aberta (calçada,
+            # varanda), não sala. Fica plana, sem virar bloco.
+            anel = cv2.dilate(reg.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+            anel &= ~reg
+            if (anel & construido).sum() < 0.5 * anel.sum():
+                rotulo['categoria'] = 'patio'
         reservado |= reg
         saida.append((rotulo, reg, {'status': 'sem carimbo', 'area_obtida': round(area, 1)}))
     return saida
@@ -638,7 +938,105 @@ def blocos(mask, limites, folga=FOLGA):
     return {'aneis': [anel(contornos[ext])] + [anel(contornos[i]) for i in furos], 'centro': centro}
 
 
-def contorno(mask, limites, folga=FOLGA, precisao=0.25):
+# Lado inclinado mais fechado que isto (graus) é ruído e vira reto. A UED não tem
+# parede inclinada em sala (20°); a UAC tem auditório e palco inclinados (config).
+ANG_DIAGONAL = 20
+
+
+def retilineo(pts, minimo=0.15, diagonais=False):
+    """Endireita um anel: cada lado vira horizontal ou vertical e degraus curtos somem.
+
+    As salas da UED são retângulos encaixados, com paredes de mesma espessura: lado
+    torto ou dente de poucos centímetros é sobra da rasterização, não arquitetura. Com
+    `diagonais`, um lado inclinado longo (>= 1 m, entre 20 e 70 graus) fica como está
+    (borda de jardim, rampa).
+    """
+    lados = []
+    n = len(pts)
+    for i in range(n):
+        (ax, ay), (bx, by) = pts[i], pts[(i + 1) % n]
+        dx, dy = bx - ax, by - ay
+        ang = math.degrees(math.atan2(abs(dy), abs(dx)))
+        if diagonais and math.hypot(dx, dy) >= 1.0 and ANG_DIAGONAL <= ang <= 90 - ANG_DIAGONAL:
+            lados.append(['d', (ax, ay), (bx, by)])
+        elif abs(dx) >= abs(dy):
+            lados.append(['h', (ay + by) / 2, abs(dx)])
+        else:
+            lados.append(['v', (ax + bx) / 2, abs(dy)])
+
+    def cantos(lados):
+        out = []
+        for i, a in enumerate(lados):
+            b = lados[(i + 1) % len(lados)]
+            if a[0] == 'd':
+                out.append(a[2])
+            elif b[0] == 'd':
+                out.append(b[1])
+            elif a[0] == 'h':
+                out.append((b[1], a[1]))
+            else:
+                out.append((a[1], b[1]))
+        return out
+
+    def comprimentos(lados):
+        c = cantos(lados)
+        return [math.dist(c[i - 1], c[i]) for i in range(len(c))]
+
+    for _ in range(4 * n):
+        # junta lados vizinhos na mesma direção (média ponderada pelo comprimento)
+        mudou = False
+        for i in range(len(lados)):
+            a, b = lados[i], lados[(i + 1) % len(lados)]
+            if a[0] == b[0] != 'd' and len(lados) > 4:
+                tot = a[2] + b[2] or 1
+                a[1] = (a[1] * a[2] + b[1] * b[2]) / tot
+                a[2] = a[2] + b[2]
+                del lados[(i + 1) % len(lados)]
+                mudou = True
+                break
+        if mudou:
+            continue
+        if len(lados) <= 4:
+            break
+        comp = comprimentos(lados)  # comp[i] = lado que termina no canto i = lados[i]
+        for i, lado in enumerate(lados):
+            if lado[0] != 'd':
+                lado[2] = comp[i]
+        retos = [i for i, l in enumerate(lados) if l[0] != 'd' and l[2] < minimo]
+        if not retos:
+            break
+        del lados[min(retos, key=lambda i: lados[i][2])]
+    out = cantos(lados)
+    return out if len(out) >= 3 else None
+
+
+def expandir(anel, d):
+    """Desloca o anel `d` metros para fora (cantos em esquadria).
+
+    O contorno da máscara passa pelo centro dos pixels da borda: meio pixel para
+    dentro da face da parede. Sem isso toda sala sai 5 cm menor em cada lado.
+    """
+    n = len(anel)
+    area2 = sum(anel[i][0] * anel[(i + 1) % n][1] - anel[(i + 1) % n][0] * anel[i][1] for i in range(n))
+    sinal = 1 if area2 > 0 else -1  # y para baixo: área positiva = sentido horário na tela
+
+    def normal(a, b):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        L = math.hypot(dx, dy) or 1
+        return (-dy / L * sinal * -1, dx / L * sinal * -1)
+
+    saida = []
+    for i in range(n):
+        a, b, c = anel[i - 1], anel[i], anel[(i + 1) % n]
+        n1, n2 = normal(a, b), normal(b, c)
+        bx, by = n1[0] + n2[0], n1[1] + n2[1]
+        cos = n1[0] * n2[0] + n1[1] * n2[1]
+        k = d / max(0.3, (1 + cos))  # esquadria: d / cos²(θ/2) ao longo da bissetriz
+        saida.append((b[0] + bx * k, b[1] + by * k))
+    return saida
+
+
+def contorno(mask, limites, folga=FOLGA, precisao=0.25, retos=True, diagonais=False):
     """Contorno real simplificado: guarda as diagonais da planta e endireita o que é quase reto."""
     X0, Y0, _, _ = limites
     m = mask.astype(np.uint8)
@@ -673,7 +1071,11 @@ def contorno(mask, limites, folga=FOLGA, precisao=0.25):
             if abs((p[0] - ant[0]) * (prox[1] - ant[1]) - (p[1] - ant[1]) * (prox[0] - ant[0])) < 1e-6:
                 continue
             saida.append((X0 + (p[0] + 0.5) / R, Y0 + (p[1] + 0.5) / R))
-        return saida if len(saida) >= 3 else None
+        if retos and len(saida) >= 4:
+            saida = retilineo(saida, diagonais=diagonais)
+        if saida and len(saida) >= 3:
+            saida = expandir(saida, 0.5 / R)
+        return saida if saida and len(saida) >= 3 else None
 
     externo = limpo(contornos[ext])
     if not externo:
@@ -750,7 +1152,12 @@ def para_lonlat(ancora):
 def gerar(config_path, conferencia=None):
     import pymupdf
 
+    global ANG_DIAGONAL
     cfg = json.loads(Path(config_path).read_text(encoding='utf-8'))
+    ANG_DIAGONAL = cfg.get('angulo_min_diagonal', 20)
+    # Camadas próprias do CAD deste prédio (ex.: cobogó, pele de vidro) somadas às do padrão.
+    for grupo, extras in cfg.get('camadas_extra', {}).items():
+        CAMADAS[grupo] = tuple(dict.fromkeys(CAMADAS.get(grupo, ()) + tuple(extras)))
     raiz = Path(config_path).resolve().parents[2]
     doc = pymupdf.open(raiz / cfg['pdf'])
     limites = cfg['limites_m']
@@ -758,61 +1165,76 @@ def gerar(config_path, conferencia=None):
     features = []
     andares = []
     relatorio = []
+    auditoria = []
+    globais = []
     for andar in cfg['andares']:
         page = doc[andar['pagina']]
         seg, fills, textos = ler_pagina(page, andar)
-        paredes = mascara_paredes(seg, fills, limites)
+        camadas = ler_camadas(page, andar)
+        cons = construtivos(camadas, limites)
+        paredes = barreira(cons, camadas, limites)
         manuais = andar.get('rotulos', [])
         ignorar = set(andar.get('ignorar_textos', []))
         carimbos = [c for c in carimbos_do_texto(textos, limites) if c['nome'] not in ignorar]
+        # Nome lido errado do carimbo (linhas fora de ordem no PDF): corrigido na configuração.
+        for c in carimbos:
+            c['nome'] = andar.get('renomear', {}).get(c['nome'], c['nome'])
         rotulos = carimbos + [r for r in manuais if 'em' in r]
         formas = [r for r in manuais if 'retangulo' in r or 'poligono' in r or 'circulo' in r]
 
         # Formas desenhadas à mão (retângulos e polígonos medidos na planta) têm prioridade:
         # viram parede para a detecção automática.
         X0, Y0 = limites[0], limites[1]
-        mascaras_manuais = [(r, forma_manual(r, limites, paredes.shape)) for r in formas]
+        # A forma manual nunca cobre parede: entre dois ambientes fica o vão da parede.
+        so_parede = cv2.resize(cons['paredes'] | cons['janelas'], (paredes.shape[1], paredes.shape[0]),
+                               interpolation=cv2.INTER_AREA) > 0
+        mascaras_manuais = [(r, forma_manual(r, limites, paredes.shape) & ~so_parede) for r in formas]
         paredes_reais = paredes.copy()
         for _, m in mascaras_manuais:
             paredes[m] = 255
 
         salas = []
+        marca_vazio = rasterizar(camadas['vazio'], limites, R) > 0
+        f_rp = RP // R
+        construido = cv2.dilate(cons['paredes'] | cons['janelas'] | cons['vaos'], np.ones((3, 3), np.uint8))
+        construido = construido[:paredes.shape[0] * f_rp, :paredes.shape[1] * f_rp].reshape(
+            paredes.shape[0], f_rp, paredes.shape[1], f_rp).max((1, 3)) > 0
         for rotulo, mask, info in salas_por_carimbo(paredes, rotulos, limites, sobras=andar.get('sobras', []),
-                                                    vazios=andar.get('vazios', [])):
+                                                    vazios=andar.get('vazios', []), marca_vazio=marca_vazio,
+                                                    construido=construido):
             rotulo['_status'] = info['status']
             relatorio.append({'andar': andar['nome'], 'nome': rotulo.get('nome') or 'Sala sem nome',
                               'em': [round(v, 1) for v in rotulo['em']], **info})
             if mask is not None:
-                salas.append((rotulo, preenche(mask, paredes), info))
+                salas.append((rotulo, mask, info))
         salas += [(r, m, {'status': 'manual'}) for r, m in mascaras_manuais]
 
         def cat_de(rotulo):
-            return rotulo.get('categoria') or (categoria(rotulo['nome']) if rotulo.get('nome') else 'sala')
+            return rotulo.get('categoria') or (categoria(rotulo['nome']) if rotulo.get('nome') else 'outro')
 
-        # Corredores e halls se encostam: crescem sobre paredes e vãos, nunca sobre outra sala.
-        ocupado = np.zeros(paredes.shape, bool)
-        for rotulo, m, _ in salas:
-            if cat_de(rotulo) != 'circulacao':
-                ocupado |= m
-        k = np.ones((int(0.7 * R) | 1, int(0.7 * R) | 1), np.uint8)
-        salas = [(r, (cv2.dilate(m.astype(np.uint8), k) > 0) & ~ocupado if cat_de(r) == 'circulacao' else m, i)
-                 for r, m, i in salas]
+        # Cada ambiente vai até a face da parede: sem recuo e sem grade, para a área
+        # do mapa ser a da planta. As paredes são desenhadas à parte.
+        # Forma manual que a parede partiu em pedaços: cada pedaço de 1 m² ou mais fica.
+        partidas = []
+        for rotulo, mask, info in salas:
+            if mask is not None and ('retangulo' in rotulo or 'poligono' in rotulo):
+                n_c, lab_c, st_c, _ = cv2.connectedComponentsWithStats(mask.astype(np.uint8), connectivity=4)
+                grandes = [k for k in range(1, n_c) if st_c[k, 4] >= R * R]
+                if len(grandes) > 1:
+                    partidas += [(dict(rotulo), lab_c == k, dict(info)) for k in grandes]
+                    continue
+            partidas.append((rotulo, mask, info))
+        salas = partidas
 
         itens = []
         for rotulo, mask, info in salas:
-            circ = cat_de(rotulo) == 'circulacao'
-            folga = 0 if circ else FOLGA
-            if 'circulo' in rotulo:
-                bloco = contorno(mask, limites, 0.05, precisao=0.04)  # curva: muitos pontos, quase sem recuo
-            elif 'poligono' in rotulo:
-                bloco = contorno(mask, limites, folga)
-            else:
-                bloco = blocos(mask, limites, folga=folga)
-                # Sala que não é retangular (diagonal, recorte): usa o contorno real.
-                if bloco and area_bloco(bloco) < 0.9 * mask.sum() / (R * R) * (0.95 if folga else 1):
-                    bloco = contorno(mask, limites, folga) or bloco
+            livre = (cat_de(rotulo) in ('jardim', 'patio', 'rampa', 'vazio') or 'poligono' in rotulo
+                     or cfg.get('salas_com_diagonal', False))
+            bloco = contorno(mask, limites, 0, precisao=0.04 if 'circulo' in rotulo else PRECISAO,
+                             retos='circulo' not in rotulo, diagonais=livre)
             if bloco:
                 info['area_bloco'] = round(area_bloco(bloco), 1)
+                rotulo['_aud'] = medir(mask, bloco, limites, info)
                 itens.append((rotulo, bloco))
             elif info['status'] not in ('falhou',):
                 rotulo['_status'] = info['status'] = 'falhou'
@@ -822,7 +1244,21 @@ def gerar(config_path, conferencia=None):
         cheio = piso.copy()
         contornos, _ = cv2.findContours(piso, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         cv2.drawContours(cheio, contornos, -1, 255, -1)
-        contorno_piso = blocos(cheio > 0, limites, folga=0)
+        # Vazio (pé-direito duplo, marcado com X na planta) fica sem piso.
+        n_l, lab_l = cv2.connectedComponents((paredes == 0).astype(np.uint8), connectivity=4)
+        furos_vazio = np.unique(lab_l[marca_vazio & (paredes == 0)])
+        tamanhos = np.bincount(lab_l.ravel())
+        # Só espaço fechado pelo guarda-corpo: se o X cair num espaço aberto, o piso fica.
+        furos_vazio = [k for k in furos_vazio if k > 0 and tamanhos[k] < 400 * R * R]
+        # Vazio grande sem X desenhado (ex.: pátio central da UAC visto do superior):
+        # ponto dentro dele na configuração.
+        for fx, fy in andar.get('furos_piso', []):
+            px_, py_ = int((fx - limites[0]) * R), int((fy - limites[1]) * R)
+            if 0 <= py_ < lab_l.shape[0] and 0 <= px_ < lab_l.shape[1] and lab_l[py_, px_] > 0:
+                furos_vazio.append(lab_l[py_, px_])
+        if len(furos_vazio):
+            cheio[np.isin(lab_l, furos_vazio) & (cheio > 0)] = 0
+        contorno_piso = contorno(cheio > 0, limites, 0, precisao=PRECISAO, diagonais=True)
         if contorno_piso:
             features.append({
                 'type': 'Feature',
@@ -834,12 +1270,12 @@ def gerar(config_path, conferencia=None):
         sem_nome = 0
         for rotulo, bloco in sorted(itens, key=lambda it: (round(it[1]['centro'][1] / 3), it[1]['centro'][0])):
             nome = rotulo.get('nome')
-            cat = rotulo.get('categoria') or (categoria(nome) if nome else 'sala')
+            cat = rotulo.get('categoria') or (categoria(nome) if nome else 'outro')  # sem nome na planta: a validar
             if cat == 'vazio':
                 continue
             if not nome:
                 sem_nome += 1
-                nome = f'Sala sem nome {sem_nome}'
+                nome = {'patio': f'Área aberta {sem_nome}', 'circulacao': 'Circulação'}.get(cat, f'Sala sem nome {sem_nome}')
             cont += 1
             features.append({
                 'type': 'Feature',
@@ -856,6 +1292,48 @@ def gerar(config_path, conferencia=None):
                 },
                 'geometry': geometria(bloco, conv),
             })
+            auditoria.append({'feicao': features[-1], 'andar': andar['nome'], 'nome': nome, 'categoria': cat,
+                              'manual': 'retangulo' in rotulo or 'poligono' in rotulo or 'circulo' in rotulo,
+                              **rotulo.get('_aud', {})})
+        # Escada: a área dela em faixas de 30 cm (piso de degrau), subindo ao longo do lado
+        # maior. O sentido de subida não é lido da planta (pendente de validação).
+        n_degraus = 0
+        for rotulo, mask, _ in salas:
+            if cat_de(rotulo) != 'escada' or mask is None:
+                continue
+            ys, xs = np.nonzero(mask)
+            if not len(xs):
+                continue
+            eixo_x = np.ptp(xs) >= np.ptp(ys)
+            a, b = (xs.min(), xs.max() + 1) if eixo_x else (ys.min(), ys.max() + 1)
+            passo = max(1, int(0.30 * R))
+            faixas = list(range(a, b, passo))
+            for i, ini in enumerate(faixas):
+                faixa = np.zeros_like(mask)
+                if eixo_x:
+                    faixa[:, ini:ini + passo] = mask[:, ini:ini + passo]
+                else:
+                    faixa[ini:ini + passo, :] = mask[ini:ini + passo, :]
+                for bl in poligonos(faixa.astype(np.uint8) * 255, limites, R, precisao=0.01, area_min=0.02):
+                    n_degraus += 1
+                    features.append({'type': 'Feature',
+                                     'properties': {'tipo': 'degrau', 'andar': andar['nivel'],
+                                                    'subida': round((i + 1) / len(faixas), 3)},
+                                     'geometry': geometria(bl, conv)})
+
+        # Paredes com os vãos de porta abertos, vergas sobre as portas e vidros das janelas.
+        n_el = {}
+        for tipo, mask, minimo in (('parede', cons['paredes'], 0.02), ('porta', cons['vaos'], 0.05),
+                                   ('divisoria', cons['box'], 0.01), ('guarda', cons['guarda'], 0.02),
+                                   ('janela', cons['janelas'], 0.03)):
+            blocos_el = poligonos(mask, limites, RP, area_min=minimo)
+            n_el[tipo] = len(blocos_el)
+            for b in blocos_el:
+                features.append({'type': 'Feature', 'properties': {'tipo': tipo, 'andar': andar['nivel']},
+                                 'geometry': geometria(b, conv)})
+        globais.append(auditar_andar(andar, cons, paredes, limites, features, relatorio))
+        print(f"{andar['nome']}: {n_el['parede']} trechos de parede, {n_el['divisoria']} divisórias de box, "
+              f"{n_el['porta']} portas, {n_el['janela']} janelas, {n_el['guarda']} guarda-corpos")
         andares.append({'nivel': andar['nivel'], 'nome': andar['nome'], 'codigo': andar['codigo']})
         print(f"{andar['nome']}: {cont} ambientes ({cont - sem_nome} com nome)")
 
@@ -890,9 +1368,253 @@ def gerar(config_path, conferencia=None):
     return {
         'type': 'FeatureCollection',
         'properties': {'predio': cfg['predio'], 'andares': andares, 'fonte': cfg['pdf'],
+                       **({'pe_direito': cfg['pe_direito_m']} if cfg.get('pe_direito_m') else {}),
                        'aviso': 'Gerado automaticamente a partir da planta; posições e áreas são aproximadas.'},
         'features': features,
-    }, relatorio
+    }, relatorio, (auditoria, globais)
+
+
+# ---------------------------------------------------------------- auditoria geométrica
+#
+# Referência de cada ambiente: o espaço livre entre as faces das paredes do CAD
+# (rasterizado a 5 cm), que é a geometria da planta. O polígono final do mapa é
+# comparado com ela (área, lados, IoU) e com a área escrita no carimbo da planta.
+
+TOL_AREA = 2.0     # % de diferença de área para APROVADO
+TOL_LINEAR = 1.0   # % nas dimensões
+TOL_IOU = 0.98
+
+
+SUPER = 4  # a auditoria compara em grade 4x mais fina (1,25 cm)
+
+
+def _raster_bloco(bloco, limites, shape):
+    """Polígono em pixels de 1,25 cm (centro do pixel i em i + 0,5)."""
+    X0, Y0 = limites[0], limites[1]
+    img = np.zeros((shape[0] * SUPER, shape[1] * SUPER), np.uint8)
+    # fillPoly com 8 bits de fração: coordenada OpenCV = borda - 0,5 pixel
+    aneis = [np.array([[((x - X0) * R * SUPER - 0.5) * 256, ((y - Y0) * R * SUPER - 0.5) * 256] for x, y in a],
+                      np.float64).round().astype(np.int32) for a in bloco['aneis']]
+    cv2.fillPoly(img, aneis[:1], 1, shift=8)
+    for f in aneis[1:]:
+        cv2.fillPoly(img, [f], 0, shift=8)
+    return img > 0
+
+
+def _lados(mask, escala=R):
+    ys, xs = np.nonzero(mask)
+    if len(xs) < 3:
+        return 0.0, 0.0
+    (_, (w, h), _) = cv2.minAreaRect(np.column_stack([xs, ys]).astype(np.float32))
+    w, h = (w + 1) / escala, (h + 1) / escala
+    return max(w, h), min(w, h)
+
+
+def medir(mask, bloco, limites, info):
+    """Compara o polígono final com a referência (máscara entre paredes) e com o carimbo."""
+    poli = _raster_bloco(bloco, limites, mask.shape)
+    ref = np.kron(mask, np.ones((SUPER, SUPER), bool))
+    inter, uniao = (poli & ref).sum(), (poli | ref).sum()
+    ref_area = mask.sum() / (R * R)
+    comp_ref, larg_ref = _lados(ref, R * SUPER)
+    comp, larg = _lados(poli, R * SUPER)
+    return {'area_carimbo': info.get('area_planta'), 'area_referencia': round(ref_area, 2),
+            'area_mapa': round(area_bloco(bloco), 2), 'iou': round(inter / uniao, 4) if uniao else 0.0,
+            'comprimento_ref': round(comp_ref, 2), 'largura_ref': round(larg_ref, 2),
+            'comprimento_mapa': round(comp, 2), 'largura_mapa': round(larg, 2),
+            'dividida': bool(info.get('dividida_com')), 'status_deteccao': info.get('status')}
+
+
+def classificar(a):
+    """APROVADO / ATENÇÃO / ERRO e os motivos, pelas tolerâncias do topo."""
+    motivos, nivel = [], 0
+
+    def pior(n, m):
+        nonlocal nivel
+        nivel = max(nivel, n)
+        motivos.append(m)
+
+    def pct(x, ref):
+        return abs(x - ref) / ref * 100 if ref else 0.0
+
+    a['dif_area_ref_pct'] = round(pct(a['area_mapa'], a['area_referencia']), 2)
+    a['dif_comp_pct'] = round(pct(a['comprimento_mapa'], a['comprimento_ref']), 2)
+    a['dif_larg_pct'] = round(pct(a['largura_mapa'], a['largura_ref']), 2)
+    if a['dif_area_ref_pct'] > TOL_AREA:
+        pior(2 if a['dif_area_ref_pct'] > 5 else 1, f"área do mapa {a['dif_area_ref_pct']}% fora da geometria da planta")
+    irregular = a['categoria'] in ('circulacao', 'jardim', 'patio', 'rampa')  # C×L não descreve a forma
+    if not irregular and max(a['dif_comp_pct'], a['dif_larg_pct']) > TOL_LINEAR:
+        d = max(a['dif_comp_pct'], a['dif_larg_pct'])
+        # erro absoluto pequeno (até 5 cm) em sala estreita não é deformação
+        absoluto = max(abs(a['comprimento_mapa'] - a['comprimento_ref']), abs(a['largura_mapa'] - a['largura_ref']))
+        if absoluto > 0.05:
+            pior(2 if d > 5 else 1, f'dimensão {d}% diferente da planta')
+    if a['iou'] < TOL_IOU:
+        pior(2 if a['iou'] < 0.95 else 1, f"IoU {a['iou']} com a planta")
+    if a.get('area_carimbo'):
+        a['dif_area_carimbo_pct'] = round(pct(a['area_mapa'], a['area_carimbo']), 2)
+        if a['dif_area_carimbo_pct'] > TOL_AREA:
+            pior(2 if a['dif_area_carimbo_pct'] > 10 else 1,
+                 f"área {a['dif_area_carimbo_pct']}% diferente do carimbo ({a['area_carimbo']} m²)")
+    if a.get('dividida'):
+        pior(1, 'espaço sem parede dividido entre dois carimbos (corte reto)')
+    if a.get('manual'):
+        motivos.append('forma desenhada à mão na configuração')
+    a['resultado'] = ('APROVADO', 'ATENÇÃO', 'ERRO')[nivel]
+    a['motivos'] = motivos
+    return a
+
+
+def auditar_andar(andar, cons, barreira_r, limites, features, relatorio):
+    """Escala, portas (largura e ligação) e pilares de um andar."""
+    # Portas: cada vão precisa ligar dois espaços diferentes (sala-corredor ou sala-sala).
+    n, lab = cv2.connectedComponents((barreira_r == 0).astype(np.uint8), connectivity=4)
+    f = RP // R
+    vaos = cons['vaos']
+    nv, lv, st, _ = cv2.connectedComponentsWithStats(vaos, connectivity=4)
+    larguras, sem_ligacao = [], []
+    X0, Y0 = limites[0], limites[1]
+    for i in range(1, nv):
+        x, y, w, h, _ = st[i]
+        larguras.append(round(max(w, h) / RP, 2))
+        x0, y0, x1, y1 = max(0, x // f - 3), max(0, y // f - 3), (x + w) // f + 4, (y + h) // f + 4
+        vizinhos = set(np.unique(lab[y0:y1, x0:x1])) - {0}
+        if len(vizinhos) < 2:
+            sem_ligacao.append([round(float(X0 + (x + w / 2) / RP), 1), round(float(Y0 + (y + h / 2) / RP), 1)])
+    # Pilares: distância entre eixos da malha estrutural (mesmo fator de escala em X e Y).
+    _, _, stp, cen = cv2.connectedComponentsWithStats(cons['pilares'], connectivity=8)
+    cx, cy = cen[1:, 0] / RP + X0, cen[1:, 1] / RP + Y0
+
+    def eixos(v):
+        v = np.sort(v)
+        grupos = [[v[0]]] if len(v) else []
+        for a in v[1:]:
+            (grupos[-1].append(a) if a - grupos[-1][-1] < 0.5 else grupos.append([a]))
+        return [float(np.mean(g)) for g in grupos if len(g) >= 3]
+
+    ex, ey = eixos(cx), eixos(cy)
+    vaos_x = np.diff(ex) if len(ex) > 1 else []
+    vaos_y = np.diff(ey) if len(ey) > 1 else []
+    # Escala: área medida / área do carimbo, nas salas que fecharam sozinhas (sem corte).
+    razoes = [r['area_obtida'] / r['area_planta'] for r in relatorio
+              if r['andar'] == andar['nome'] and r.get('area_planta') and r.get('area_obtida')
+              and r['status'] == 'ok' and not r.get('dividida_com')]
+    k = float(np.median(razoes)) if razoes else None
+    return {
+        'andar': andar['nome'], 'metros_por_pt': andar['metros_por_pt'],
+        'escala_mediana_area': round(k, 4) if k else None,
+        'erro_escala_linear_pct': round(abs(math.sqrt(k) - 1) * 100, 2) if k else None,
+        'salas_usadas_na_escala': len(razoes),
+        'portas': len(larguras), 'largura_portas_min_max': [min(larguras), max(larguras)] if larguras else None,
+        'portas_sem_ligacao': sem_ligacao,
+        'pilares': len(cx), 'eixos_x': len(ex), 'eixos_y': len(ey),
+        'vaos_estruturais_x_m': sorted({round(float(v), 2) for v in vaos_x}),
+        'vaos_estruturais_y_m': sorted({round(float(v), 2) for v in vaos_y}),
+    }
+
+
+def escrever_auditoria(caminho, auditoria, globais, geo):
+    linhas = []
+    tot = {'APROVADO': 0, 'ATENÇÃO': 0, 'ERRO': 0}
+    for a in auditoria:
+        classificar(a)
+        a['codigo'] = a['feicao']['properties']['id']
+        tot[a['resultado']] += 1
+    linhas.append('# Auditoria geométrica — mapa 3D da UED\n')
+    linhas.append('Gerado por `scripts/planta_para_geojson.py` a partir de `assets/UED.pdf`. '
+                  'Referência de cada ambiente: o espaço livre entre as faces das paredes nas camadas do CAD '
+                  '(AR-ALV/DIV/EST-CRT), rasterizado a 5 cm. Também se compara com a área escrita no carimbo da sala.\n')
+    linhas.append(f'Tolerâncias: área {TOL_AREA}%, dimensões {TOL_LINEAR}% (ou até 5 cm), IoU ≥ {TOL_IOU}.\n')
+    linhas.append('## Resumo\n')
+    linhas.append(f'- Ambientes no mapa: **{len(auditoria)}**')
+    linhas.append(f"- APROVADO: **{tot['APROVADO']}** · ATENÇÃO: **{tot['ATENÇÃO']}** · ERRO: **{tot['ERRO']}**")
+    com_carimbo = [a for a in auditoria if a.get('area_carimbo')]
+    ok_carimbo = [a for a in com_carimbo if a['dif_area_carimbo_pct'] <= TOL_AREA]
+    linhas.append(f'- Com área no carimbo: {len(com_carimbo)}; dentro de {TOL_AREA}% do carimbo: {len(ok_carimbo)}')
+    ious = [a['iou'] for a in auditoria]
+    linhas.append(f'- IoU com a planta: mínimo {min(ious):.3f}, mediana {float(np.median(ious)):.3f}\n')
+    linhas.append('## Escala, estrutura e portas por pavimento\n')
+    for g in globais:
+        areas = [f['properties']['area_m2'] for f in geo['features'] if f['properties'].get('tipo') == 'ambiente'
+                 and f['properties']['andar'] == next(a['nivel'] for a in geo['properties']['andares'] if a['nome'] == g['andar'])]
+        circ = [f['properties']['area_m2'] for f in geo['features'] if f['properties'].get('tipo') == 'ambiente'
+                and f['properties']['categoria'] == 'circulacao'
+                and f['properties']['andar'] == next(a['nivel'] for a in geo['properties']['andares'] if a['nome'] == g['andar'])]
+        linhas.append(f"### {g['andar']}\n")
+        linhas.append(f"- Escala: {g['metros_por_pt']} m por ponto do PDF, a mesma em X e Y (sem distorção por construção).")
+        if g['escala_mediana_area']:
+            linhas.append(f"- Conferência pela área dos carimbos ({g['salas_usadas_na_escala']} salas): área medida / carimbo = "
+                          f"{g['escala_mediana_area']} (mediana) → erro linear de escala {g['erro_escala_linear_pct']}% "
+                          f"({'APROVADO' if g['erro_escala_linear_pct'] <= 0.5 else 'ATENÇÃO'}, tolerância 0,5%).")
+        linhas.append(f"- Pilares: {g['pilares']}; eixos da malha X {g['eixos_x']}, Y {g['eixos_y']}; "
+                      f"vãos entre eixos X {g['vaos_estruturais_x_m']} m, Y {g['vaos_estruturais_y_m']} m.")
+        faixa = (f", largura de {g['largura_portas_min_max'][0]} a {g['largura_portas_min_max'][1]} m"
+                 if g['largura_portas_min_max'] else '')
+        linhas.append(f"- Portas (vão com batente nas duas pontas): {g['portas']}{faixa}. "
+                      f"Sem ligar dois espaços: {len(g['portas_sem_ligacao'])}"
+                      + (f" em {g['portas_sem_ligacao']}" if g['portas_sem_ligacao'] else '') + '.')
+        linhas.append(f"- Área dos ambientes: {sum(areas):.1f} m²; circulação: {sum(circ):.1f} m².\n")
+    linhas.append('## Por ambiente\n')
+    linhas.append('Áreas em m², dimensões em m (comprimento × largura do retângulo mínimo). '
+                  '"Planta" = espaço entre as paredes no CAD.\n')
+    linhas.append('| Resultado | Código | Ambiente | Carimbo | Planta | Mapa | Δ carimbo | Δ planta | Planta C×L | Mapa C×L | IoU | Observações |')
+    linhas.append('|---|---|---|---:|---:|---:|---:|---:|---|---|---:|---|')
+    ordem = {'ERRO': 0, 'ATENÇÃO': 1, 'APROVADO': 2}
+    for a in sorted(auditoria, key=lambda a: (ordem[a['resultado']], a['codigo'])):
+        dc = f"{a['dif_area_carimbo_pct']}%" if a.get('area_carimbo') else '—'
+        linhas.append(f"| {a['resultado']} | {a['codigo']} | {a['nome']} | {a.get('area_carimbo') or '—'} | "
+                      f"{a['area_referencia']} | {a['area_mapa']} | {dc} | {a['dif_area_ref_pct']}% | "
+                      f"{a['comprimento_ref']}×{a['largura_ref']} | {a['comprimento_mapa']}×{a['largura_mapa']} | "
+                      f"{a['iou']} | {'; '.join(a['motivos'])} |")
+    Path(caminho).parent.mkdir(parents=True, exist_ok=True)
+    Path(caminho).write_text('\n'.join(linhas) + '\n', encoding='utf-8')
+    return tot
+
+
+def manter_codigos(geo, anterior):
+    """Reaproveita o código (ex.: T-012) de cada ambiente do mapa anterior.
+
+    As coletas guardam esse código: ambiente que continua no mesmo lugar (mesmo andar,
+    centro a até 3 m, de preferência com o mesmo nome) fica com o código antigo; o que é
+    novo de verdade ganha um código depois do maior que já existia.
+    """
+    def centro(f):
+        r = f['properties'].get('rotulo')
+        r = json.loads(r) if isinstance(r, str) else r
+        return r
+    velhos = [f for f in anterior.get('features', []) if f['properties'].get('tipo') == 'ambiente']
+    novos = [f for f in geo['features'] if f['properties'].get('tipo') == 'ambiente']
+    m_lat = 110_574.0
+    pares = []
+    for i, n in enumerate(novos):
+        cn = centro(n)
+        m_lon = 111_320.0 * math.cos(math.radians(cn[1]))
+        for j, v in enumerate(velhos):
+            if v['properties']['andar'] != n['properties']['andar']:
+                continue
+            cv = centro(v)
+            d = math.hypot((cn[0] - cv[0]) * m_lon, (cn[1] - cv[1]) * m_lat)
+            mesmo_nome = v['properties'].get('nome') == n['properties'].get('nome')
+            if d <= 3 and (mesmo_nome or d <= 1.5):
+                pares.append((d - (5 if mesmo_nome else 0), i, j))
+    usados_n, usados_v, codigo = set(), set(), {}
+    for _, i, j in sorted(pares):
+        if i in usados_n or j in usados_v:
+            continue
+        usados_n.add(i)
+        usados_v.add(j)
+        codigo[i] = velhos[j]['properties']['id']
+    maior = {}
+    for v in velhos:
+        pre, num = v['properties']['id'].rsplit('-', 1)
+        maior[pre] = max(maior.get(pre, 0), int(num))
+    for i, n in enumerate(novos):
+        pre = n['properties']['id'].rsplit('-', 1)[0]
+        if i not in codigo:
+            maior[pre] = maior.get(pre, 0) + 1
+            codigo[i] = f'{pre}-{maior[pre]:03d}'
+        n['id'] = n['properties']['id'] = codigo[i]
+    return len(usados_n), len(novos) - len(usados_n), len(velhos) - len(usados_v)
 
 
 def main():
@@ -900,8 +1622,11 @@ def main():
     ap.add_argument('config')
     ap.add_argument('--saida', required=True)
     ap.add_argument('--conferencia', help='pasta para imagens de conferência da detecção')
+    ap.add_argument('--auditoria', help='arquivo Markdown com a auditoria geométrica (planta x mapa)')
+    ap.add_argument('--codigos-novos', action='store_true',
+                    help='numera os ambientes do zero em vez de manter os códigos do arquivo de saída existente')
     args = ap.parse_args()
-    geo, relatorio = gerar(args.config, args.conferencia)
+    geo, relatorio, (auditoria, globais) = gerar(args.config, args.conferencia)
     problemas = [r for r in relatorio if r['status'] in ('conferir', 'falhou')]
     print(f"Salas por carimbo: {sum(r['status'] == 'ok' for r in relatorio)} ok, "
           f"{sum(r['status'] == 'conferir' for r in relatorio)} para conferir, "
@@ -911,6 +1636,12 @@ def main():
               f"obtido {r.get('area_obtida')} m²")
     if args.conferencia:
         Path(args.conferencia, 'relatorio.json').write_text(json.dumps(relatorio, ensure_ascii=False, indent=1), encoding='utf-8')
+    if Path(args.saida).exists() and not args.codigos_novos:
+        mantidos, novos, sumiram = manter_codigos(geo, json.loads(Path(args.saida).read_text(encoding='utf-8')))
+        print(f'Códigos: {mantidos} mantidos do mapa anterior, {novos} novos, {sumiram} ambientes antigos sem par')
+    if args.auditoria:
+        tot = escrever_auditoria(args.auditoria, auditoria, globais, geo)
+        print(f"Auditoria: {tot['APROVADO']} aprovados, {tot['ATENÇÃO']} atenção, {tot['ERRO']} erro -> {args.auditoria}")
     Path(args.saida).parent.mkdir(parents=True, exist_ok=True)
     Path(args.saida).write_text(json.dumps(geo, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     print(f'Salvo em {args.saida}')

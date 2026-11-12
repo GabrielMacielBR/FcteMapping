@@ -14,6 +14,8 @@
     87.46,
     41.85
   ],
+  "pe_direito_m": 4.1,
+  "_pe_direito_m": "Níveis da planta: térreo +0,595 e superior +4,695.",
   "andares": [
     {
       "pagina": 0,
@@ -28,38 +30,30 @@
       "rotulos": [
         {
           "nome": "Lab. de Hardware",
-          "retangulo": [
-            7.41,
-            0.33,
-            16.24,
-            6.86
+          "em": [
+            11.82,
+            3.6
           ]
         },
         {
           "nome": "Sala de Apoio",
-          "retangulo": [
-            16.24,
-            0.33,
-            18.83,
-            5.02
+          "em": [
+            17.53,
+            2.67
           ]
         },
         {
           "nome": "Lab. de Hardware 2",
-          "retangulo": [
-            18.83,
-            0.33,
-            27.54,
-            6.86
+          "em": [
+            23.18,
+            3.6
           ]
         },
         {
           "nome": "Lab. de Software e Simulação",
-          "retangulo": [
-            27.54,
-            0.33,
-            44.94,
-            6.86
+          "em": [
+            36.24,
+            3.6
           ]
         },
         {
@@ -260,11 +254,12 @@
         },
         {
           "nome": "Sala de Apoio",
-          "em": [
-            62.02,
-            28.96
-          ],
-          "area": 6.65
+          "retangulo": [
+            59.95,
+            28.2,
+            63.12,
+            30.35
+          ]
         },
         {
           "nome": "Lab. de Química Geral e Energia",
@@ -548,26 +543,38 @@
             [
               60.1,
               22.68
-            ]
-          ],
-          "furos": [
+            ],
             [
-              [
-                60.75,
-                13.6
-              ],
-              [
-                69.4,
-                13.6
-              ],
-              [
-                69.4,
-                21.4
-              ],
-              [
-                60.75,
-                21.4
-              ]
+              60.1,
+              19.15
+            ],
+            [
+              60.75,
+              19.15
+            ],
+            [
+              60.75,
+              21.4
+            ],
+            [
+              69.4,
+              21.4
+            ],
+            [
+              69.4,
+              13.6
+            ],
+            [
+              60.75,
+              13.6
+            ],
+            [
+              60.75,
+              16.1
+            ],
+            [
+              60.1,
+              16.1
             ]
           ]
         },
@@ -623,7 +630,7 @@
             40.0,
             17.1
           ],
-          "area": 144.25
+          "categoria": "jardim"
         },
         {
           "nome": "Pátio",
@@ -634,15 +641,46 @@
           "area": 53.05
         },
         {
-          "nome": "Escada Caracol",
-          "categoria": "escada",
-          "circulo": {
-            "centro": [
-              51.42,
-              18.58
-            ],
-            "raio": 0.87
-          }
+          "nome": "Jardim Pátio",
+          "categoria": "jardim",
+          "em": [
+            38.9,
+            23.7
+          ]
+        },
+        {
+          "nome": "Jardim Pátio",
+          "categoria": "jardim",
+          "em": [
+            44.4,
+            17.0
+          ]
+        },
+        {
+          "nome": null,
+          "retangulo": [
+            59.95,
+            30.45,
+            63.12,
+            32.52
+          ]
+        },
+        {
+          "nome": null,
+          "retangulo": [
+            59.95,
+            32.62,
+            63.12,
+            35.0
+          ]
+        },
+        {
+          "nome": null,
+          "categoria": "circulacao",
+          "em": [
+            61.3,
+            17.6
+          ]
         }
       ],
       "_retangulos": "Espaços sem parede de fechamento (jardins, halls abertos) e salas cortadas por prateleiras: medidos na planta. As áreas batem com os carimbos."
@@ -725,12 +763,18 @@
             6.4,
             28.1
           ]
+        },
+        {
+          "nome": null,
+          "categoria": "circulacao",
+          "em": [
+            61.3,
+            17.6
+          ]
         }
       ],
       "_ignorar_textos": "Textos do PDF que não são ambientes deste andar.",
       "ignorar_textos": [
-        "Lab. de Termociência e Energia",
-        "Lab. de Termociência e Energia - Módulo 2",
         "Sala de Reuniões"
       ],
       "sobras": [
@@ -788,7 +832,11 @@
           27
         ]
       ],
-      "_vazios": "Retângulos onde espaço sem carimbo não vira sala: vazios das passarelas (marcados com X na planta) e a varanda leste."
+      "_vazios": "Retângulos onde espaço sem carimbo não vira sala: vazios das passarelas (marcados com X na planta) e a varanda leste.",
+      "renomear": {
+        "Lab. de Termociência e Energia": "Lab. de Termociência e Energia - Módulo 2"
+      },
+      "_renomear": "Carimbo com o nome em linhas fora de ordem no PDF."
     }
   ],
   "_areas": "'area' é a área do carimbo da planta (m²). O gerador cresce cada sala a partir do rótulo até a área bater; o relatório mostra o que precisa de conferência.",

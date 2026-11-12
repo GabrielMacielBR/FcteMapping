@@ -13,7 +13,8 @@ const CATEGORIAS = {
   sala:        {nome: 'Salas', um: 'Sala',          cor: '#f2d39c', altura: 2.4},
   laboratorio: {nome: 'Laboratórios', um: 'Laboratório',   cor: '#a3c4ec', altura: 2.4},
   banheiro:    {nome: 'Banheiros', um: 'Banheiro',      cor: '#7ccdbd', altura: 2.4, icone: 'wc'},
-  escada:      {nome: 'Escadas', um: 'Escada',        cor: '#f29a6c', altura: 2.8, icone: 'escada'},
+  // Escada fica rente ao piso: os degraus sobem por cima dela (camada 'degraus').
+  escada:      {nome: 'Escadas', um: 'Escada',        cor: '#f29a6c', altura: 0.2, icone: 'escada'},
   elevador:    {nome: 'Elevador', um: 'Elevador',       cor: '#e2706f', altura: 2.8, icone: 'elevador'},
   rampa:       {nome: 'Rampas', um: 'Rampa',            cor: '#f6c177', altura: 0.7, icone: 'rampa'},
   convivencia: {nome: 'Cantina e copa', um: 'Convivência', cor: '#f3a8bf', altura: 2.4, icone: 'cafe'},
@@ -21,7 +22,8 @@ const CATEGORIAS = {
   circulacao:  {nome: 'Circulação', um: 'Circulação',     cor: '#fbf8f1', altura: 0.2},
   jardim:      {nome: 'Jardins', um: 'Jardim',        cor: '#a8d08d', altura: 0.45},
   patio:       {nome: 'Pátios', um: 'Pátio',         cor: '#e7dfcd', altura: 0.2},
-  outro:       {nome: 'Outros', um: 'Ambiente',         cor: '#dad6cd', altura: 1.6},
+  // Espaço fechado sem carimbo na planta: bloco cinza até alguém dar nome.
+  outro:       {nome: 'A validar', um: 'Ambiente a validar', cor: '#d4d0c8', altura: 2.4},
 };
 const DISCRETOS = new Set(['circulacao', 'jardim', 'patio']);
 
@@ -30,6 +32,7 @@ const ICONES = {
   escada: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M3 20h5v-5h5v-5h5V5h3"/></svg>',
   elevador: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 3l4 5H4zM8 21l-4-5h8z"/><rect x="14" y="4" width="7" height="16" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
   rampa: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="4" r="1.8" fill="currentColor"/><path d="M10 7v6h5l3 5"/><path d="M14 17a5 5 0 11-6-6"/><path d="M3 21l18-6"/></svg>',
+  entrada: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5"/><path d="M3 12h11M10 8l4 4-4 4"/></svg>',
   cafe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h12v5a5 5 0 01-5 5H9a5 5 0 01-5-5z"/><path d="M16 11h2a2.5 2.5 0 010 5h-2.5M8 3v3M12 3v3"/></svg>',
 };
 
@@ -52,10 +55,27 @@ function nomeAndar(nivel) {
   return andares.find((a) => a.nivel === nivel)?.nome ?? `Andar ${nivel}`;
 }
 
+/* Cada ambiente é um bloco, como mapa de shopping, com a forma e a área da planta:
+   o bloco vai até a face da parede, então o vão fino entre dois blocos é a própria parede.
+   "Prédio" empilha os andares pelo piso a piso da planta (UED 4,10 m; UAC 3,85 m). */
+// Piso a piso vem do mapa (níveis da planta); 4,10 m é o da UED.
+let PE_DIREITO = 4.10;
+const ESPESSURA_PISO = 0.12;
+let predioInteiro = false;
+
+// Desloca cada andar para a altura dele quando o prédio aparece inteiro.
+function nivel(m) {
+  return predioInteiro ? ['+', ['*', ['get', 'andar'], PE_DIREITO], m] : m;
+}
+
+function filtroAndar() {
+  return predioInteiro ? ['has', 'andar'] : ['==', ['get', 'andar'], andarAtual];
+}
+
 function filtroAmbientes() {
   return ['all',
     ['==', ['get', 'tipo'], 'ambiente'],
-    ['==', ['get', 'andar'], andarAtual],
+    filtroAndar(),
     ['in', ['get', 'categoria'], ['literal', [...visiveis]]]];
 }
 
@@ -66,24 +86,72 @@ function porCategoria(campo, padrao) {
   return expr;
 }
 
+function alturaBloco() {
+  const sel = ['boolean', ['feature-state', 'sel'], false];
+  return nivel(['+', ESPESSURA_PISO, porCategoria('altura', 1.6), ['case', sel, 0.8, 0]]);
+}
+
+// Elementos da planta além das salas: passagem das portas no nível do corredor (liga o
+// bloco ao corredor sem recorte na sala) e degraus da escada.
+const EXTRAS = [
+  {id: 'portas', tipo: 'porta', cor: CATEGORIAS.circulacao.cor, alto: () => ESPESSURA_PISO + CATEGORIAS.circulacao.altura},
+  {id: 'degraus', tipo: 'degrau', cor: CATEGORIAS.escada.cor,
+    alto: () => ['+', ESPESSURA_PISO + 0.2, ['*', ['get', 'subida'], 2.6]]},
+];
+
+function montarExtras() {
+  for (const e of EXTRAS) {
+    mapa.addLayer({
+      id: e.id, type: 'fill-extrusion', source: 'ued',
+      filter: ['all', ['==', ['get', 'tipo'], e.tipo], filtroAndar()],
+      paint: {
+        'fill-extrusion-color': e.cor,
+        'fill-extrusion-base': nivel(ESPESSURA_PISO),
+        'fill-extrusion-height': nivel(e.alto()),
+        'fill-extrusion-vertical-gradient': true,
+      },
+    });
+  }
+}
+
 function montarCamadas() {
   mapa.addSource('ued', {type: 'geojson', data: dados, promoteId: 'id'});
   mapa.addLayer({
     id: 'piso', type: 'fill-extrusion', source: 'ued',
-    filter: ['all', ['==', ['get', 'tipo'], 'piso'], ['==', ['get', 'andar'], andarAtual]],
-    paint: {'fill-extrusion-color': '#d9d4c9', 'fill-extrusion-height': 0.15, 'fill-extrusion-base': 0},
+    filter: ['all', ['==', ['get', 'tipo'], 'piso'], filtroAndar()],
+    paint: {'fill-extrusion-color': '#d9d4c9', 'fill-extrusion-height': nivel(ESPESSURA_PISO), 'fill-extrusion-base': nivel(0)},
   });
   mapa.addLayer({
     id: 'ambientes', type: 'fill-extrusion', source: 'ued', filter: filtroAmbientes(),
     paint: {
       'fill-extrusion-color': ['case', ['boolean', ['feature-state', 'sel'], false], '#1f7a5a', porCategoria('cor', '#dad6cd')],
-      'fill-extrusion-height': ['+', porCategoria('altura', 1.6),
-        ['case', ['boolean', ['feature-state', 'sel'], false], 0.8, 0]],
-      'fill-extrusion-base': 0.15,
+      'fill-extrusion-height': alturaBloco(),
+      'fill-extrusion-base': nivel(ESPESSURA_PISO),
       'fill-extrusion-opacity': 0.96,
       'fill-extrusion-vertical-gradient': true,
     },
   });
+  montarExtras();
+}
+
+/* Troca entre um andar e o prédio inteiro (andares empilhados). */
+function aplicarVista() {
+  mapa.setFilter('piso', ['all', ['==', ['get', 'tipo'], 'piso'], filtroAndar()]);
+  mapa.setFilter('ambientes', filtroAmbientes());
+  mapa.setPaintProperty('piso', 'fill-extrusion-base', nivel(0));
+  mapa.setPaintProperty('piso', 'fill-extrusion-height', nivel(ESPESSURA_PISO));
+  mapa.setPaintProperty('ambientes', 'fill-extrusion-base', nivel(ESPESSURA_PISO));
+  mapa.setPaintProperty('ambientes', 'fill-extrusion-height', alturaBloco());
+  for (const e of EXTRAS) {
+    mapa.setFilter(e.id, ['all', ['==', ['get', 'tipo'], e.tipo], filtroAndar()]);
+    mapa.setPaintProperty(e.id, 'fill-extrusion-base', nivel(ESPESSURA_PISO));
+    mapa.setPaintProperty(e.id, 'fill-extrusion-height', nivel(e.alto()));
+  }
+  $('vista').setAttribute('aria-pressed', String(predioInteiro));
+  document.querySelectorAll('.pl-floors button[data-nivel]').forEach((b) =>
+    b.setAttribute('aria-pressed', String(!predioInteiro && Number(b.dataset.nivel) === andarAtual)));
+  // Nomes ficam no chão do andar: no prédio inteiro só atrapalhariam.
+  atualizarRotulos();
 }
 
 /* Planta de fundo do andar, bem clara, por baixo dos blocos. */
@@ -100,7 +168,9 @@ function atualizarFundo() {
 
 function criarRotulo(f) {
   const p = f.properties;
-  const info = CATEGORIAS[p.categoria] || CATEGORIAS.outro;
+  let info = CATEGORIAS[p.categoria] || CATEGORIAS.outro;
+  // Hall de acesso é a entrada do prédio: ganha ícone de entrada.
+  if (p.categoria === 'circulacao' && /acesso/i.test(p.nome)) info = {...info, cor: '#9fd1c0', icone: 'entrada'};
   const el = document.createElement('div');
   el.className = 'room-label';
   if (info.icone) {
@@ -143,6 +213,7 @@ function rotuloDe(f) {
 
 function atualizarRotulos() {
   marcadores.forEach((m) => m.remove());
+  if (predioInteiro) { marcadores = []; return; }
   marcadores = ambientes()
     .filter((f) => f.properties.andar === andarAtual && f.properties.nomeado && visiveis.has(f.properties.categoria))
     .map((f) => {
@@ -456,9 +527,8 @@ function atualizarProgresso() {
 
 function trocarAndar(nivel) {
   andarAtual = nivel;
-  document.querySelectorAll('.pl-floors button').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.nivel) === nivel)));
-  mapa.setFilter('piso', ['all', ['==', ['get', 'tipo'], 'piso'], ['==', ['get', 'andar'], nivel]]);
-  mapa.setFilter('ambientes', filtroAmbientes());
+  predioInteiro = false;
+  aplicarVista();
   atualizarFundo();
   avisoVazio();
   const atual = ambientes().find((f) => f.properties.id === selecionado);
@@ -472,7 +542,7 @@ function selecionar(id, voar = false) {
   if (!f) return;
   if (selecionado) mapa.setFeatureState({source: 'ued', id: selecionado}, {sel: false});
   selecionado = id;
-  if (f.properties.andar !== andarAtual) trocarAndar(f.properties.andar);
+  if (f.properties.andar !== andarAtual || predioInteiro) trocarAndar(f.properties.andar);
   mapa.setFeatureState({source: 'ued', id}, {sel: true});
   const p = f.properties;
   const info = CATEGORIAS[p.categoria] || CATEGORIAS.outro;
@@ -516,6 +586,19 @@ function montarAndares() {
     b.addEventListener('click', () => trocarAndar(a.nivel));
     nav.append(b);
   }
+  const todos = document.createElement('button');
+  todos.type = 'button';
+  todos.id = 'vista';
+  todos.className = 'vista';
+  todos.textContent = 'Prédio';
+  todos.title = 'Todos os andares empilhados';
+  todos.setAttribute('aria-pressed', 'false');
+  todos.addEventListener('click', () => {
+    predioInteiro = !predioInteiro;
+    if (predioInteiro) fecharCartao();
+    aplicarVista();
+  });
+  nav.prepend(todos);
 }
 
 function montarLegenda() {
@@ -653,6 +736,7 @@ async function iniciar() {
   $('titulo').textContent = dados.properties?.titulo || '';
   document.title = `Mapa interno · ${PREDIO}`;
   andares = dados.properties?.andares ?? [{nivel: 0, nome: 'Térreo'}];
+  if (dados.properties?.pe_direito > 1) PE_DIREITO = dados.properties.pe_direito;
   andarAtual = andares[0].nivel;
 
   maplibregl.setWorkerUrl('/assets/vendor/maplibre/maplibre-gl-csp-worker.js');

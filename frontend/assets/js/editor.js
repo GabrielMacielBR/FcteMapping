@@ -495,7 +495,7 @@ async function salvar() {
     const resposta = await fetch(`/api/plantas/${encodeURIComponent(predioId)}`, {
       method: 'PUT', credentials: 'same-origin', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({versao, nome: p.nome, titulo: p.titulo || '', andares: p.andares,
-        fundos: p.fundos || {}, grade: p.grade || 0, features: doc.features}),
+        fundos: p.fundos || {}, grade: p.grade || 0, pe_direito: p.pe_direito || null, features: doc.features}),
     });
     const corpo = await resposta.json().catch(() => ({}));
     if (!resposta.ok) {
