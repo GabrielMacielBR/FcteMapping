@@ -23,7 +23,7 @@ export const DISCRETOS = new Set(['circulacao', 'jardim', 'patio']);
 
 // A seleção muda a cor do piso sem elevar corredores sobre rampas ou escadas.
 export function elevacaoSelecao() {
-  return ['case', ['all', ['boolean', ['feature-state', 'sel'], false],
+  return ['case', ['all', ['boolean', ['feature-state', 'sel'], false], ['!', ['has', 'altura_m']],
     ['!', ['in', ['get', 'categoria'], ['literal', [...DISCRETOS, 'rampa', 'escada']]]]], 0.8, 0];
 }
 

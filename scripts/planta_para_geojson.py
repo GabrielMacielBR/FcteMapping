@@ -1782,6 +1782,13 @@ def main():
         mantidos, novos, sumiram = manter_codigos(geo, json.loads(Path(args.saida).read_text(encoding='utf-8')),
                                                   anterior_anc)
         print(f'Códigos: {mantidos} mantidos do mapa anterior, {novos} novos, {sumiram} ambientes antigos sem par')
+    cfg_modelos = json.loads(Path(args.config).read_text(encoding='utf-8'))
+    if cfg_modelos.get('modelo_patio'):
+        if __package__:
+            from .modelos_patio import aplicar_modelo_patio
+        else:
+            from modelos_patio import aplicar_modelo_patio
+        aplicar_modelo_patio(geo, cfg_modelos['modelo_patio'], para_lonlat(cfg_modelos['ancora']))
     if args.auditoria:
         tot = escrever_auditoria(args.auditoria, auditoria, globais, geo)
         print(f"Auditoria: {tot['APROVADO']} aprovados, {tot['ATENÇÃO']} atenção, {tot['ERRO']} erro -> {args.auditoria}")

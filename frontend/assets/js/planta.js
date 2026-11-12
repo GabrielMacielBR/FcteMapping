@@ -37,12 +37,13 @@ function nomeAndar(nivel) {
    "Prédio" empilha os andares pelo piso a piso da planta (UED 4,10 m; UAC 3,85 m). */
 // Piso a piso vem do mapa (níveis da planta); 4,10 m é o da UED.
 let PE_DIREITO = 4.10;
+let REFERENCIA_VERTICAL = 0;
 const ESPESSURA_PISO = 0.12;
 let predioInteiro = false;
 
 // Desloca cada andar para a altura dele quando o prédio aparece inteiro.
 function nivel(m) {
-  return predioInteiro ? ['+', ['*', ['get', 'andar'], PE_DIREITO], m] : m;
+  return predioInteiro ? ['+', REFERENCIA_VERTICAL, ['*', ['get', 'andar'], PE_DIREITO], m] : ['+', REFERENCIA_VERTICAL, m];
 }
 
 function filtroAndar() {
@@ -53,6 +54,7 @@ function filtroAmbientes() {
   return ['all',
     ['==', ['get', 'tipo'], 'ambiente'],
     ['!', ['has', 'rampa_id']],
+    ['!', ['has', 'modelo_id']],
     filtroAndar(),
     ['in', ['get', 'categoria'], ['literal', [...visiveis]]]];
 }
@@ -65,8 +67,11 @@ function porCategoria(campo, padrao) {
 }
 
 function alturaBloco() {
-  return nivel(['+', ESPESSURA_PISO, porCategoria('altura', 1.6), elevacaoSelecao()]);
+  return nivel(['+', ESPESSURA_PISO, ['coalesce', ['get', 'altura_m'], porCategoria('altura', 1.6)], elevacaoSelecao()]);
 }
+
+const baseAmbiente = () => nivel(['+', ESPESSURA_PISO, ['coalesce', ['get', 'base_m'], 0]]);
+const basePiso = () => nivel(['case', ['==', ['get', 'andar'], 0], -REFERENCIA_VERTICAL, 0]);
 
 // Elementos da planta além das salas: passagem das portas no nível do corredor (liga o
 // bloco ao corredor sem recorte na sala) e degraus da escada.
@@ -76,6 +81,8 @@ const EXTRAS = [
     alto: () => ['+', ESPESSURA_PISO, ['*', ['get', 'subida'], ['coalesce', ['get', 'altura_escada'], 2.6]]]},
   {id: 'rampas', tipo: 'rampa_trecho', cor: CATEGORIAS.rampa.cor,
     alto: () => ['+', ESPESSURA_PISO, ['get', 'altura_m']]},
+  {id: 'detalhes', tipo: 'elemento_3d', cor: ['coalesce', ['get', 'cor_hex'], '#72787b'],
+    alto: () => ['+', ESPESSURA_PISO, ['get', 'altura_m']]},
 ];
 
 function baseDegrau() {
@@ -84,7 +91,7 @@ function baseDegrau() {
 
 function baseExtra(e) {
   if (e.tipo === 'degrau') return baseDegrau();
-  return e.tipo === 'rampa_trecho' ? ['+', ESPESSURA_PISO, ['get', 'base_m']] : ESPESSURA_PISO;
+  return ['rampa_trecho', 'elemento_3d'].includes(e.tipo) ? ['+', ESPESSURA_PISO, ['get', 'base_m']] : ESPESSURA_PISO;
 }
 
 function filtroExtra(e) {
@@ -93,6 +100,7 @@ function filtroExtra(e) {
   if (predioInteiro && ['degrau', 'rampa_trecho'].includes(e.tipo)) filtros.push(
     ['==', ['get', 'andar'], ['coalesce', ['get', 'andar_origem'], ['get', 'andar']]]);
   if (e.tipo === 'rampa_trecho') filtros.push(['in', 'rampa', ['literal', [...visiveis]]]);
+  if (e.tipo === 'elemento_3d') filtros.push(['in', ['get', 'categoria'], ['literal', [...visiveis]]]);
   return filtros;
 }
 
@@ -116,14 +124,14 @@ function montarCamadas() {
   mapa.addLayer({
     id: 'piso', type: 'fill-extrusion', source: 'ued',
     filter: ['all', ['==', ['get', 'tipo'], 'piso'], filtroAndar()],
-    paint: {'fill-extrusion-color': '#d9dde3', 'fill-extrusion-height': nivel(ESPESSURA_PISO), 'fill-extrusion-base': nivel(0)},
+    paint: {'fill-extrusion-color': '#d9dde3', 'fill-extrusion-height': nivel(ESPESSURA_PISO), 'fill-extrusion-base': basePiso()},
   });
   mapa.addLayer({
     id: 'ambientes', type: 'fill-extrusion', source: 'ued', filter: filtroAmbientes(),
     paint: {
-      'fill-extrusion-color': ['case', ['boolean', ['feature-state', 'sel'], false], '#1767b3', porCategoria('cor', '#dad6cd')],
+      'fill-extrusion-color': ['case', ['boolean', ['feature-state', 'sel'], false], '#1767b3', ['coalesce', ['get', 'cor_hex'], porCategoria('cor', '#dad6cd')]],
       'fill-extrusion-height': alturaBloco(),
-      'fill-extrusion-base': nivel(ESPESSURA_PISO),
+      'fill-extrusion-base': baseAmbiente(),
       'fill-extrusion-opacity': 0.96,
       'fill-extrusion-vertical-gradient': true,
     },
@@ -135,9 +143,9 @@ function montarCamadas() {
 function aplicarVista() {
   mapa.setFilter('piso', ['all', ['==', ['get', 'tipo'], 'piso'], filtroAndar()]);
   mapa.setFilter('ambientes', filtroAmbientes());
-  mapa.setPaintProperty('piso', 'fill-extrusion-base', nivel(0));
+  mapa.setPaintProperty('piso', 'fill-extrusion-base', basePiso());
   mapa.setPaintProperty('piso', 'fill-extrusion-height', nivel(ESPESSURA_PISO));
-  mapa.setPaintProperty('ambientes', 'fill-extrusion-base', nivel(ESPESSURA_PISO));
+  mapa.setPaintProperty('ambientes', 'fill-extrusion-base', baseAmbiente());
   mapa.setPaintProperty('ambientes', 'fill-extrusion-height', alturaBloco());
   for (const e of EXTRAS) {
     mapa.setFilter(e.id, filtroExtra(e));
@@ -547,6 +555,7 @@ function selecionar(id, voar = false) {
   $('c-tipo').style.background = info.cor;
   $('c-nome').textContent = p.nome;
   $('c-info').textContent = `${nomeAndar(p.andar)} · cerca de ${Math.round(p.area_m2)} m² · código ${p.id}`;
+  if (p.altura_estimada) $('c-info').textContent += ` · altura visual aproximada: ${p.altura_m} m`;
   $('copiar').textContent = 'Copiar localização';
   const total = feitos.get(p.id) || 0;
   $('c-feito').hidden = !total;
@@ -734,6 +743,7 @@ async function iniciar() {
   document.title = `Mapa interno · ${PREDIO}`;
   andares = dados.properties?.andares ?? [{nivel: 0, nome: 'Térreo'}];
   if (dados.properties?.pe_direito > 1) PE_DIREITO = dados.properties.pe_direito;
+  REFERENCIA_VERTICAL = dados.properties?.referencia_vertical_m || 0;
   andarAtual = andares[0].nivel;
 
   maplibregl.setWorkerUrl('/assets/vendor/maplibre/maplibre-gl-csp-worker.js');
@@ -799,6 +809,8 @@ async function iniciar() {
     mapa.on('moveend', depoisDoQuadro);
     mapa.once('idle', depoisDoQuadro);
     mapa.on('click', (ev) => {
+      const detalhe = mapa.queryRenderedFeatures(ev.point, {layers: ['detalhes']})[0];
+      if (detalhe?.properties.ambiente_id) { selecionar(detalhe.properties.ambiente_id); return; }
       const trecho = mapa.queryRenderedFeatures(ev.point, {layers: ['rampas']})[0];
       const alvo = trecho ? ambientes().find(f => f.properties.rampa_id === trecho.properties.rampa_id
         && f.properties.andar === andarAtual) : mapa.queryRenderedFeatures(ev.point, {layers: ['ambientes']})[0];
@@ -807,6 +819,8 @@ async function iniciar() {
     });
     mapa.on('mouseenter', 'rampas', () => { mapa.getCanvas().style.cursor = 'pointer'; });
     mapa.on('mouseleave', 'rampas', () => { mapa.getCanvas().style.cursor = ''; });
+    mapa.on('mouseenter', 'detalhes', () => { mapa.getCanvas().style.cursor = 'pointer'; });
+    mapa.on('mouseleave', 'detalhes', () => { mapa.getCanvas().style.cursor = ''; });
     mapa.on('mouseenter', 'ambientes', () => { mapa.getCanvas().style.cursor = 'pointer'; });
     mapa.on('mouseleave', 'ambientes', () => { mapa.getCanvas().style.cursor = ''; });
     const inicial = decodeURIComponent(location.hash.slice(1));
