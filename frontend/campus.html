@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#174c3c">
+  <title>Campus FCTE · UnB Gama</title>
+  <meta name="description" content="Mapa 3D do campus da FCTE (UnB Gama): prédios, caminhos e salas por dentro.">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/assets/icons/icon-192.png" sizes="192x192">
+  <link rel="apple-touch-icon" href="/assets/icons/icon-192.png">
+  <link rel="stylesheet" href="/assets/vendor/maplibre/maplibre-gl.css">
+  <link rel="stylesheet" href="/assets/css/campus.css">
+  <script src="/assets/vendor/maplibre/maplibre-gl-csp.js" defer></script>
+  <script src="/assets/js/campus.js" type="module"></script>
+</head>
+<body>
+  <div id="mapa" class="cp-map" aria-label="Mapa 3D do campus"></div>
+
+  <header class="cp-top">
+    <a class="cp-brand" href="/" aria-label="Campus FCTE, início">
+      <span class="cp-logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg></span>
+      <span class="cp-brand-txt"><strong>Campus FCTE</strong><small>UnB Gama</small></span>
+    </a>
+    <div class="cp-search">
+      <svg class="cp-search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+      <input id="busca" type="search" placeholder="Buscar prédio ou sala" autocomplete="off" enterkeyhint="search"
+             role="combobox" aria-expanded="false" aria-controls="resultados" aria-label="Buscar prédio ou sala">
+      <ul id="resultados" class="cp-results" role="listbox" hidden></ul>
+    </div>
+    <a class="cp-collect" href="/coleta" title="Abrir a coleta de fotos e dados">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+      <span>Coletar</span>
+    </a>
+  </header>
+
+  <!-- Dentro de um prédio: onde estou, andar e saída. -->
+  <nav id="dentro" class="cp-inside" aria-label="Prédio aberto" hidden>
+    <button id="sair" class="cp-chip cp-exit" type="button" aria-label="Voltar para o campus">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      <span>Campus</span>
+    </button>
+    <strong id="dentro-nome" class="cp-inside-name"></strong>
+    <div id="andares" class="cp-floors" role="group" aria-label="Andar"></div>
+  </nav>
+
+  <div class="cp-tools">
+    <button id="bussola" class="cp-tool" type="button" aria-label="Voltar o norte para cima e ver o campus inteiro" title="Ver o campus inteiro">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l4 9h-8z" fill="#c8553d"/><path d="M12 21l-4-9h8z" fill="currentColor"/></svg>
+    </button>
+    <button id="perspectiva" class="cp-tool" type="button" aria-pressed="true" aria-label="Alternar vista 3D e vista de cima" title="3D / de cima">3D</button>
+  </div>
+
+  <p id="dica" class="cp-hint" role="status">Toque num prédio ou aproxime para ver por dentro</p>
+
+  <!-- Cartão do que foi tocado: prédio ou sala. -->
+  <section id="cartao" class="cp-sheet" hidden aria-live="polite" aria-labelledby="c-nome">
+    <button id="c-fechar" class="cp-close" type="button" aria-label="Fechar">×</button>
+    <span id="c-tipo" class="cp-tag"></span>
+    <h2 id="c-nome"></h2>
+    <p id="c-info" class="cp-meta"></p>
+    <div class="cp-actions">
+      <button id="c-entrar" class="cp-btn cp-primary" type="button" hidden>Ver por dentro</button>
+      <a id="c-fotografar" class="cp-btn cp-primary" href="/coleta" hidden>Fotografar este ambiente</a>
+      <a id="c-ficha" class="cp-btn" href="/planta" hidden>Fotos e propostas</a>
+      <a id="c-coletar" class="cp-btn" href="/coleta" hidden>Coletar neste prédio</a>
+    </div>
+    <p id="c-nota" class="cp-note" hidden></p>
+  </section>
+
+  <noscript><p class="cp-hint">O mapa precisa de JavaScript. A coleta continua em <a href="/coleta">/coleta</a>.</p></noscript>
+</body>
+</html>

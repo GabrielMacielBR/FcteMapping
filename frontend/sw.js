@@ -11,6 +11,11 @@ const TILE_LIMIT = 1600;
 // Tudo que o app precisa para abrir sem rede nenhuma.
 const SHELL_FILES = [
   '/',
+  '/coleta',
+  '/assets/css/campus.css',
+  '/assets/js/campus.js',
+  '/assets/js/ambientes.js',
+  '/assets/data/campus.geojson',
   '/manifest.webmanifest',
   '/assets/css/style.css',
   '/assets/js/app.js',
@@ -42,7 +47,7 @@ const SHELL_FILES = [
 ];
 
 // Páginas com HTML próprio (navegar para elas não abre a tela principal).
-const PAGES = ['/planta', '/planta/editar'];
+const PAGES = ['/coleta', '/planta', '/planta/editar'];
 
 // Respostas pequenas que valem guardar para o app abrir configurado offline.
 const DATA_PATHS = ['/health', '/api/buildings', '/api/buildings/catalog', '/api/suggestions', '/api/form', '/api/consent'];
@@ -131,7 +136,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (request.mode === 'navigate') {
-    // Cada página tem a sua cópia; o resto cai na tela principal.
+    // Cada página tem a sua cópia; o resto cai no mapa do campus (tela inicial).
     const page = PAGES.includes(url.pathname) ? url.pathname : '/';
     event.respondWith(shellFirst(new Request(page, {credentials: 'same-origin'})));
     return;

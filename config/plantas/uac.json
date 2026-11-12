@@ -3,11 +3,11 @@
   "pdf": "assets/UAC.pdf",
   "predio": "UAC",
   "ancora": {
-    "lat": -15.9903,
-    "lon": -48.0452,
-    "rotacao_graus": 0
+    "lat": -15.9887109,
+    "lon": -48.0447365,
+    "rotacao_graus": -51.4
   },
-  "_ancora": "PROVISÓRIA: a posição real da UAC no campus não está no projeto. Ajuste lat/lon do pilar 1/A e a rotação quando tiver a localização.",
+  "_ancora": "Encaixada no contorno do prédio no OpenStreetMap por scripts/encaixar_plantas.py (sobreposição IoU 0.671 das salas e paredes do térreo; a planta mantém a própria escala).",
   "limites_m": [
     -8,
     -8,

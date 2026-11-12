@@ -1,8 +1,8 @@
 """Entrega o frontend separado, na mesma origem da API para o deploy simples."""
 from pathlib import Path
 
-from fastapi import FastAPI
-from fastapi.responses import FileResponse, Response
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from .config import Settings
@@ -15,7 +15,15 @@ def mount_frontend(app: FastAPI, settings: Settings | None = None):
     app.mount('/assets', StaticFiles(directory=FRONTEND / 'assets'), name='assets')
 
     @app.get('/', include_in_schema=False)
-    def home():
+    def home(request: Request):
+        """Mapa do campus. Link antigo da coleta (/?predio=..&sala=..) segue para /coleta."""
+        if request.url.query:
+            return RedirectResponse(f'/coleta?{request.url.query}', status_code=307)
+        return FileResponse(FRONTEND / 'campus.html')
+
+    @app.get('/coleta', include_in_schema=False)
+    def coleta():
+        """App de coleta (foto, local, formulário, fila offline)."""
         return FileResponse(FRONTEND / 'index.html')
 
     @app.get('/planta', include_in_schema=False)

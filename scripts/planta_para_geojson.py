@@ -1369,6 +1369,7 @@ def gerar(config_path, conferencia=None):
         'type': 'FeatureCollection',
         'properties': {'predio': cfg['predio'], 'andares': andares, 'fonte': cfg['pdf'],
                        **({'pe_direito': cfg['pe_direito_m']} if cfg.get('pe_direito_m') else {}),
+                       'ancora': cfg['ancora'],
                        'aviso': 'Gerado automaticamente a partir da planta; posições e áreas são aproximadas.'},
         'features': features,
     }, relatorio, (auditoria, globais)
@@ -1571,29 +1572,45 @@ def escrever_auditoria(caminho, auditoria, globais, geo):
     return tot
 
 
-def manter_codigos(geo, anterior):
+def de_lonlat(ancora):
+    """Inverso de para_lonlat: lon/lat -> metros da planta (x, y)."""
+    lat0, lon0 = ancora['lat'], ancora['lon']
+    ang = math.radians(ancora.get('rotacao_graus', 0))
+    m_lat = 110_574.0
+    m_lon = 111_320.0 * math.cos(math.radians(lat0))
+
+    def conv(lon, lat):
+        e, s = (lon - lon0) * m_lon, -(lat - lat0) * m_lat
+        return e * math.cos(ang) - s * math.sin(ang), e * math.sin(ang) + s * math.cos(ang)
+    return conv
+
+
+def manter_codigos(geo, anterior, ancora_anterior=None):
     """Reaproveita o código (ex.: T-012) de cada ambiente do mapa anterior.
 
-    As coletas guardam esse código: ambiente que continua no mesmo lugar (mesmo andar,
-    centro a até 3 m, de preferência com o mesmo nome) fica com o código antigo; o que é
-    novo de verdade ganha um código depois do maior que já existia.
+    As coletas guardam esse código: ambiente que continua no mesmo lugar da planta
+    (mesmo andar, centro a até 3 m, de preferência com o mesmo nome) fica com o código
+    antigo; o que é novo de verdade ganha um código depois do maior que já existia.
+    A comparação é em metros da planta: mudar a âncora no mapa não troca os códigos.
     """
     def centro(f):
         r = f['properties'].get('rotulo')
         r = json.loads(r) if isinstance(r, str) else r
         return r
+    anc_novo = geo['properties'].get('ancora')
+    anc_velho = anterior.get('properties', {}).get('ancora') or ancora_anterior or anc_novo
+    xy_novo = de_lonlat(anc_novo) if anc_novo else None
+    xy_velho = de_lonlat(anc_velho) if anc_velho else None
     velhos = [f for f in anterior.get('features', []) if f['properties'].get('tipo') == 'ambiente']
     novos = [f for f in geo['features'] if f['properties'].get('tipo') == 'ambiente']
-    m_lat = 110_574.0
     pares = []
     for i, n in enumerate(novos):
-        cn = centro(n)
-        m_lon = 111_320.0 * math.cos(math.radians(cn[1]))
+        cn = xy_novo(*centro(n))
         for j, v in enumerate(velhos):
             if v['properties']['andar'] != n['properties']['andar']:
                 continue
-            cv = centro(v)
-            d = math.hypot((cn[0] - cv[0]) * m_lon, (cn[1] - cv[1]) * m_lat)
+            cv = xy_velho(*centro(v))
+            d = math.hypot(cn[0] - cv[0], cn[1] - cv[1])
             mesmo_nome = v['properties'].get('nome') == n['properties'].get('nome')
             if d <= 3 and (mesmo_nome or d <= 1.5):
                 pares.append((d - (5 if mesmo_nome else 0), i, j))
@@ -1623,6 +1640,8 @@ def main():
     ap.add_argument('--saida', required=True)
     ap.add_argument('--conferencia', help='pasta para imagens de conferência da detecção')
     ap.add_argument('--auditoria', help='arquivo Markdown com a auditoria geométrica (planta x mapa)')
+    ap.add_argument('--ancora-anterior', help='lat,lon,giro da âncora com que o arquivo de saída existente foi '
+                    'gerado (só para arquivo antigo, sem a âncora gravada dentro)')
     ap.add_argument('--codigos-novos', action='store_true',
                     help='numera os ambientes do zero em vez de manter os códigos do arquivo de saída existente')
     args = ap.parse_args()
@@ -1637,7 +1656,12 @@ def main():
     if args.conferencia:
         Path(args.conferencia, 'relatorio.json').write_text(json.dumps(relatorio, ensure_ascii=False, indent=1), encoding='utf-8')
     if Path(args.saida).exists() and not args.codigos_novos:
-        mantidos, novos, sumiram = manter_codigos(geo, json.loads(Path(args.saida).read_text(encoding='utf-8')))
+        anterior_anc = None
+        if args.ancora_anterior:
+            la, lo, rot = (float(v) for v in args.ancora_anterior.split(','))
+            anterior_anc = {'lat': la, 'lon': lo, 'rotacao_graus': rot}
+        mantidos, novos, sumiram = manter_codigos(geo, json.loads(Path(args.saida).read_text(encoding='utf-8')),
+                                                  anterior_anc)
         print(f'Códigos: {mantidos} mantidos do mapa anterior, {novos} novos, {sumiram} ambientes antigos sem par')
     if args.auditoria:
         tot = escrever_auditoria(args.auditoria, auditoria, globais, geo)

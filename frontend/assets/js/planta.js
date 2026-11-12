@@ -4,37 +4,10 @@
 
 import * as db from './db.js';
 import {CENTRO_FGA, caixaDe, cantosFundo} from './geoplanta.js';
+import {CATEGORIAS, DISCRETOS, ICONES, infoDe} from './ambientes.js';
 
 const predioId = new URLSearchParams(location.search).get('predio') || 'ued';
 let PREDIO = '';
-
-// Altura em metros: salas sobem como blocos, corredor e jardim ficam rentes ao piso.
-const CATEGORIAS = {
-  sala:        {nome: 'Salas', um: 'Sala',          cor: '#f2d39c', altura: 2.4},
-  laboratorio: {nome: 'Laboratórios', um: 'Laboratório',   cor: '#a3c4ec', altura: 2.4},
-  banheiro:    {nome: 'Banheiros', um: 'Banheiro',      cor: '#7ccdbd', altura: 2.4, icone: 'wc'},
-  // Escada fica rente ao piso: os degraus sobem por cima dela (camada 'degraus').
-  escada:      {nome: 'Escadas', um: 'Escada',        cor: '#f29a6c', altura: 0.2, icone: 'escada'},
-  elevador:    {nome: 'Elevador', um: 'Elevador',       cor: '#e2706f', altura: 2.8, icone: 'elevador'},
-  rampa:       {nome: 'Rampas', um: 'Rampa',            cor: '#f6c177', altura: 0.7, icone: 'rampa'},
-  convivencia: {nome: 'Cantina e copa', um: 'Convivência', cor: '#f3a8bf', altura: 2.4, icone: 'cafe'},
-  servico:     {nome: 'Apoio técnico', um: 'Apoio técnico',  cor: '#cbc3dc', altura: 2.4},
-  circulacao:  {nome: 'Circulação', um: 'Circulação',     cor: '#fbf8f1', altura: 0.2},
-  jardim:      {nome: 'Jardins', um: 'Jardim',        cor: '#a8d08d', altura: 0.45},
-  patio:       {nome: 'Pátios', um: 'Pátio',         cor: '#e7dfcd', altura: 0.2},
-  // Espaço fechado sem carimbo na planta: bloco cinza até alguém dar nome.
-  outro:       {nome: 'A validar', um: 'Ambiente a validar', cor: '#d4d0c8', altura: 2.4},
-};
-const DISCRETOS = new Set(['circulacao', 'jardim', 'patio']);
-
-const ICONES = {
-  wc: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="7" cy="4.5" r="2"/><path d="M5 8h4l1 7H8.6l-.4 6H5.8l-.4-6H4z"/><circle cx="17" cy="4.5" r="2"/><path d="M15.2 8h3.6l2.2 8h-2.3l-.5 5h-2.4l-.5-5H13z"/></svg>',
-  escada: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M3 20h5v-5h5v-5h5V5h3"/></svg>',
-  elevador: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 3l4 5H4zM8 21l-4-5h8z"/><rect x="14" y="4" width="7" height="16" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
-  rampa: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="4" r="1.8" fill="currentColor"/><path d="M10 7v6h5l3 5"/><path d="M14 17a5 5 0 11-6-6"/><path d="M3 21l18-6"/></svg>',
-  entrada: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5"/><path d="M3 12h11M10 8l4 4-4 4"/></svg>',
-  cafe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h12v5a5 5 0 01-5 5H9a5 5 0 01-5-5z"/><path d="M16 11h2a2.5 2.5 0 010 5h-2.5M8 3v3M12 3v3"/></svg>',
-};
 
 const $ = (id) => document.getElementById(id);
 const semAcento = (t) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -168,9 +141,7 @@ function atualizarFundo() {
 
 function criarRotulo(f) {
   const p = f.properties;
-  let info = CATEGORIAS[p.categoria] || CATEGORIAS.outro;
-  // Hall de acesso é a entrada do prédio: ganha ícone de entrada.
-  if (p.categoria === 'circulacao' && /acesso/i.test(p.nome)) info = {...info, cor: '#9fd1c0', icone: 'entrada'};
+  const info = infoDe(p);
   const el = document.createElement('div');
   el.className = 'room-label';
   if (info.icone) {
@@ -555,7 +526,7 @@ function selecionar(id, voar = false) {
   $('c-feito').hidden = !total;
   $('c-feito').textContent = `✓ ${total === 1 ? '1 coleta' : `${total} coletas`} deste ambiente`;
   $('fotografar').textContent = total ? 'Fotografar de novo' : 'Fotografar este ambiente';
-  $('fotografar').href = `/?predio=${encodeURIComponent(predioId)}&sala=${encodeURIComponent(p.id)}`;
+  $('fotografar').href = `/coleta?predio=${encodeURIComponent(predioId)}&sala=${encodeURIComponent(p.id)}`;
   const nFotos = (fotos.get(p.id) || []).length, nProp = (propostas.get(p.id) || []).length;
   $('ver-ficha').textContent = `Fotos (${nFotos}) e propostas (${nProp})`;
   $('cartao').hidden = false;

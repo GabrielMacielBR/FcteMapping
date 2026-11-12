@@ -184,3 +184,11 @@ O Dockerfile copia `backend`, `frontend` e `config`. Inclua as três pastas no G
 - **Escala:** filtros e cobertura rodam em memória no servidor; bom para milhares de coletas, não para centenas de milhares. Limite de envios e erros do celular ficam na memória de uma instância.
 - **Mosaicos no Render Free:** o cache em disco some a cada deploy.
 - `VisionProvider` permite adicionar OpenAI; esse adaptador não foi implementado.
+
+## Mapa do campus (página inicial)
+
+`/` abre o campus em 3D sobre o satélite: prédios do OpenStreetMap com a altura real, vias, caminhos, estacionamentos e quadra. Ao aproximar de um prédio com planta (UED, UAC), as salas aparecem por andar; tocar numa sala leva à coleta (`/coleta?predio=..&sala=..`) e às fotos e propostas. A coleta fica em `/coleta`; o link antigo `/?predio=..&sala=..` redireciona para lá.
+
+- Dados do campus: `python -m scripts.campus_osm --saida frontend/assets/data/campus.geojson` (© colaboradores do OpenStreetMap, ODbL).
+- Satélite: servido e guardado pelo backend em `/tiles/sat/{z}/{x}/{y}.jpg`, só dentro de `SATELLITE_BBOX` (padrão: Esri World Imagery, com atribuição no mapa).
+- Planta encaixada no prédio do OSM: `python -m scripts.encaixar_plantas config/plantas/ued.json --predio ued --mapa frontend/assets/data/ued.geojson --campus frontend/assets/data/campus.geojson` e depois gere o mapa interno de novo. Os códigos das salas são mantidos.

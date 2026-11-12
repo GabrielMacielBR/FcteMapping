@@ -27,7 +27,7 @@ from .providers import ProviderError, get_provider
 from .records import (STATUSES, RecordEdit, RecordInput, ReviewInput, add_history, apply_edit, apply_review,
                       coverage, filter_records, geojson, nearby, suggestions)
 from .schemas import AnalysisResponse, Privacy
-from .tiles import TileCache, TileError
+from .tiles import SatelliteCache, TileCache, TileError
 from .plantas import carregar_iniciais, get_planta_store, registrar as registrar_plantas
 from .propostas import get_proposta_store, registrar as registrar_propostas
 from .web import mount_frontend
@@ -135,6 +135,7 @@ def create_app(settings: Settings | None = None, *, tile_transport=None) -> Fast
     provider = get_provider(settings)
     buildings = BuildingCatalog(settings.building_catalog_path)
     tiles = TileCache(settings, tile_transport)
+    satelite = SatelliteCache(settings, tile_transport)
     redactor = FaceRedactor(settings.face_model_path if settings.face_blur != 'off' else None,
                             plates=settings.plate_blur, text=settings.text_blur == 'auto')
     policy = content_security_policy(settings)
@@ -252,6 +253,9 @@ def create_app(settings: Settings | None = None, *, tile_transport=None) -> Fast
             'timeout_seconds': settings.vision_timeout_seconds,
             'map_tile_url': settings.tiles_url(),
             'map_attribution': settings.map_attribution,
+            'satellite_url': '/tiles/sat/{z}/{x}/{y}.jpg',
+            'satellite_attribution': settings.satellite_attribution,
+            'satellite_max_zoom': settings.satellite_max_zoom,
             'map_max_zoom': settings.tile_max_zoom,
             'storage_provider': settings.storage_provider,
             'app_version': settings.app_version,
@@ -311,6 +315,15 @@ def create_app(settings: Settings | None = None, *, tile_transport=None) -> Fast
             raise HTTPException(exc.status, str(exc)) from None
         # O service worker guarda para uso offline; o navegador pode reaproveitar por uma semana.
         return Response(content, media_type='image/png', headers={'Cache-Control': 'private, max-age=604800'})
+
+    @app.get('/tiles/sat/{z}/{x}/{y}.jpg', include_in_schema=False)
+    def satellite_tile(z: int, x: int, y: int):
+        """Satélite do mapa inicial do campus: uma busca por mosaico para toda a equipe."""
+        try:
+            content = satelite.get(z, x, y)
+        except TileError as exc:
+            raise HTTPException(exc.status, str(exc)) from None
+        return Response(content, media_type='image/jpeg', headers={'Cache-Control': 'private, max-age=2592000'})
 
     # ---------- coletas ----------
 

@@ -3,11 +3,11 @@
   "pdf": "assets/UED.pdf",
   "predio": "UED",
   "ancora": {
-    "lat": -15.9892,
-    "lon": -48.0444,
-    "rotacao_graus": 0
+    "lat": -15.989819,
+    "lon": -48.0460092,
+    "rotacao_graus": 42.25
   },
-  "_ancora": "Posição aproximada. Ajuste lat/lon do canto superior esquerdo e a rotação quando tiver a localização exata do prédio.",
+  "_ancora": "Encaixada no contorno do prédio no OpenStreetMap por scripts/encaixar_plantas.py (sobreposição IoU 0.750 das salas e paredes do térreo; a planta mantém a própria escala). Giro travado perto de -42° (--giro-perto): no satélite o jardim da rampa (x = 0 na planta) fica na ponta sudoeste.",
   "limites_m": [
     -11.72,
     -11.72,

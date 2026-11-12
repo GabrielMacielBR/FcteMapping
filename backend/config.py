@@ -50,6 +50,14 @@ class Settings(BaseSettings):
     tile_max_zoom: int = Field(default=19, ge=0, le=19)
     # Caixa do campus: fora dela o backend não busca mosaico. oeste,sul,leste,norte
     tile_bbox: str = '-180,-90,180,90'
+    # Satélite do mapa inicial do campus, servido e guardado pelo backend (como os mosaicos).
+    # Padrão: Esri World Imagery (exige atribuição "Esri, Maxar, Earthstar Geographics").
+    satellite_upstream_url: str = ('https://server.arcgisonline.com/ArcGIS/rest/services/'
+                                   'World_Imagery/MapServer/tile/{z}/{y}/{x}')
+    satellite_attribution: str = 'Imagem © Esri, Maxar, Earthstar Geographics'
+    satellite_bbox: str = '-48.0560,-15.9990,-48.0360,-15.9820'
+    satellite_min_zoom: int = Field(default=13, ge=0, le=20)
+    satellite_max_zoom: int = Field(default=19, ge=0, le=20)
     # O OSM exige um User-Agent que identifique o aplicativo.
     tile_user_agent: str = Field(default='ColetaFCTE/1.0 (levantamento academico)', min_length=8, max_length=200)
 
