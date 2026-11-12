@@ -27,7 +27,18 @@ export function elevacaoSelecao() {
     ['!', ['in', ['get', 'categoria'], ['literal', [...DISCRETOS, 'rampa', 'escada']]]]], 0.8, 0];
 }
 
+// Mesma cota dos blocos 3D, incluindo o andar e o realce da seleção.
+export function alturaDoRotulo(p, meta, selecionado = false) {
+  const topo = p.rampa_id ? CATEGORIAS.circulacao.altura
+    : (p.altura_m ?? infoDe(p).altura);
+  const realce = selecionado && p.altura_m == null
+    && ![...DISCRETOS, 'rampa', 'escada'].includes(p.categoria) ? .8 : 0;
+  return (meta.referencia_vertical_m || 0) + p.andar*(meta.pe_direito || 4.1)
+    + .12 + topo + realce;
+}
+
 export const ICONES = {
+  livro: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5.5C9 3.5 5.5 3.5 2 5v14c3.5-1.5 7-1.5 10 .5 3-2 6.5-2 10-.5V5c-3.5-1.5-7-1.5-10 .5zM12 5.5v14M5 8h4M5 11h4M15 8h4M15 11h4"/></svg>',
   wc: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="7" cy="4.5" r="2"/><path d="M5 8h4l1 7H8.6l-.4 6H5.8l-.4-6H4z"/><circle cx="17" cy="4.5" r="2"/><path d="M15.2 8h3.6l2.2 8h-2.3l-.5 5h-2.4l-.5-5H13z"/></svg>',
   escada: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M3 20h5v-5h5v-5h5V5h3"/></svg>',
   elevador: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 3l4 5H4zM8 21l-4-5h8z"/><rect x="14" y="4" width="7" height="16" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
@@ -40,6 +51,7 @@ export const ICONES = {
 // Hall de acesso é a entrada do prédio: ganha ícone de entrada.
 export function infoDe(p) {
   const info = CATEGORIAS[p.categoria] || CATEGORIAS.outro;
+  if (/^biblioteca\b/i.test(p.nome || '')) return {...info, cor: '#8063a5', icone: 'livro'};
   if (p.categoria === 'circulacao' && /acesso/i.test(p.nome || '')) return {...info, cor: '#9fd1c0', icone: 'entrada'};
   return info;
 }

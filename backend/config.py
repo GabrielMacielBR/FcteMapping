@@ -40,7 +40,7 @@ class Settings(BaseSettings):
 
     # --- app offline ---
     # Mude a cada deploy para o service worker trocar o cache do app offline.
-    app_version: str = Field(default='14', pattern=r'^[A-Za-z0-9._-]{1,40}$')
+    app_version: str = Field(default='40', pattern=r'^[A-Za-z0-9._-]{1,40}$')
     offline_tile_budget: int = Field(default=400, ge=0, le=4000)
     # Mosaicos servidos pelo próprio backend, com cache em disco.
     tile_cache_enabled: bool = True

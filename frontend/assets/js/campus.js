@@ -6,8 +6,10 @@
      até uma sala, atravessando prédios e andares (rotas.js). Localização e rota podem
      ser compartilhadas por link. */
 
-import {CATEGORIAS, DISCRETOS, ICONES, infoDe, elevacaoSelecao} from './ambientes.js';
+import {CATEGORIAS, DISCRETOS, ICONES, infoDe, elevacaoSelecao, alturaDoRotulo} from './ambientes.js';
+import {instalarRotulosElevados} from './rotulos3d.js';
 import {criarMotor, dentroDe} from './rotas.js';
+import {alturaNoAndar} from './geoplanta.js';
 
 const $ = (id) => document.getElementById(id);
 const semAcento = (t) => (t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -74,6 +76,8 @@ function caixa(aneis) {
 const rotuloDe = (f) => (typeof f.properties.rotulo === 'string' ? JSON.parse(f.properties.rotulo) : f.properties.rotulo);
 const nomeCurto = (nome) => (nome || '').split(' - ')[0].trim();
 const nomeAndar = (p, nivel) => p.andares.find((a) => a.nivel === nivel)?.nome || '';
+const ambienteDe = (p, id) => p?.doc.features.find((f) => f.properties.tipo === 'ambiente'
+  && (f.properties.id === id || f.properties.codigos_anteriores?.includes(id)));
 const caixaCampus = () => caixa([anelExterno(campus.features.find((f) => f.properties.tipo === 'campus'))]);
 const caixaInicial = () => campus.properties.construido || caixaCampus();
 
@@ -143,29 +147,38 @@ const alturaSala = () => ['+', ESPESSURA_PISO, ['coalesce', ['get', 'altura_m'],
 function montarInteriores() {
   for (const p of plantas.values()) {
     const referencia = p.doc.properties.referencia_vertical_m || 0;
-    const piso = ESPESSURA_PISO + referencia;
+    const peDireito = p.doc.properties.pe_direito || 4.1;
+    const nivel = (altura, ligacao = false) => alturaNoAndar(referencia, peDireito, altura, ligacao);
+    const piso = nivel(ESPESSURA_PISO);
+    const origem = nivel(ESPESSURA_PISO, true);
     mapa.addSource(`int-${p.id}`, {type: 'geojson', data: p.doc, promoteId: 'id'});
     const doAndar = (t) => ['all', ['==', ['get', 'tipo'], t], ['==', ['get', 'andar'], p.andar]];
     const base = {layout: {visibility: 'none'}};
     mapa.addLayer({id: `${p.id}-piso`, type: 'fill-extrusion', source: `int-${p.id}`, filter: doAndar('piso'), ...base,
-      paint: {'fill-extrusion-color': '#d9dde3', 'fill-extrusion-height': piso}});
+      paint: {'fill-extrusion-color': '#d9dde3',
+        'fill-extrusion-height': nivel(['+', ESPESSURA_PISO, ['coalesce', ['get', 'altura_m'], 0]]),
+        'fill-extrusion-base': ['case', ['==', ['get', 'andar'], 0], 0, nivel(0)]}});
     mapa.addLayer({id: `${p.id}-salas`, type: 'fill-extrusion', source: `int-${p.id}`, filter: ['all', doAndar('ambiente'), ['!', ['has', 'rampa_id']], ['!', ['has', 'modelo_id']]], ...base,
       paint: {
         'fill-extrusion-color': ['case', ['boolean', ['feature-state', 'sel'], false], '#1767b3', ['coalesce', ['get', 'cor_hex'], porCategoria('cor', '#dad6cd')]],
-        'fill-extrusion-height': ['+', referencia, alturaSala()], 'fill-extrusion-base': ['+', piso, ['coalesce', ['get', 'base_m'], 0]],
+        'fill-extrusion-height': nivel(alturaSala()), 'fill-extrusion-base': ['+', piso, ['coalesce', ['get', 'base_m'], 0]],
         'fill-extrusion-opacity': 0.97, 'fill-extrusion-vertical-gradient': true,
       }});
     mapa.addLayer({id: `${p.id}-portas`, type: 'fill-extrusion', source: `int-${p.id}`, filter: doAndar('porta'), ...base,
-      paint: {'fill-extrusion-color': CATEGORIAS.circulacao.cor, 'fill-extrusion-base': piso, 'fill-extrusion-height': piso + CATEGORIAS.circulacao.altura}});
+      paint: {'fill-extrusion-color': CATEGORIAS.circulacao.cor, 'fill-extrusion-base': piso,
+        'fill-extrusion-height': ['+', piso, CATEGORIAS.circulacao.altura]}});
     mapa.addLayer({id: `${p.id}-degraus`, type: 'fill-extrusion', source: `int-${p.id}`, filter: doAndar('degrau'), ...base,
-      paint: {'fill-extrusion-color': CATEGORIAS.escada.cor, 'fill-extrusion-base': ['+', piso, ['*', ['coalesce', ['get', 'base_subida'], 0], ['coalesce', ['get', 'altura_escada'], 2.6]]],
-        'fill-extrusion-height': ['+', piso, ['*', ['get', 'subida'], ['coalesce', ['get', 'altura_escada'], 2.6]]],
+      paint: {'fill-extrusion-color': CATEGORIAS.escada.cor,
+        'fill-extrusion-base': ['+', origem, CATEGORIAS.circulacao.altura,
+          ['*', ['coalesce', ['get', 'base_subida'], 0], ['coalesce', ['get', 'altura_escada'], peDireito]]],
+        'fill-extrusion-height': ['+', origem, CATEGORIAS.circulacao.altura,
+          ['*', ['get', 'subida'], ['coalesce', ['get', 'altura_escada'], peDireito]]],
         'fill-extrusion-vertical-gradient': true}});
 
     mapa.addLayer({id: `${p.id}-rampas`, type: 'fill-extrusion', source: `int-${p.id}`, filter: doAndar('rampa_trecho'), ...base,
       paint: {'fill-extrusion-color': CATEGORIAS.rampa.cor,
-        'fill-extrusion-base': ['+', piso, ['get', 'base_m']],
-        'fill-extrusion-height': ['+', piso, ['get', 'altura_m']],
+        'fill-extrusion-base': ['+', origem, ['get', 'base_m']],
+        'fill-extrusion-height': ['+', origem, ['get', 'altura_m']],
         'fill-extrusion-vertical-gradient': true}});
     mapa.addLayer({id: `${p.id}-detalhes`, type: 'fill-extrusion', source: `int-${p.id}`, filter: doAndar('elemento_3d'), ...base,
       paint: {'fill-extrusion-color': ['coalesce', ['get', 'cor_hex'], '#72787b'],
@@ -354,6 +367,7 @@ function marcaSala(p, f) {
   const info = infoDe(props);
   const el = document.createElement('div');
   el.className = 'cp-room';
+  el.style.visibility = 'hidden';
   if (DISCRETOS.has(props.categoria)) el.classList.add('discreto');
   if (info.icone) {
     const ico = document.createElement('span');
@@ -367,7 +381,9 @@ function marcaSala(p, f) {
   nome.textContent = props.nome;
   el.append(nome);
   el.addEventListener('click', (ev) => { ev.stopPropagation(); selecionarSala(p.id, props.id); });
-  const m = new maplibregl.Marker({element: el, anchor: 'center'}).setLngLat(rotuloDe(f));
+  const m = new maplibregl.Marker({element: el, anchor: 'bottom'}).setLngLat(rotuloDe(f));
+  m.feicao = f;
+  m.meta = p.doc.properties;
   m.sala = props.id;
   m.categoria = props.categoria;
   m.peso = (info.icone ? 1e6 : 0) + (DISCRETOS.has(props.categoria) ? -1e6 : 0) + (props.area_m2 || 0);
@@ -391,6 +407,7 @@ function marcarSalaAtiva() {
     m.getElement().classList.toggle('ativo', selecao?.tipo === 'sala' && selecao.id === m.sala);
     m.getElement().classList.toggle('realce', realce.includes(m.categoria));
   }
+  mapa.triggerRepaint();
   requestAnimationFrame(() => evitarSobreposicao(marcasSala, (m) => (selecao?.id === m.sala ? 1e9 : m.peso), '.nome'));
 }
 
@@ -646,8 +663,9 @@ function nomeDoPredio(f) {
 
 function selecionarSala(predioId, salaId, voar = false) {
   const p = plantas.get(predioId);
-  const f = p?.doc.features.find((x) => x.properties.tipo === 'ambiente' && x.properties.id === salaId);
+  const f = ambienteDe(p, salaId);
   if (!f) return;
+  salaId = f.properties.id;
   if (escolhendo) { definirPonta({tipo: 'sala', predio: predioId, id: salaId, nome: `${f.properties.nome} (${p.nome})`}); return; }
   limparSelecao();
   if (dentro !== predioId) entrar(predioId);
@@ -985,8 +1003,8 @@ function decodificar(s) {
   }
   const [predio, id] = s.split('/');
   const p = plantas.get(predio);
-  const f = p?.doc.features.find((k) => k.properties.tipo === 'ambiente' && k.properties.id === id);
-  return f ? {tipo: 'sala', predio, id, nome: `${f.properties.nome} (${p.nome})`} : null;
+  const f = ambienteDe(p, id);
+  return f ? {tipo: 'sala', predio, id: f.properties.id, nome: `${f.properties.nome} (${p.nome})`} : null;
 }
 
 /* ---------- navegação: segue o GPS pela rota ---------- */
@@ -1157,7 +1175,7 @@ function aplicarHash() {
   const [predio, sala] = h.split('/');
   if (!plantas.has(predio)) return false;
   if (sala) {
-    const f = plantas.get(predio).doc.features.find((x) => x.properties.tipo === 'ambiente' && x.properties.id === sala);
+    const f = ambienteDe(plantas.get(predio), sala);
     if (f) {
       entrar(predio);
       selecionarSala(predio, sala);
@@ -1211,6 +1229,13 @@ async function iniciar() {
   mapa.on('load', () => {
     montarCampus();
     montarInteriores();
+    instalarRotulosElevados(mapa, {
+      id: 'rotulos-elevados', marcadores: () => marcasSala,
+      altura: (m) => alturaDoRotulo(m.feicao.properties, m.meta,
+        selecao?.tipo === 'sala' && selecao.id === m.sala),
+      aoAtualizar: () => evitarSobreposicao(marcasSala,
+        (m) => selecao?.id === m.sala ? 1e9 : m.peso, '.nome'),
+    });
     montarRota();
     montarRotulosPredio();
     if (!aplicarHash()) visaoGeral(true);
@@ -1231,7 +1256,7 @@ async function iniciar() {
     mapa.on('click', (ev) => {
       if (escolhendo) { definirPonta({tipo: 'ponto', lngLat: ev.lngLat.toArray(), nome: motor.predioEm(ev.lngLat.toArray())?.nome ? `Ponto na ${motor.predioEm(ev.lngLat.toArray()).nome}` : 'Ponto no mapa'}); return; }
       if (dentro) {
-        const detalhe = mapa.queryRenderedFeatures(ev.point, {layers: [`${dentro}-detalhes`]})[0];
+        const detalhe = mapa.queryRenderedFeatures(ev.point, {layers: [`${dentro}-detalhes`, `${dentro}-degraus`]})[0];
         if (detalhe?.properties.ambiente_id) { selecionarSala(dentro, detalhe.properties.ambiente_id); return; }
         const trecho = mapa.queryRenderedFeatures(ev.point, {layers: [`${dentro}-rampas`]})[0];
         if (trecho) {

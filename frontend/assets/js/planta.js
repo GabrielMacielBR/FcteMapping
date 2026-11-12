@@ -3,8 +3,9 @@
    Cada ambiente tem um código fixo (ex.: T-012) que vai junto da coleta. */
 
 import * as db from './db.js';
-import {CENTRO_FGA, caixaDe, cantosFundo} from './geoplanta.js';
-import {CATEGORIAS, DISCRETOS, ICONES, infoDe, elevacaoSelecao} from './ambientes.js';
+import {CENTRO_FGA, caixaDe, cantosFundo, alturaNoAndar, andarDaLigacao} from './geoplanta.js';
+import {CATEGORIAS, DISCRETOS, ICONES, infoDe, elevacaoSelecao, alturaDoRotulo} from './ambientes.js';
+import {instalarRotulosElevados} from './rotulos3d.js';
 
 const predioId = new URLSearchParams(location.search).get('predio') || 'ued';
 let PREDIO = '';
@@ -41,9 +42,9 @@ let REFERENCIA_VERTICAL = 0;
 const ESPESSURA_PISO = 0.12;
 let predioInteiro = false;
 
-// Desloca cada andar para a altura dele quando o prédio aparece inteiro.
-function nivel(m) {
-  return predioInteiro ? ['+', REFERENCIA_VERTICAL, ['*', ['get', 'andar'], PE_DIREITO], m] : ['+', REFERENCIA_VERTICAL, m];
+// Cada piso conserva sua cota também na vista isolada, permitindo ver os acessos descendo.
+function nivel(m, ligacao = false) {
+  return alturaNoAndar(REFERENCIA_VERTICAL, PE_DIREITO, m, ligacao);
 }
 
 function filtroAndar() {
@@ -72,13 +73,15 @@ function alturaBloco() {
 
 const baseAmbiente = () => nivel(['+', ESPESSURA_PISO, ['coalesce', ['get', 'base_m'], 0]]);
 const basePiso = () => nivel(['case', ['==', ['get', 'andar'], 0], -REFERENCIA_VERTICAL, 0]);
+const alturaPiso = () => nivel(['+', ESPESSURA_PISO, ['coalesce', ['get', 'altura_m'], 0]]);
 
 // Elementos da planta além das salas: passagem das portas no nível do corredor (liga o
 // bloco ao corredor sem recorte na sala) e degraus da escada.
 const EXTRAS = [
   {id: 'portas', tipo: 'porta', cor: CATEGORIAS.circulacao.cor, alto: () => ESPESSURA_PISO + CATEGORIAS.circulacao.altura},
   {id: 'degraus', tipo: 'degrau', cor: CATEGORIAS.escada.cor,
-    alto: () => ['+', ESPESSURA_PISO, ['*', ['get', 'subida'], ['coalesce', ['get', 'altura_escada'], 2.6]]]},
+    alto: () => ['+', ESPESSURA_PISO, CATEGORIAS.circulacao.altura,
+      ['*', ['get', 'subida'], ['coalesce', ['get', 'altura_escada'], PE_DIREITO]]]},
   {id: 'rampas', tipo: 'rampa_trecho', cor: CATEGORIAS.rampa.cor,
     alto: () => ['+', ESPESSURA_PISO, ['get', 'altura_m']]},
   {id: 'detalhes', tipo: 'elemento_3d', cor: ['coalesce', ['get', 'cor_hex'], '#72787b'],
@@ -86,8 +89,11 @@ const EXTRAS = [
 ];
 
 function baseDegrau() {
-  return ['+', ESPESSURA_PISO, ['*', ['coalesce', ['get', 'base_subida'], 0], ['coalesce', ['get', 'altura_escada'], 2.6]]];
+  return ['+', ESPESSURA_PISO, CATEGORIAS.circulacao.altura,
+    ['*', ['coalesce', ['get', 'base_subida'], 0], ['coalesce', ['get', 'altura_escada'], PE_DIREITO]]];
 }
+
+const ligacaoVertical = (e) => ['degrau', 'rampa_trecho'].includes(e.tipo);
 
 function baseExtra(e) {
   if (e.tipo === 'degrau') return baseDegrau();
@@ -97,8 +103,7 @@ function baseExtra(e) {
 function filtroExtra(e) {
   const filtros = ['all', ['==', ['get', 'tipo'], e.tipo], filtroAndar()];
   // O mesmo lance é mostrado nos dois andares isolados, mas uma única vez no prédio.
-  if (predioInteiro && ['degrau', 'rampa_trecho'].includes(e.tipo)) filtros.push(
-    ['==', ['get', 'andar'], ['coalesce', ['get', 'andar_origem'], ['get', 'andar']]]);
+  if (predioInteiro && ligacaoVertical(e)) filtros.push(['==', ['get', 'andar'], andarDaLigacao()]);
   if (e.tipo === 'rampa_trecho') filtros.push(['in', 'rampa', ['literal', [...visiveis]]]);
   if (e.tipo === 'elemento_3d') filtros.push(['in', ['get', 'categoria'], ['literal', [...visiveis]]]);
   return filtros;
@@ -111,8 +116,8 @@ function montarExtras() {
       filter: filtroExtra(e),
       paint: {
         'fill-extrusion-color': e.cor,
-        'fill-extrusion-base': nivel(baseExtra(e)),
-        'fill-extrusion-height': nivel(e.alto()),
+        'fill-extrusion-base': nivel(baseExtra(e), ligacaoVertical(e)),
+        'fill-extrusion-height': nivel(e.alto(), ligacaoVertical(e)),
         'fill-extrusion-vertical-gradient': true,
       },
     });
@@ -124,7 +129,7 @@ function montarCamadas() {
   mapa.addLayer({
     id: 'piso', type: 'fill-extrusion', source: 'ued',
     filter: ['all', ['==', ['get', 'tipo'], 'piso'], filtroAndar()],
-    paint: {'fill-extrusion-color': '#d9dde3', 'fill-extrusion-height': nivel(ESPESSURA_PISO), 'fill-extrusion-base': basePiso()},
+    paint: {'fill-extrusion-color': '#d9dde3', 'fill-extrusion-height': alturaPiso(), 'fill-extrusion-base': basePiso()},
   });
   mapa.addLayer({
     id: 'ambientes', type: 'fill-extrusion', source: 'ued', filter: filtroAmbientes(),
@@ -144,18 +149,18 @@ function aplicarVista() {
   mapa.setFilter('piso', ['all', ['==', ['get', 'tipo'], 'piso'], filtroAndar()]);
   mapa.setFilter('ambientes', filtroAmbientes());
   mapa.setPaintProperty('piso', 'fill-extrusion-base', basePiso());
-  mapa.setPaintProperty('piso', 'fill-extrusion-height', nivel(ESPESSURA_PISO));
+  mapa.setPaintProperty('piso', 'fill-extrusion-height', alturaPiso());
   mapa.setPaintProperty('ambientes', 'fill-extrusion-base', baseAmbiente());
   mapa.setPaintProperty('ambientes', 'fill-extrusion-height', alturaBloco());
   for (const e of EXTRAS) {
     mapa.setFilter(e.id, filtroExtra(e));
-    mapa.setPaintProperty(e.id, 'fill-extrusion-base', nivel(baseExtra(e)));
-    mapa.setPaintProperty(e.id, 'fill-extrusion-height', nivel(e.alto()));
+    mapa.setPaintProperty(e.id, 'fill-extrusion-base', nivel(baseExtra(e), ligacaoVertical(e)));
+    mapa.setPaintProperty(e.id, 'fill-extrusion-height', nivel(e.alto(), ligacaoVertical(e)));
   }
   $('vista').setAttribute('aria-pressed', String(predioInteiro));
   document.querySelectorAll('.pl-floors button[data-nivel]').forEach((b) =>
     b.setAttribute('aria-pressed', String(!predioInteiro && Number(b.dataset.nivel) === andarAtual)));
-  // Nomes ficam no chão do andar: no prédio inteiro só atrapalhariam.
+  // No prédio inteiro, nomes dos andares empilhados dificultariam a leitura.
   atualizarRotulos();
 }
 
@@ -176,6 +181,7 @@ function criarRotulo(f) {
   const info = infoDe(p);
   const el = document.createElement('div');
   el.className = 'room-label';
+  el.style.visibility = 'hidden';
   if (info.icone) {
     el.classList.add('destaque');
     const icone = document.createElement('span');
@@ -206,7 +212,9 @@ function criarRotulo(f) {
   }
   el.append(nome);
   el.addEventListener('click', (ev) => { ev.stopPropagation(); selecionar(p.id); });
-  return new maplibregl.Marker({element: el, anchor: 'center'}).setLngLat(rotuloDe(f));
+  const m = new maplibregl.Marker({element: el, anchor: 'bottom'}).setLngLat(rotuloDe(f));
+  m.feicao = f;
+  return m;
 }
 
 function rotuloDe(f) {
@@ -230,6 +238,7 @@ function atualizarRotulos() {
 
 function marcarRotuloAtivo() {
   for (const m of marcadores) m.getElement().classList.toggle('ativo', m.ambiente === selecionado);
+  mapa.triggerRepaint();
   requestAnimationFrame(evitarSobreposicao);
 }
 
@@ -779,6 +788,11 @@ async function iniciar() {
 
   mapa.on('load', () => {
     montarCamadas();
+    instalarRotulosElevados(mapa, {
+      id: 'rotulos-elevados', marcadores: () => marcadores,
+      altura: (m) => alturaDoRotulo(m.feicao.properties, dados.properties, m.ambiente === selecionado),
+      aoAtualizar: evitarSobreposicao,
+    });
     atualizarFundo();
     montarPredios();
     mapa.fitBounds(caixa, {padding: margem, pitch: 52, bearing: angulo, duration: 0});
@@ -809,7 +823,7 @@ async function iniciar() {
     mapa.on('moveend', depoisDoQuadro);
     mapa.once('idle', depoisDoQuadro);
     mapa.on('click', (ev) => {
-      const detalhe = mapa.queryRenderedFeatures(ev.point, {layers: ['detalhes']})[0];
+      const detalhe = mapa.queryRenderedFeatures(ev.point, {layers: ['detalhes', 'degraus']})[0];
       if (detalhe?.properties.ambiente_id) { selecionar(detalhe.properties.ambiente_id); return; }
       const trecho = mapa.queryRenderedFeatures(ev.point, {layers: ['rampas']})[0];
       const alvo = trecho ? ambientes().find(f => f.properties.rampa_id === trecho.properties.rampa_id

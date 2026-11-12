@@ -16,6 +16,83 @@ def faixa(a, b, largura):
     return [(a[0]+nx, a[1]+ny), (b[0]+nx, b[1]+ny), (b[0]-nx, b[1]-ny), (a[0]-nx, a[1]-ny)]
 
 
+def ponto_no_anel(ponto, anel):
+    dentro = False
+    x, y = ponto
+    for (x1, y1), (x2, y2) in zip(anel, anel[1:]):
+        if (y1 > y) != (y2 > y) and x < (x2-x1)*(y-y1)/(y2-y1)+x1:
+            dentro = not dentro
+    return dentro
+
+
+def faixas_do_texto(texto):
+    """Converte letras em retângulos verticais para as extrusões existentes do mapa."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    fonte = ImageFont.load_default(size=30)
+    esquerda, topo, direita, fundo = fonte.getbbox(texto)
+    imagem = Image.new('L', (direita-esquerda+2, fundo-topo+2))
+    ImageDraw.Draw(imagem).text((1-esquerda, 1-topo), texto, font=fonte, fill=255)
+    pixels = imagem.load()
+    abertas, retangulos = {}, []
+    for y in range(imagem.height+1):
+        intervalos, inicio = [], None
+        for x in range(imagem.width+1):
+            preenchido = y < imagem.height and x < imagem.width and pixels[x, y] >= 128
+            if preenchido and inicio is None:
+                inicio = x
+            if not preenchido and inicio is not None:
+                intervalos.append((inicio, x))
+                inicio = None
+        for intervalo in list(abertas):
+            if intervalo not in intervalos:
+                x0, x1 = intervalo
+                retangulos.append((x0/imagem.width, abertas.pop(intervalo)/imagem.height,
+                                   x1/imagem.width, y/imagem.height))
+        for intervalo in intervalos:
+            abertas.setdefault(intervalo, y)
+    return retangulos
+
+
+def identidade_da_caixa(torre, detalhe):
+    """Bandeira e letras acompanham a curvatura da torre nas faces configuradas."""
+    regra = torre.get('identidade')
+    if not regra:
+        return
+    cx, cy = torre['centro']
+    raio = torre['raio_m'] + .035
+    largura = regra['largura_m']
+    letras = [(linha, faixas_do_texto(linha['texto'])) for linha in regra['linhas']]
+
+    def pintar(x0, x1, base, topo, cor, angulo):
+        # Faixas curtas evitam que a corda do cilindro esconda a pintura dentro da parede.
+        partes = max(1, math.ceil((x1-x0)*largura/.16))
+        for i in range(partes):
+            inicio = angulo-((x0+(x1-x0)*i/partes)-.5)*largura/raio
+            fim = angulo-((x0+(x1-x0)*(i+1)/partes)-.5)*largura/raio
+            pontos = [(cx+r*math.cos(a), cy+r*math.sin(a))
+                      for r, a in [(raio, inicio), (raio, fim),
+                                   (raio+.035, fim), (raio+.035, inicio)]]
+            detalhe(pontos, base, topo, cor, torre['codigo'], 'servico')
+
+    for face in regra['faces_graus']:
+        angulo = math.radians(face)
+        bandeira = regra['bandeira']
+        for coluna in range(32):
+            x0, x1 = coluna/32, (coluna+1)/32
+            if x0 < .52 and x1 > .48:
+                continue  # Filete branco central do símbolo.
+            curva = .10+.55*math.sin(math.pi*(x0+x1)/2)
+            pintar(x0, x1, bandeira['topo_m']-curva*bandeira['altura_m'],
+                   bandeira['topo_m'], regra['azul'], angulo)
+            pintar(x0, x1, bandeira['topo_m']-bandeira['altura_m'],
+                   bandeira['topo_m']-(curva+.045)*bandeira['altura_m'], regra['verde'], angulo)
+        for linha, retangulos in letras:
+            for x0, y0, x1, y1 in retangulos:
+                pintar(x0, x1, linha['topo_m']-y1*linha['altura_m'],
+                       linha['topo_m']-y0*linha['altura_m'], regra['azul'], angulo)
+
+
 def aplicar_modelo_patio(geo, regra, conv):
     """Atualiza IDs estáveis após a geração e recria apenas os detalhes deste modelo."""
     modelo = 'uac-patio'
@@ -38,6 +115,27 @@ def aplicar_modelo_patio(geo, regra, conv):
             'ambiente_id': codigo, 'categoria': categoria, 'base_m': round(base, 4),
             'altura_m': round(topo, 4), 'cor_hex': cor}, 'geometry': geometria(pts)})
 
+    patio = regra.get('patio_aberto')
+    if patio:
+        principal = ambiente(patio['codigo'])
+        principal['geometry'] = geometria(patio['contorno'])
+        principal['geometry']['coordinates'].extend(
+            geometria(furo)['coordinates'][0] for furo in patio.get('furos', []))
+        aliases = set(principal['properties'].get('codigos_anteriores', [])) | set(patio['incorporar_codigos'])
+        aneis = principal['geometry']['coordinates']
+        for f in geo['features']:
+            p = f['properties']
+            if (p.get('tipo') == 'ambiente' and p.get('andar') == 0 and not p.get('nomeado')
+                    and p.get('categoria') == 'patio' and p.get('rotulo')
+                    and ponto_no_anel(p['rotulo'], aneis[0])
+                    and not any(ponto_no_anel(p['rotulo'], furo) for furo in aneis[1:])):
+                aliases.add(p['id'])
+        principal['properties'].update(nome='Pátio Descoberto', nomeado=True,
+            area_m2=round(area(patio['contorno'])-sum(area(f) for f in patio.get('furos', [])), 1),
+            codigos_anteriores=sorted(aliases))
+        incorporados = set(principal['properties']['codigos_anteriores'])
+        geo['features'] = [f for f in geo['features'] if f['properties'].get('id') not in incorporados]
+
     arena = regra['arena']
     externo, interno = arena['externo'], arena['interno']
     teatro = ambiente(arena['codigo'])
@@ -46,13 +144,7 @@ def aplicar_modelo_patio(geo, regra, conv):
         observacao_modelo='Desnível de 1,20 m: pátio +0,55 m e arena −0,65 m, conforme a planta.')
     aliases = set(teatro['properties'].get('codigos_anteriores', [])) | set(arena['incorporar_codigos'])
     def dentro_do_teatro(ponto):
-        dentro = False
-        anel = teatro['geometry']['coordinates'][0]
-        x, y = ponto
-        for (x1,y1), (x2,y2) in zip(anel, anel[1:]):
-            if (y1 > y) != (y2 > y) and x < (x2-x1)*(y-y1)/(y2-y1)+x1:
-                dentro = not dentro
-        return dentro
+        return ponto_no_anel(ponto, teatro['geometry']['coordinates'][0])
 
     # Nova segmentação pode renumerar os fragmentos das arquibancadas. O vínculo
     # é espacial: conserva também os códigos das partes incorporadas à arena.
@@ -131,6 +223,7 @@ def aplicar_modelo_patio(geo, regra, conv):
     caixa['properties'].update(nome='Caixa d’água', categoria='servico', nomeado=True,
         rotulo=conv(cx,cy), area_m2=round(area(circulo),1), base_m=0, altura_m=torre['altura_m'],
         cor_hex='#e7e6de', altura_estimada=True, observacao_modelo=torre['observacao'])
+    identidade_da_caixa(torre, detalhe)
     # Guarda-corpo no topo, como nas fotos; continua vinculado ao código da torre.
     for i in range(16):
         a, b = circulo[i*4], circulo[((i+1)*4)%64]

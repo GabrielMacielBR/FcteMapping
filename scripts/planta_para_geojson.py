@@ -1181,13 +1181,14 @@ def geometria(bloco, conv):
 def para_lonlat(ancora):
     lat0, lon0 = ancora['lat'], ancora['lon']
     ang = math.radians(ancora.get('rotacao_graus', 0))
+    escala = ancora.get('escala', 1.0)
     m_lat = 110_574.0
     m_lon = 111_320.0 * math.cos(math.radians(lat0))
 
     def conv(x, y):
         # x para leste, y da prancha para sul; gira em torno da âncora
-        e = x * math.cos(ang) + y * math.sin(ang)
-        s = -x * math.sin(ang) + y * math.cos(ang)
+        e = escala * (x * math.cos(ang) + y * math.sin(ang))
+        s = escala * (-x * math.sin(ang) + y * math.cos(ang))
         return [round(lon0 + e / m_lon, 7), round(lat0 - s / m_lat, 7)]
     return conv
 
@@ -1214,18 +1215,17 @@ def degraus_em_u(esc, andar, altura, conv):
     return features
 
 
-def trechos_rampa(regra, andar, conv):
-    """Tabuleiro fino em faixas de até 8 cm, subindo ao longo do trajeto em metros."""
+def bordas_rampa(regra, passo):
+    """Bordas contínuas compartilhadas pelo tabuleiro e pelas proteções laterais."""
     caminho = []
     for a, b in zip(regra['trajeto'], regra['trajeto'][1:]):
         distancia = math.dist(a, b)
         if distancia < 0.001:
             continue
-        n = max(1, math.ceil(distancia / 0.08))
+        n = max(1, math.ceil(distancia / passo))
         caminho.extend([(a[0] + (b[0]-a[0])*i/n, a[1] + (b[1]-a[1])*i/n) for i in range(n)])
     caminho.append(tuple(regra['trajeto'][-1]))
     comprimentos = [math.dist(a, b) for a, b in zip(caminho, caminho[1:])]
-    total = sum(comprimentos)
     normais = [(-(b[1]-a[1])/d, (b[0]-a[0])/d) for a, b, d in zip(caminho, caminho[1:], comprimentos)]
     bordas = []
     for i, (x, y) in enumerate(caminho):
@@ -1233,6 +1233,13 @@ def trechos_rampa(regra, andar, conv):
         nx, ny = n1[0]+n2[0], n1[1]+n2[1]
         fator = regra['largura_m'] / max(0.5, 1+n1[0]*n2[0]+n1[1]*n2[1]) / 2
         bordas.append(((x+nx*fator, y+ny*fator), (x-nx*fator, y-ny*fator)))
+    return bordas, comprimentos
+
+
+def trechos_rampa(regra, andar, conv):
+    """Tabuleiro fino em faixas de até 8 cm, subindo ao longo do trajeto em metros."""
+    bordas, comprimentos = bordas_rampa(regra, .08)
+    total = sum(comprimentos)
     features, percorrido = [], 0
     for i, distancia in enumerate(comprimentos):
         percorrido += distancia
@@ -1243,6 +1250,58 @@ def trechos_rampa(regra, andar, conv):
             'altura_m': round(topo, 4)}, 'geometry': geometria({'aneis': [[
                 bordas[i][0], bordas[i+1][0], bordas[i+1][1], bordas[i][1]]]}, conv)})
     return features
+
+
+def aplicar_protecoes_rampa(geo, cfg):
+    """Abre o vão da laje e acompanha a subida com duas muretas sem fechar as pontas."""
+    regra = cfg.get('rampa_curva', {})
+    protecao = regra.get('muretas')
+    if not protecao:
+        return geo
+    conv, inv = para_lonlat(cfg['ancora']), de_lonlat(cfg['ancora'])
+    modelo = 'uac-muretas-rampa'
+    geo['features'] = [f for f in geo['features'] if f['properties'].get('modelo_id') != modelo]
+    poco = cfg['poco_rampa_superior']
+    x0, y0, x1, y1 = poco['substituir_furos_regiao_m']
+    for f in geo['features']:
+        if f['properties'].get('tipo') != 'piso' or f['properties']['andar'] != poco['andar']:
+            continue
+        mantidos = f['geometry']['coordinates'][:1]
+        for anel in f['geometry']['coordinates'][1:]:
+            xy = [inv(*p) for p in anel[:-1]]
+            intercepta = (min(x for x,y in xy) < x1 and max(x for x,y in xy) > x0
+                          and min(y for x,y in xy) < y1 and max(y for x,y in xy) > y0)
+            if not intercepta:
+                mantidos.append(anel)
+        mantidos.extend(geometria({'aneis': [poco['contorno_vazio']]}, conv)['coordinates'])
+        f['geometry']['coordinates'] = mantidos
+
+    bordas, comprimentos = bordas_rampa(regra, protecao['trecho_m'])
+    total, percorrido = sum(comprimentos), 0
+    fracao = protecao['espessura_m']/regra['largura_m']
+
+    def interior(a, b):
+        return (a[0]+(b[0]-a[0])*fracao, a[1]+(b[1]-a[1])*fracao)
+
+    for i, distancia in enumerate(comprimentos):
+        inicio = regra['nivel_inicial_m'] + regra['desnivel_m']*percorrido/total
+        percorrido += distancia
+        fim = regra['nivel_inicial_m'] + regra['desnivel_m']*percorrido/total
+        esquerda, direita = bordas[i]
+        proxima_esquerda, proxima_direita = bordas[i+1]
+        lados = [
+            [esquerda, proxima_esquerda, interior(proxima_esquerda, proxima_direita), interior(esquerda, direita)],
+            [direita, proxima_direita, interior(proxima_direita, proxima_esquerda), interior(direita, esquerda)],
+        ]
+        for andar in (a['nivel'] for a in cfg['andares']):
+            for pontos in lados:
+                geo['features'].append({'type': 'Feature', 'properties': {
+                    'tipo': 'rampa_trecho', 'andar': andar, 'andar_origem': regra['andar_origem'],
+                    'rampa_id': regra['id'], 'modelo_id': modelo,
+                    'base_m': round(inicio-regra['espessura_m'], 4),
+                    'altura_m': round(fim+protecao['altura_m'], 4)},
+                    'geometry': geometria({'aneis': [pontos]}, conv)})
+    return geo
 
 
 def gerar(config_path, conferencia=None):
@@ -1398,6 +1457,7 @@ def gerar(config_path, conferencia=None):
                     'area_m2': round(area_bloco(bloco), 1),
                     'rotulo': conv(*bloco['centro']),
                     'nomeado': rotulo.get('nome') is not None,
+                    **({'cor_hex': rotulo['cor_hex']} if rotulo.get('cor_hex') else {}),
                     **({'codigos_anteriores': rotulo['codigos_anteriores']} if rotulo.get('codigos_anteriores') else {}),
                     **({'rampa_id': cfg['rampa_curva']['id']} if rotulo.get('rampa_3d') else {}),
                 },
@@ -1695,13 +1755,253 @@ def de_lonlat(ancora):
     """Inverso de para_lonlat: lon/lat -> metros da planta (x, y)."""
     lat0, lon0 = ancora['lat'], ancora['lon']
     ang = math.radians(ancora.get('rotacao_graus', 0))
+    escala = ancora.get('escala', 1.0)
     m_lat = 110_574.0
     m_lon = 111_320.0 * math.cos(math.radians(lat0))
 
     def conv(lon, lat):
         e, s = (lon - lon0) * m_lon, -(lat - lat0) * m_lat
-        return e * math.cos(ang) - s * math.sin(ang), e * math.sin(ang) + s * math.cos(ang)
+        return ((e * math.cos(ang) - s * math.sin(ang)) / escala,
+                (e * math.sin(ang) + s * math.cos(ang)) / escala)
     return conv
+
+
+def recortar_area_externa(geo, cfg):
+    """Limita a planta ao prédio, recortando também a laje e os detalhes da borda."""
+    regra = cfg.get('recorte_externo')
+    if not regra:
+        return geo
+    limite = regra['limite_y_m']
+    inv, conv = de_lonlat(cfg['ancora']), para_lonlat(cfg['ancora'])
+    descartados = set(regra['descartar_codigos'])
+
+    def cortar(anel):
+        pontos = [inv(*p) for p in anel[:-1]]
+        saida = []
+        for a, b in zip(pontos[-1:]+pontos[:-1], pontos):
+            dentro_a, dentro_b = a[1] <= limite, b[1] <= limite
+            if dentro_a != dentro_b:
+                fracao = (limite-a[1])/(b[1]-a[1])
+                saida.append((a[0]+fracao*(b[0]-a[0]), limite))
+            if dentro_b:
+                saida.append(b)
+        coordenadas = []
+        for p in saida:
+            novo = conv(*p)
+            if not coordenadas or novo != coordenadas[-1]:
+                coordenadas.append(novo)
+        if coordenadas and coordenadas[-1] == coordenadas[0]:
+            coordenadas.pop()
+        if len({tuple(p) for p in coordenadas}) < 3:
+            return None
+        return coordenadas+[coordenadas[0]]
+
+    mantidas = []
+    for f in geo['features']:
+        p = f['properties']
+        if p.get('id') in descartados or p.get('modelo_id') == 'uac-entrada':
+            continue
+        if p['andar'] != regra['andar']:
+            mantidas.append(f)
+            continue
+        aneis = f['geometry']['coordinates']
+        if all(inv(*xy)[1] <= limite for anel in aneis for xy in anel):
+            mantidas.append(f)
+            continue
+        externo = cortar(aneis[0])
+        if externo:
+            furos = [cortado for anel in aneis[1:] if (cortado := cortar(anel))]
+            f['geometry']['coordinates'] = [externo, *furos]
+            mantidas.append(f)
+    geo['features'] = mantidas
+    return geo
+
+
+def unificar_circulacao(geo, cfg):
+    """Aplica o contorno revisado dos corredores e conserva os códigos incorporados."""
+    regra = cfg.get('circulacao_unificada')
+    if not regra:
+        return geo
+    principal = next(f for f in geo['features'] if f['properties'].get('id') == regra['codigo'])
+    preservados = set(regra.get('preservar_codigos', []))
+    bloco = {'aneis': [regra['contorno'], *regra.get('furos', [])]}
+    principal['geometry'] = geometria(bloco, para_lonlat(cfg['ancora']))
+    principal['properties'].update(nome='Circulação', categoria='circulacao', nomeado=True,
+        area_m2=round(area_bloco(bloco), 1),
+        codigos_anteriores=sorted((set(principal['properties'].get('codigos_anteriores', []))
+                                   | set(regra['incorporar_codigos'])) - preservados))
+    geo['features'] = [f for f in geo['features'] if f is principal or not (
+        f['properties'].get('tipo') == 'ambiente'
+        and f['properties'].get('andar') == regra['andar']
+        and f['properties'].get('categoria') == 'circulacao'
+        and f['properties'].get('id') not in preservados)]
+    for f in geo['features']:
+        if f['properties'].get('tipo') == 'piso' and f['properties']['andar'] == regra['andar']:
+            for recorte in regra.get('furos_laje', []):
+                anel = geometria({'aneis': [recorte]}, para_lonlat(cfg['ancora']))['coordinates'][0]
+                if anel not in f['geometry']['coordinates'][1:]:
+                    f['geometry']['coordinates'].append(anel)
+    return geo
+
+
+def aplicar_acessos_verticais(geo, cfg):
+    """Abre os poços das escadas no piso de chegada e conecta os patamares."""
+    regras = cfg.get('acessos_verticais', [])
+    if not regras:
+        return geo
+    conv, inv = para_lonlat(cfg['ancora']), de_lonlat(cfg['ancora'])
+    geo['features'] = [f for f in geo['features']
+                       if f['properties'].get('parte_escada') != 'patamar-superior']
+    ambientes = {f['properties'].get('id'): f for f in geo['features']
+                 if f['properties'].get('tipo') == 'ambiente'}
+    for regra in regras:
+        x0, y0, x1, y1 = regra['abertura_m']
+        abertura = geometria({'aneis': [[(x0,y0),(x1,y0),(x1,y1),(x0,y1)]]}, conv)['coordinates'][0]
+        superior = ambientes[regra['codigo_superior']]
+        if regra.get('contorno_escada_m'):
+            # O aro da escada abre na chegada; assim ele não fica coplanar
+            # ao patamar, que termina exatamente na borda da circulação.
+            ox0, oy0, ox1, oy1 = regra['contorno_escada_m']
+            px0, py0, px1, py1 = regra['patamar_superior_m']
+            a, b, c, d = x0, y0, x1, y1
+            espelhado = regra['lado_chegada'] == 'esquerda'
+            if espelhado:
+                ox0, ox1, a, c = -ox1, -ox0, -c, -a
+            contorno = [(ox1,py0),(c,py0),(c,b),(a,b),(a,d),(c,d),
+                        (c,py1),(ox1,py1),(ox1,oy1),(ox0,oy1),
+                        (ox0,oy0),(ox1,oy0)]
+            if espelhado:
+                contorno = [(-x,y) for x,y in contorno]
+            superior['geometry'] = geometria({'aneis': [contorno]}, conv)
+        elif abertura not in superior['geometry']['coordinates'][1:]:
+            superior['geometry']['coordinates'].append(abertura)
+        for f in geo['features']:
+            p = f['properties']
+            if p.get('tipo') == 'piso' and p['andar'] == regra['andar_chegada']:
+                if abertura not in f['geometry']['coordinates'][1:]:
+                    f['geometry']['coordinates'].append(abertura)
+            if p.get('tipo') == 'degrau':
+                pontos = [inv(*xy) for xy in f['geometry']['coordinates'][0][:-1]]
+                cx = sum(x for x,y in pontos)/len(pontos)
+                cy = sum(y for x,y in pontos)/len(pontos)
+                if x0 <= cx <= x1 and y0 <= cy <= y1:
+                    p['andar_origem'] = regra['andar_origem']
+                    p['ambiente_id'] = (regra['codigo_superior'] if p['andar'] == regra['andar_chegada']
+                                        else regra['codigo_terreo'])
+        px0, py0, px1, py1 = regra['patamar_superior_m']
+        altura = cfg['pe_direito_m']
+        for andar, codigo in [(regra['andar_origem'], regra['codigo_terreo']),
+                              (regra['andar_chegada'], regra['codigo_superior'])]:
+            geo['features'].append({'type': 'Feature', 'properties': {
+                'tipo': 'degrau', 'andar': andar, 'andar_origem': regra['andar_origem'],
+                'subida': 1.0, 'base_subida': 1-.16/altura, 'altura_escada': altura,
+                'parte_escada': 'patamar-superior', 'ambiente_id': codigo},
+                'geometry': geometria({'aneis': [[(px0,py0),(px1,py0),(px1,py1),(px0,py1)]]}, conv)})
+    return geo
+
+
+def rebaixar_jardins(geo, cfg):
+    """Rebaixa a terra e abre a laje para ela não encobrir os canteiros."""
+    regra = cfg.get('jardins_rebaixados')
+    if not regra:
+        return geo
+    modelo = 'uac-jardins'
+    geo['features'] = [f for f in geo['features'] if f['properties'].get('modelo_id') != modelo]
+    jardins = [f for f in geo['features'] if f['properties'].get('tipo') == 'ambiente'
+               and f['properties'].get('categoria') == 'jardim'
+               and f['properties']['andar'] == regra['andar']]
+    pisos = [f for f in geo['features'] if f['properties'].get('tipo') == 'piso'
+             and f['properties']['andar'] == regra['andar']]
+    # A laje preenche as folgas entre revestimento e canteiro na mesma cota
+    # do passeio. Dois milímetros de separação evitam faces coplanares.
+    nivel_laje = round(regra['nivel_passeio_m']-regra.get('folga_revestimento_m', .002), 4)
+    for piso in pisos:
+        piso['properties']['altura_m'] = nivel_laje
+    topo = round(regra['nivel_passeio_m']-regra['desnivel_m'], 4)
+    for jardim in jardins:
+        jardim['properties'].update(altura_m=topo, base_m=round(topo-regra['espessura_m'], 4))
+        for piso in pisos:
+            abertura = jardim['geometry']['coordinates'][0]
+            if abertura not in piso['geometry']['coordinates'][1:]:
+                piso['geometry']['coordinates'].append(abertura)
+        # Furos do jardim (como a plataforma) continuam com sua base de piso.
+        for ilha in jardim['geometry']['coordinates'][1:]:
+            geo['features'].append({'type': 'Feature', 'properties': {
+                'tipo': 'piso', 'andar': regra['andar'], 'modelo_id': modelo,
+                'altura_m': nivel_laje},
+                'geometry': {'type': 'Polygon', 'coordinates': [ilha]}})
+    return geo
+
+
+def aplicar_guarda_corpo(geo, cfg):
+    """Painéis e montantes do pavimento superior, com vãos nos acessos às escadas."""
+    regra = cfg.get('guarda_corpo_superior')
+    if not regra:
+        return geo
+    modelo = 'uac-guarda-superior'
+    geo['features'] = [f for f in geo['features']
+                       if f['properties'].get('modelo_id') != modelo]
+    conv = para_lonlat(cfg['ancora'])
+    base, altura = regra['base_m'], regra['altura_m']
+
+    def elemento(pontos, fundo, topo, cor):
+        geo['features'].append({'type': 'Feature', 'properties': {
+            'tipo': 'elemento_3d', 'andar': regra['andar'], 'modelo_id': modelo,
+            'ambiente_id': regra['ambiente_id'], 'categoria': 'circulacao',
+            'base_m': round(fundo, 4), 'altura_m': round(topo, 4),
+            'cor_hex': cor, 'altura_estimada': True},
+            'geometry': geometria({'aneis': [pontos]}, conv)})
+
+    def faixa(a, b, largura):
+        tamanho = math.dist(a, b)
+        nx = -(b[1]-a[1])*largura/tamanho/2
+        ny = (b[0]-a[0])*largura/tamanho/2
+        return [(a[0]+nx, a[1]+ny), (b[0]+nx, b[1]+ny),
+                (b[0]-nx, b[1]-ny), (a[0]-nx, a[1]-ny)]
+
+    montantes = set()
+    for caminho in regra['trechos']:
+        for a, b in zip(caminho['pontos'], caminho['pontos'][1:]):
+            tamanho = math.dist(a, b)
+            if tamanho < regra['montante_m']:
+                raise ValueError('Trecho de guarda-corpo menor que o montante.')
+            partes = max(1, math.ceil(tamanho/regra['espacamento_m']))
+            ux, uy = (b[0]-a[0])/tamanho, (b[1]-a[1])/tamanho
+            pontos = [(a[0]+(b[0]-a[0])*i/partes,
+                       a[1]+(b[1]-a[1])*i/partes) for i in range(partes+1)]
+            montantes.update((round(x, 6), round(y, 6)) for x, y in pontos)
+            folga = regra['montante_m']/2
+            for inicio, fim in zip(pontos, pontos[1:]):
+                p = (inicio[0]+ux*folga, inicio[1]+uy*folga)
+                q = (fim[0]-ux*folga, fim[1]-uy*folga)
+                elemento(faixa(p, q, regra['espessura_m']), base+.06,
+                         base+altura-.06, '#dce1e3')
+            elemento(faixa(a, b, .09), base+altura-.04, base+altura, '#7d898e')
+    for x, y in sorted(montantes):
+        r = regra['montante_m']/2
+        elemento([(x-r,y-r),(x+r,y-r),(x+r,y+r),(x-r,y+r)],
+                 base, base+altura, '#929ca1')
+    return geo
+
+
+def preencher_furos_piso(geo, cfg):
+    """Preenche somente pequenos vazios nas regiões revisadas da laje."""
+    inv = de_lonlat(cfg['ancora'])
+    for regra in cfg.get('preencher_furos_piso', []):
+        x0, y0, x1, y1 = regra['regiao_m']
+        for f in geo['features']:
+            p = f['properties']
+            if p.get('tipo') != 'piso' or p['andar'] != regra['andar']:
+                continue
+            aneis = f['geometry']['coordinates']
+            mantidos = aneis[:1]
+            for anel in aneis[1:]:
+                pontos = [inv(*xy) for xy in anel[:-1]]
+                na_regiao = all(x0 <= x <= x1 and y0 <= y <= y1 for x,y in pontos)
+                if not (na_regiao and area_anel(pontos) <= regra['area_max_m2']):
+                    mantidos.append(anel)
+            f['geometry']['coordinates'] = mantidos
+    return geo
 
 
 def manter_codigos(geo, anterior, ancora_anterior=None):
@@ -1789,6 +2089,19 @@ def main():
         else:
             from modelos_patio import aplicar_modelo_patio
         aplicar_modelo_patio(geo, cfg_modelos['modelo_patio'], para_lonlat(cfg_modelos['ancora']))
+    recortar_area_externa(geo, cfg_modelos)
+    unificar_circulacao(geo, cfg_modelos)
+    aplicar_acessos_verticais(geo, cfg_modelos)
+    preencher_furos_piso(geo, cfg_modelos)
+    aplicar_guarda_corpo(geo, cfg_modelos)
+    aplicar_protecoes_rampa(geo, cfg_modelos)
+    rebaixar_jardins(geo, cfg_modelos)
+    if cfg_modelos.get('paisagismo'):
+        if __package__:
+            from .modelos_paisagismo import aplicar_paisagismo
+        else:
+            from modelos_paisagismo import aplicar_paisagismo
+        aplicar_paisagismo(geo, cfg_modelos['paisagismo'], para_lonlat(cfg_modelos['ancora']))
     if args.auditoria:
         tot = escrever_auditoria(args.auditoria, auditoria, globais, geo)
         print(f"Auditoria: {tot['APROVADO']} aprovados, {tot['ATENÇÃO']} atenção, {tot['ERRO']} erro -> {args.auditoria}")

@@ -3,11 +3,12 @@
   "pdf": "assets/UAC.pdf",
   "predio": "UAC",
   "ancora": {
-    "lat": -15.9887109,
-    "lon": -48.0447365,
-    "rotacao_graus": -51.4
+    "lat": -15.9887114198,
+    "lon": -48.0447667536,
+    "rotacao_graus": -47.16793584,
+    "escala": 0.9932148859
   },
-  "_ancora": "Encaixada no contorno do prédio no OpenStreetMap por scripts/encaixar_plantas.py (sobreposição IoU 0.671 das salas e paredes do térreo; a planta mantém a própria escala).",
+  "_ancora": "Alinhamento por quatro cantos do bloco principal ao contorno OSM do campus, com transformacao de similaridade. Escala georreferenciada uniforme de 0,9932148859; coordenadas e areas locais da planta preservadas. Desvio maximo dos pontos de controle inferior a 0,11 m em relacao a esse contorno, sem medicao topografica.",
   "limites_m": [
     -8,
     -8,
@@ -50,84 +51,105 @@
       "metros_por_pt": 0.036372,
       "rotulos": [
         {
-          "nome": "Biblioteca / Videoteca / Mediateca",
+          "nome": "Biblioteca",
           "em": [
             15.98,
             8.25
           ],
-          "area": 278.4
+          "area": 278.4,
+          "_nome_na_planta": "Biblioteca / Videoteca / Mediateca",
+          "categoria": "sala",
+          "cor_hex": "#b7a4db"
         },
         {
-          "nome": "Sala de Aula (60 alunos)",
+          "nome": "I2",
           "em": [
             25.26,
             4.12
           ],
-          "area": 64.99
+          "area": 64.99,
+          "_nome_na_planta": "Sala de Aula (60 alunos)",
+          "categoria": "sala"
         },
         {
-          "nome": "Sala de Aula (60 alunos)",
+          "nome": "I3",
           "em": [
             35.06,
             4.12
           ],
-          "area": 64.99
+          "area": 64.99,
+          "_nome_na_planta": "Sala de Aula (60 alunos)",
+          "categoria": "sala"
         },
         {
-          "nome": "Sala de Aula (60 alunos)",
+          "nome": "I6",
           "em": [
             45.37,
             4.12
           ],
-          "area": 64.99
+          "area": 64.99,
+          "_nome_na_planta": "Sala de Aula (60 alunos)",
+          "categoria": "sala"
         },
         {
-          "nome": "Sala de Aula (60 alunos)",
+          "nome": "I7",
           "em": [
             55.16,
             4.12
           ],
-          "area": 64.99
+          "area": 64.99,
+          "_nome_na_planta": "Sala de Aula (60 alunos)",
+          "categoria": "sala"
         },
         {
-          "nome": "Sala de Aula (120 alunos)",
+          "nome": "I9",
           "em": [
             66.51,
             7.73
           ],
-          "area": 132.91
+          "area": 132.91,
+          "_nome_na_planta": "Sala de Aula (120 alunos)",
+          "categoria": "sala"
         },
         {
-          "nome": "Sala de Aula (45 alunos)",
+          "nome": "I1",
           "em": [
             25.26,
             10.83
           ],
-          "area": 48.28
+          "area": 48.28,
+          "_nome_na_planta": "Sala de Aula (45 alunos)",
+          "categoria": "sala"
         },
         {
-          "nome": "Sala de Aula (45 alunos)",
+          "nome": "I4",
           "em": [
             35.57,
             10.83
           ],
-          "area": 48.28
+          "area": 48.28,
+          "_nome_na_planta": "Sala de Aula (45 alunos)",
+          "categoria": "sala"
         },
         {
-          "nome": "Sala de Aula (45 alunos)",
+          "nome": "I5",
           "em": [
             45.37,
             10.83
           ],
-          "area": 48.28
+          "area": 48.28,
+          "_nome_na_planta": "Sala de Aula (45 alunos)",
+          "categoria": "sala"
         },
         {
-          "nome": "Sala de Aula (45 alunos)",
+          "nome": "I8",
           "em": [
             55.16,
             10.83
           ],
-          "area": 48.28
+          "area": 48.28,
+          "_nome_na_planta": "Sala de Aula (45 alunos)",
+          "categoria": "sala"
         },
         {
           "nome": "Circulação",
@@ -811,31 +833,64 @@
           ]
         },
         {
-          "nome": "Entrada",
-          "em": [
-            21.65,
-            61.87
-          ],
-          "area": 108.11,
-          "categoria": "patio"
-        },
-        {
-          "nome": "Depósito de Material de Limpeza",
-          "em": [
-            48.46,
-            33.61
-          ],
-          "area": 11.35,
-          "categoria": "servico"
-        },
-        {
           "nome": "Jardim",
           "em": [
             53.62,
             38.98
           ],
           "area": 183.62,
-          "categoria": "jardim"
+          "categoria": "jardim",
+          "contorno_visual": [
+            [
+              45.405,
+              38.971
+            ],
+            [
+              49.662,
+              39.754
+            ],
+            [
+              50.655,
+              39.999
+            ],
+            [
+              50.646,
+              47.701
+            ],
+            [
+              60.097,
+              47.701
+            ],
+            [
+              60.1,
+              32.732
+            ],
+            [
+              54.092,
+              31.652
+            ],
+            [
+              51.199,
+              31.648
+            ],
+            [
+              51.204,
+              34.153
+            ],
+            [
+              50.313,
+              34.153
+            ],
+            [
+              48.11,
+              35.955
+            ],
+            [
+              45.405,
+              35.781
+            ]
+          ],
+          "_revisao": "Jardim T-042 ampliado ate a borda do antigo deposito T-038, removido por revisao humana. Preservar caixa dagua e circulacao lateral."
         },
         {
           "nome": "Jardim",
@@ -876,24 +931,6 @@
           ],
           "area": 26.85,
           "categoria": "servico"
-        },
-        {
-          "nome": "Sala de Informática - Apoio",
-          "em": [
-            64.96,
-            34.54
-          ],
-          "area": 17.17,
-          "categoria": "laboratorio"
-        },
-        {
-          "nome": "Sala de Informática (80 alunos)",
-          "em": [
-            64.96,
-            43.82
-          ],
-          "area": 194.8,
-          "categoria": "laboratorio"
         },
         {
           "nome": "Escada",
@@ -1100,12 +1137,12 @@
               47.79
             ],
             [
-              15.12,
-              48.72
+              15.1046,
+              48.8801
             ],
             [
-              17.06,
-              48.38
+              17.0754,
+              48.5399
             ],
             [
               17.08,
@@ -1385,11 +1422,213 @@
             ]
           ],
           "rampa_3d": true
+        },
+        {
+          "nome": "Jardim",
+          "categoria": "jardim",
+          "poligono": [
+            [
+              68.767,
+              24.926
+            ],
+            [
+              63.418,
+              24.924
+            ],
+            [
+              63.416,
+              24.337
+            ],
+            [
+              68.339,
+              24.336
+            ],
+            [
+              68.335,
+              18.465
+            ],
+            [
+              63.421,
+              18.459
+            ],
+            [
+              63.423,
+              14.65
+            ],
+            [
+              68.757,
+              14.651
+            ]
+          ],
+          "contorno_visual": [
+            [
+              68.767,
+              24.926
+            ],
+            [
+              63.418,
+              24.924
+            ],
+            [
+              63.416,
+              24.337
+            ],
+            [
+              68.339,
+              24.336
+            ],
+            [
+              68.335,
+              18.465
+            ],
+            [
+              63.421,
+              18.459
+            ],
+            [
+              63.423,
+              14.65
+            ],
+            [
+              68.757,
+              14.651
+            ]
+          ],
+          "_revisao": "Jardim junto a escada leste: espelhado do jardim T-011, conforme pedido do usuario. Codigo publicado T-060."
+        },
+        {
+          "nome": "Entrada",
+          "categoria": "patio",
+          "poligono": [
+            [
+              19.435,
+              53.623
+            ],
+            [
+              19.435,
+              55.474
+            ],
+            [
+              28.103,
+              55.474
+            ],
+            [
+              28.104,
+              53.623
+            ]
+          ],
+          "contorno_visual": [
+            [
+              19.435,
+              53.623
+            ],
+            [
+              19.435,
+              55.474
+            ],
+            [
+              28.103,
+              55.474
+            ],
+            [
+              28.104,
+              53.623
+            ]
+          ],
+          "codigos_anteriores": [
+            "T-058"
+          ],
+          "_revisao": "Antiga Area aberta 10, T-055. Entrada restrita ao limite do edificio; extensao externa removida pelo usuario."
+        },
+        {
+          "nome": "Sala de Informática - Apoio",
+          "area": 17.17,
+          "categoria": "laboratorio",
+          "retangulo": [
+            60.74,
+            32.54,
+            70.13,
+            34.47
+          ],
+          "contorno_visual": [
+            [
+              60.74,
+              32.54
+            ],
+            [
+              70.13,
+              32.54
+            ],
+            [
+              70.13,
+              34.47
+            ],
+            [
+              60.74,
+              34.47
+            ]
+          ],
+          "volume_unico": true,
+          "cor_hex": "#b8cfea",
+          "_revisao": "Compartimentacao restaurada conforme a planta: apoio separado da sala de informatica, com cantos regulares e tons de azul proximos."
+        },
+        {
+          "nome": "I10",
+          "area": 194.8,
+          "categoria": "laboratorio",
+          "retangulo": [
+            60.74,
+            34.47,
+            70.13,
+            55.38
+          ],
+          "contorno_visual": [
+            [
+              60.74,
+              34.47
+            ],
+            [
+              70.13,
+              34.47
+            ],
+            [
+              70.13,
+              55.38
+            ],
+            [
+              60.74,
+              55.38
+            ]
+          ],
+          "volume_unico": true,
+          "cor_hex": "#a3c4ec",
+          "_revisao": "Compartimentacao restaurada conforme a planta: apoio separado da sala de informatica, com cantos regulares e tons de azul proximos.",
+          "_nome_na_planta": "Sala de Informática (80 alunos)"
         }
       ],
       "_rotulos": "Carimbos transcritos da planta: nesta prancha os textos são traços (sem texto no PDF). Ponto \"em\" dentro do ambiente, área do carimbo em m².",
       "_circulacao_visual": "Os corredores laterais incluem a ligação em L entre a passagem em frente à biblioteca/salas, as escadas e os sanitários. Contornos em metros; mantidos os códigos dos corredores e os jardins.",
-      "_rampa_visual": "Rampa curva com subida progressiva de 3,85 m ao longo do trajeto, tabuleiro de 16 cm e faixas de até 8 cm; vinculação aos ambientes por rampa_id. A ligação dos halls é circulação."
+      "_rampa_visual": "Rampa curva com subida progressiva de 3,85 m ao longo do trajeto, tabuleiro de 16 cm e faixas de até 8 cm; vinculação aos ambientes por rampa_id. A ligação dos halls é circulação.",
+      "vazios": [
+        [
+          63.394,
+          14.575,
+          68.952,
+          18.668
+        ],
+        [
+          51.123,
+          31.548,
+          60.177,
+          33.254
+        ]
+      ],
+      "_vazios": "Revisao humana: remover o falso bloco Sala sem nome 1 junto a escada; no terreo, tambem o falso deposito junto a caixa dagua. Regioes em metros, sem alterar a laje nem os detalhes da escada.",
+      "ignorar_textos": [
+        "Depósito de Material de Limpeza",
+        "Sala de Informática - Apoio",
+        "Sala de Informática (80 alunos)"
+      ]
     },
     {
       "pagina": 1,
@@ -1403,76 +1642,94 @@
       "metros_por_pt": 0.036372,
       "rotulos": [
         {
-          "nome": "Sala de Aula (120 alunos)",
+          "nome": "S1",
           "em": [
             5.16,
             7.22
           ],
-          "area": 129.24
+          "area": 129.24,
+          "_nome_na_planta": "Sala de Aula (120 alunos)",
+          "categoria": "sala"
         },
         {
-          "nome": "Sala de Aula (120 alunos)",
+          "nome": "S2",
           "em": [
             14.95,
             7.22
           ],
-          "area": 128.36
+          "area": 128.36,
+          "_nome_na_planta": "Sala de Aula (120 alunos)",
+          "categoria": "sala"
         },
         {
-          "nome": "Sala de Aula (120 alunos)",
+          "nome": "S3",
           "em": [
             24.75,
             7.22
           ],
-          "area": 128.36
+          "area": 128.36,
+          "_nome_na_planta": "Sala de Aula (120 alunos)",
+          "categoria": "sala"
         },
         {
-          "nome": "Sala de Aula (120 alunos)",
+          "nome": "S4",
           "em": [
             35.06,
             7.22
           ],
-          "area": 128.36
+          "area": 128.36,
+          "_nome_na_planta": "Sala de Aula (120 alunos)",
+          "categoria": "sala"
         },
         {
-          "nome": "Sala de Aula (60 alunos)",
+          "nome": "S6",
           "em": [
             45.37,
             5.16
           ],
-          "area": 64.99
+          "area": 64.99,
+          "_nome_na_planta": "Sala de Aula (60 alunos)",
+          "categoria": "sala"
         },
         {
-          "nome": "Sala de Aula (45 alunos)",
+          "nome": "S5",
           "em": [
             45.37,
             10.83
           ],
-          "area": 48.28
+          "area": 48.28,
+          "_nome_na_planta": "Sala de Aula (45 alunos)",
+          "categoria": "sala"
         },
         {
-          "nome": "Sala de Aula (60 alunos)",
+          "nome": "S7",
           "em": [
             55.16,
             5.16
           ],
-          "area": 64.99
+          "area": 64.99,
+          "_nome_na_planta": "Sala de Aula (60 alunos)",
+          "categoria": "sala"
         },
         {
-          "nome": "Sala de Aula (45 alunos)",
+          "nome": "S8",
           "em": [
             55.16,
             10.83
           ],
-          "area": 48.28
+          "area": 48.28,
+          "_nome_na_planta": "Sala de Aula (45 alunos)",
+          "categoria": "sala"
         },
         {
-          "nome": "Sala de Aula (120 alunos)",
+          "nome": "S9",
           "em": [
             65.99,
             7.22
           ],
-          "area": 129.24
+          "area": 129.24,
+          "_nome_na_planta": "Sala de Aula (120 alunos)",
+          "categoria": "sala"
         },
         {
           "nome": "Circulação",
@@ -1580,12 +1837,34 @@
         },
         {
           "nome": "Rack",
-          "em": [
-            63.93,
-            29.18
-          ],
           "area": 3.7,
-          "categoria": "servico"
+          "categoria": "servico",
+          "retangulo": [
+            63.48,
+            27.43,
+            64.77,
+            30.4
+          ],
+          "contorno_visual": [
+            [
+              63.48,
+              27.43
+            ],
+            [
+              64.77,
+              27.43
+            ],
+            [
+              64.77,
+              30.4
+            ],
+            [
+              63.48,
+              30.4
+            ]
+          ],
+          "volume_unico": true,
+          "_revisao": "Rack S-024 reposicionado no recuo entre os sanitarios, como o rack T-033 no terreo. A passagem diante da informatica fica livre."
         },
         {
           "nome": "Sanitário Feminino",
@@ -1725,24 +2004,6 @@
             33.61
           ],
           "categoria": "servico"
-        },
-        {
-          "nome": "Apoio",
-          "em": [
-            64.96,
-            34.34
-          ],
-          "area": 17.16,
-          "categoria": "servico"
-        },
-        {
-          "nome": "Sala de Informática",
-          "em": [
-            63.93,
-            45.99
-          ],
-          "area": 194.8,
-          "categoria": "laboratorio"
         },
         {
           "nome": null,
@@ -2000,12 +2261,12 @@
               47.79
             ],
             [
-              15.12,
-              48.72
+              15.1046,
+              48.8801
             ],
             [
-              17.06,
-              48.38
+              17.0754,
+              48.5399
             ],
             [
               17.08,
@@ -2284,6 +2545,71 @@
               ]
             ]
           ]
+        },
+        {
+          "nome": "Apoio",
+          "area": 17.16,
+          "categoria": "servico",
+          "retangulo": [
+            60.74,
+            32.54,
+            70.13,
+            34.47
+          ],
+          "contorno_visual": [
+            [
+              60.74,
+              32.54
+            ],
+            [
+              70.13,
+              32.54
+            ],
+            [
+              70.13,
+              34.47
+            ],
+            [
+              60.74,
+              34.47
+            ]
+          ],
+          "volume_unico": true,
+          "cor_hex": "#b8cfea",
+          "_revisao": "Compartimentacao restaurada conforme a planta: apoio separado da sala de informatica, com cantos regulares e tons de azul proximos."
+        },
+        {
+          "nome": "S10",
+          "area": 194.8,
+          "categoria": "laboratorio",
+          "retangulo": [
+            60.74,
+            34.47,
+            70.13,
+            55.38
+          ],
+          "contorno_visual": [
+            [
+              60.74,
+              34.47
+            ],
+            [
+              70.13,
+              34.47
+            ],
+            [
+              70.13,
+              55.38
+            ],
+            [
+              60.74,
+              55.38
+            ]
+          ],
+          "volume_unico": true,
+          "cor_hex": "#a3c4ec",
+          "_revisao": "Compartimentacao restaurada conforme a planta: apoio separado da sala de informatica, com cantos regulares e tons de azul proximos.",
+          "_nome_na_planta": "Sala de Informática"
         }
       ],
       "_rotulos": "Carimbos transcritos da planta: nesta prancha os textos são traços (sem texto no PDF). Ponto \"em\" dentro do ambiente, área do carimbo em m².",
@@ -2299,14 +2625,27 @@
         ]
       ],
       "_furos_piso": "Pátio central e jardim leste são abertos (pé-direito até o céu): no superior não têm piso.",
-      "_rampa_visual": "Rampa curva com subida progressiva de 3,85 m ao longo do trajeto, tabuleiro de 16 cm e faixas de até 8 cm; vinculação aos ambientes por rampa_id. A ligação dos halls é circulação."
+      "_rampa_visual": "Rampa curva com subida progressiva de 3,85 m ao longo do trajeto, tabuleiro de 16 cm e faixas de até 8 cm; vinculação aos ambientes por rampa_id. A ligação dos halls é circulação.",
+      "vazios": [
+        [
+          63.425,
+          14.574,
+          68.952,
+          18.668
+        ]
+      ],
+      "_vazios": "Revisao humana: remover o falso bloco Sala sem nome 1 junto a escada; no terreo, tambem o falso deposito junto a caixa dagua. Regioes em metros, sem alterar a laje nem os detalhes da escada.",
+      "ignorar_textos": [
+        "Apoio",
+        "Sala de Informática"
+      ]
     }
   ],
   "_auditorio": "Palco (+1,35) vai dos 3 degraus em x 42,2 até a parede em x 46,3; Apoio Palco de 46,3 até a parede leste; norte e sul são as paredes inclinadas. A Platéia (291,18 m² no carimbo) sobe em degraus até o superior e passa por cima do hall: em cada andar fica só a parte desenhada, sem forçar a área.",
   "_escadas": "Geometria em U conferida no PDF: 22 espelhos, dois lances opostos com 10 pisos cada e patamar intermediário. Coordenadas em metros da planta.",
   "limpeza_visual_terreo": {
     "preencher_furos": [
-      "Biblioteca / Videoteca / Mediateca"
+      "Biblioteca"
     ],
     "biblioteca_recuos_m": 1.1,
     "remover_recuos": {
@@ -2895,15 +3234,22 @@
         38.6311
       ],
       [
-        16.1,
-        48.55
+        16.09,
+        48.71
       ]
     ],
     "largura_m": 2.0,
     "desnivel_m": 3.85,
     "nivel_inicial_m": 0.2,
     "espessura_m": 0.16,
-    "andar_origem": 0
+    "andar_origem": 0,
+    "_revisao": "Trajeto e largura de 2 m conferidos na vista superior da planta. Ponta de chegada ajustada ao Hall Auditorio, encerrando a pequena folga do tabuleiro.",
+    "muretas": {
+      "altura_m": 1.05,
+      "espessura_m": 0.12,
+      "trecho_m": 0.4,
+      "observacao": "Protecao visual opaca nas duas laterais, na mesma cor do tabuleiro. Dimensoes aproximadas pela foto; extremidades abertas para passagem."
+    }
   },
   "modelo_patio": {
     "referencia_vertical_m": 1.3,
@@ -3026,7 +3372,1393 @@
       ],
       "raio_m": 2.236,
       "altura_m": 16,
-      "observacao": "Identificação confirmada pelo usuário nas fotos. Contorno circular conforme a planta. Altura visual estimada em 16 m; não há medida de altura confirmada."
+      "observacao": "Identificação confirmada pelo usuário nas fotos. Contorno circular conforme a planta. Altura visual estimada em 16 m; não há medida de altura confirmada.",
+      "identidade": {
+        "largura_m": 2.9,
+        "faces_graus": [
+          240
+        ],
+        "azul": "#154b8b",
+        "verde": "#214a30",
+        "bandeira": {
+          "topo_m": 15.0,
+          "altura_m": 1.7
+        },
+        "linhas": [
+          {
+            "texto": "UnB",
+            "topo_m": 12.95,
+            "altura_m": 0.95
+          },
+          {
+            "texto": "Gama",
+            "topo_m": 11.7,
+            "altura_m": 0.95
+          }
+        ],
+        "observacao": "Recriacao geometrica da marca conforme a fotografia do usuario. Posicao e escala visuais aproximadas."
+      }
+    },
+    "patio_aberto": {
+      "codigo": "T-026",
+      "incorporar_codigos": [
+        "T-032",
+        "T-036"
+      ],
+      "contorno": [
+        [
+          10.098,
+          21.397
+        ],
+        [
+          10.098,
+          24.917
+        ],
+        [
+          10.458,
+          24.927
+        ],
+        [
+          10.468,
+          25.097
+        ],
+        [
+          24.588,
+          25.107
+        ],
+        [
+          24.548,
+          25.557
+        ],
+        [
+          22.968,
+          34.267
+        ],
+        [
+          22.978,
+          35.147
+        ],
+        [
+          27.388,
+          35.977
+        ],
+        [
+          28.098,
+          35.977
+        ],
+        [
+          28.108,
+          25.097
+        ],
+        [
+          28.208,
+          25.087
+        ],
+        [
+          38.338,
+          21.397
+        ],
+        [
+          38.558,
+          21.397
+        ],
+        [
+          41.238,
+          28.677
+        ],
+        [
+          41.248,
+          28.927
+        ],
+        [
+          32.848,
+          32.027
+        ],
+        [
+          34.728,
+          37.127
+        ],
+        [
+          37.148,
+          37.597
+        ],
+        [
+          37.288,
+          37.487
+        ],
+        [
+          37.558,
+          37.487
+        ],
+        [
+          39.428,
+          37.867
+        ],
+        [
+          43.198,
+          38.517
+        ],
+        [
+          43.568,
+          38.637
+        ],
+        [
+          45.328,
+          38.927
+        ],
+        [
+          45.328,
+          33.067
+        ],
+        [
+          46.138,
+          33.057
+        ],
+        [
+          47.978,
+          31.517
+        ],
+        [
+          48.198,
+          31.517
+        ],
+        [
+          49.558,
+          32.647
+        ],
+        [
+          50.378,
+          32.667
+        ],
+        [
+          50.368,
+          33.277
+        ],
+        [
+          49.588,
+          33.277
+        ],
+        [
+          49.578,
+          34.077
+        ],
+        [
+          51.158,
+          34.077
+        ],
+        [
+          51.158,
+          31.127
+        ],
+        [
+          51.518,
+          31.147
+        ],
+        [
+          60.028,
+          32.647
+        ],
+        [
+          60.098,
+          32.427
+        ],
+        [
+          60.478,
+          32.427
+        ],
+        [
+          60.478,
+          21.397
+        ],
+        [
+          45.338,
+          21.397
+        ],
+        [
+          45.328,
+          17.547
+        ],
+        [
+          25.248,
+          17.557
+        ],
+        [
+          25.238,
+          21.397
+        ]
+      ],
+      "furos": [
+        [
+          [
+            28.17,
+            25.1
+          ],
+          [
+            38.54,
+            21.33
+          ],
+          [
+            41.32,
+            28.9
+          ],
+          [
+            28.17,
+            33.69
+          ]
+        ]
+      ],
+      "observacao": "Patio unificado por revisao humana: inclui as antigas areas abertas 6 e 7. Folgas de segmentacao de ate 22 cm fechadas; o teatro permanece rebaixado."
     }
+  },
+  "alinhamento_campus": {
+    "fonte": "frontend/assets/data/campus.geojson",
+    "id_contorno": "osm-w302367611",
+    "pontos_planta_m": [
+      [
+        -0.206,
+        -0.274
+      ],
+      [
+        70.806,
+        -0.275
+      ],
+      [
+        70.812,
+        55.522
+      ],
+      [
+        -0.211,
+        55.562
+      ]
+    ],
+    "pontos_mapa_lonlat": [
+      [
+        -48.044766,
+        -15.9887092
+      ],
+      [
+        -48.0443174,
+        -15.9891759
+      ],
+      [
+        -48.0446981,
+        -15.9895165
+      ],
+      [
+        -48.0451469,
+        -15.9890492
+      ]
+    ],
+    "erro_maximo_controles_m": 0.091
+  },
+  "recorte_externo": {
+    "andar": 0,
+    "limite_y_m": 55.56,
+    "descartar_codigos": [
+      "T-057",
+      "T-058",
+      "T-061"
+    ],
+    "observacao": "Limite na fachada, a partir da antiga Area aberta 10, agora Entrada T-055. Remover piso, jardim, totem e faixa externa, preservando o interior."
+  },
+  "circulacao_unificada": {
+    "andar": 1,
+    "codigo": "S-010",
+    "incorporar_codigos": [
+      "S-011",
+      "S-026",
+      "S-038",
+      "S-039"
+    ],
+    "contorno": [
+      [
+        63.36,
+        14.02
+      ],
+      [
+        62.83,
+        14.02
+      ],
+      [
+        62.83,
+        13.82
+      ],
+      [
+        58.11,
+        13.82
+      ],
+      [
+        58.1,
+        14.18
+      ],
+      [
+        52.64,
+        14.17
+      ],
+      [
+        52.62,
+        7.34
+      ],
+      [
+        48.08,
+        7.35
+      ],
+      [
+        48.05,
+        14.18
+      ],
+      [
+        42.68,
+        14.17
+      ],
+      [
+        42.65,
+        13.82
+      ],
+      [
+        37.99,
+        13.83
+      ],
+      [
+        37.98,
+        14.18
+      ],
+      [
+        32.62,
+        14.17
+      ],
+      [
+        32.61,
+        13.83
+      ],
+      [
+        27.94,
+        13.83
+      ],
+      [
+        27.93,
+        14.17
+      ],
+      [
+        22.5,
+        14.17
+      ],
+      [
+        22.49,
+        13.82
+      ],
+      [
+        17.88,
+        13.82
+      ],
+      [
+        17.87,
+        14.17
+      ],
+      [
+        12.46,
+        14.17
+      ],
+      [
+        12.45,
+        13.83
+      ],
+      [
+        7.86,
+        13.83
+      ],
+      [
+        7.84,
+        14.65
+      ],
+      [
+        7.21,
+        14.68
+      ],
+      [
+        7.21,
+        16.08
+      ],
+      [
+        6.96,
+        16.13
+      ],
+      [
+        6.95,
+        17.69
+      ],
+      [
+        7.19,
+        17.71
+      ],
+      [
+        7.18,
+        18.46
+      ],
+      [
+        7.18,
+        18.5
+      ],
+      [
+        7.18,
+        19.1
+      ],
+      [
+        7.18,
+        21.05
+      ],
+      [
+        7.18,
+        24.34
+      ],
+      [
+        7.18,
+        24.36
+      ],
+      [
+        7.23,
+        36.53
+      ],
+      [
+        0.51,
+        36.56
+      ],
+      [
+        0.5,
+        37.2
+      ],
+      [
+        7.23,
+        37.23
+      ],
+      [
+        7.23,
+        47.82
+      ],
+      [
+        4.19,
+        47.85
+      ],
+      [
+        4.19,
+        49.63
+      ],
+      [
+        4.1,
+        49.65
+      ],
+      [
+        4.01,
+        49.64
+      ],
+      [
+        4.0,
+        47.85
+      ],
+      [
+        0.5,
+        47.85
+      ],
+      [
+        0.5,
+        55.38
+      ],
+      [
+        4.04,
+        55.38
+      ],
+      [
+        4.06,
+        53.38
+      ],
+      [
+        4.18,
+        53.4
+      ],
+      [
+        4.16,
+        55.38
+      ],
+      [
+        9.84,
+        55.33
+      ],
+      [
+        9.86,
+        55.08
+      ],
+      [
+        10.41,
+        55.07
+      ],
+      [
+        10.41,
+        47.98
+      ],
+      [
+        9.95,
+        47.95
+      ],
+      [
+        9.97,
+        17.43
+      ],
+      [
+        60.14,
+        17.43
+      ],
+      [
+        60.16,
+        17.52
+      ],
+      [
+        60.58,
+        17.53
+      ],
+      [
+        60.6,
+        32.54
+      ],
+      [
+        63.33,
+        32.54
+      ],
+      [
+        63.32,
+        24.24
+      ],
+      [
+        63.33,
+        24.24
+      ],
+      [
+        63.33,
+        21.05
+      ],
+      [
+        63.33,
+        19.1
+      ],
+      [
+        63.33,
+        18.58
+      ],
+      [
+        63.37,
+        18.57
+      ]
+    ],
+    "furos": [
+      [
+        [
+          7.0,
+          14.84
+        ],
+        [
+          7.2,
+          14.85
+        ],
+        [
+          7.18,
+          15.98
+        ],
+        [
+          6.99,
+          15.96
+        ]
+      ]
+    ],
+    "extensao_informatica_m": [
+      60.6,
+      30.9,
+      63.33,
+      32.54
+    ],
+    "observacao": "Circulacao superior unificada, com cantos de acesso das salas preenchidos e laterais retas junto as duas escadas; Hall Auditorio e Antecamara permanecem separados. Extensao externa ao guarda-corpo junto a plataforma removida da circulacao e da laje.",
+    "preservar_codigos": [
+      "S-040",
+      "S-041"
+    ],
+    "furos_laje": [
+      [
+        [
+          5.25,
+          14.68
+        ],
+        [
+          7.21,
+          14.68
+        ],
+        [
+          7.21,
+          16.08
+        ],
+        [
+          5.25,
+          16.08
+        ]
+      ]
+    ]
+  },
+  "acessos_verticais": [
+    {
+      "codigo_terreo": "T-019",
+      "codigo_superior": "S-014",
+      "andar_origem": 0,
+      "andar_chegada": 1,
+      "abertura_m": [
+        2.31,
+        19.08,
+        7.1,
+        23.64
+      ],
+      "patamar_superior_m": [
+        7.05,
+        19.1,
+        7.18,
+        21.05
+      ],
+      "contorno_escada_m": [
+        2.28,
+        19.05,
+        7.18,
+        23.67
+      ],
+      "lado_chegada": "direita"
+    },
+    {
+      "codigo_terreo": "T-022",
+      "codigo_superior": "S-015",
+      "andar_origem": 0,
+      "andar_chegada": 1,
+      "abertura_m": [
+        63.4,
+        19.08,
+        68.18,
+        23.64
+      ],
+      "patamar_superior_m": [
+        63.33,
+        19.1,
+        63.44,
+        21.05
+      ],
+      "contorno_escada_m": [
+        63.33,
+        19.05,
+        68.21,
+        23.67
+      ],
+      "lado_chegada": "esquerda"
+    }
+  ],
+  "preencher_furos_piso": [
+    {
+      "andar": 1,
+      "regiao_m": [
+        5.5,
+        13.7,
+        65.0,
+        14.85
+      ],
+      "area_max_m2": 1.0,
+      "observacao": "Pequenos furos de pilares junto as salas, removidos da representacao visual conforme pedido do usuario."
+    }
+  ],
+  "guarda_corpo_superior": {
+    "andar": 1,
+    "ambiente_id": "S-010",
+    "base_m": 0.2,
+    "altura_m": 1.1,
+    "espacamento_m": 2.6,
+    "espessura_m": 0.07,
+    "montante_m": 0.065,
+    "observacao": "Representacao visual dos paineis opacos claros e montantes metalicos da foto. Altura e espacamento aproximados, sem levantamento dimensional. Somente bordas indicadas pela equipe; manter livres as chegadas das escadas. Saida da plataforma elevatoria livre entre y=16 e y=18 m.",
+    "trechos": [
+      {
+        "nome": "Borda interna do patio",
+        "pontos": [
+          [
+            9.9,
+            32.54
+          ],
+          [
+            9.9,
+            17.37
+          ],
+          [
+            60.66,
+            17.37
+          ],
+          [
+            60.66,
+            32.54
+          ]
+        ]
+      },
+      {
+        "nome": "Lateral esquerda antes da plataforma",
+        "pontos": [
+          [
+            7.26,
+            14.3
+          ],
+          [
+            7.26,
+            16.0
+          ]
+        ]
+      },
+      {
+        "nome": "Entre plataforma e escada",
+        "pontos": [
+          [
+            7.26,
+            18.0
+          ],
+          [
+            7.26,
+            19.1
+          ]
+        ]
+      },
+      {
+        "nome": "Lateral esquerda apos a chegada",
+        "pontos": [
+          [
+            7.26,
+            21.05
+          ],
+          [
+            7.26,
+            25.0
+          ]
+        ]
+      },
+      {
+        "nome": "Lateral direita antes da escada",
+        "pontos": [
+          [
+            63.26,
+            14.3
+          ],
+          [
+            63.26,
+            19.1
+          ]
+        ]
+      },
+      {
+        "nome": "Lateral direita apos a chegada",
+        "pontos": [
+          [
+            63.26,
+            21.05
+          ],
+          [
+            63.26,
+            25.0
+          ]
+        ]
+      },
+      {
+        "nome": "Hall Auditorio a esquerda da chegada",
+        "pontos": [
+          [
+            10.98,
+            47.81
+          ],
+          [
+            13.46,
+            48.03
+          ],
+          [
+            15.02,
+            48.95
+          ]
+        ]
+      },
+      {
+        "nome": "Hall Auditorio a direita da chegada",
+        "pontos": [
+          [
+            17.12,
+            48.58
+          ],
+          [
+            19.19,
+            48.22
+          ],
+          [
+            19.34,
+            47.9
+          ],
+          [
+            22.5,
+            47.91
+          ]
+        ]
+      }
+    ]
+  },
+  "poco_rampa_superior": {
+    "andar": 1,
+    "substituir_furos_regiao_m": [
+      10.5,
+      32.4,
+      22.7,
+      48.9
+    ],
+    "contorno_vazio": [
+      [
+        10.07,
+        17.91
+      ],
+      [
+        10.07,
+        24.93
+      ],
+      [
+        10.42,
+        24.94
+      ],
+      [
+        10.41,
+        25.33
+      ],
+      [
+        10.09,
+        25.33
+      ],
+      [
+        10.09,
+        32.48
+      ],
+      [
+        10.65,
+        32.49
+      ],
+      [
+        10.65,
+        47.72
+      ],
+      [
+        13.49,
+        47.95
+      ],
+      [
+        15.06,
+        48.88
+      ],
+      [
+        17.04,
+        48.54
+      ],
+      [
+        17.12,
+        48.48
+      ],
+      [
+        19.14,
+        48.13
+      ],
+      [
+        19.3,
+        47.82
+      ],
+      [
+        22.64,
+        47.83
+      ],
+      [
+        22.64,
+        34.94
+      ],
+      [
+        22.7,
+        34.72
+      ],
+      [
+        43.27,
+        38.48
+      ],
+      [
+        43.48,
+        38.65
+      ],
+      [
+        50.56,
+        39.96
+      ],
+      [
+        50.59,
+        39.98
+      ],
+      [
+        50.58,
+        47.71
+      ],
+      [
+        60.1,
+        47.71
+      ],
+      [
+        60.1,
+        32.46
+      ],
+      [
+        60.44,
+        32.44
+      ],
+      [
+        60.44,
+        25.32
+      ],
+      [
+        60.1,
+        25.31
+      ],
+      [
+        60.1,
+        24.95
+      ],
+      [
+        60.44,
+        24.95
+      ],
+      [
+        60.44,
+        17.9
+      ],
+      [
+        60.1,
+        17.9
+      ],
+      [
+        60.08,
+        17.55
+      ],
+      [
+        50.53,
+        17.54
+      ],
+      [
+        50.52,
+        17.89
+      ],
+      [
+        50.14,
+        17.89
+      ],
+      [
+        50.13,
+        17.55
+      ],
+      [
+        40.49,
+        17.54
+      ],
+      [
+        40.48,
+        17.9
+      ],
+      [
+        40.1,
+        17.89
+      ],
+      [
+        40.08,
+        17.55
+      ],
+      [
+        30.43,
+        17.53
+      ],
+      [
+        30.42,
+        17.9
+      ],
+      [
+        30.05,
+        17.89
+      ],
+      [
+        30.03,
+        17.54
+      ],
+      [
+        20.38,
+        17.55
+      ],
+      [
+        20.37,
+        17.9
+      ],
+      [
+        19.99,
+        17.9
+      ],
+      [
+        19.99,
+        17.54
+      ],
+      [
+        10.44,
+        17.55
+      ],
+      [
+        10.41,
+        17.91
+      ]
+    ],
+    "observacao": "Uniao do vazio do patio com o poco da rampa: remove sobras de laje na cota superior dentro da subida. Hall e chegada da rampa preservados."
+  },
+  "jardins_rebaixados": {
+    "andar": 0,
+    "desnivel_m": 0.45,
+    "nivel_passeio_m": 0.2,
+    "espessura_m": 0.15,
+    "observacao": "Todos os jardins do terreo ficam 45 cm abaixo do passeio, conforme orientacao da equipe. A laje e recortada nos canteiros, preservando ilhas como a plataforma elevatoria. Laje alinhada ao nivel dos passeios, com folga visual de 2 mm sob o revestimento, para eliminar os degraus intermediarios junto aos canteiros.",
+    "folga_revestimento_m": 0.002
+  },
+  "paisagismo": {
+    "andar": 0,
+    "observacao": "Postes posicionados conforme os sete pontos vermelhos indicados pela equipe. Modelo de duas hastes curvas com globos claros baseado nas fotos; dimensoes aproximadas. Vegetacao decorativa, sem inventario botanico ou pretensao de localizar arvores reais.",
+    "modelo_poste": {
+      "altura_m": 3.2,
+      "alcance_m": 0.8,
+      "curva_m": 0.4,
+      "raio_globo_m": 0.22
+    },
+    "postes": [
+      {
+        "jardim": "T-015",
+        "centro": [
+          24.0,
+          20.4
+        ],
+        "orientacao_graus": 0
+      },
+      {
+        "jardim": "T-016",
+        "centro": [
+          46.57,
+          20.74
+        ],
+        "orientacao_graus": 0
+      },
+      {
+        "jardim": "T-016",
+        "centro": [
+          59.56,
+          20.56
+        ],
+        "orientacao_graus": 0
+      },
+      {
+        "jardim": "T-030",
+        "centro": [
+          23.23,
+          25.93
+        ],
+        "orientacao_graus": 90
+      },
+      {
+        "jardim": "T-030",
+        "centro": [
+          22.13,
+          31.94
+        ],
+        "orientacao_graus": 90
+      },
+      {
+        "jardim": "T-046",
+        "centro": [
+          32.12,
+          34.73
+        ],
+        "orientacao_graus": -20
+      },
+      {
+        "jardim": "T-042",
+        "centro": [
+          59.14,
+          33.74
+        ],
+        "orientacao_graus": 0
+      }
+    ],
+    "plantas": [
+      {
+        "jardim": "T-011",
+        "centro": [
+          3.1,
+          16.1
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.35,
+        "altura_m": 0.65
+      },
+      {
+        "jardim": "T-011",
+        "centro": [
+          4.7,
+          24.63
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.17,
+        "altura_m": 0.35
+      },
+      {
+        "jardim": "T-015",
+        "centro": [
+          12.0,
+          19.3
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.45,
+        "altura_m": 0.65
+      },
+      {
+        "jardim": "T-015",
+        "centro": [
+          16,
+          19.5
+        ],
+        "tipo": "arvore",
+        "raio_m": 0.55,
+        "altura_m": 2.05
+      },
+      {
+        "jardim": "T-015",
+        "centro": [
+          20,
+          19.0
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.45,
+        "altura_m": 0.65
+      },
+      {
+        "jardim": "T-016",
+        "centro": [
+          49,
+          19.3
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.45,
+        "altura_m": 0.65
+      },
+      {
+        "jardim": "T-016",
+        "centro": [
+          52,
+          19.5
+        ],
+        "tipo": "arvore",
+        "raio_m": 0.55,
+        "altura_m": 2.05
+      },
+      {
+        "jardim": "T-016",
+        "centro": [
+          55,
+          19.1
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.4,
+        "altura_m": 0.65
+      },
+      {
+        "jardim": "T-016",
+        "centro": [
+          57.3,
+          19.2
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.4,
+        "altura_m": 0.65
+      },
+      {
+        "jardim": "T-030",
+        "centro": [
+          11.5,
+          26.8
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.4,
+        "altura_m": 0.65
+      },
+      {
+        "jardim": "T-030",
+        "centro": [
+          14,
+          28
+        ],
+        "tipo": "arvore",
+        "raio_m": 0.6,
+        "altura_m": 2.05
+      },
+      {
+        "jardim": "T-030",
+        "centro": [
+          18,
+          30
+        ],
+        "tipo": "arvore",
+        "raio_m": 0.55,
+        "altura_m": 2.05
+      },
+      {
+        "jardim": "T-030",
+        "centro": [
+          20.2,
+          26.8
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.45,
+        "altura_m": 0.65
+      },
+      {
+        "jardim": "T-030",
+        "centro": [
+          13,
+          31.4
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.4,
+        "altura_m": 0.65
+      },
+      {
+        "jardim": "T-030",
+        "centro": [
+          20,
+          33.1
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.45,
+        "altura_m": 0.65
+      },
+      {
+        "jardim": "T-042",
+        "centro": [
+          54,
+          37
+        ],
+        "tipo": "arvore",
+        "raio_m": 0.6,
+        "altura_m": 2.05
+      },
+      {
+        "jardim": "T-042",
+        "centro": [
+          57,
+          44.5
+        ],
+        "tipo": "arvore",
+        "raio_m": 0.55,
+        "altura_m": 2.05
+      },
+      {
+        "jardim": "T-042",
+        "centro": [
+          58.8,
+          38
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.45,
+        "altura_m": 0.65
+      },
+      {
+        "jardim": "T-042",
+        "centro": [
+          52,
+          44.4
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.45,
+        "altura_m": 0.65
+      },
+      {
+        "jardim": "T-042",
+        "centro": [
+          56,
+          46.3
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.4,
+        "altura_m": 0.65
+      },
+      {
+        "jardim": "T-046",
+        "centro": [
+          30.1,
+          40
+        ],
+        "tipo": "arvore",
+        "raio_m": 0.6,
+        "altura_m": 2.05
+      },
+      {
+        "jardim": "T-046",
+        "centro": [
+          33.8,
+          46.5
+        ],
+        "tipo": "arvore",
+        "raio_m": 0.55,
+        "altura_m": 2.05
+      },
+      {
+        "jardim": "T-046",
+        "centro": [
+          35.5,
+          39.1
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.45,
+        "altura_m": 0.65
+      },
+      {
+        "jardim": "T-046",
+        "centro": [
+          30,
+          48.5
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.4,
+        "altura_m": 0.65
+      },
+      {
+        "jardim": "T-046",
+        "centro": [
+          34.5,
+          50.5
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.4,
+        "altura_m": 0.65
+      },
+      {
+        "jardim": "T-060",
+        "centro": [
+          66.5,
+          16.3
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.4,
+        "altura_m": 0.65
+      },
+      {
+        "jardim": "T-060",
+        "centro": [
+          66.2,
+          24.63
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.17,
+        "altura_m": 0.35
+      }
+    ]
   }
 }

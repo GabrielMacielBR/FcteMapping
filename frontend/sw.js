@@ -15,6 +15,8 @@ const SHELL_FILES = [
   '/assets/css/campus.css',
   '/assets/js/campus.js',
   '/assets/js/ambientes.js',
+  '/assets/js/geoplanta.js',
+  '/assets/js/rotulos3d.js',
   '/assets/data/campus.geojson',
   '/manifest.webmanifest',
   '/assets/css/style.css',

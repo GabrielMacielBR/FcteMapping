@@ -121,6 +121,8 @@ def main():
     lon, lat = de_o(x0, y0)
     # para_lonlat da geração gira a planta com e = x cos(a) + y sin(a): a = -giro aqui.
     cfg['ancora'] = {'lat': round(lat, 7), 'lon': round(lon, 7), 'rotacao_graus': round(-graus, 2)}
+    if 'escala' in anc:
+        cfg['ancora']['escala'] = anc['escala']
     cfg['_ancora'] = (f'Encaixada no contorno do prédio no OpenStreetMap por scripts/encaixar_plantas.py '
                       f'(sobreposição IoU {iou:.3f} das salas e paredes do térreo; a planta mantém a própria escala).')
     Path(args.config).write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
