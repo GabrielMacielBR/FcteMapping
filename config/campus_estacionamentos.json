@@ -1,42 +1,134 @@
 {
- "_comentario": "Estacionamentos digitalizados sobre o satélite em zoom 19 (Esri), com grade métrica. Polígono = pátio; linha + largura (m) = faixa de vagas ao longo de uma via. As fileiras e as vagas são posicionadas pelos carros da foto dentro de cada área (scripts/campus_chao.py).",
+ "_comentario": "Estacionamentos desenhados à mão sobre o satélite em zoom 19 (Esri), em recortes alinhados às fileiras. Polígono = pátio pavimentado (bordas retas); linha + largura (m) = faixa de vagas ao longo de uma via. Só estes desenhos viram asfalto de estacionamento; as fileiras e os carros vêm dos carros da foto dentro de cada área.",
  "areas": [
   {
    "nome": "Estacionamento norte (principal)",
    "poligono": [
     [
-     -48.0445088,
-     -15.9884465
+     -48.0440711,
+     -15.9882576
     ],
     [
-     -48.0440883,
-     -15.9884013
+     -48.0436506,
+     -15.9887426
     ],
     [
-     -48.0438547,
-     -15.9885257
+     -48.0436307,
+     -15.9889625
     ],
     [
-     -48.0436561,
-     -15.9886839
+     -48.0435226,
+     -15.9890872
     ],
     [
-     -48.0436444,
-     -15.989317
+     -48.0438948,
+     -15.9893895
     ],
     [
-     -48.0438313,
-     -15.9893509
+     -48.043981,
+     -15.9893886
     ],
     [
-     -48.0443219,
-     -15.9890005
+     -48.0444615,
+     -15.9888344
     ],
     [
-     -48.0444271,
-     -15.988797
+     -48.0443183,
+     -15.9887182
+    ],
+    [
+     -48.0444985,
+     -15.9885103
+    ],
+    [
+     -48.0442766,
+     -15.9883301
     ]
-   ]
+   ],
+   "referencial": {
+    "giro_graus": 50,
+    "pontos_locais_m": [
+     [
+      -40,
+      -36
+     ],
+     [
+      30,
+      -36
+     ],
+     [
+      50,
+      -22
+     ],
+     [
+      68,
+      -22
+     ],
+     [
+      68,
+      30
+     ],
+     [
+      62,
+      37
+     ],
+     [
+      -18,
+      37
+     ],
+     [
+      -18,
+      17
+     ],
+     [
+      -48,
+      17
+     ],
+     [
+      -48,
+      -14
+     ]
+    ],
+    "origem": [
+     -48.0440885,
+     -15.988744
+    ]
+   },
+   "canteiros": [
+    {
+     "v": -28.5,
+     "u": [
+      -24.0,
+      27.0
+     ],
+     "largura": 1.5
+    },
+    {
+     "v": -10.5,
+     "u": [
+      -30.0,
+      45.0
+     ],
+     "largura": 1.2
+    },
+    {
+     "v": 6.5,
+     "u": [
+      -42.0,
+      63.0
+     ],
+     "largura": 1.2
+    },
+    {
+     "v": 23.0,
+     "u": [
+      -12.0,
+      63.0
+     ],
+     "largura": 1.2
+    }
+   ],
+   "_canteiros": "Quatro canteiros compridos com árvores pequenas e terra arredondada nas pontas, vagas de 2,5 × 5 m dos dois lados ao longo de todo o canteiro (foto aérea enviada pela equipe e satélite em zoom 19)."
   },
   {
    "nome": "Faixa da via de acesso norte",
@@ -92,7 +184,8 @@
      -15.9899817
     ]
    ],
-   "largura": 6
+   "largura": 6,
+   "piso": "brita"
   },
   {
    "nome": "Bolsão sudoeste da UED",
@@ -106,7 +199,8 @@
      -15.9902259
     ]
    ],
-   "largura": 7
+   "largura": 7,
+   "piso": "brita"
   },
   {
    "nome": "Faixa do LDTEA",
@@ -123,39 +217,97 @@
    "largura": 6
   },
   {
-   "nome": "Estacionamento leste: coluna junto à via",
-   "linha": [
-    [
-     -48.0437426,
-     -15.9897195
-    ],
-    [
-     -48.0437426,
-     -15.9901355
-    ]
-   ],
-   "largura": 6
-  },
-  {
-   "nome": "Estacionamento leste: fileiras",
+   "nome": "Estacionamento leste (fileiras)",
    "poligono": [
     [
-     -48.0436958,
-     -15.9897014
+     -48.0437802,
+     -15.9896665
     ],
     [
-     -48.0433875,
-     -15.9897014
+     -48.0433877,
+     -15.9896665
     ],
     [
-     -48.0433875,
-     -15.9901355
+     -48.0433877,
+     -15.9901187
     ],
     [
-     -48.0436958,
-     -15.9901355
+     -48.0437802,
+     -15.9901187
     ]
+   ],
+   "referencial": {
+    "origem": [
+     -48.0437802,
+     -15.9896665
+    ],
+    "giro_graus": 0
+   },
+   "fileiras": [
+    {
+     "v": 15.5,
+     "u": [
+      14,
+      40
+     ]
+    },
+    {
+     "v": 28.0,
+     "u": [
+      14,
+      40
+     ]
+    },
+    {
+     "v": 41.0,
+     "u": [
+      14,
+      40
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "Estacionamento leste (coluna junto à via)",
+   "poligono": [
+    [
+     -48.0437708,
+     -15.9896665
+    ],
+    [
+     -48.0436867,
+     -15.9896665
+    ],
+    [
+     -48.0436867,
+     -15.9901187
+    ],
+    [
+     -48.0437708,
+     -15.9901187
+    ]
+   ],
+   "referencial": {
+    "origem": [
+     -48.0437802,
+     -15.9896665
+    ],
+    "giro_graus": 90
+   },
+   "fileiras": [
+    {
+     "v": -5.5,
+     "u": [
+      6,
+      48
+     ]
+    }
    ]
   }
- ]
+ ],
+ "_referencial": "Pátios com \"fileiras\": referencial girado com origem em lon/lat e giro em graus (0 = leste, sentido horário na tela). u corre ao longo da fileira e v na profundidade da vaga, em metros. Cada fileira é o centro v e a extensão [u0, u1], medidos nos carros do recorte do satélite.",
+ "vias_brita": [
+  971864852
+ ],
+ "_brita": "vias_brita: ids de vias do OSM que no local são de brita (a via que contorna a ponta oeste da UED e desce pelo lado sul). Áreas com \"piso\": \"brita\" ficam de brita, com vagas mas sem asfalto."
 }

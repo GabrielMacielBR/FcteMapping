@@ -130,14 +130,18 @@ function montarCampus() {
     // Chão do lote: base, mata, gramado, asfalto e pintura no plano; calçada sobe 15 cm (meio-fio).
     mapa.addSource('chao', {type: 'geojson', data: chao, attribution: chao.properties?.atribuicao || ''});
     const chaoTipo = (...t) => ['all', ['==', ['geometry-type'], 'Polygon'], ['in', ['get', 'tipo'], ['literal', t]]];
-    mapa.addLayer({id: 'chao', type: 'fill', source: 'chao', filter: chaoTipo('lote', 'barro', 'mata', 'grama', 'asfalto'),
-      layout: {'fill-sort-key': ['match', ['get', 'tipo'], 'lote', 0, 'barro', 1, 'mata', 2, 'grama', 3, 4]},
+    mapa.addLayer({id: 'chao', type: 'fill', source: 'chao', filter: chaoTipo('lote', 'barro', 'mata', 'grama', 'brita', 'asfalto'),
+      layout: {'fill-sort-key': ['match', ['get', 'tipo'], 'lote', 0, 'barro', 1, 'mata', 2, 'grama', 3, 'brita', 4, 5]},
       paint: {'fill-color': ['match', ['get', 'tipo'], 'lote', COR_CHAO.lote, 'barro', COR_CHAO.barro, 'mata', COR_CHAO.mata,
-        'grama', COR_CHAO.grama, COR_CHAO.asfalto]}});
+        'grama', COR_CHAO.grama, 'brita', COR_CHAO.brita, COR_CHAO.asfalto]}});
     mapa.addLayer({id: 'chao-marcas', type: 'fill', source: 'chao', filter: chaoTipo('marca'), minzoom: 16.5,
       paint: {'fill-color': ['match', ['get', 'cor'], 'amarela', COR_CHAO.amarela, COR_CHAO.branca]}});
     mapa.addLayer({id: 'chao-calcada', type: 'fill-extrusion', source: 'chao', filter: chaoTipo('calcada'),
       paint: {'fill-extrusion-color': COR_CHAO.calcada, 'fill-extrusion-height': 0.15, 'fill-extrusion-base': 0}});
+    // Canteiros do estacionamento: faixa verde e pontas de terra, com meio-fio.
+    mapa.addLayer({id: 'chao-canteiro', type: 'fill-extrusion', source: 'chao', filter: chaoTipo('canteiro', 'canteiro_ponta'),
+      paint: {'fill-extrusion-color': ['match', ['get', 'tipo'], 'canteiro_ponta', COR_CHAO.barro, COR_CHAO.canteiro],
+        'fill-extrusion-height': 0.18, 'fill-extrusion-base': 0}});
   }
   // Sem o chão modelado, as áreas e linhas do OSM aparecem sobre a foto de satélite.
   if (!modelado) {

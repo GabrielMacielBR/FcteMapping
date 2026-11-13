@@ -5,8 +5,9 @@
 
 // Tons calmos: a variação fica nos gramados perto dos prédios, não no cerrado.
 export const COR_CHAO = {
-  fundo: '#a3ac86', lote: '#b0b98f', mata: '#96a47a', grama: '#8fb468',
-  asfalto: '#5b5f64', calcada: '#d8d4ca', branca: '#f1f1ec', amarela: '#e6bf3a', barro: '#b97f5a',
+  // Um tom só para todo chão verde (grama, mata e entorno): só o barro e os pisos se destacam.
+  fundo: '#a4b47e', lote: '#a4b47e', mata: '#a4b47e', grama: '#a4b47e', canteiro: '#94ad6c',
+  asfalto: '#5b5f64', calcada: '#d8d4ca', branca: '#f1f1ec', amarela: '#e6bf3a', barro: '#b97f5a', brita: '#bdb7aa',
 };
 
 function conversor([lon, lat]) {

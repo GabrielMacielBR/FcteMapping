@@ -8,8 +8,8 @@ Fontes:
 - Lote do campus: poligonal oficial (config/campus_poligonal.json, CONPLAN 2023).
 - Ruas, calçadas, estacionamentos, faixas de pedestre, guarita, pontos de ônibus,
   pergolados solares e praças: OpenStreetMap. Cada via vira polígono na largura do
-  tipo (LARGURAS), em metros; vagas de 2,5 × 5 m ladeiam os corredores dentro dos
-  estacionamentos.
+  tipo (LARGURAS), em metros; vagas de 2,5 × 5 m medidas nos pátios e faixas
+  desenhados (config/campus_estacionamentos.json).
 - Gramados irrigados, mata densa e árvores: lidos da foto de satélite (só o verde
   bem marcado e alisado: o chão fica num tom calmo, sem as manchas da seca).
 
@@ -35,7 +35,6 @@ TAM = 256
 LARGURAS = {'primary': 7.5, 'trunk': 7.5, 'primary_link': 5.0, 'secondary': 7.0, 'tertiary': 7.0,
             'tertiary_link': 5.0, 'residential': 6.0, 'unclassified': 6.0, 'service': 5.5,
             'busway': 7.0, 'living_street': 5.5}
-PARKING_AISLE = 6.0
 CALCADA = {'footway': 2.5, 'pedestrian': 4.0, 'path': 1.8, 'cycleway': 2.5, 'steps': 2.0}
 VAGA_L, VAGA_P = 2.5, 5.0
 
@@ -245,96 +244,105 @@ def arvores(q, rgb, livre, asfalto=None):
     return copas
 
 
-def vagas(q, m_estac, m_via, corredores, feicoes, rgb=None):
-    """Vagas onde os carros estacionam de fato, lidas da foto (zoom 19).
+def vagas_medidas(q, areas, rgb, feicoes):
+    """Vagas de fileiras medidas no recorte alinhado (área com 'referencial' e 'fileiras').
 
-    Por pátio: os pixels de carro (escuros, coloridos ou brancos sobre o asfalto cinza)
-    projetados na normal das fileiras formam picos; o ângulo que deixa o perfil mais
-    "listrado" é o das fileiras, e cada pico é uma fileira. Ao longo dela, as vagas de
-    2,5 m ficam onde há carro (falhas curtas preenchidas) e o carro 3D só onde há carro.
-    Sem foto, não há vagas: os pátios ficam só asfaltados.
+    Cada fileira é um centro v e uma extensão u no referencial girado do pátio; as vagas
+    de 2,5 × 5 m vão de ponta a ponta, e o carro 3D só entra onde a foto tem carro.
     """
     marcas = []
-    if rgb is None:
-        return marcas
-    so_via = m_via.astype(bool)
-    hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
-    carro_px = ((hsv[..., 2] < 80) | (hsv[..., 1] > 75) | (hsv[..., 2] > 205)).astype(np.uint8)
-    regioes = m_estac
-    n, rot, stats, _ = cv2.connectedComponentsWithStats(regioes, 8)
-    BIN = .5
-    for i in range(1, n):
-        if stats[i, cv2.CC_STAT_AREA] * RES * RES < 150:
-            continue
-        regiao = (rot == i)
-        ys, xs = np.nonzero(regiao & carro_px.astype(bool) & ~so_via)
-        if len(xs) < 400:
-            continue
-        px = xs * RES
-        py = ys * RES
-        melhor = (-1, 0)
-        for g in range(0, 180):
-            a = math.radians(g)
-            v = px * math.cos(a) + py * math.sin(a)
-            h, _ = np.histogram(v, bins=np.arange(v.min(), v.max() + BIN, BIN))
-            h = np.convolve(h, np.ones(3) / 3, 'same')
-            nota = float((h ** 2).sum()) / max(1., float(h.sum())) ** 2 * len(h)
-            if nota > melhor[0]:
-                melhor = (nota, a)
-        a = melhor[1]
-        nx, ny = math.cos(a), math.sin(a)          # normal das fileiras
-        ux, uy = -ny, nx                           # ao longo da fileira
-        v = px * nx + py * ny
-        u = px * ux + py * uy
-        bordas = np.arange(v.min() - 1, v.max() + 1 + BIN, BIN)
-        h, _ = np.histogram(v, bins=bordas)
-        h = np.convolve(h, np.ones(5) / 5, 'same')
-        picos = []
-        for k in np.argsort(-h):
-            if h[k] < h.max() * .15:
-                break
-            vc = bordas[k] + BIN / 2
-            if all(abs(vc - p) >= 4.6 for p in picos):
-                picos.append(vc)
-        for vc in picos:
-            faixa = np.abs(v - vc) < 2.0
-            if faixa.sum() < 150:
+    if rgb is not None:
+        hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
+        carro_px = (hsv[..., 2] < 80) | (hsv[..., 1] > 75) | (hsv[..., 2] > 205)
+    for area in areas:
+        ref = area['referencial']
+        (ox, oy), a = q.m(*ref['origem']), math.radians(ref['giro_graus'])
+        ux, uy = math.cos(a), math.sin(a)          # ao longo da fileira
+        nx, ny = -uy, ux                           # profundidade da vaga
+        pos = lambda u, v: (ox + u * ux + v * nx, oy + u * uy + v * ny)
+        fileiras = list(area.get('fileiras', []))
+        for c in area.get('canteiros', []):
+            # Canteiro: faixa verde com meio-fio, terra arredondada nas pontas, árvore a cada 7 m.
+            (u0, u1), meia = c['u'], c['largura'] / 2
+            cx, cy = pos((u0 + u1) / 2, c['v'])
+            feicoes.append({'type': 'Feature', 'properties': {'tipo': 'canteiro'},
+                            'geometry': {'type': 'Polygon', 'coordinates': retangulo_ll(q, cx, cy, ux, uy, u1 - u0, 2 * meia)}})
+            for ponta in (u0, u1):
+                px_, py_ = pos(ponta, c['v'])
+                anel = [q.ll(px_ + 3.2 * math.cos(t * math.tau / 16) * ux + 2.6 * math.sin(t * math.tau / 16) * nx,
+                             py_ + 3.2 * math.cos(t * math.tau / 16) * uy + 2.6 * math.sin(t * math.tau / 16) * ny)
+                        for t in range(16)]
+                feicoes.append({'type': 'Feature', 'properties': {'tipo': 'canteiro_ponta'},
+                                'geometry': {'type': 'Polygon', 'coordinates': [anel + [anel[0]]]}})
+                lon, lat = q.ll(px_, py_)
+                feicoes.append({'type': 'Feature', 'properties': {'tipo': 'arvore', 'raio_m': 2.2},
+                                'geometry': {'type': 'Point', 'coordinates': [lon, lat]}})
+            k = u0 + 7
+            while k < u1 - 4:
+                lon, lat = q.ll(*pos(k, c['v']))
+                feicoes.append({'type': 'Feature', 'properties': {'tipo': 'arvore', 'raio_m': 1.3},
+                                'geometry': {'type': 'Point', 'coordinates': [lon, lat]}})
+                k += 7
+            for lado in (-1, 1):
+                fileiras.append({'v': c['v'] + lado * (meia + VAGA_P / 2), 'u': [u0, u1]})
+        for f in fileiras:
+            u0, u1 = f['u']
+            n = int((u1 - u0) / VAGA_L)
+            u0 += ((u1 - u0) - n * VAGA_L) / 2
+            for k in range(n + 1):
+                bx, by = pos(u0 + k * VAGA_L, f['v'])
+                marcas.append(('branca', retangulo_ll(q, bx, by, nx, ny, VAGA_P, .12)))
+            for k in range(n):
+                cx, cy = pos(u0 + (k + .5) * VAGA_L, f['v'])
+                ocupada = True
+                if rgb is not None:
+                    i0, j0 = int(cy / RES), int(cx / RES)
+                    r = int(.9 / RES)
+                    janela = carro_px[max(0, i0 - r):i0 + r + 1, max(0, j0 - r):j0 + r + 1]
+                    ocupada = janela.size > 0 and janela.mean() > .22
+                if ocupada:
+                    lon, lat = q.ll(cx, cy)
+                    feicoes.append({'type': 'Feature', 'properties': {
+                        'tipo': 'carro', 'rumo': round(math.degrees(math.atan2(-ny, nx)), 1)},
+                        'geometry': {'type': 'Point', 'coordinates': [lon, lat]}})
+    return marcas
+
+
+def vagas_em_linha(q, areas, rgb, feicoes):
+    """Faixa de vagas ao longo de uma linha (área com 'linha'): vagas perpendiculares a ela,
+    centradas na linha, a cada 2,5 m; o carro 3D só entra onde a foto tem carro."""
+    marcas = []
+    carro_px = None
+    if rgb is not None:
+        hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
+        carro_px = (hsv[..., 2] < 80) | (hsv[..., 1] > 75) | (hsv[..., 2] > 205)
+    for area in areas:
+        pts = [q.m(*p) for p in area['linha']]
+        prof = area.get('profundidade', VAGA_P)
+        for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+            d = math.hypot(bx - ax, by - ay)
+            n = int(d / VAGA_L)
+            if n < 1:
                 continue
-            uu = u[faixa]
-            u0 = float(uu.min())
-            nb = int((uu.max() - u0) / VAGA_L) + 1
-            cont = np.bincount(((uu - u0) / VAGA_L).astype(int), minlength=nb)
-            cheio = cont >= (VAGA_L * 4.0 / RES / RES) * .18     # 18% da vaga com pixel de carro
-            ocupada = cheio.copy()
-            # Falhas de até 2 vagas entre vagas ocupadas também são vagas (vazias na foto).
-            idx = np.nonzero(cheio)[0]
-            for k0, k1 in zip(idx, idx[1:]):
-                if k1 - k0 <= 3:
-                    cheio[k0:k1 + 1] = True
-            corridas, inicio = [], None
-            for k in range(nb + 1):
-                if k < nb and cheio[k]:
-                    inicio = k if inicio is None else inicio
-                elif inicio is not None:
-                    if k - inicio >= 3:
-                        corridas.append((inicio, k))
-                    inicio = None
-            for k0, k1 in corridas:
-                for k in range(k0, k1):
-                    uc = u0 + (k + .5) * VAGA_L
-                    cx, cy = uc * ux + vc * nx, uc * uy + vc * ny
-                    j, kk = int(cy / RES), int(cx / RES)
-                    if not (0 <= kk < q.w and 0 <= j < q.h) or so_via[j, kk]:
-                        continue
-                    marcas.append(('branca', retangulo_ll(q, cx - ux * VAGA_L / 2, cy - uy * VAGA_L / 2, nx, ny, VAGA_P, .12)))
-                    if ocupada[k]:
-                        lon, lat = q.ll(cx, cy)
-                        feicoes.append({'type': 'Feature', 'properties': {
-                            'tipo': 'carro', 'rumo': round(math.degrees(math.atan2(-ny, nx)), 1),
-                            'cor': int(abs(math.sin(lon * 91e3 + lat * 57e3)) * 1000) % 7},
-                            'geometry': {'type': 'Point', 'coordinates': [lon, lat]}})
-                fim = u0 + k1 * VAGA_L
-                marcas.append(('branca', retangulo_ll(q, fim * ux + vc * nx, fim * uy + vc * ny, nx, ny, VAGA_P, .12)))
+            ux, uy = (bx - ax) / d, (by - ay) / d
+            nx, ny = -uy, ux
+            ini = (d - n * VAGA_L) / 2
+            for k in range(n + 1):
+                s_ = ini + k * VAGA_L
+                marcas.append(('branca', retangulo_ll(q, ax + ux * s_, ay + uy * s_, nx, ny, prof, .12)))
+            for k in range(n):
+                s_ = ini + (k + .5) * VAGA_L
+                cx, cy = ax + ux * s_, ay + uy * s_
+                ocupada = True
+                if carro_px is not None:
+                    i0, j0, r = int(cy / RES), int(cx / RES), int(.9 / RES)
+                    janela = carro_px[max(0, i0 - r):i0 + r + 1, max(0, j0 - r):j0 + r + 1]
+                    ocupada = janela.size > 0 and janela.mean() > .22
+                if ocupada:
+                    lon, lat = q.ll(cx, cy)
+                    feicoes.append({'type': 'Feature', 'properties': {
+                        'tipo': 'carro', 'rumo': round(math.degrees(math.atan2(-ny, nx)), 1)},
+                        'geometry': {'type': 'Point', 'coordinates': [lon, lat]}})
     return marcas
 
 
@@ -346,9 +354,13 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
                max(p[0] for p in lote) + folga, max(p[1] for p in lote) + folga)
     dentro_q = lambda pts: any(q.lon0 <= p[0] and p[1] <= q.lat0 for p in pts)
 
-    m_lote, m_via, m_estac, m_calcada, m_predio, m_praca, m_principal = (q.vazio() for _ in range(7))
+    m_lote, m_via, m_estac, m_calcada, m_predio, m_praca, m_brita = (q.vazio() for _ in range(7))
+    manual = RAIZ / 'config/campus_estacionamentos.json'
+    cfg_estac = json.loads(manual.read_text(encoding='utf-8')) if manual.exists() else {}
+    # Vias do OSM que no local são de brita (sem asfalto nem faixa pintada).
+    vias_brita = set(cfg_estac.get('vias_brita', []))
     cv2.fillPoly(m_lote, [q.px(lote)], 1)
-    vias, corredores, travessias, estacionamentos = [], [], [], []
+    vias, travessias = [], []
     feicoes = []
 
     def ponto(tipo, x, y, **props):
@@ -372,25 +384,20 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
             cv2.fillPoly(m_predio, [q.px(pts)], 1)
         elif t.get('amenity') == 'parking' and fechado:
             cv2.fillPoly(m_estac, [q.px(pts)], 1)
-            estacionamentos.append(pts)
         elif t.get('leisure') in ('park', 'garden') and fechado:
             cv2.fillPoly(m_praca, [q.px(pts)], 1)
         elif hw in CALCADA:
             faixa_px(q, m_calcada, pts, CALCADA[hw])
         elif hw == 'service' and t.get('service') == 'parking_aisle':
-            faixa_px(q, m_via, pts, PARKING_AISLE)
-            corredores.append([q.m(*p) for p in pts])
+            continue  # corredores ficam dentro dos pátios desenhados, que já são asfalto
+        elif hw in LARGURAS and e['id'] in vias_brita:
+            faixa_px(q, m_brita, pts, LARGURAS[hw])
         elif hw in LARGURAS:
             largura = float(t['width']) if str(t.get('width', '')).replace('.', '', 1).isdigit() else LARGURAS[hw]
             faixa_px(q, m_via, pts, largura)
             mpts = [q.m(*p) for p in pts]
-            if hw != 'service':
-                faixa_px(q, m_principal, pts, largura)
             vias.append({'pts': mpts, 'largura': largura, 'mao_dupla': t.get('oneway') != 'yes',
                          'rotatoria': t.get('junction') == 'roundabout', 'tipo': hw})
-            # Vias de serviço dentro de estacionamento também são corredores de vagas.
-            if hw == 'service':
-                corredores.append(mpts)
         elif t.get('power') == 'generator' and fechado:
             feicoes.append({'type': 'Feature', 'properties': {'tipo': 'pergola_solar'},
                             'geometry': {'type': 'Polygon', 'coordinates': [[[round(a, 7), round(b, 7)] for a, b in pts]]}})
@@ -421,37 +428,21 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
 
     # Estacionamentos digitalizados (config/campus_estacionamentos.json): mandam nas vagas.
     m_vagas_area = q.vazio()
-    manual = RAIZ / 'config/campus_estacionamentos.json'
-    if manual.exists():
-        for area in json.loads(manual.read_text(encoding='utf-8'))['areas']:
+    areas_manuais = cfg_estac.get('areas', [])
+    if areas_manuais:
+        for area in areas_manuais:
+            alvo = m_brita if area.get('piso') == 'brita' else m_vagas_area
             if 'poligono' in area:
-                cv2.fillPoly(m_vagas_area, [q.px(area['poligono'])], 1)
+                cv2.fillPoly(alvo, [q.px(area['poligono'])], 1)
             else:
-                faixa_px(q, m_vagas_area, area['linha'], area['largura'])
-        m_estac |= m_vagas_area
+                faixa_px(q, alvo, area['linha'], area['largura'])
+        # Os pátios desenhados substituem os do OSM (contornos antigos e desalinhados com a foto).
+        m_estac = m_vagas_area.copy()
+    m_estac &= (1 - m_predio)
+    m_asfalto = (m_via | m_estac) & (1 - m_brita)
+    m_brita &= (1 - m_predio)
+    m_calcada &= (1 - m_asfalto) & (1 - m_brita)
     rgb = mosaico_satelite(q, base_satelite) if base_satelite else None
-    if rgb is not None:
-        # Pátios de estacionamento que o OSM não desenhou: chão cinza (asfalto ou piso) colado
-        # nas vias, fora dos telhados. Carros estacionados entram pelo fechamento morfológico.
-        hsv_p = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
-        cinza = ((hsv_p[..., 1] < 45) & (hsv_p[..., 2] > 38)).astype(np.float32)
-        cinza = cv2.GaussianBlur(cinza, (int(5 / RES) | 1,) * 2, 0) > .55
-        cinza = cv2.morphologyEx(cinza.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((int(4 / RES),) * 2, np.uint8))
-        cinza &= (1 - cv2.dilate(m_predio, np.ones((int(3 / RES),) * 2, np.uint8))) & perto
-        n, rot, stats, _ = cv2.connectedComponentsWithStats(cinza, 8)
-        junto = cv2.dilate(m_via, np.ones((int(3 / RES),) * 2, np.uint8))
-        for i in range(1, n):
-            if stats[i, cv2.CC_STAT_AREA] * RES * RES < 250:
-                continue
-            parte = (rot == i).astype(np.uint8)
-            if (parte & junto).any():
-                m_estac |= parte
-        # Carros escuros abrem buracos no cinza: cada pátio é preenchido por dentro.
-        contornos, _ = cv2.findContours(m_estac, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        cv2.drawContours(m_estac, contornos, -1, 1, -1)
-        m_estac &= (1 - m_predio)
-        m_asfalto = m_via | m_estac
-        m_calcada &= (1 - m_asfalto)
     # Caminhos de concreto: traçados em linha reta sobre o satélite (config/campus_caminhos.json).
     # A detecção automática foi descartada: dava manchas recortadas onde o caminho é reto.
     manual = RAIZ / 'config/campus_caminhos.json'
@@ -461,7 +452,9 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
         m_calcada &= (1 - m_asfalto)
     m_calcada &= (1 - m_predio)
 
-    marcas = vagas(q, m_vagas_area if m_vagas_area.any() else m_estac, m_principal, corredores, feicoes, rgb)
+    # Vagas: pátios com fileiras medidas e faixas ao longo de linha. Nada é adivinhado.
+    marcas = vagas_medidas(q, [ar for ar in areas_manuais if ar.get('fileiras') or ar.get('canteiros')], rgb, feicoes)
+    marcas += vagas_em_linha(q, [ar for ar in areas_manuais if 'linha' in ar], rgb, feicoes)
 
     # Faixa central tracejada nas vias de mão dupla; faixa de pedestre nos cruzamentos.
     for via in vias:
@@ -505,7 +498,7 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
     copas = []
     m_barro = q.vazio()
     if rgb is not None:
-        ocupado = m_asfalto | m_calcada | cv2.dilate(m_predio, np.ones((int(4 / RES),) * 2, np.uint8))
+        ocupado = m_asfalto | m_brita | m_calcada | cv2.dilate(m_predio, np.ones((int(4 / RES),) * 2, np.uint8))
         g, mt = verdes(rgb)
         m_grama = g & perto & (1 - ocupado)
         m_mata = mt & perto & (1 - ocupado) & (1 - m_grama)
@@ -516,10 +509,11 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
             Path(conferencia).mkdir(parents=True, exist_ok=True)
             Image.fromarray(rgb).save(Path(conferencia, 'satelite_local.jpg'), quality=80)
     else:
-        ocupado = m_asfalto | m_calcada | cv2.dilate(m_predio, np.ones((int(4 / RES),) * 2, np.uint8))
+        ocupado = m_asfalto | m_brita | m_calcada | cv2.dilate(m_predio, np.ones((int(4 / RES),) * 2, np.uint8))
     m_grama |= m_praca & (1 - ocupado)
 
     camadas = [('lote', m_lote, 50), ('barro', m_barro, 60), ('mata', m_mata, 300), ('grama', m_grama, 40),
+               ('brita', m_brita, 4),
                ('asfalto', m_asfalto, 4), ('calcada', m_calcada, 2)]
     # Furos pequenos no asfalto e na calçada viram piso: no 3D parecem buracos.
     furos = {'asfalto': 300.0, 'calcada': 25.0}
@@ -546,7 +540,8 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
         if e['type'] != 'node':
             continue
         x, y = q.m(e['lon'], e['lat'])
-        if not (0 <= x / RES < q.w and 0 <= y / RES < q.h):
+        # A guarita e os pontos de ônibus ficam na entrada, às vezes além da grade de trabalho.
+        if math.hypot(x - q.w * RES / 2, y - q.h * RES / 2) > max(q.w, q.h) * RES:
             continue
         if t.get('barrier') == 'lift_gate':
             ponto('guarita', x, y)
@@ -588,7 +583,7 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
         'fonte': 'scripts/campus_chao.py: lote oficial (CONPLAN 2023), vias e mobiliário do OpenStreetMap, '
                  'verdes e árvores da foto de satélite',
         'atribuicao': '© colaboradores do OpenStreetMap; verdes derivados de imagem © Esri, Maxar, Earthstar Geographics',
-        'aviso': 'Larguras das vias por tipo, vagas geradas ao longo dos corredores; aproximado, não é levantamento.'},
+        'aviso': 'Larguras das vias por tipo; pátios e vagas desenhados sobre o satélite; aproximado, não é levantamento.'},
         'features': feicoes}
 
 
