@@ -48,3 +48,23 @@ def test_estacionamentos_vagas_e_carros_dentro_do_lote(chao):
     assert not fora, f'estacionamento fora do perímetro do campus: {sorted(set(fora))}'
     carros = [f['geometry']['coordinates'] for f in chao['features'] if f['properties']['tipo'] == 'carro']
     assert carros and all(dentro(tuple(c), lote) for c in carros)
+
+
+def test_nada_do_chao_dentro_dos_predios(chao):
+    """Pergolado, árvore, poste, banco e carro ficam fora dos prédios (o bug do painel solar
+    do telhado da UAC virando placa azul dentro do prédio)."""
+    from shapely.geometry import Point, shape
+    campus = json.loads((RAIZ / 'frontend/assets/data/campus.geojson').read_text(encoding='utf-8'))
+    predios = [shape(f['geometry']).buffer(0) for f in campus['features'] if f['properties']['tipo'] == 'predio']
+    dentro_predio = []
+    for f in chao['features']:
+        t = f['properties']['tipo']
+        if t == 'pergola_solar':
+            g = shape(f['geometry'])
+            if any(p.intersection(g).area > .3 * g.area for p in predios):
+                dentro_predio.append(t)
+        elif t in ('arvore', 'poste', 'banco', 'carro'):
+            pt = Point(f['geometry']['coordinates'])
+            if any(p.contains(pt) for p in predios):
+                dentro_predio.append(t)
+    assert not dentro_predio, f'peças do chão dentro de prédios: {dentro_predio[:10]}'

@@ -360,7 +360,7 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
     # Vias do OSM que no local são de brita (sem asfalto nem faixa pintada).
     vias_brita = set(cfg_estac.get('vias_brita', []))
     cv2.fillPoly(m_lote, [q.px(lote)], 1)
-    vias, travessias = [], []
+    vias, travessias, geradores = [], [], []
     feicoes = []
 
     def ponto(tipo, x, y, **props):
@@ -399,8 +399,7 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
             vias.append({'pts': mpts, 'largura': largura, 'mao_dupla': t.get('oneway') != 'yes',
                          'rotatoria': t.get('junction') == 'roundabout', 'tipo': hw})
         elif t.get('power') == 'generator' and fechado:
-            feicoes.append({'type': 'Feature', 'properties': {'tipo': 'pergola_solar'},
-                            'geometry': {'type': 'Polygon', 'coordinates': [[[round(a, 7), round(b, 7)] for a, b in pts]]}})
+            geradores.append(pts)
 
     # Prédios: o campus.geojson já junta os multipolígonos do OSM (a UED é uma relação),
     # e os exteriores modelados cobrem pórticos, rampas e pátios fora do contorno do OSM.
@@ -419,6 +418,15 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
             for f in json.loads(caminho.read_text(encoding='utf-8'))['features']:
                 if f['properties'].get('tipo') == 'piso' and f['properties'].get('andar') == 0:
                     cv2.fillPoly(m_predio, [q.px(f['geometry']['coordinates'][0])], 1)
+    # Pergolado solar só no chão: no OSM os painéis do telhado (UAC e outros) também são
+    # "generator", e virariam uma placa a 3,5 m dentro do prédio. Telhado já está no exterior.
+    for pts in geradores:
+        m = q.vazio()
+        cv2.fillPoly(m, [q.px(pts)], 1)
+        total = int(m.sum())
+        if total and (m & m_predio).sum() / total < .3:
+            feicoes.append({'type': 'Feature', 'properties': {'tipo': 'pergola_solar'},
+                            'geometry': {'type': 'Polygon', 'coordinates': [[[round(a, 7), round(b, 7)] for a, b in pts]]}})
     # Calçada de 2,5 m em volta dos prédios do campus (os do lote e vizinhos).
     perto = cv2.dilate(m_lote, np.ones((int(60 / RES),) * 2, np.uint8))
     avental = cv2.dilate(m_predio, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(5 / RES) | 1,) * 2))
