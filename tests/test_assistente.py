@@ -101,6 +101,13 @@ def test_chat_chama_rumo_no_contrato(chat):
     assert caminho == '/perguntar' and corpo['contexto']['campus'] == 'gama' and corpo['contexto']['data']
 
 
+def test_token_do_rumo_vai_no_cabecalho(chat):
+    transport, chamadas = rumo_e_llm()
+    with chat(transport, rumo_api_url='http://rumo.local', rumo_api_token='tok-123') as c:
+        c.post('/api/chat', json={'mensagem': 'Quanto custa o almoço no RU?'})
+    assert chamadas[0][2] == 'Bearer tok-123'
+
+
 def test_rumo_fora_do_ar_nao_derruba_o_mapa(chat):
     transport, _ = rumo_e_llm(rumo_status=500)
     with chat(transport, rumo_api_url='http://rumo.local') as c:

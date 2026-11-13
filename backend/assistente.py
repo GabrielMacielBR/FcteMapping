@@ -336,8 +336,10 @@ async def perguntar_rumo(settings: Settings, pergunta: str, contexto: dict, tran
                        'resposta': 'A parte de RU e disciplinas é do RUmo (Grupo 04), que não está ligado neste servidor. '
                                    'Configure RUMO_API_URL para ativá-la.'}
     try:
+        token = settings.rumo_api_token.get_secret_value().strip()
+        cabecalhos = {'Authorization': f'Bearer {token}'} if token else {}
         async with httpx.AsyncClient(transport=transport, timeout=settings.rumo_timeout_seconds) as cliente:
-            r = await cliente.post(f"{settings.rumo_api_url.rstrip('/')}/perguntar",
+            r = await cliente.post(f"{settings.rumo_api_url.rstrip('/')}/perguntar", headers=cabecalhos,
                                    json={'pergunta': pergunta, 'contexto': contexto, 'max_trechos': 5})
         r.raise_for_status()
         dados = r.json()

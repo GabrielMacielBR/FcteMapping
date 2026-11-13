@@ -103,6 +103,8 @@ class Settings(BaseSettings):
     chat_llm_timeout_seconds: int = Field(default=45, ge=5, le=180)
     # API do RUmo (Grupo 04): RU e fluxo de disciplinas. Vazio: o chat avisa que essa parte está fora.
     rumo_api_url: str = ''
+    # Mesmo valor de RUMO_API_TOKEN no serviço do RUmo: vai em "Authorization: Bearer".
+    rumo_api_token: SecretStr = SecretStr('')
     rumo_timeout_seconds: int = Field(default=90, ge=5, le=300)
     rate_limit_chat: int = Field(default=30, ge=0, le=1000)
 
