@@ -72,20 +72,64 @@ def faixa_px(q, mask, pts, largura):
         cv2.circle(mask, (int(x), int(y)), t // 2, 1, -1)
 
 
-def poligonos(q, mask, area_min, simplifica=0.3):
-    contornos, hier = cv2.findContours(mask.astype(np.uint8), cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
+def anel_simples(pts):
+    """True se o anel (fechado) não se cruza nem se toca: o MapLibre só pinta direito anéis simples."""
+    n = len(pts) - 1
+    if n < 3:
+        return False
+
+    def lado(a, b, c):
+        v = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+        return (v > 0) - (v < 0)
+
+    def cruza(p1, p2, p3, p4):
+        d1, d2, d3, d4 = lado(p3, p4, p1), lado(p3, p4, p2), lado(p1, p2, p3), lado(p1, p2, p4)
+        if d1 != d2 and d3 != d4:
+            return True
+        # Encostado (colinear e sobreposto) também conta como toque.
+        def sobre(a, b, c):
+            return min(a[0], b[0]) <= c[0] <= max(a[0], b[0]) and min(a[1], b[1]) <= c[1] <= max(a[1], b[1])
+        return ((d1 == 0 and sobre(p3, p4, p1)) or (d2 == 0 and sobre(p3, p4, p2))
+                or (d3 == 0 and sobre(p1, p2, p3)) or (d4 == 0 and sobre(p1, p2, p4)))
+    seg = [(pts[i], pts[i + 1]) for i in range(n)]
+    if len(set(map(tuple, pts[:-1]))) != n:
+        return False
+    for i in range(n):
+        for j in range(i + 2, n):
+            if i == 0 and j == n - 1:
+                continue
+            if cruza(*seg[i], *seg[j]):
+                return False
+    return True
+
+
+def poligonos(q, mask, area_min, simplifica=0.3, tamanho_furo=None):
+    """Polígonos simples (sem autointerseção) da máscara.
+
+    Pontes de um pixel fazem o contorno se tocar; por isso a máscara é aberta e fechada
+    de leve antes, e cada anel que ainda saia inválido é refeito com menos simplificação.
+    Furos menores que `tamanho_furo` m² (padrão: área mínima / 4) são preenchidos.
+    """
+    k = np.ones((3, 3), np.uint8)
+    limpa = cv2.morphologyEx(cv2.morphologyEx(mask.astype(np.uint8), cv2.MORPH_CLOSE, k), cv2.MORPH_OPEN, k)
+    contornos, hier = cv2.findContours(limpa, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
     saida = []
     if hier is None:
         return saida
     hier = hier[0]
     px2 = RES * RES
+    furo_min = tamanho_furo if tamanho_furo is not None else max(2.0, area_min / 4)
 
     def anel(c):
-        c = cv2.approxPolyDP(c, simplifica / RES, True)[:, 0, :]
-        if len(c) < 3:
-            return None
-        pts = [q.ll(x * RES, y * RES) for x, y in c]
-        return pts + [pts[0]]
+        for eps in (simplifica, simplifica / 2, simplifica / 4, 0):
+            cc = cv2.approxPolyDP(c, eps / RES, True)[:, 0, :] if eps else c[:, 0, :]
+            if len(cc) < 3:
+                return None
+            pts = [q.ll(x * RES, y * RES) for x, y in cc]
+            pts = pts + [pts[0]]
+            if anel_simples(pts):
+                return pts
+        return None
     for i, c in enumerate(contornos):
         if hier[i][3] != -1 or cv2.contourArea(c) * px2 < area_min:
             continue
@@ -95,7 +139,7 @@ def poligonos(q, mask, area_min, simplifica=0.3):
         aneis = [externo]
         j = hier[i][2]
         while j != -1:
-            if cv2.contourArea(contornos[j]) * px2 >= max(2.0, area_min / 4):
+            if cv2.contourArea(contornos[j]) * px2 >= furo_min:
                 f = anel(contornos[j])
                 if f:
                     aneis.append(f)
@@ -477,8 +521,17 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
 
     camadas = [('lote', m_lote, 50), ('barro', m_barro, 60), ('mata', m_mata, 300), ('grama', m_grama, 40),
                ('asfalto', m_asfalto, 4), ('calcada', m_calcada, 2)]
+    # Furos pequenos no asfalto e na calçada viram piso: no 3D parecem buracos.
+    furos = {'asfalto': 300.0, 'calcada': 25.0}
+    for tipo, limite in furos.items():
+        mask = dict((t, m) for t, m, _ in camadas)[tipo]
+        cont, hier = cv2.findContours(mask.astype(np.uint8), cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
+        if hier is not None:
+            for i, c in enumerate(cont):
+                if hier[0][i][3] != -1 and cv2.contourArea(c) * RES * RES < limite:
+                    cv2.drawContours(mask, [c], -1, 1, -1)
     for tipo, mask, area_min in camadas:
-        for aneis in poligonos(q, mask, area_min):
+        for aneis in poligonos(q, mask, area_min, tamanho_furo=furos.get(tipo)):
             feicoes.append({'type': 'Feature', 'properties': {'tipo': tipo},
                             'geometry': {'type': 'Polygon', 'coordinates': aneis}})
     for cor, aneis in marcas:

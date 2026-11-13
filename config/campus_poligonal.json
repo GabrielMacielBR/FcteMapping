@@ -5,44 +5,45 @@
  "metodo": "Figura georreferenciada pelas duas rotatórias do terminal BRT (OSM), escala pela área oficial do complexo (986.428,25 m²). Área resultante 353.262 m² (0,1% acima da oficial); erro de posição estimado em 20 m. Sem quadro de coordenadas do MDE.",
  "coordinates": [
   [
-   -48.0521667,
-   -15.9951637
+   -48.0521669,
+   -15.9951638
   ],
   [
-   -48.044739,
-   -15.9883787
+   -48.0447387,
+   -15.9883783
   ],
   [
-   -48.043905,
-   -15.9882022
+   -48.0439052,
+   -15.9881187
   ],
   [
-   -48.0435141,
-   -15.9881265
+   -48.0433501,
+   -15.9879831
   ],
   [
-   -48.0435141,
-   -15.9916829
+   -48.0433501,
+   -15.9918266
   ],
   [
-   -48.0482574,
-   -15.9960969
+   -48.048257,
+   -15.9960971
   ],
   [
-   -48.0491175,
-   -15.995542
+   -48.0491177,
+   -15.9955418
   ],
   [
-   -48.0491696,
-   -15.9958195
+   -48.04917,
+   -15.9958194
   ],
   [
-   -48.0515152,
-   -15.9957438
+   -48.0515155,
+   -15.9957435
   ],
   [
-   -48.0521667,
-   -15.9951637
+   -48.0521669,
+   -15.9951638
   ]
- ]
+ ],
+ "ajuste": "Borda leste e nordeste levadas à cerca visível no satélite (zoom 19): a via leste. o estacionamento leste e o acesso norte ficam dentro do lote. como na foto. Área resultante 369.720 m² (oficial 352.751.75 m²); a diferença vem do erro da georreferência da figura."
 }
