@@ -9,7 +9,13 @@ interno), peças extrudadas para o mapa do campus. Fica num arquivo próprio par
 não pesar nos mapas internos (o editor limita cada planta a 4000 feições).
 
 Prédios sem mapa interno (RU, LDTEA) ficam em config/exteriores/<id>.json, com
-"ancora" medida no contorno do OSM e a mesma seção "exterior".
+"ancora" medida no contorno do OSM e a mesma seção "exterior". Os prédios pequenos
+(contêineres, galpões, oficinas) ficam em config/exteriores/anexos.json e são
+encaixados no contorno do campus.geojson (scripts/modelos_anexos.py): rode o
+scripts.campus_osm antes.
+
+Peças escondidas dentro de outra do mesmo prédio com a face na mesma cota são
+recortadas (recortar_ocultos): faces coincidentes piscam no 3D (z-fighting).
 
 Tipos de elemento (todas as medidas em metros, z a partir do chão externo):
   volume          bloco: "retangulo" [x0,y0,x1,y1] ou "poligono", "furos", base, topo, cor
@@ -20,6 +26,7 @@ Tipos de elemento (todas as medidas em metros, z a partir do chão externo):
   paineis_solares fileiras de módulos sobre o telhado, em "regioes"
   pergola         vigas paralelas sobre um "retangulo"
   abobada         cobertura curva sobre um "retangulo", subindo e descendo ao longo de "eixo"
+                  ("macica": true fecha o vão entre a base e o telhado, como um oitão)
   cilindro        "centro", "raio", base, topo
   torre           cilindro com guarda no topo e a marca pintada (mesma regra da caixa da UAC)
   copiar_planta   chão, jardins e peças decorativas do térreo do mapa interno
@@ -29,12 +36,19 @@ import json
 import math
 from pathlib import Path
 
+from shapely import set_precision
+from shapely.geometry import Polygon, shape
+from shapely.strtree import STRtree
+
 if __package__:
+    from .modelos_anexos import gerar_anexos
     from .modelos_patio import identidade_da_caixa
 else:
+    from modelos_anexos import gerar_anexos
     from modelos_patio import identidade_da_caixa
 
 RAIZ = Path(__file__).resolve().parents[1]
+CAMPUS = RAIZ / 'frontend/assets/data/campus.geojson'
 ESPESSURA_PISO = 0.12  # mesma folga do campus.js
 # Cores de chão vistas de fora: mais sóbrias que as do mapa interno.
 CHAO = {'jardim': ('#86ad62', .45), 'patio': ('#d6cfbf', .2), 'circulacao': ('#e2ded4', .2),
@@ -60,6 +74,18 @@ def retangulo(r):
     return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
 
 
+def _sem_repetidos(ll):
+    """Tira vértices repetidos em sequência (e o fechamento): anel com ponto duplicado
+    não é simples e o MapLibre deixa falha."""
+    saida = []
+    for p in ll:
+        if not saida or p != saida[-1]:
+            saida.append(p)
+    while len(saida) > 1 and saida[0] == saida[-1]:
+        saida.pop()
+    return saida
+
+
 def area_assinada(pts):
     return sum(a[0]*b[1]-b[0]*a[1] for a, b in zip(pts, pts[1:]+pts[:1])) / 2
 
@@ -67,6 +93,7 @@ def area_assinada(pts):
 class Exterior:
     def __init__(self, predio, conv):
         self.predio, self.conv, self.features = predio, conv, []
+        self.locais = []  # (polígono em metros da planta, base, topo, parte): apoio dos painéis
 
     def peca(self, pontos, base, topo, cor, parte, furos=()):
         base = max(0.0, base)
@@ -75,8 +102,11 @@ class Exterior:
         aneis = [list(pontos)] + [list(f) for f in furos]
         coords = []
         for anel in aneis:
-            ll = [self.conv(*p) for p in anel]
+            ll = _sem_repetidos([self.conv(*p) for p in anel])
+            if len(ll) < 3:
+                return
             coords.append(ll + [ll[0]])
+        self.locais.append((Polygon(pontos, [list(f) for f in furos]).buffer(0), base, topo, parte))
         self.features.append({'type': 'Feature', 'properties': {
             'tipo': 'exterior', 'predio': self.predio, 'parte': parte,
             'base_m': round(base, 3), 'altura_m': round(topo, 3), 'cor_hex': cor},
@@ -165,12 +195,23 @@ class Exterior:
                 while c + 1 <= comp1:
                     c1 = min(comp1, c+modulo)
                     r = (c, w, c1, w+fileira) if ao_longo_x else (w, c, w+fileira, c1)
-                    self.peca(retangulo(r), e['cota'], e['cota']+.18, e.get('cor', '#2b3f5c'), 'solar')
-                    # Moldura clara na borda de cima da fileira, como o alumínio dos módulos.
+                    z = self.assento(r, e['cota'])
+                    # Moldura clara na borda de cima da fileira, como o alumínio dos módulos;
+                    # o vidro começa depois dela (as duas peças não se sobrepõem: sem z-fighting).
                     borda = (c, w, c1, w+.06) if ao_longo_x else (w, c, w+.06, c1)
-                    self.peca(retangulo(borda), e['cota'], e['cota']+.2, '#9aa4ad', 'solar')
+                    vidro = (c, w+.06, c1, w+fileira) if ao_longo_x else (w+.06, c, w+fileira, c1)
+                    self.peca(retangulo(vidro), z, z+.18, e.get('cor', '#2b3f5c'), 'solar')
+                    self.peca(retangulo(borda), z, z+.2, '#9aa4ad', 'solar')
                     c = c1 + folga
                 w += passo
+
+    def assento(self, r, cota):
+        """Cota do módulo: a pedida, ou logo acima do telhado que passa dela embaixo do
+        módulo (telhado de duas águas: o painel acompanha a água, não fica enterrado)."""
+        alvo = Polygon(retangulo(r))
+        topo = max((t for g, b, t, parte in self.locais
+                    if parte != 'solar' and t <= cota + 3 and g.intersection(alvo).area > .01), default=None)
+        return cota if topo is None or topo < cota - .005 else topo + .03
 
     def pergola(self, e):
         x0, y0, x1, y1 = e['retangulo']
@@ -202,7 +243,8 @@ class Exterior:
                 z = e['base'] + e['flecha']*math.sin(math.pi*(t0+t1)/2)
             r = (x0+(x1-x0)*t0, y0, x0+(x1-x0)*t1, y1) if e.get('eixo', 'x') == 'x' \
                 else (x0, y0+(y1-y0)*t0, x1, y0+(y1-y0)*t1)
-            self.peca(retangulo(r), z, z+e.get('espessura', .15), e['cor'], 'cobertura')
+            # 'macica': cada faixa desce até a base (oitão fechado, sem vão embaixo do telhado).
+            self.peca(retangulo(r), e['base'] if e.get('macica') else z, z+e.get('espessura', .15), e['cor'], 'cobertura')
 
     def cilindro(self, e, lados=32):
         cx, cy = e['centro']
@@ -261,7 +303,8 @@ class Exterior:
                 if p.get('id') in ambientes:
                     cor = p.get('cor_hex') or '#e7e6de'
                 topo = o + (p['altura_m'] if p.get('altura_m') is not None else padrao)
-                self.peca_lonlat(aneis, o + (p.get('base_m') or 0.) - ESPESSURA_PISO, topo, cor, 'chao')
+                # Visto de fora o piso é um maciço sobre o terreno: sem vão embaixo do pátio.
+                self.peca_lonlat(aneis, 0., topo, cor, 'chao')
             elif p['tipo'] == 'elemento_3d' and p.get('modelo_id') in modelos:
                 self.peca_lonlat(aneis, o + p['base_m'], o + p['altura_m'], p.get('cor_hex', '#72787b'), 'detalhe')
             elif p['tipo'] == 'rampa_trecho' and e.get('rampas'):
@@ -269,16 +312,75 @@ class Exterior:
             elif p['tipo'] == 'degrau' and e.get('degraus'):
                 # De fora a escada vira um maciço: cada degrau desce até o chão.
                 h = p.get('altura_escada') or pe_direito
-                self.peca_lonlat(aneis, o - ESPESSURA_PISO, o + .2 + p['subida']*h, '#c9c2b4', 'escada')
+                self.peca_lonlat(aneis, 0., o + .2 + p['subida']*h, '#c9c2b4', 'escada')
 
     def peca_lonlat(self, aneis, base, topo, cor, parte):
         base = max(0.0, base)
         if topo - base < .005:
             return
+        aneis = [_sem_repetidos([list(c) for c in anel]) for anel in aneis]
+        if len(aneis[0]) < 3:
+            return
         self.features.append({'type': 'Feature', 'properties': {
             'tipo': 'exterior', 'predio': self.predio, 'parte': parte,
             'base_m': round(base, 3), 'altura_m': round(topo, 3), 'cor_hex': cor},
-            'geometry': {'type': 'Polygon', 'coordinates': [[list(c) for c in anel] + [list(anel[0])] for anel in aneis]}})
+            'geometry': {'type': 'Polygon', 'coordinates': [anel + [anel[0]] for anel in aneis if len(anel) >= 3]}})
+
+
+def recortar_ocultos(features):
+    """Tira de cada peça a parte que fica escondida dentro de outra do mesmo prédio.
+
+    Quando a peça A cobre toda a faixa de altura da peça B (base de A <= base de B e
+    topo de A >= topo de B) e as duas têm o topo (ou a base suspensa) na mesma cota, o
+    pedaço de B dentro da planta de A nunca aparece e as faces coincidentes (topo do pilar
+    com o topo da fachada, painel e telhado, peças duplicadas) brigam no 3D (z-fighting):
+    o telhado pisca. Com faixas iguais, só a
+    peça que vem depois perde o pedaço. Lascas com menos de 1,5 cm de espessura somem.
+    """
+    if not features:
+        return features
+    lat = features[0]['geometry']['coordinates'][0][0][1]
+    kx, ky = 111_320 * math.cos(math.radians(lat)), 110_574.0
+    grade = 1e-7  # a mesma precisão da saída (7 casas, ~1 cm): o arredondamento não recria sobreposição
+    geoms = [set_precision(shape(f['geometry']).buffer(0), grade) for f in features]
+    arvore = STRtree(geoms)
+    saida = []
+    for i, f in enumerate(features):
+        p, g = f['properties'], geoms[i]
+        corte = []
+        for j in arvore.query(g):
+            if j == i:
+                continue
+            q = features[j]['properties']
+            if q['base_m'] > p['base_m'] + 1e-3 or q['altura_m'] < p['altura_m'] - 1e-3:
+                continue
+            mesmo_topo = abs(q['altura_m'] - p['altura_m']) <= 5e-3
+            mesma_base = abs(q['base_m'] - p['base_m']) <= 5e-3 and p['base_m'] > .01
+            if not (mesmo_topo or mesma_base):
+                continue  # faces em cotas diferentes não brigam: recortar só multiplicaria peças
+            if abs(q['base_m'] - p['base_m']) <= 1e-3 and abs(q['altura_m'] - p['altura_m']) <= 1e-3 and j > i:
+                continue  # mesma faixa: a primeira fica inteira
+            if g.intersection(geoms[j]).area * kx * ky > 1e-4:
+                corte.append(geoms[j])
+        if not corte:
+            saida.append(f)
+            continue
+        resto = g
+        for c in corte:
+            resto = set_precision(resto.difference(c), grade)
+        # Espessura média (2 x área / perímetro) abaixo de 1,5 cm: lasca do recorte.
+        m = math.sqrt(kx * ky)
+        partes = [x for x in getattr(resto, 'geoms', [resto]) if x.geom_type == 'Polygon'
+                  and not x.is_empty and 2 * x.area * m / x.length > .015]
+        for x in partes:
+            x = x.buffer(0)
+            aneis = [_sem_repetidos([[round(a, 7), round(b, 7)] for a, b in r.coords])
+                     for r in [x.exterior, *x.interiors]]
+            if len(aneis[0]) < 3:
+                continue
+            aneis = [a + [a[0]] for a in aneis if len(a) >= 3]
+            saida.append({'type': 'Feature', 'properties': dict(p), 'geometry': {'type': 'Polygon', 'coordinates': aneis}})
+    return saida
 
 
 def gerar_predio(pid, cfg, doc):
@@ -290,7 +392,7 @@ def gerar_predio(pid, cfg, doc):
             ext.copiar_planta(e, doc, pe_direito)
         else:
             getattr(ext, tipo)(e)
-    return ext.features
+    return recortar_ocultos(ext.features)
 
 
 def gerar(predios_json=RAIZ / 'config/plantas/predios.json'):
@@ -299,6 +401,11 @@ def gerar(predios_json=RAIZ / 'config/plantas/predios.json'):
     # Prédios sem planta interna (RU, LDTEA): config/exteriores/<id>.json com âncora própria.
     for caminho in sorted((RAIZ / 'config/exteriores').glob('*.json')):
         cfg = json.loads(caminho.read_text(encoding='utf-8'))
+        if 'anexos' in cfg:
+            # Prédios pequenos (contêineres, galpões, oficinas): encaixados no contorno do OSM.
+            campus = json.loads(CAMPUS.read_text(encoding='utf-8')) if CAMPUS.exists() else {'features': []}
+            features += recortar_ocultos(gerar_anexos(cfg, campus))
+            continue
         features += gerar_predio(caminho.stem, cfg, {'features': []})
     for item in lista:
         caminho = RAIZ / 'config/plantas' / f"{item['id']}.json"

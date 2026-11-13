@@ -4,13 +4,10 @@
    em vez de apagar o trabalho de outra pessoa. */
 
 import {CENTRO_FGA, areaAnel, caixaDe, cantosFundo, plano} from './geoplanta.js';
+import {CATEGORIAS as TIPOS} from './ambientes.js';
 
-const CATEGORIAS = [
-  ['sala', 'Sala', '#f2d39c'], ['laboratorio', 'Laboratório', '#a3c4ec'], ['banheiro', 'Banheiro', '#7ccdbd'],
-  ['escada', 'Escada', '#f29a6c'], ['elevador', 'Elevador', '#e2706f'], ['rampa', 'Rampa', '#f6c177'], ['convivencia', 'Cantina e convivência', '#f3a8bf'],
-  ['servico', 'Apoio técnico e serviço', '#cbc3dc'], ['circulacao', 'Circulação', '#efe9dc'], ['jardim', 'Jardim', '#a8d08d'],
-  ['patio', 'Pátio', '#e7dfcd'], ['outro', 'Outro', '#dad6cd'],
-];
+// Mesma lista do mapa interno e do campus (ambientes.js): categoria nova aparece nos três.
+const CATEGORIAS = Object.entries(TIPOS).map(([valor, info]) => [valor, info.um, info.cor]);
 const GRADE = 0.25;  // metros: tudo encaixa nessa grade, os blocos ficam alinhados
 
 const $ = (id) => document.getElementById(id);
@@ -65,6 +62,13 @@ function marcarSujo(valor = true) {
   $('estado').textContent = valor ? 'Alterações não salvas' : versao ? `Salvo · versão ${versao}` : 'Sem alterações';
   $('estado').classList.toggle('sujo', valor);
   $('salvar').disabled = !valor || !podeEditar;
+}
+
+// Erro do servidor em texto: o 422 da validação vem como lista [{msg}], o resto como texto.
+function motivo(corpo, status) {
+  const detail = corpo?.detail;
+  if (Array.isArray(detail)) return detail.map((d) => d?.msg).filter(Boolean).join('; ') || `erro ${status}`;
+  return typeof detail === 'string' && detail ? detail : `erro ${status}`;
 }
 
 function mostrarErro(texto) {
@@ -195,7 +199,7 @@ function atualizarFundo(recriar = false) {
   canto.on('drag', () => {
     const [x, y] = plano(meta.centro, 0).paraLocal(canto.getLngLat().toArray());
     const base = Math.atan2(meta.proporcao, 1);
-    meta.largura_m = Math.max(2, (2 * Math.hypot(x, y)) / Math.hypot(1, meta.proporcao));
+    meta.largura_m = Math.min(3000, Math.max(2, (2 * Math.hypot(x, y)) / Math.hypot(1, meta.proporcao)));
     let graus = ((base - Math.atan2(y, x)) * 180) / Math.PI;
     graus = ((graus + 540) % 360) - 180;
     meta.rotacao = Math.round(graus * 10) / 10;
@@ -272,12 +276,14 @@ async function enviarFundo() {
       method: 'PUT', body: imagem, credentials: 'same-origin',
       headers: {'Content-Type': imagem.type || 'application/octet-stream'},
     });
-    if (!resposta.ok) throw new Error((await resposta.json().catch(() => ({}))).detail || `erro ${resposta.status}`);
+    if (!resposta.ok) throw new Error(motivo(await resposta.json().catch(() => ({})), resposta.status));
     const {proporcao} = await resposta.json();
     const antigo = fundoAtual();
     const meta = antigo
       ? {...antigo, proporcao, versao: (antigo.versao || 1) + 1}
-      : {centro: mapa.getCenter().toArray(), largura_m: Math.round(larguraVisivel() * 0.7), proporcao, rotacao: 0, opacidade: 0.6, versao: 1};
+      // O servidor aceita de 1 a 3000 m: muito perto ou muito longe não pode travar o salvamento.
+      : {centro: mapa.getCenter().toArray(), largura_m: Math.min(3000, Math.max(5, Math.round(larguraVisivel() * 0.7))),
+        proporcao, rotacao: 0, opacidade: 0.6, versao: 1};
     doc.properties.fundos = {...(doc.properties.fundos || {}), [andar]: meta};
     atualizarFundo(true);
     marcarSujo();
@@ -314,7 +320,15 @@ function selecionar(id) {
   $('sec-ambiente').hidden = !f;
   if (!f) return;
   $('a-nome').value = f.properties.nome || '';
-  $('a-categoria').value = f.properties.categoria || 'outro';
+  const categoria = f.properties.categoria || 'outro';
+  if (![...$('a-categoria').options].some((op) => op.value === categoria)) {
+    // Categoria vinda dos mapas gerados que o editor ainda não conhece: mostra em vez de apagar.
+    const op = document.createElement('option');
+    op.value = categoria;
+    op.textContent = `${categoria} (não listada)`;
+    $('a-categoria').append(op);
+  }
+  $('a-categoria').value = categoria;
   $('a-codigo').textContent = f.properties.id;
   $('a-area').textContent = `cerca de ${Math.round(f.properties.area_m2 || 0)} m²`;
   const cantos = cantosSeRetangulo(f);
@@ -499,10 +513,7 @@ async function salvar() {
         referencia_vertical_m: p.referencia_vertical_m || 0, features: doc.features}),
     });
     const corpo = await resposta.json().catch(() => ({}));
-    if (!resposta.ok) {
-      const detalhe = Array.isArray(corpo.detail) ? corpo.detail.map((d) => d.msg).join('; ') : corpo.detail;
-      throw new Error(detalhe || `erro ${resposta.status}`);
-    }
+    if (!resposta.ok) throw new Error(motivo(corpo, resposta.status));
     versao = corpo.properties.versao;
     marcarSujo(false);
     redesenhar();
@@ -520,7 +531,7 @@ async function criarPredio(ev) {
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({nome: $('np-nome').value.trim(), titulo: $('np-titulo').value.trim()})});
     const corpo = await resposta.json().catch(() => ({}));
-    if (!resposta.ok) throw new Error(typeof corpo.detail === 'string' ? corpo.detail : `erro ${resposta.status}`);
+    if (!resposta.ok) throw new Error(motivo(corpo, resposta.status));
     sujo = false;
     location.href = `/planta/editar?predio=${encodeURIComponent(corpo.properties.id)}`;
   } catch (erro) {

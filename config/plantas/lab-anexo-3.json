@@ -1,0 +1,46 @@
+{
+ "_comentario": "Planta estimada (Laboratório anexo), sem PDF. Gerar com: python -m scripts.planta_manual config/plantas/lab-anexo-3.json",
+ "predio": "Laboratório anexo",
+ "id": "lab-anexo-3",
+ "titulo": "Laboratório anexo (perto da UED)",
+ "ancora": {
+  "lat": -15.9898175,
+  "lon": -48.0447695,
+  "rotacao_graus": -45.31
+ },
+ "pe_direito_m": 3.0,
+ "parede_m": 0.15,
+ "saida": "frontend/assets/data/lab-anexo-3.geojson",
+ "fontes": [
+  "OpenStreetMap way 1107122546 (contorno do GDF, ref:GDF_CIU 199III5A0004, name=laboratório)"
+ ],
+ "observacao": "O OSM (contorno do GDF) chama o prédio de \"laboratório\", mas o nome do laboratório não foi encontrado: a lista oficial da FCTE só cita UED, UAC, LDTEA, containers e área externa do LDTEA. Interior genérico. Contorno do OSM osm-w1107122546 (12.05 x 7.41 m); âncora num canto do retângulo do contorno, x ao longo de um lado e y=0 na fachada da entrada.",
+ "andares": [
+  {
+   "nivel": 0,
+   "nome": "Térreo",
+   "codigo": "T",
+   "ambientes": [
+    {
+     "nome": "Laboratório",
+     "categoria": "laboratorio",
+     "retangulo": [
+      0,
+      0,
+      12.05,
+      7.41
+     ],
+     "portas": [
+      {
+       "em": [
+        6.03,
+        0
+       ],
+       "largura": 1.2
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

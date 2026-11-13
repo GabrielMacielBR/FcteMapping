@@ -1,0 +1,124 @@
+{
+ "_comentario": "Planta estimada (Empresas Juniores), sem PDF. Gerar com: python -m scripts.planta_manual config/plantas/empresa-junior.json",
+ "predio": "Empresas Juniores",
+ "id": "empresa-junior",
+ "titulo": "Sede das empresas juniores da FCTE",
+ "ancora": {
+  "lat": -15.9898302,
+  "lon": -48.0453045,
+  "rotacao_graus": 40.18
+ },
+ "pe_direito_m": 3.0,
+ "parede_m": 0.15,
+ "saida": "frontend/assets/data/empresa-junior.geojson",
+ "fontes": [
+  "OpenStreetMap way 1107122553 (contorno do GDF, ref:GDF_CIU 199III5A0004, name=Empresa junior)",
+  "https://fcte.unb.br/wp-content/uploads/2024/07/227__Conselho_FGA.pdf (empresas juniores da FGA: Orc'estra, Zenit e Eletrojun; representante da Empresa Júnior no Conselho)",
+  "https://fga.unb.br/wp-content/uploads/2024/07/239__Conselho_FGA.pdf (pedido de espaço da empresa júnior à comissão de espaços)"
+ ],
+ "observacao": "Nome do OSM (\"Empresa junior\"). Quais empresas juniores ocupam o prédio e a divisão interna são inferidos. Contorno do OSM osm-w1107122553 (12.89 x 8.39 m); âncora num canto do retângulo do contorno, x ao longo de um lado e y=0 na fachada da entrada.",
+ "andares": [
+  {
+   "nivel": 0,
+   "nome": "Térreo",
+   "codigo": "T",
+   "ambientes": [
+    {
+     "nome": "Recepção e circulação",
+     "categoria": "circulacao",
+     "retangulo": [
+      0,
+      0,
+      12.89,
+      2.0
+     ],
+     "portas": [
+      {
+       "em": [
+        6.45,
+        0
+       ],
+       "largura": 1.2
+      }
+     ]
+    },
+    {
+     "nome": "Sala das empresas juniores 1",
+     "categoria": "sala",
+     "retangulo": [
+      0,
+      2.0,
+      3.6,
+      8.39
+     ],
+     "portas": [
+      {
+       "em": [
+        1.8,
+        2.0
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Sala das empresas juniores 2",
+     "categoria": "sala",
+     "retangulo": [
+      3.6,
+      2.0,
+      7.2,
+      8.39
+     ],
+     "portas": [
+      {
+       "em": [
+        5.4,
+        2.0
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Sala de reuniões",
+     "categoria": "sala",
+     "retangulo": [
+      7.2,
+      2.0,
+      10.6,
+      8.39
+     ],
+     "portas": [
+      {
+       "em": [
+        8.9,
+        2.0
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Sanitário",
+     "categoria": "banheiro",
+     "retangulo": [
+      10.6,
+      2.0,
+      12.89,
+      8.39
+     ],
+     "portas": [
+      {
+       "em": [
+        11.75,
+        2.0
+       ],
+       "largura": 0.8
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

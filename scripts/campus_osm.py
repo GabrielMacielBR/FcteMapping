@@ -9,6 +9,14 @@ atribuição vai junto no arquivo e aparece no mapa.
 
 Cada prédio sai com altura (tag height, ou andares x 3 m), nome e, quando há mapa
 interno (config/plantas/predios.json), o id dele em "predio".
+
+- config/predios_identificados.json (quando existe) dá id de prédio e nome aos contornos
+  sem nome do OSM, pelo id do OSM ou pelo centroide: é por esse "predio" que o mapa
+  liga o contorno ao mapa interno (/api/plantas).
+- Contorno quase todo dentro de outro (o OSM tem "lab" desenhado dentro do galpão)
+  sai do mapa; o nome passa para o de fora quando ele não tem.
+- Prédio com exterior modelado (exteriores.geojson) fica com a altura do modelo
+  (telhado principal), para o painel mostrar a mesma altura que se vê no 3D.
 """
 import argparse
 import json
@@ -27,6 +35,11 @@ AGENTE = 'ColetaFCTE/1.0 (mapa do campus, uso academico)'
 NOMES = {'mesp': 'RU - Restaurante Universitário (MESP)'}
 # Poligonal oficial do lote (CONPLAN 2023). Sem ela, vale o contorno do OSM.
 POLIGONAL = RAIZ / 'config' / 'campus_poligonal.json'
+
+IDENTIFICADOS = RAIZ / 'config' / 'predios_identificados.json'
+EXTERIORES = RAIZ / 'frontend' / 'assets' / 'data' / 'exteriores.geojson'
+# Partes do exterior que formam o volume principal (sem torres, caixas d'água e painéis).
+PARTES_CORPO = ('corpo', 'cobertura', 'laje', 'nave', 'balanco', 'auditorio', 'base')
 
 # Nome no OSM -> id do mapa interno (config/plantas/predios.json).
 PREDIOS = {
@@ -109,6 +122,108 @@ def perto_do_campus(anel, campus, folga_m=40):
     return False
 
 
+def _area(anel):
+    return abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(anel, anel[1:]))) / 2
+
+
+def _fracao_dentro(menor, maior):
+    """Fração da área de `menor` dentro de `maior` (shapely; 0 se não houver)."""
+    from shapely.geometry import Polygon
+    a, b = Polygon(menor).buffer(0), Polygon(maior).buffer(0)
+    return a.intersection(b).area / a.area if a.area else 0.
+
+
+def tirar_contidos(feicoes):
+    """Remove o prédio desenhado dentro de outro (≥ 85% da área): no 3D os dois blocos
+    se sobrepõem e as faces piscam. O nome do de dentro passa para o de fora sem nome."""
+    predios = [f for f in feicoes if f['properties']['tipo'] == 'predio']
+    fora = set()
+    for f in predios:
+        for g in predios:
+            if f is g or id(g) in fora or _area(f['geometry']['coordinates'][0]) >= _area(g['geometry']['coordinates'][0]):
+                continue
+            if _fracao_dentro(f['geometry']['coordinates'][0], g['geometry']['coordinates'][0]) >= .85:
+                if not g['properties'].get('nome') and f['properties'].get('nome'):
+                    g['properties']['nome'] = f['properties']['nome']
+                fora.add(id(f))
+                break
+    return [f for f in feicoes if id(f) not in fora]
+
+
+def _ler_identificados(caminho=IDENTIFICADOS):
+    """Lista de {osm, centroide, predio, nome} em formatos tolerantes (lista, {"predios": [...]}
+    ou {id_osm: {...}}); id do OSM como "osm-w123", "w123" ou 123."""
+    if not caminho.exists():
+        return []
+    dados = json.loads(caminho.read_text(encoding='utf-8'))
+    if isinstance(dados, dict):
+        lista = dados.get('predios') or dados.get('identificados')
+        if lista is None:
+            lista = [{'osm': k, **v} for k, v in dados.items() if isinstance(v, dict)]
+    else:
+        lista = dados
+    saida = []
+    for item in lista:
+        if not isinstance(item, dict):
+            continue
+        osm = item.get('osm') or item.get('osm_id') or item.get('id_osm') or item.get('id')
+        if osm is not None:
+            osm = str(osm)
+            if osm.isdigit():
+                osm = 'w' + osm
+            if not osm.startswith('osm-'):
+                osm = 'osm-' + osm
+        centro_ = item.get('centroide') or item.get('centro')
+        predio = item.get('predio') or item.get('predio_id')
+        if predio or item.get('nome'):
+            saida.append({'osm': osm, 'centro': centro_, 'predio': predio, 'nome': item.get('nome')})
+    return saida
+
+
+def aplicar_identificados(feicoes, identificados):
+    """Põe "predio" e "nome" nos contornos identificados: pelo id do OSM e, sem ele,
+    pelo contorno que contém o centroide (ou o mais perto, até 10 m)."""
+    predios = [f for f in feicoes if f['properties']['tipo'] == 'predio']
+    por_id = {f['properties']['id']: f for f in predios}
+    usados = 0
+    for item in identificados:
+        f = por_id.get(item['osm'])
+        if f is None and item.get('centro'):
+            c = tuple(item['centro'])
+            f = next((g for g in predios if dentro(c, g['geometry']['coordinates'][0])), None)
+            if f is None:
+                kx = 111_320 * math.cos(math.radians(c[1]))
+                perto = min(predios, key=lambda g: math.dist(
+                    ((centro(g['geometry']['coordinates'][0])[0] - c[0]) * kx, (centro(g['geometry']['coordinates'][0])[1] - c[1]) * 110_574), (0, 0)))
+                cg = centro(perto['geometry']['coordinates'][0])
+                if math.hypot((cg[0] - c[0]) * kx, (cg[1] - c[1]) * 110_574) <= 10:
+                    f = perto
+        if f is None:
+            continue
+        if item.get('predio'):
+            f['properties']['predio'] = item['predio']
+        if item.get('nome'):
+            f['properties']['nome'] = item['nome']
+        usados += 1
+    return usados
+
+
+def alturas_dos_modelos(feicoes, caminho=EXTERIORES):
+    """Altura do prédio = topo do volume principal do exterior modelado, quando há."""
+    if not caminho.exists():
+        return
+    topo = {}
+    for f in json.loads(caminho.read_text(encoding='utf-8'))['features']:
+        p = f['properties']
+        if p.get('parte') in PARTES_CORPO:
+            topo[p['predio']] = max(topo.get(p['predio'], 0), p['altura_m'])
+    for f in feicoes:
+        p = f['properties']
+        chave = p.get('predio') or p.get('id')
+        if p['tipo'] == 'predio' and chave in topo:
+            p['altura'] = round(topo[chave], 2)
+
+
 def construido(feicoes):
     # Só os prédios com mapa interno, estacionamentos e quadra: galpões soltos no lote
     # não devem afastar a câmera inicial.
@@ -185,6 +300,9 @@ def gerar(dados):
                     feicoes.append({'type': 'Feature', 'properties': {'tipo': tipo, 'nome': nome},
                                     'geometry': {'type': 'LineString', 'coordinates': trecho}})
                 trecho = []
+    feicoes = tirar_contidos(feicoes)
+    aplicar_identificados(feicoes, _ler_identificados())
+    alturas_dos_modelos(feicoes)
     return {
         'type': 'FeatureCollection',
         'properties': {

@@ -3,6 +3,13 @@
    A página e o service worker enviam com a mesma trava, nunca ao mesmo tempo. */
 import * as db from './db.js';
 
+// O 422 da validação vem como lista ([{msg, loc}]); o resto como texto. Na fila sempre texto.
+function motivo(data) {
+  const detail = data?.detail;
+  if (Array.isArray(detail)) return detail.map((item) => item?.msg).filter(Boolean).join(' ') || '';
+  return typeof detail === 'string' ? detail : '';
+}
+
 const listeners = new Set();
 let flushing = false;
 let lastReport = {state: 'idle', sent: 0, failed: 0, remaining: 0, message: ''};
@@ -141,21 +148,21 @@ async function run(force) {
       } else if (response.status === 401 || response.status === 403) {
         failed++;
         await db.put({...item, state: db.STATES.failed, attempts: (item.attempts || 0) + 1, nextAttempt: Date.now() + 60000,
-                      lastError: data?.detail || 'Sessão expirada ou acesso negado. Recarregue a página e entre novamente.'});
+                      lastError: motivo(data) || 'Sessão expirada ou acesso negado. Recarregue a página e entre novamente.'});
         await announce({state: 'blocked', sent, failed,
                         message: 'Acesso negado pelo servidor. Recarregue a página e entre de novo; a fila continua salva.'});
         return;
       } else if (response.status >= 400 && response.status < 500 && response.status !== 429 && response.status !== 408) {
         failed++;
         await db.put({...item, state: db.STATES.failed, permanent: true, attempts: (item.attempts || 0) + 1,
-                      lastError: data?.detail || `O servidor recusou esta coleta (${response.status}). Corrija e reenvie.`});
+                      lastError: motivo(data) || `O servidor recusou esta coleta (${response.status}). Corrija e reenvie.`});
       } else {
         failed++;
         const attempts = (item.attempts || 0) + 1;
         const retryAfter = Number(response.headers.get('Retry-After')) * 1000;
         await db.put({...item, state: db.STATES.failed, attempts,
                       nextAttempt: Date.now() + (retryAfter > 0 ? retryAfter : backoff(attempts)),
-                      lastError: data?.detail || `Servidor indisponível (${response.status}). Tentaremos de novo.`});
+                      lastError: motivo(data) || `Servidor indisponível (${response.status}). Tentaremos de novo.`});
         if (response.status === 429) break;  // limite de envios: espera em vez de insistir
       }
     } catch (error) {

@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/assets/vendor/maplibre/maplibre-gl.css">
   <link rel="stylesheet" href="/assets/css/tokens.css">
   <link rel="stylesheet" href="/assets/css/campus.css">
+  <link rel="stylesheet" href="/assets/css/clima.css">
   <script src="/assets/vendor/maplibre/maplibre-gl-csp.js" defer></script>
   <script src="/assets/js/campus.js" type="module"></script>
 </head>
@@ -169,6 +170,14 @@
             Iniciar
           </button>
           <button id="r-parar" class="u-btn" type="button" hidden>Parar</button>
+          <button id="r-seguir" class="u-btn" type="button" hidden aria-label="Voltar a acompanhar minha posição">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="7.5"/></svg>
+            Centralizar
+          </button>
+          <button id="r-ver" class="u-btn" type="button" aria-label="Ver a rota inteira no mapa">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+            Ver tudo
+          </button>
           <button id="r-compartilhar" class="u-btn" type="button">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1"/></svg>
             Enviar rota

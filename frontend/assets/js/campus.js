@@ -11,6 +11,8 @@ import {instalarRotulosElevados} from './rotulos3d.js';
 import {criarMotor, dentroDe} from './rotas.js';
 import {alturaNoAndar} from './geoplanta.js';
 import {COR_CHAO, pecasDoChao} from './chao3d.js';
+import {enquadrar, margemDaTela, estadosDasPernas, andaresDasPernas, pernaEm3D, pontosComAltura, faixasDaRota,
+  pernaDosPassos, distanciaAteRota, lerHashRota, montarHashRota} from './rotavista.js';
 
 const $ = (id) => document.getElementById(id);
 const semAcento = (t) => (t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -62,6 +64,10 @@ let meuPonto = null;          // [lng, lat]
 let marcaEu = null, vigia = null, navegando = false;
 let marcasRota = [];
 let indice = [];
+let travado = 0;              // animação de câmera que decide sozinha o prédio/andar aberto
+let contaCamera = 0, contaRota = 0;
+let seguindo = true;          // navegação: o mapa acompanha o GPS até a pessoa arrastar
+let foraDaRota = 0, ultimoRecalculo = 0;
 
 /* ================================================================ geometria */
 
@@ -263,23 +269,56 @@ function montarInteriores() {
   }
 }
 
-// Rota: borda branca e linha com degradê verde (saída) -> azul (chegada); outro andar tracejado.
+// Rota: borda branca e linha azul com setas no chão; trechos de andar de cima e escadas
+// viram faixas 3D na altura do piso (rotavista.js). Cada perna tem estado (feature-state):
+// 'ativa' em destaque, 'outra' (outro andar) apagada e tracejada. Trocar de andar só muda
+// o estado: nada de setData a cada entrar/sair, que piscava a linha e os marcadores.
+const ATIVA = ['==', ['coalesce', ['feature-state', 'estado'], 'ativa'], 'ativa'];
+const OUTRA = ['==', ['feature-state', 'estado'], 'outra'];
 function montarRota() {
-  mapa.addSource('rota', {type: 'geojson', data: {type: 'FeatureCollection', features: []}, lineMetrics: true});
+  const vazio = {type: 'FeatureCollection', features: []};
+  mapa.addSource('rota', {type: 'geojson', data: vazio, promoteId: 'perna'});
+  mapa.addSource('rota-3d', {type: 'geojson', data: vazio, promoteId: 'perna'});
   const largura = (b) => ['interpolate', ['exponential', 1.5], ['zoom'], 15, b, 20, b * 3.2];
-  mapa.addLayer({id: 'rota-borda', type: 'line', source: 'rota', filter: ['==', ['get', 'visivel'], true],
-    layout: {'line-cap': 'round', 'line-join': 'round'}, paint: {'line-color': '#ffffff', 'line-width': largura(8)}});
-  mapa.addLayer({id: 'rota', type: 'line', source: 'rota', filter: ['==', ['get', 'visivel'], true],
-    layout: {'line-cap': 'round', 'line-join': 'round'}, paint: {'line-width': largura(5), 'line-gradient': gradiente(1)}});
-  mapa.addLayer({id: 'rota-outro', type: 'line', source: 'rota', filter: ['==', ['get', 'visivel'], false],
-    layout: {'line-cap': 'round', 'line-join': 'round'},
-    paint: {'line-color': '#1767b3', 'line-opacity': 0.8, 'line-width': largura(3), 'line-dasharray': [1, 1.6]}});
+  const redonda = {'line-cap': 'round', 'line-join': 'round'};
+  mapa.addLayer({id: 'rota-outro', type: 'line', source: 'rota', layout: redonda,
+    paint: {'line-color': '#1767b3', 'line-opacity': ['case', OUTRA, 0.5, 0], 'line-width': largura(3), 'line-dasharray': [1, 1.6]}});
+  mapa.addLayer({id: 'rota-borda', type: 'line', source: 'rota', layout: redonda,
+    paint: {'line-color': '#ffffff', 'line-opacity': ['case', ATIVA, 1, 0], 'line-width': largura(8)}});
+  mapa.addLayer({id: 'rota', type: 'line', source: 'rota', layout: redonda,
+    paint: {'line-color': '#1767b3', 'line-opacity': ['case', ATIVA, 1, 0], 'line-width': largura(5)}});
+  mapa.addImage('rota-seta', imagemSeta(), {pixelRatio: 2});
+  mapa.addLayer({id: 'rota-setas', type: 'symbol', source: 'rota', minzoom: 16.5,
+    layout: {'symbol-placement': 'line', 'symbol-spacing': ['interpolate', ['linear'], ['zoom'], 17, 60, 20, 110],
+      'icon-image': 'rota-seta', 'icon-size': ['interpolate', ['linear'], ['zoom'], 16.5, 0.55, 20, 1.1],
+      'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'map'},
+    paint: {'icon-opacity': ['case', ATIVA, 0.95, 0]}});
+  const meio = ['==', ['get', 'camada'], 'meio'];
+  mapa.addLayer({id: 'rota-3d', type: 'fill-extrusion', source: 'rota-3d',
+    paint: {'fill-extrusion-color': ['case', meio, ['case', ATIVA, '#1767b3', '#9fb5cf'], ['case', ATIVA, '#ffffff', '#e4e9ef']],
+      'fill-extrusion-base': ['get', 'base_m'], 'fill-extrusion-height': ['get', 'altura_m']}});
+  // Pontas da rota num andar de cima: o marcador sobe junto com o piso.
+  instalarRotulosElevados(mapa, {id: 'rota-pontas-elevadas', marcadores: () => marcasRota.filter((m) => m.altura > 0),
+    altura: (m) => m.altura});
+  // A rota fica sempre por cima: camada acrescentada depois (ex.: clima.js) desce para baixo dela.
+  const minhas = ['rota-outro', 'rota-borda', 'rota', 'rota-setas', 'rota-3d', 'rota-pontas-elevadas'];
+  mapa.on('styledata', () => {
+    const ordem = mapa.getLayersOrder?.() || [];
+    if (!ordem.length || minhas.includes(ordem.at(-1))) return;
+    for (const id of minhas) if (mapa.getLayer(id)) mapa.moveLayer(id);
+  });
 }
 
-function gradiente(t) {
-  if (t >= 1) return ['interpolate', ['linear'], ['line-progress'], 0, '#1e8a50', 1, '#1767b3'];
-  const a = Math.max(0.001, t);
-  return ['interpolate', ['linear'], ['line-progress'], 0, '#1e8a50', a, '#1767b3', Math.min(0.9999, a + 0.0005), 'rgba(23,103,179,0)', 1, 'rgba(23,103,179,0)'];
+// Seta branca (chevron) desenhada no canvas: aponta para +x, o sentido da linha.
+function imagemSeta() {
+  const t = 32, c = document.createElement('canvas');
+  c.width = c.height = t;
+  const g = c.getContext('2d');
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(11, 8); g.lineTo(21, 16); g.lineTo(11, 24);
+  g.strokeStyle = 'rgba(10,50,90,.55)'; g.lineWidth = 7; g.stroke();
+  g.strokeStyle = '#ffffff'; g.lineWidth = 4; g.stroke();
+  return g.getImageData(0, 0, t, t);
 }
 
 const camadasDe = (id) => [`${id}-piso`, `${id}-salas`, `${id}-portas`, `${id}-degraus`, `${id}-rampas`, `${id}-detalhes`];
@@ -340,7 +379,10 @@ function sair(comCamera = true) {
   const p = plantas.get(dentro);
   if (!rotaAtual?.resultado?.predios?.includes(dentro)) mapa.setFeatureState({source: 'campus', id: p.predio.properties.id}, {dentro: false});
   mapa.setFilter('predio-aberto', ['==', ['get', 'id'], '']);
-  const manter = rotaAtual?.resultado?.predios?.includes(dentro) && p.andar === 0;
+  // Prédio da rota continua aberto, no térreo (num andar de cima, a casca descia e o
+  // andar sumia: ficava um buraco no lugar do prédio).
+  const manter = rotaAtual?.resultado?.predios?.includes(dentro);
+  if (manter && p.andar !== 0) { p.andar = 0; filtrarAndar(p); }
   if (!manter) {
     for (const c of camadasDe(dentro)) mapa.setLayoutProperty(c, 'visibility', 'none');
   } else {
@@ -385,18 +427,56 @@ function trocarAndar(nivel) {
   desenharRota();
 }
 
+// Prédio com planta sob o ponto `c` (a mesma regra decide antes de mover a câmera).
+function predioEm(c) {
+  for (const p of plantas.values()) {
+    const anel = anelExterno(p.predio);
+    if (dentroDe(c, anel) || metros(c, centro(anel)) < 25) return p.id;
+  }
+  return null;
+}
+// Meio da parte livre da tela (acima da folha, à direita do painel): é para onde a pessoa
+// olha e onde a câmera põe o que enquadra. O centro do canvas fica escondido atrás da folha.
+function centroVisivel() {
+  const m = margem(), tela = mapa.getCanvas();
+  const x = (m.left + tela.clientWidth - m.right) / 2, y = (m.top + tela.clientHeight - m.bottom) / 2;
+  try { return mapa.unproject([x, y]).toArray(); } catch { return mapa.getCenter().toArray(); }
+}
+const saiDe = (id, c, z) => z < ZOOM_SAI || (!dentroDe(c, anelExterno(plantas.get(id).predio)) && metros(c, centro(anelExterno(plantas.get(id).predio))) > 70);
+
 function conferirDentro() {
-  const z = mapa.getZoom(), c = mapa.getCenter().toArray();
+  // Animação da rota (ou de "ver por dentro") já decidiu o prédio e o andar: não brigar com ela.
+  if (travado) return;
+  const z = mapa.getZoom(), c = centroVisivel();
   if (dentro) {
-    const anel = anelExterno(plantas.get(dentro).predio);
-    if (z < ZOOM_SAI || (!dentroDe(c, anel) && metros(c, centro(anel)) > 70)) sair(false);
+    if (saiDe(dentro, c, z)) sair(false);
     return;
   }
   if (z < ZOOM_ENTRA) return;
-  for (const p of plantas.values()) {
-    const anel = anelExterno(p.predio);
-    if (dentroDe(c, anel) || metros(c, centro(anel)) < 25) { entrar(p.id); return; }
-  }
+  const id = predioEm(c);
+  if (id) entrar(id);
+}
+
+/* Câmera: um movimento por vez, com padding zero (o centro é o meio do canvas; a parte
+   livre da tela entra pela conta de enquadrar()). Enquanto anda, entrar/sair automático
+   fica desligado; solta no fim, na interrupção pelo usuário ou por tempo. */
+function alvoCamera(pontos, {rumo = mapa.getBearing(), inclinacao = tresD ? INCLINACAO : 0, ...opcoes} = {}) {
+  const tela = mapa.getCanvas();
+  const r = enquadrar(pontos, {largura: tela.clientWidth, altura: tela.clientHeight, margem: margem(), rumo, inclinacao,
+    zoomMin: 15, zoomMax: 20.5, ...opcoes});
+  return r && {center: r.centro, zoom: r.zoom, bearing: rumo, pitch: inclinacao};
+}
+
+function moverCamera(alvo, {duracao = 850, travar = true} = {}) {
+  if (!alvo) return;
+  mapa.stop();
+  const vez = ++contaCamera;
+  if (travar) travado = vez;
+  const soltar = () => { if (travado === vez) travado = 0; };
+  const d = reduzMovimento ? 0 : duracao;
+  mapa.once('moveend', soltar);
+  setTimeout(soltar, d + 500);
+  mapa.easeTo({...alvo, padding: {top: 0, bottom: 0, left: 0, right: 0}, duration: d, essential: true});
 }
 
 /* ================================================================ rótulos no mapa */
@@ -731,7 +811,7 @@ function selecionarPredio(f, voar = false) {
   });
   atualizarRotulosPredio();
   history.replaceState(null, '', planta ? `#${planta.id}` : location.pathname);
-  if (voar) mapa.fitBounds(caixa([anelExterno(f)]), {padding: margem(), maxZoom: 17.6, pitch: tresD ? INCLINACAO : 0, bearing: mapa.getBearing(), duration: reduzMovimento ? 0 : 900});
+  if (voar) moverCamera(alvoCamera(anelExterno(f), {zoomMax: 17.6}), {duracao: 900, travar: false});
 }
 
 function nomeDoPredio(f) {
@@ -765,19 +845,31 @@ function selecionarSala(predioId, salaId, voar = false) {
   });
   marcarSalaAtiva();
   history.replaceState(null, '', `#${predioId}/${salaId}`);
-  if (voar) mapa.easeTo({center: rotuloDe(f), zoom: Math.max(mapa.getZoom(), 19.3), padding: margem(), duration: reduzMovimento ? 0 : 900});
+  // Travado: no caminho até outro prédio, o centro passa longe e o automático fecharia este.
+  if (voar) moverCamera(alvoCamera([[...rotuloDe(f), alturaDe(predioId, s.andar)]], {zoom: Math.max(mapa.getZoom(), 19.3)}), {duracao: 900});
 }
 
+// Parte livre da tela: a altura-alvo da folha (style.height, que altura() e o arrasto
+// definem na hora) e não a altura no meio da transição do CSS.
 function margem() {
-  if (largo()) return {top: 80, bottom: 60, left: 420, right: 80};
-  return {top: 80, bottom: ALTURAS[$('painel').dataset.altura === 'alto' ? 'meio' : $('painel').dataset.altura]() + 24, left: 30, right: 70};
+  const folha = parseFloat($('painel').style.height) || ALTURAS[$('painel').dataset.altura || 'baixo']();
+  return margemDaTela({largo: largo(), alturaTela: innerHeight, folha});
 }
 
-function irParaPredio(id) {
+// Altura (m) do piso de um andar do prédio, como nas camadas internas.
+function alturaDe(predio, andar) {
+  const props = plantas.get(predio)?.doc.properties || {};
+  return (props.referencia_vertical_m || 0) + (andar || 0) * (props.pe_direito || 4.1);
+}
+
+// "Ver por dentro": abre o prédio já, depois anda até ele (sem fitBounds + moveend + easeTo).
+function irParaPredio(id, andar = null) {
   const p = plantas.get(id);
   if (!p) return;
-  mapa.fitBounds(caixa([anelExterno(p.predio)]), {padding: margem(), maxZoom: 19.2, pitch: tresD ? INCLINACAO : 0, bearing: mapa.getBearing(), duration: reduzMovimento ? 0 : 1100});
-  mapa.once('moveend', () => { if (mapa.getZoom() < ZOOM_ENTRA) mapa.easeTo({zoom: ZOOM_ENTRA + 0.3, duration: 300}); entrar(id); });
+  entrar(id);
+  if (andar !== null) trocarAndar(andar);
+  moverCamera(alvoCamera(anelExterno(p.predio).map(([x, y]) => [x, y, alturaDe(id, p.andar)]),
+    {zoomMin: ZOOM_ENTRA + 0.3, zoomMax: 19.2}), {duracao: 1000});
 }
 
 /* ================================================================ busca */
@@ -915,6 +1007,8 @@ const textoPonta = (x) => (x ? x.nome : '');
 function abrirRota(destino, origem = null) {
   sairDaBusca();
   limparSelecao();
+  // Para a navegação e apaga a rota anterior (ficava no mapa se o GPS não respondesse).
+  limparRota();
   const acessivel = rotaAtual?.acessivel || false;
   rotaAtual = {origem: origem || (meuPonto && motor.dentroDoCampus(meuPonto) ? {tipo: 'ponto', lngLat: meuPonto, nome: 'Sua localização'} : null), destino, acessivel};
   mostrarVista('v-rota', {alt: 'meio'});
@@ -971,32 +1065,47 @@ function rotaPorFrase(frase) {
   abrirRota(para, de);
 }
 
-function calcularRota() {
-  limparDesenhoRota();
+// `mover`: enquadra a rota nova (recalcular durante a navegação não mexe na câmera).
+function calcularRota({mover = true} = {}) {
+  const vez = ++contaRota;
   const {origem, destino, acessivel} = rotaAtual;
+  // Resultado velho não volta a ser desenhado (entrar/sair redesenhava a rota anterior).
+  rotaAtual.resultado = null;
   $('r-resumo').hidden = true;
   $('r-passos').replaceChildren();
   $('r-erro').hidden = true;
   $('r-acoes').hidden = true;
-  if (!origem || !destino) return;
+  if (!origem || !destino) { $('r-calculando').hidden = true; limparDesenhoRota(); return; }
   $('r-calculando').hidden = false;
-  // Deixa o "Calculando" aparecer antes do trabalho pesado.
+  // Deixa o "Calculando" aparecer antes do trabalho pesado. A linha anterior fica até a
+  // nova chegar (trocar "sem escadas" não pisca o mapa).
   setTimeout(() => {
+    if (vez !== contaRota || !rotaAtual) return;   // fechou a rota ou trocou as pontas
     let r;
-    try { r = motor.rota(origem, destino, {acessivel}); } catch (e) { console.error(e); r = {erro: 'Não foi possível calcular a rota.'}; }
+    try { r = motor.rota(origem, destino, {acessivel}); } catch (e) { console.error(e); r = null; }
     $('r-calculando').hidden = true;
-    if (r.erro) { $('r-erro').textContent = r.erro; $('r-erro').hidden = false; return; }
+    if (!r || r.erro || !r.linhas?.length) { erroDaRota(r?.erro || 'Não foi possível calcular a rota.'); return; }
     rotaAtual.resultado = r;
-    mostrarResultado(r);
-    history.replaceState(null, '', `#rota=${origem.nome === 'Sua localização' ? '' : codificar(origem)}|${codificar(destino)}${acessivel ? '|a' : ''}`);
+    mostrarResultado(r, mover);
+    history.replaceState(null, '', `#${montarHashRota(origem.nome === 'Sua localização' ? '' : codificar(origem), codificar(destino), acessivel)}`);
   }, 40);
 }
 
-function mostrarResultado(r) {
+function erroDaRota(texto) {
+  if (navegando) pararNavegacao();
+  limparDesenhoRota();
+  $('r-erro').textContent = texto;
+  $('r-erro').hidden = false;
+}
+
+function mostrarResultado(r, mover = true) {
   $('r-tempo').textContent = `${r.minutos} min`;
   $('r-distancia').textContent = `${distTexto(r.metros)} a pé${rotaAtual.acessivel ? ' · sem escadas' : ''}`;
   $('r-resumo').hidden = false;
   $('r-acoes').hidden = false;
+  $('r-iniciar').hidden = navegando;
+  $('r-parar').hidden = !navegando;
+  const pernas = pernaDosPassos(r.passos, r.linhas);
   $('r-passos').replaceChildren(...r.passos.map((p, i) => {
     const li = document.createElement('li');
     li.className = `cp-step ${p.icone}${i === r.passos.length - 1 ? ' fim' : ''}`;
@@ -1007,60 +1116,107 @@ function mostrarResultado(r) {
     txt.append(p.texto);
     if (p.metros) { const m = document.createElement('small'); m.textContent = distTexto(p.metros); txt.append(m); }
     li.append(txt);
-    // Passo de troca de andar: tocar abre o prédio já no andar seguinte da rota.
-    if (p.andar !== undefined && (p.predio || r.predioDestino)) {
+    // Tocar num passo abre o prédio e o andar daquele trecho e enquadra só ele.
+    const perna = pernas[i];
+    if (perna !== null && perna !== undefined) {
       li.tabIndex = 0;
       li.setAttribute('role', 'button');
-      li.title = 'Ver este andar no mapa';
-      li.addEventListener('click', () => { irParaPredio(p.predio || r.predioDestino); mapa.once('moveend', () => setTimeout(() => trocarAndar(p.andar), 350)); });
+      li.title = 'Ver este trecho no mapa';
+      const ir = () => {
+        $('r-passos').querySelectorAll('.cp-step').forEach((x) => { x.classList.toggle('atual', x === li); x.toggleAttribute('aria-current', x === li); });
+        enquadrarRota(perna);
+      };
+      li.addEventListener('click', ir);
+      li.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ir(); } });
     }
     return li;
   }));
-  abrirPelaRota(r.predios || []);
   desenharRota(true);
-  const pts = r.linhas.flatMap((l) => l.geometry.coordinates);
-  mapa.fitBounds(caixa([pts]), {padding: margem(), maxZoom: 19.2, pitch: tresD ? 45 : 0, bearing: mapa.getBearing(), duration: reduzMovimento ? 0 : 900});
+  if (mover) enquadrarRota();
 }
 
-function desenharRota(animar = false) {
-  const fonte = mapa?.getSource('rota');
-  if (!fonte) return;
+/* Câmera da rota, calculada uma vez com a inclinação e o rumo finais. O prédio e o andar
+   são escolhidos antes de mover e o automático fica travado durante a animação.
+   Sem `perna`: a rota toda, de fora (abaixo do zoom de entrar, para nenhum prédio abrir
+   no meio do caminho). Com `perna`: só aquele trecho, já no andar dele. */
+function enquadrarRota(perna = null, {rumo = mapa?.getBearing()} = {}) {
   const r = rotaAtual?.resultado;
-  const andarAberto = dentro ? plantas.get(dentro).andar : 0;
-  fonte.setData({type: 'FeatureCollection', features: (r?.linhas || []).map((l) => ({...l,
-    // Escada e rampa ligam os andares: aparecem tanto no térreo quanto no andar de cima do prédio.
-    properties: {...l.properties, visivel: l.properties.ligacao ? (andarAberto === 0 || dentro === l.properties.predio)
-      : l.properties.andar === 0 ? andarAberto === 0 : (dentro === l.properties.predio && andarAberto === l.properties.andar)}}))});
-  marcasRota.forEach((m) => m.remove());
-  marcasRota = [];
-  if (!r) return;
-  const a = document.createElement('div');
-  a.className = 'cp-rota-a';
-  const b = document.createElement('div');
-  b.className = 'cp-rota-b';
-  b.innerHTML = SVG.chegada;
-  marcasRota.push(new maplibregl.Marker({element: a}).setLngLat(r.linhas[0].geometry.coordinates[0]).addTo(mapa));
-  marcasRota.push(new maplibregl.Marker({element: b, anchor: 'bottom'}).setLngLat(r.linhas.at(-1).geometry.coordinates.at(-1)).addTo(mapa));
-  if (animar && !reduzMovimento) {
-    const t0 = performance.now();
-    const passo = (t) => {
-      const k = Math.min(1, (t - t0) / 1300);
-      mapa.setPaintProperty('rota', 'line-gradient', gradiente(1 - (1 - k) ** 3));
-      if (k < 1) requestAnimationFrame(passo);
+  if (!r || !mapa) return;
+  if (navegando) pararDeSeguir();
+  if (perna === null) {
+    if (dentro) sair(false);
+    moverCamera(alvoCamera(pontosComAltura(r.linhas, alturaDe), {rumo, zoomMax: ZOOM_ENTRA - 0.1}), {duracao: 900});
+    return;
+  }
+  const l = r.linhas[perna];
+  if (!l) return;
+  const andares = andaresDasPernas(r.linhas)[perna];
+  const pts = pontosComAltura(r.linhas, alturaDe, perna);
+  if (pernaEm3D(l, andares) && plantas.has(l.properties.predio)) {
+    entrar(l.properties.predio);
+    trocarAndar(Math.min(...andares));
+    moverCamera(alvoCamera(pts, {zoomMin: ZOOM_ENTRA + 0.2, zoomMax: 20}), {duracao: 900});
+  } else {
+    if (dentro) sair(false);
+    moverCamera(alvoCamera(pts, {zoomMax: ZOOM_ENTRA - 0.1}), {duracao: 900});
+  }
+}
+
+// Linhas e faixas vão para o mapa uma vez por rota; entrar, sair e trocar de andar só
+// mudam o estado de cada perna (feature-state), sem recarregar a fonte.
+let desenhada = null;
+function desenharRota(nova = false) {
+  const fonte = mapa?.getSource('rota');
+  const r = rotaAtual?.resultado;
+  if (!fonte || !r) return;
+  if (nova || desenhada !== r) {
+    desenhada = r;
+    const andares = andaresDasPernas(r.linhas);
+    fonte.setData({type: 'FeatureCollection', features: r.linhas
+      .map((l, i) => ({...l, properties: {...l.properties, perna: i}}))
+      .filter((l, i) => !pernaEm3D(l, andares[i]))});
+    mapa.getSource('rota-3d').setData(faixasDaRota(r.linhas, alturaDe));
+    abrirPelaRota(r.predios || []);
+    marcasRota.forEach((m) => m.remove());
+    const ponta = (l, fim) => {
+      const [a, b] = andares[r.linhas.indexOf(l)];
+      const andar = fim ? b : a;
+      return {lngLat: fim ? l.geometry.coordinates.at(-1) : l.geometry.coordinates[0],
+        altura: andar > 0 ? alturaDe(l.properties.predio, andar) + 0.5 : 0};
     };
-    requestAnimationFrame(passo);
-  } else mapa.setPaintProperty('rota', 'line-gradient', gradiente(1));
+    const a = document.createElement('div');
+    a.className = 'cp-rota-a';
+    const b = document.createElement('div');
+    b.className = 'cp-rota-b';
+    b.innerHTML = SVG.chegada;
+    const ini = ponta(r.linhas[0], false), fim = ponta(r.linhas.at(-1), true);
+    marcasRota = [Object.assign(new maplibregl.Marker({element: a}).setLngLat(ini.lngLat).addTo(mapa), {altura: ini.altura}),
+      Object.assign(new maplibregl.Marker({element: b, anchor: 'bottom'}).setLngLat(fim.lngLat).addTo(mapa), {altura: fim.altura})];
+  }
+  const andar = dentro ? plantas.get(dentro).andar : 0;
+  estadosDasPernas(r.linhas, {dentro, andar}).forEach((estado, i) => {
+    mapa.setFeatureState({source: 'rota', id: i}, {estado});
+    mapa.setFeatureState({source: 'rota-3d', id: i}, {estado});
+  });
 }
 
 function limparDesenhoRota() {
+  desenhada = null;
   if (mapa?.getSource('campus')) abrirPelaRota([]);
   marcasRota.forEach((m) => m.remove());
   marcasRota = [];
-  mapa?.getSource('rota')?.setData({type: 'FeatureCollection', features: []});
+  const vazio = {type: 'FeatureCollection', features: []};
+  for (const fonte of ['rota', 'rota-3d']) {
+    if (!mapa?.getSource(fonte)) continue;
+    mapa.getSource(fonte).setData(vazio);
+    mapa.removeFeatureState({source: fonte});
+  }
 }
 
 function limparRota() {
   pararNavegacao();
+  contaRota++;   // cálculo pendente não desenha mais nada
+  $('r-calculando').hidden = true;
   if (rotaAtual) rotaAtual.resultado = null;
   limparDesenhoRota();
 }
@@ -1092,18 +1248,58 @@ function decodificar(s) {
 function iniciarNavegacao() {
   if (!navigator.geolocation) { aviso('Este aparelho não informa a localização.'); return; }
   navegando = true;
+  seguindo = true;
+  foraDaRota = 0;
   $('r-iniciar').hidden = true;
   $('r-parar').hidden = false;
+  $('r-seguir').hidden = true;
   altura('baixo');
   vigiar();
   aviso('Siga a linha azul. O mapa acompanha você.');
-  if (meuPonto) mapa.easeTo({center: meuPonto, zoom: 19, pitch: tresD ? 55 : 0, duration: reduzMovimento ? 0 : 800});
+  seguirEu(true);
 }
 
 function pararNavegacao() {
   navegando = false;
   $('r-iniciar').hidden = false;
   $('r-parar').hidden = true;
+  $('r-seguir').hidden = true;
+}
+
+// A pessoa arrastou o mapa (ou tocou num passo): para de puxar a câmera até "Centralizar".
+function pararDeSeguir() {
+  if (!navegando || !seguindo) return;
+  seguindo = false;
+  $('r-seguir').hidden = false;
+}
+
+// Câmera atrás da pessoa, no meio da parte livre da tela; mantém o zoom de quem ajustou.
+function seguirEu(inicio = false) {
+  if (!navegando || !seguindo || !meuPonto) return;
+  const zoom = inicio ? Math.max(mapa.getZoom(), 19) : Math.max(mapa.getZoom(), 17.5);
+  const alvo = alvoCamera([meuPonto], {zoom, inclinacao: tresD ? INCLINACAO : 0});
+  // Sem travar: andando pelo campus o prédio onde a pessoa está abre sozinho.
+  if (alvo) moverCamera(alvo, {duracao: inicio ? 800 : 900, travar: false});
+}
+
+// Saiu da linha (> 15 m em duas leituras boas seguidas): refaz a rota a partir daqui.
+function conferirRota(precisao) {
+  const r = rotaAtual?.resultado;
+  if (!r || !meuPonto) return;
+  if (metros(meuPonto, r.linhas.at(-1).geometry.coordinates.at(-1)) < 10) {
+    pararNavegacao();
+    aviso(`Você chegou: ${textoPonta(rotaAtual.destino)}`);
+    return;
+  }
+  if (precisao > 30) return;   // leitura ruim: nem conta
+  foraDaRota = distanciaAteRota(meuPonto, r.linhas) > 15 ? foraDaRota + 1 : 0;
+  if (foraDaRota < 2 || Date.now() - ultimoRecalculo < 8000 || !motor.dentroDoCampus(meuPonto)) return;
+  foraDaRota = 0;
+  ultimoRecalculo = Date.now();
+  rotaAtual.origem = {tipo: 'ponto', lngLat: meuPonto, nome: 'Sua localização'};
+  atualizarCamposRota();
+  aviso('Você saiu do caminho. Refazendo a rota…', 2500);
+  calcularRota({mover: false});
 }
 
 /* ================================================================ localização */
@@ -1127,20 +1323,19 @@ function vigiar(quandoAchar) {
     esperando = [];
     fila.forEach((f) => f(meuPonto));
     if (navegando) {
-      mapa.easeTo({center: meuPonto, duration: 600});
-      const r = rotaAtual?.resultado;
-      if (r && metros(meuPonto, r.linhas.at(-1).geometry.coordinates.at(-1)) < 10) {
-        pararNavegacao();
-        aviso(`Você chegou: ${textoPonta(rotaAtual.destino)}`);
-      }
+      seguirEu();
+      conferirRota(pos.coords.accuracy || 0);
     }
-  }, () => {
-    navigator.geolocation.clearWatch(vigia);
-    vigia = null;
+  }, (erro) => {
     const fila = esperando;
     esperando = [];
     fila.forEach((f) => f(null));
+    // Demora do GPS (sem sinal por um tempo) não desliga o acompanhamento; só a permissão negada.
+    if (erro?.code !== 1) return;
+    navigator.geolocation.clearWatch(vigia);
+    vigia = null;
     $('localizar').setAttribute('aria-pressed', 'false');
+    if (navegando) { pararNavegacao(); aviso('Sem permissão de localização: a navegação parou.'); }
   }, {enableHighAccuracy: true, maximumAge: 5000, timeout: 15000});
 }
 
@@ -1222,20 +1417,25 @@ function aviso(texto, ms = 4500) {
 function visaoGeral(animar = true) {
   if (dentro) sair(false);
   inicio();
-  mapa.fitBounds(caixaInicial(), {padding: largo() ? {top: 60, bottom: 60, left: 420, right: 80} : {top: 70, bottom: ALTURAS.baixo() + 30, left: 16, right: 16},
-    bearing: RUMO, pitch: tresD ? INCLINACAO : 0, duration: animar && !reduzMovimento ? 1200 : 0});
+  const [[o, s], [l, n]] = caixaInicial();
+  moverCamera(alvoCamera([[o, s], [l, s], [l, n], [o, n]], {rumo: RUMO, zoomMin: 14, zoomMax: ZOOM_SAI - 0.2}),
+    {duracao: animar ? 1200 : 0, travar: false});
 }
 
+let marcaCompartilhada = null;
 function aplicarHash() {
-  const h = decodeURIComponent(location.hash.slice(1));
-  if (!h) return false;
+  const bruto = location.hash.slice(1);
+  if (!bruto) return false;
+  let h = bruto;
+  try { h = decodeURIComponent(bruto); } catch { /* "%" solto no link: usa como veio */ }
   if (h.startsWith('aqui=')) {
     const [lat, lng] = h.slice(5).split(',').map(Number);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
     const el = document.createElement('div');
     el.className = 'cp-rota-b compartilhado';
     el.innerHTML = SVG.pino;
-    new maplibregl.Marker({element: el, anchor: 'bottom'}).setLngLat([lng, lat]).addTo(mapa);
+    marcaCompartilhada?.remove();   // outro link aberto na mesma aba não empilha pinos
+    marcaCompartilhada = new maplibregl.Marker({element: el, anchor: 'bottom'}).setLngLat([lng, lat]).addTo(mapa);
     mapa.jumpTo({center: [lng, lat], zoom: 18.3, bearing: RUMO, pitch: tresD ? INCLINACAO : 0});
     const predio = motor.predioEm([lng, lat]);
     detalhe({tipo: 'Localização compartilhada', nome: predio ? `Na ${predio.nome}` : 'Neste ponto do campus',
@@ -1244,12 +1444,14 @@ function aplicarHash() {
     return true;
   }
   if (h.startsWith('rota=')) {
-    const [o, d, a] = h.slice(5).split('|');
-    const destino = decodificar(d);
-    if (!destino) return false;
+    const link = lerHashRota(bruto);
+    const destino = link && decodificar(link.destino);
+    if (!destino) { aviso('O destino deste link de rota não existe mais no mapa.'); return false; }
+    const origem = decodificar(link.origem);
     visaoGeral(false);
-    rotaAtual = {acessivel: a === 'a'};
-    abrirRota(destino, decodificar(o));
+    rotaAtual = {acessivel: link.acessivel};
+    abrirRota(destino, origem);
+    if (link.origem && !origem) aviso('Não achei o ponto de partida do link. Escolha de onde vai sair.');
     return true;
   }
   const [predio, sala] = h.split('/');
@@ -1259,13 +1461,14 @@ function aplicarHash() {
     if (f) {
       entrar(predio);
       selecionarSala(predio, sala);
-      mapa.jumpTo({center: rotuloDe(f), zoom: 19.3, pitch: tresD ? INCLINACAO : 0, bearing: RUMO, padding: margem()});
+      const alvo = alvoCamera([[...rotuloDe(f), alturaDe(predio, f.properties.andar)]], {zoom: 19.3, rumo: RUMO});
+      if (alvo) mapa.jumpTo({...alvo, padding: {top: 0, bottom: 0, left: 0, right: 0}});
       atualizarSalas();
       return true;
     }
   }
-  mapa.fitBounds(caixa([anelExterno(plantas.get(predio).predio)]), {padding: margem(), bearing: RUMO, pitch: INCLINACAO, duration: 0, maxZoom: 19});
-  if (mapa.getZoom() < ZOOM_ENTRA) mapa.jumpTo({zoom: ZOOM_ENTRA + 0.2});
+  const alvo = alvoCamera(anelExterno(plantas.get(predio).predio), {rumo: RUMO, zoomMin: ZOOM_ENTRA + 0.2, zoomMax: 19});
+  if (alvo) mapa.jumpTo({...alvo, padding: {top: 0, bottom: 0, left: 0, right: 0}});
   entrar(predio);
   return true;
 }
@@ -1322,8 +1525,17 @@ async function iniciar() {
         (m) => selecao?.id === m.sala ? 1e9 : m.peso, '.nome'),
     });
     montarRota();
+    // Sol, lua, luzes noturnas e tempo real (clima.js); se falhar, o mapa segue sem.
+    import('./clima.js').then(({instalarClima}) => { window.climaFcte = instalarClima(mapa, {chao, exteriores}); })
+      .catch((e) => console.warn('clima indisponível', e));
     montarRotulosPredio();
-    if (!aplicarHash()) visaoGeral(true);
+    // Link quebrado não pode derrubar o resto da carga (os eventos abaixo não seriam ligados).
+    let aplicado = false;
+    try { aplicado = aplicarHash(); } catch (e) { console.error(e); }
+    if (!aplicado) visaoGeral(true);
+    addEventListener('hashchange', () => { try { aplicarHash(); } catch (e) { console.error(e); } });
+    // Navegação: gesto da pessoa no mapa para de puxar a câmera para o GPS.
+    mapa.on('movestart', (ev) => { if (ev.originalEvent) pararDeSeguir(); });
 
     let pendente = false;
     mapa.on('move', () => {
@@ -1389,11 +1601,20 @@ async function iniciar() {
   $('r-acessivel').addEventListener('click', () => { rotaAtual.acessivel = !rotaAtual.acessivel; atualizarCamposRota(); calcularRota(); });
   $('r-iniciar').addEventListener('click', iniciarNavegacao);
   $('r-parar').addEventListener('click', pararNavegacao);
+  $('r-seguir').addEventListener('click', () => { seguindo = true; $('r-seguir').hidden = true; seguirEu(true); });
+  $('r-ver').addEventListener('click', () => {
+    $('r-passos').querySelectorAll('.cp-step.atual').forEach((x) => { x.classList.remove('atual'); x.removeAttribute('aria-current'); });
+    enquadrarRota();
+  });
   $('r-compartilhar').addEventListener('click', () => rotaAtual?.destino && compartilhar(`Rota até ${textoPonta(rotaAtual.destino)}`,
     `rota=${rotaAtual.origem && rotaAtual.origem.nome !== 'Sua localização' ? codificar(rotaAtual.origem) : ''}|${codificar(rotaAtual.destino)}${rotaAtual.acessivel ? '|a' : ''}`));
   $('compartilhar-local').addEventListener('click', compartilharLocal);
   $('sair').addEventListener('click', () => sair(true));
-  $('bussola').addEventListener('click', () => visaoGeral(true));
+  // Com uma rota aberta, a bússola volta ao norte de referência e mostra a rota inteira (antes apagava a rota).
+  $('bussola').addEventListener('click', () => {
+    if (rotaAtual?.resultado && !$('v-rota').hidden) enquadrarRota(null, {rumo: RUMO});
+    else visaoGeral(true);
+  });
   $('localizar').addEventListener('click', localizar);
   $('perspectiva').addEventListener('click', () => {
     tresD = !tresD;

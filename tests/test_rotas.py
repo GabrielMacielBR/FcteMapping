@@ -18,6 +18,8 @@ CASOS = [
     {'de': {'tipo': 'sala', 'predio': 'ued', 'id': 'S-001'}, 'para': {'tipo': 'sala', 'predio': 'uac', 'id': 'T-005'}},
     {'de': {'tipo': 'ponto', 'lngLat': [-48.04355, -15.99045], 'nome': 'Estacionamento leste'}, 'para': {'predio': 'mesp'}},
     {'de': {'tipo': 'sala', 'predio': 'uac', 'id': 'T-005'}, 'para': {'tipo': 'sala', 'predio': 'uac', 'id': 'S-040'}},
+    # RU (planta_manual, config/plantas/mesp.json): T-017 é a Cozinha, só pelo corredor de serviço.
+    {'de': {'tipo': 'sala', 'predio': 'uac', 'id': 'T-005'}, 'para': {'tipo': 'sala', 'predio': 'mesp', 'id': 'T-017'}},
 ]
 
 
@@ -68,3 +70,9 @@ def test_mesmo_predio_de_um_andar_ao_outro(rotas):
     passos = rotas[5]['passos']
     assert any(p.startswith('Suba pel') or p.startswith('Pegue') for p in passos), passos
     assert not any(p.startswith('Saia da UAC') for p in passos), passos
+
+
+def test_chega_na_cozinha_do_ru_pelo_corredor_de_servico(rotas):
+    passos = rotas[6]['passos']
+    assert any(p.startswith('Entre n') and 'Corredor de serviço' in p for p in passos), passos
+    assert passos[-1].startswith('Chegue em Cozinha'), passos

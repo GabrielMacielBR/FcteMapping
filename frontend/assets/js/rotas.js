@@ -4,21 +4,40 @@
    (chao.geojson): calçada e caminho de concreto custam menos, brita e estacionamento um pouco
    mais, rua mais ainda (a rota usa a calçada e só atravessa quando compensa), grama, barro e
    mata mais caro; canteiro, quadra, piscina e prédio sem planta são obstáculo. Nos prédios com
-   planta, só corredor, hall, pátio, escada, rampa, elevador e vãos de porta são andáveis;
-   salas e paredes bloqueiam. O A* acha o caminho e uma simplificação tira o serrilhado.
-   Troca de andar passa por escada, rampa ou elevador da planta (só rampa e elevador no
-   modo acessível). Tudo roda no aparelho, sem servidor. */
+   planta, corredor, hall, pátio, escada, rampa e elevador são andáveis; sala, laboratório,
+   banheiro etc. também, mas caros (a rota só corta uma sala quando é o único jeito de chegar).
+
+   As paredes da planta são o vão entre os blocos dos ambientes (10–15 cm), finas demais para a
+   grade de 50 cm. Por isso cada andar de prédio tem também uma grade fina de 5 cm (só parede e
+   vão de porta): um passo da grade grossa que cruza parede é proibido, e uma célula com o
+   centro em cima da parede fica bloqueada. Assim a rota só passa de um ambiente para o outro
+   pelas portas, e só entra no prédio por onde a planta é aberta.
+
+   O A* acha o caminho de menor custo, com um custo extra perto de parede e obstáculo (a linha
+   corre pelo meio do corredor e da porta). Depois a linha é "esticada": um trecho reto só
+   substitui o caminho da grade se não cruza parede nem célula bloqueada, não pisa num chão mais
+   caro e não chega mais perto da parede do que o caminho original (linha de visada).
+
+   Troca de andar passa por escada, rampa ou elevador da planta (só rampa e elevador no modo
+   acessível); quando há mais de uma, vence a de menor custo total (origem -> conector ->
+   destino). Tudo roda no aparelho, sem servidor. */
 
 const CELULA = 0.5;            // metros por célula
+const FINO = 0.05;             // metros por pixel da grade das paredes
+const SUB = Math.round(CELULA / FINO);
 const MARGEM = 40;             // metros em volta do lote do campus
 const VELOCIDADE = 1.2;        // m/s a pé
 const TROCA_ANDAR_S = 35;      // tempo de subir/descer um andar
+const TROCA_CUSTO = TROCA_ANDAR_S * VELOCIDADE;  // o mesmo tempo, em metros de calçada
+const FOLGA_R = 1.25;          // até onde a parede "empurra" a rota para o meio (m)
+const FOLGA_CUSTO = 0.6;       // custo extra por metro colado na parede
+const FOLGA_MAX = 0.75;        // a linha esticada não precisa ficar mais longe que isso da parede
 
 // Classe da célula (canal vermelho) -> custo por metro. 255 = bloqueado.
 // O canvas suaviza as bordas: cada valor intermediário vale a classe mais próxima.
 const CLASSES = [
   {cod: 0, custo: 2.4},     // grama, chão do lote
-  {cod: 30, custo: 2.7},    // barro
+  {cod: 30, custo: 2.7},    // barro, jardim interno
   {cod: 45, custo: 4.0},    // mata
   {cod: 60, custo: 1.5},    // brita
   {cod: 80, custo: 1.6},    // estacionamento, praça
@@ -26,17 +45,23 @@ const CLASSES = [
   {cod: 130, custo: 3.5},   // rodovia: só se não houver outro jeito
   {cod: 150, custo: 1.0},   // calçada, caminho de pedestre
   {cod: 200, custo: 1.0},   // dentro do prédio: corredor, hall, pátio, escada
+  {cod: 228, custo: 5.0},   // dentro de sala, laboratório, banheiro (só de passagem)
   {cod: 255, custo: Infinity},
 ];
-const CLASSE = {terra: 0, barro: 30, mata: 45, brita: 60, estacionamento: 80, rua: 110, rodovia: 130, calcada: 150, dentro: 200, bloqueio: 255};
+const CLASSE = {terra: 0, barro: 30, mata: 45, brita: 60, estacionamento: 80, rua: 110, rodovia: 130, calcada: 150, dentro: 200, sala: 228, bloqueio: 255};
 const CUSTO = new Float32Array(256);
 for (let v = 0; v < 256; v++) {
   CUSTO[v] = CLASSES.reduce((m, c) => (Math.abs(c.cod - v) < Math.abs(m.cod - v) ? c : m)).custo;
 }
+const CUSTO_MIN = Math.min(...CLASSES.map((c) => c.custo));  // para a heurística do A* (admissível)
 
 const ANDAVEL = {circulacao: 1, patio: 1, escada: 1, elevador: 1, rampa: 1, jardim: 2.2};
 const CONECTORES = ['escada', 'rampa', 'elevador'];
 const CONECTORES_ACESSIVEIS = ['rampa', 'elevador'];
+// Vizinhos: [dc, dr, distância, bit da aresta, deslocamento da célula dona da aresta]
+// A aresta E (bit 1), S (2), SE (4) e SW (8) é guardada na célula de onde sai; as opostas, no vizinho.
+const BIT_E = 1, BIT_S = 2, BIT_SE = 4, BIT_SW = 8;
+const VIZ = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]];
 
 /* ---------------------------------------------------------------- projeção local */
 
@@ -48,16 +73,113 @@ export function criarMotor(campus, plantas, chao = null) {
   const lat0 = (s + n) / 2, lon0 = (o + l) / 2;
   const kx = 111320 * Math.cos((lat0 * Math.PI) / 180), ky = 110574;
   const meiaL = ((l - o) * kx) / 2 + MARGEM, meiaA = ((n - s) * ky) / 2 + MARGEM;
-  const W = Math.ceil((2 * meiaL) / CELULA), H = Math.ceil((2 * meiaA) / CELULA);
+  const W = Math.ceil((2 * meiaL) / CELULA), H = Math.ceil((2 * meiaA) / CELULA), N = W * H;
   const paraM = ([lon, lat]) => [(lon - lon0) * kx, (lat - lat0) * ky];
   const deM = ([x, y]) => [lon0 + x / kx, lat0 + y / ky];
-  const paraC = ([x, y]) => [Math.round((x + meiaL) / CELULA), Math.round((meiaA - y) / CELULA)];
-  const deC = (c, r) => [c * CELULA - meiaL, meiaA - r * CELULA];
+  // A célula (c, r) cobre o quadrado [c, c+1) x [r, r+1) do canvas; o centro é o ponto que o
+  // canvas amostra. (Antes o centro era o canto, e a linha saía 25 cm deslocada da grade.)
+  const paraC = ([x, y]) => [Math.floor((x + meiaL) / CELULA), Math.floor((meiaA - y) / CELULA)];
+  const deC = (c, r) => [(c + 0.5) * CELULA - meiaL, meiaA - (r + 0.5) * CELULA];
+  const dentroGrade = (c, r) => c >= 0 && r >= 0 && c < W && r < H;
   const grades = new Map();
+  const finas = new Map();
+
+  /* ---------- paredes: grade fina de cada andar de cada prédio ---------- */
+
+  // 1 = parede (dentro do prédio, fora de todo ambiente e de todo vão de porta).
+  function paredesDe(p, andar) {
+    const chave = `${p.id}:${andar}`;
+    if (finas.has(chave)) return finas.get(chave);
+    const doAndar = p.doc.features.filter((f) => f.properties.andar === andar);
+    const geoms = doAndar.filter((f) => f.properties.tipo === 'ambiente').map((f) => f.geometry);
+    if (andar === 0) geoms.push(p.predio.geometry);
+    let xa = Infinity, xb = -Infinity, ya = Infinity, yb = -Infinity;
+    for (const g of geoms) for (const anel of aneisDe(g)) for (const q of anel) {
+      const [x, y] = paraM(q);
+      xa = Math.min(xa, x); xb = Math.max(xb, x); ya = Math.min(ya, y); yb = Math.max(yb, y);
+    }
+    if (!(xa < xb)) { finas.set(chave, null); return null; }
+    // Alinhada com a grade grossa: o pixel (fx0, fy0) é o canto de uma célula.
+    const c0 = Math.max(0, Math.floor((xa - 1 + meiaL) / CELULA)), c1 = Math.min(W, Math.ceil((xb + 1 + meiaL) / CELULA));
+    const r0 = Math.max(0, Math.floor((meiaA - yb - 1) / CELULA)), r1 = Math.min(H, Math.ceil((meiaA - ya + 1) / CELULA));
+    const fw = (c1 - c0) * SUB, fh = (r1 - r0) * SUB;
+    const ctx = novoContexto(fw, fh);
+    const px = (q) => { const [x, y] = paraM(q); return [(x + meiaL) / FINO - c0 * SUB, (meiaA - y) / FINO - r0 * SUB]; };
+    const caminho = (g, fechar) => {
+      ctx.beginPath();
+      for (const anel of aneisDe(g)) { anel.forEach((q, i) => ctx[i ? 'lineTo' : 'moveTo'](...px(q))); if (fechar) ctx.closePath(); }
+    };
+    ctx.fillStyle = 'rgb(0,0,0)';
+    ctx.fillRect(0, 0, fw, fh);
+    ctx.fillStyle = 'rgb(255,0,0)';
+    if (andar === 0) { caminho(p.predio.geometry); ctx.fill('evenodd'); } else ctx.fillRect(0, 0, fw, fh);
+    ctx.fillStyle = 'rgb(0,0,0)'; ctx.strokeStyle = 'rgb(0,0,0)';
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    for (const f of doAndar) {
+      const t = f.properties.tipo;
+      if (t !== 'ambiente' && t !== 'porta') continue;
+      caminho(f.geometry, true); ctx.fill('evenodd');
+      // Vão de porta (retângulo fino): engrossa 6 cm para cada lado, só atravessando a parede
+      // (para encostar nos dois ambientes), sem esticar o vão para dentro do batente.
+      if (t === 'porta') {
+        const anel = aneisDe(f.geometry)[0].map(px);
+        if (anel.length >= 5) {
+          const [p0, p1, p2, p3] = anel;
+          const l01 = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), l12 = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+          const meio = (u, v) => [(u[0] + v[0]) / 2, (u[1] + v[1]) / 2];
+          const [a, b] = l01 < l12 ? [meio(p0, p1), meio(p2, p3)] : [meio(p1, p2), meio(p3, p0)];
+          ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b);
+          ctx.lineCap = 'butt'; ctx.lineWidth = Math.min(l01, l12) + 0.12 / FINO; ctx.stroke(); ctx.lineCap = 'round';
+        }
+      }
+    }
+    // A planta não desenha a porta do elevador: uma faixa de 60 cm em volta liga a cabine.
+    for (const f of doAndar) {
+      if (f.properties.tipo === 'ambiente' && f.properties.categoria === 'elevador') { caminho(f.geometry, true); ctx.lineWidth = 1.2 / FINO; ctx.stroke(); }
+    }
+    const dados = ctx.getImageData(0, 0, fw, fh).data;
+    const m = new Uint8Array(fw * fh);
+    for (let i = 0; i < fw * fh; i++) m[i] = dados[i * 4] > 127 ? 1 : 0;
+    // Parede em diagonal vira escadinha de pixels que só se tocam na quina: fecha a quina
+    // (parede ligada em 4 direções), senão uma linha passaria entre dois pixels.
+    for (let r = 0; r + 1 < fh; r++) {
+      for (let c = 0; c + 1 < fw; c++) {
+        const i = r * fw + c;
+        const a = m[i], b = m[i + 1], d = m[i + fw], e = m[i + fw + 1];
+        if (a && e && !b && !d) m[i + 1] = 2;
+        else if (b && d && !a && !e) m[i] = 2;
+      }
+    }
+    for (let i = 0; i < fw * fh; i++) if (m[i]) m[i] = 1;
+    // 2 = a até 10 cm da parede: a linha esticada não passa raspando no batente.
+    for (let volta = 0; volta < 2; volta++) {
+      const v = volta ? 3 : 2, antes = volta ? 2 : 1;
+      for (let r = 0; r < fh; r++) {
+        for (let c = 0; c < fw; c++) {
+          const i = r * fw + c;
+          if (m[i]) continue;
+          if ((c > 0 && m[i - 1] && m[i - 1] <= antes) || (c + 1 < fw && m[i + 1] && m[i + 1] <= antes)
+            || (r > 0 && m[i - fw] && m[i - fw] <= antes) || (r + 1 < fh && m[i + fw] && m[i + fw] <= antes)) m[i] = v;
+        }
+      }
+    }
+    const fina = {c0, r0, c1, r1, fw, fh, m};
+    finas.set(chave, fina);
+    return fina;
+  }
+
+  // Ponto (em metros) em cima de parede? Com `rente`, também a até 10 cm dela.
+  function naParede(finasG, x, y, rente = false) {
+    for (const f of finasG) {
+      const fx = Math.floor((x + meiaL) / FINO) - f.c0 * SUB, fy = Math.floor((meiaA - y) / FINO) - f.r0 * SUB;
+      if (fx >= 0 && fy >= 0 && fx < f.fw && fy < f.fh) { const v = f.m[fy * f.fw + fx]; return v === 1 || (rente && v > 1); }
+    }
+    return false;
+  }
 
   /* ---------- desenho da grade ---------- */
 
-  function desenhar(chave, pintar) {
+  function desenhar(chave, pintar, finasG) {
     if (grades.has(chave)) return grades.get(chave);
     const ctx = novoContexto(W, H);
     const px = (p) => {
@@ -65,12 +187,12 @@ export function criarMotor(campus, plantas, chao = null) {
       return [(x + meiaL) / CELULA, (meiaA - y) / CELULA];
     };
     const cor = (v) => `rgb(${v},0,0)`;
-    const poligono = (geom, v) => {
-      const aneis = geom.type === 'Polygon' ? geom.coordinates : geom.coordinates.flat();
+    const poligono = (geom, v, bordaM = 0) => {
       ctx.beginPath();
-      for (const anel of aneis) anel.forEach((p, i) => ctx[i ? 'lineTo' : 'moveTo'](...px(p)));
+      for (const anel of aneisDe(geom)) { anel.forEach((p, i) => ctx[i ? 'lineTo' : 'moveTo'](...px(p))); ctx.closePath(); }
       ctx.fillStyle = cor(v);
       ctx.fill('evenodd');
+      if (bordaM) { ctx.strokeStyle = cor(v); ctx.lineWidth = bordaM / CELULA; ctx.lineJoin = 'round'; ctx.stroke(); }
     };
     const linha = (coords, larguraM, v) => {
       ctx.beginPath();
@@ -82,9 +204,8 @@ export function criarMotor(campus, plantas, chao = null) {
       ctx.stroke();
     };
     const contorno = (geom, larguraM, v) => {
-      const aneis = geom.type === 'Polygon' ? geom.coordinates : geom.coordinates.flat();
       ctx.beginPath();
-      for (const anel of aneis.slice(0, 1)) anel.forEach((p, i) => ctx[i ? 'lineTo' : 'moveTo'](...px(p)));
+      for (const anel of aneisDe(geom).slice(0, 1)) anel.forEach((p, i) => ctx[i ? 'lineTo' : 'moveTo'](...px(p)));
       ctx.closePath();
       ctx.strokeStyle = cor(v);
       ctx.lineWidth = larguraM / CELULA;
@@ -93,16 +214,149 @@ export function criarMotor(campus, plantas, chao = null) {
     };
     pintar({ctx, poligono, linha, contorno, cor, W, H});
     const dados = ctx.getImageData(0, 0, W, H).data;
-    const custo = new Float32Array(W * H);
-    const classe = new Uint8Array(W * H);
-    for (let i = 0; i < W * H; i++) { classe[i] = dados[i * 4]; custo[i] = CUSTO[dados[i * 4]]; }
-    const grade = {custo, classe};
+    const custo = new Float32Array(N);
+    const classe = new Uint8Array(N);
+    for (let i = 0; i < N; i++) { classe[i] = dados[i * 4]; custo[i] = CUSTO[dados[i * 4]]; }
+    const grade = {custo, classe, finas: finasG};
+    prepararParedes(grade);
+    prepararFolga(grade);
+    prepararComponentes(grade);
     grades.set(chave, grade);
     return grade;
   }
 
+  // Célula com o centro em cima da parede fica bloqueada; passo que cruza parede, proibido.
+  function prepararParedes(grade) {
+    const {custo, finas: fs} = grade;
+    const arestas = new Uint8Array(N);
+    grade.arestas = arestas;
+    for (const f of fs) {
+      for (let r = f.r0; r < f.r1; r++) {
+        for (let c = f.c0; c < f.c1; c++) {
+          const fx = (c - f.c0) * SUB + (SUB >> 1), fy = (r - f.r0) * SUB + (SUB >> 1);
+          if (f.m[fy * f.fw + fx] === 1) custo[r * W + c] = Infinity;
+        }
+      }
+      // Cada passo é amostrado a cada 2,5 cm (metade do pixel fino): parede de 10 cm não escapa.
+      const cruza = (c, r, dc, dr) => {
+        const ax = (c - f.c0) * SUB + SUB / 2, ay = (r - f.r0) * SUB + SUB / 2;
+        const passos = (dc && dr ? 2 : 1) * SUB * 2;
+        for (let k = 1; k < passos; k++) {
+          const fx = Math.floor(ax + (dc * SUB * k) / passos), fy = Math.floor(ay + (dr * SUB * k) / passos);
+          if (fx < 0 || fy < 0 || fx >= f.fw || fy >= f.fh) continue;
+          if (f.m[fy * f.fw + fx] === 1) return true;
+        }
+        return false;
+      };
+      for (let r = f.r0; r < f.r1; r++) {
+        for (let c = f.c0; c < f.c1; c++) {
+          const i = r * W + c;
+          if (custo[i] === Infinity) continue;
+          let b = 0;
+          if (c + 1 < W && custo[i + 1] < Infinity && cruza(c, r, 1, 0)) b |= BIT_E;
+          if (r + 1 < H && custo[i + W] < Infinity && cruza(c, r, 0, 1)) b |= BIT_S;
+          if (c + 1 < W && r + 1 < H && custo[i + W + 1] < Infinity && cruza(c, r, 1, 1)) b |= BIT_SE;
+          if (c > 0 && r + 1 < H && custo[i + W - 1] < Infinity && cruza(c, r, -1, 1)) b |= BIT_SW;
+          arestas[i] |= b;
+        }
+      }
+    }
+  }
+
+  // Pode dar o passo (dc, dr) a partir da célula i? (sem parede, sem cortar quina)
+  function passoLivre(grade, i, c, r, dc, dr) {
+    const cc = c + dc, rr = r + dr;
+    if (cc < 0 || rr < 0 || cc >= W || rr >= H) return false;
+    const {custo, arestas} = grade, j = rr * W + cc;
+    if (custo[j] === Infinity) return false;
+    if (dc && dr && (custo[r * W + cc] === Infinity || custo[rr * W + c] === Infinity)) return false;
+    let dono, bit;
+    if (dr === 0) { dono = dc > 0 ? i : j; bit = BIT_E; }
+    else if (dc === 0) { dono = dr > 0 ? i : j; bit = BIT_S; }
+    else if (dc === dr) { dono = dr > 0 ? i : j; bit = BIT_SE; }
+    else { dono = dr > 0 ? i : j; bit = BIT_SW; }
+    return !(arestas[dono] & bit);
+  }
+
+  // Distância (m) até a parede ou obstáculo mais perto, e o custo efetivo com a folga.
+  function prepararFolga(grade) {
+    const {custo, arestas} = grade;
+    const d = new Float32Array(N).fill(1e9);
+    for (let i = 0; i < N; i++) {
+      if (custo[i] === Infinity) d[i] = -CELULA / 2;
+      else if (arestas[i]) d[i] = CELULA / 2;
+    }
+    // Quem é dono de aresta de parede vizinha também encosta na parede.
+    for (let i = 0; i < N; i++) {
+      const a = arestas[i];
+      if (!a) continue;
+      if (a & BIT_E) d[i + 1] = Math.min(d[i + 1], CELULA / 2);
+      if (a & BIT_S) d[i + W] = Math.min(d[i + W], CELULA / 2);
+      if (a & BIT_SE) d[i + W + 1] = Math.min(d[i + W + 1], CELULA / 2);
+      if (a & BIT_SW) d[i + W - 1] = Math.min(d[i + W - 1], CELULA / 2);
+    }
+    const a1 = CELULA, a2 = CELULA * Math.SQRT2;
+    for (let r = 0; r < H; r++) {
+      for (let c = 0; c < W; c++) {
+        const i = r * W + c;
+        let v = d[i];
+        if (c > 0) v = Math.min(v, d[i - 1] + a1);
+        if (r > 0) {
+          v = Math.min(v, d[i - W] + a1);
+          if (c > 0) v = Math.min(v, d[i - W - 1] + a2);
+          if (c + 1 < W) v = Math.min(v, d[i - W + 1] + a2);
+        }
+        d[i] = v;
+      }
+    }
+    for (let r = H - 1; r >= 0; r--) {
+      for (let c = W - 1; c >= 0; c--) {
+        const i = r * W + c;
+        let v = d[i];
+        if (c + 1 < W) v = Math.min(v, d[i + 1] + a1);
+        if (r + 1 < H) {
+          v = Math.min(v, d[i + W] + a1);
+          if (c + 1 < W) v = Math.min(v, d[i + W + 1] + a2);
+          if (c > 0) v = Math.min(v, d[i + W - 1] + a2);
+        }
+        d[i] = v;
+      }
+    }
+    const ef = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      const extra = d[i] < FOLGA_R ? FOLGA_CUSTO * (1 - Math.max(0, d[i]) / FOLGA_R) : 0;
+      ef[i] = custo[i] + extra;
+    }
+    grade.folga = d;
+    grade.ef = ef;
+  }
+
+  // Pedaços ligados da grade (para não procurar caminho entre lugares sem ligação).
+  function prepararComponentes(grade) {
+    const comp = new Int32Array(N).fill(-1), tam = [];
+    const fila = new Int32Array(N);
+    let nc = 0;
+    for (let s = 0; s < N; s++) {
+      if (comp[s] >= 0 || grade.custo[s] === Infinity) continue;
+      let ini = 0, fim = 0;
+      fila[fim++] = s; comp[s] = nc;
+      while (ini < fim) {
+        const i = fila[ini++], c = i % W, r = (i / W) | 0;
+        for (const [dc, dr] of VIZ) {
+          if (!passoLivre(grade, i, c, r, dc, dr)) continue;
+          const j = (r + dr) * W + c + dc;
+          if (comp[j] < 0) { comp[j] = nc; fila[fim++] = j; }
+        }
+      }
+      tam.push(fim); nc++;
+    }
+    grade.comp = comp;
+    grade.tamanho = tam;
+  }
+
   // Andar 0: o campus inteiro, com os térreos das plantas encaixados nos prédios.
   function gradeTerreo(acessivel) {
+    const fs = [...plantas.values()].map((p) => paredesDe(p, 0)).filter(Boolean);
     return desenhar(`0:${acessivel ? 'a' : ''}`, ({ctx, poligono, linha, contorno, cor}) => {
       ctx.fillStyle = cor(CLASSE.terra);
       ctx.fillRect(0, 0, W, H);
@@ -129,145 +383,190 @@ export function criarMotor(campus, plantas, chao = null) {
         if (['predio', 'piscina', 'quadra'].includes(f.properties.tipo)) poligono(f.geometry, CLASSE.bloqueio);
       }
       for (const p of plantas.values()) pintarAndar(p, 0, poligono, acessivel, contorno);
-    });
+    }, fs);
   }
 
   // Andar de cima: só aquele prédio; o resto é vazio.
   function gradeAndar(p, andar, acessivel) {
+    const f = paredesDe(p, andar);
     return desenhar(`${p.id}:${andar}:${acessivel ? 'a' : ''}`, ({ctx, poligono, contorno, cor}) => {
       ctx.fillStyle = cor(255);
       ctx.fillRect(0, 0, W, H);
       pintarAndar(p, andar, poligono, acessivel, contorno);
-    });
+    }, f ? [f] : []);
   }
 
   function pintarAndar(p, andar, poligono, acessivel, contorno) {
     const doAndar = p.doc.features.filter((f) => f.properties.andar === andar);
-    // Primeiro bloqueia a planta inteira (salas, paredes), depois abre o que é andável.
-    for (const f of doAndar) if (f.properties.tipo === 'ambiente') poligono(f.geometry, 255);
-    for (const f of doAndar) {
-      const pr = f.properties;
-      if (pr.tipo === 'porta') poligono(f.geometry, 200);
-      if (pr.tipo !== 'ambiente' || !(pr.categoria in ANDAVEL)) continue;
-      if (acessivel && pr.categoria === 'escada') continue;
-      poligono(f.geometry, ANDAVEL[pr.categoria] > 1 ? 50 : 200);
+    const amb = doAndar.filter((f) => f.properties.tipo === 'ambiente');
+    // Cada ambiente é pintado com 30 cm de borda: cobre o vão da parede (quem barra a passagem
+    // é a grade fina). Salas primeiro, o andável por cima, as portas por último.
+    for (const f of amb) if (!(f.properties.categoria in ANDAVEL)) poligono(f.geometry, CLASSE.sala, 0.3);
+    for (const f of amb) {
+      const cat = f.properties.categoria;
+      if (!(cat in ANDAVEL) || (acessivel && cat === 'escada')) continue;
+      poligono(f.geometry, ANDAVEL[cat] > 1 ? CLASSE.barro : CLASSE.dentro, 0.3);
     }
+    if (acessivel) for (const f of amb) if (f.properties.categoria === 'escada') poligono(f.geometry, CLASSE.bloqueio);
+    for (const f of doAndar) if (f.properties.tipo === 'porta') poligono(f.geometry, CLASSE.dentro, 0.3);
     // A planta não desenha a porta do elevador: uma faixa de 60 cm em volta liga a cabine
     // ao corredor (no modo acessível, a escada em volta dele fica bloqueada).
     if (contorno) {
-      for (const f of doAndar) {
-        if (f.properties.tipo === 'ambiente' && f.properties.categoria === 'elevador') contorno(f.geometry, 1.2, 200);
-      }
+      for (const f of amb) if (f.properties.categoria === 'elevador') contorno(f.geometry, 1.2, CLASSE.dentro);
     }
   }
 
   /* ---------- busca de caminho ---------- */
 
-  function maisPerto(grade, [c, r], raioM = 40) {
+  // Célula livre mais perto de (c, r), dentro do raio; `aceita(i)` filtra (ex.: o pedaço certo da grade).
+  function maisPerto(grade, [c, r], raioM = 40, aceita = null) {
     const lim = Math.ceil(raioM / CELULA);
-    const ok = (cc, rr) => cc >= 0 && rr >= 0 && cc < W && rr < H && grade.custo[rr * W + cc] < Infinity;
+    const ok = (cc, rr) => dentroGrade(cc, rr) && grade.custo[rr * W + cc] < Infinity && (!aceita || aceita(rr * W + cc));
     if (ok(c, r)) return [c, r];
+    let melhor = null, md = Infinity;
     for (let d = 1; d <= lim; d++) {
-      let melhor = null, md = Infinity;
+      if (melhor && (d - 1) * (d - 1) > md) break;
       for (let i = -d; i <= d; i++) {
         for (const [cc, rr] of [[c + i, r - d], [c + i, r + d], [c - d, r + i], [c + d, r + i]]) {
-          if (ok(cc, rr)) { const dd = i * i; if (dd < md) { md = dd; melhor = [cc, rr]; } }
+          if (ok(cc, rr)) { const dd = (cc - c) ** 2 + (rr - r) ** 2; if (dd < md) { md = dd; melhor = [cc, rr]; } }
         }
       }
-      if (melhor) return melhor;
     }
-    return null;
+    return melhor;
   }
 
-  // A* em 8 direções; `alvo` é uma máscara de células de chegada.
-  function astar(grade, inicios, alvo, centros) {
-    const N = W * H, g = new Float32Array(N).fill(Infinity), de = new Int32Array(N).fill(-1);
-    const fechado = new Uint8Array(N);
-    const heap = [], prio = [];
+  // Memória do A*, reaproveitada entre buscas (marca de geração em vez de limpar tudo).
+  const mem = {g: new Float64Array(N), de: new Int32Array(N), marca: new Uint32Array(N), fechado: new Uint32Array(N), ger: 0,
+    heapI: new Int32Array(1 << 16), heapP: new Float64Array(1 << 16), alvo: new Int32Array(N).fill(-1)};
+
+  /* A* em 8 direções, com várias saídas e várias chegadas.
+     fontes: [{celulas: [i...], g0}] -- todas começam juntas, cada uma com seu custo inicial.
+     alvos:  [{celulas: [i...], termo}] -- chegar num alvo custa ainda `termo` (o resto da rota).
+     Devolve o caminho de menor custo total, com qual fonte e qual alvo ele usa. */
+  function astar(grade, fontes, alvos) {
+    const {ef, custo} = grade;
+    const ger = ++mem.ger;
+    if (ger === 0xffffffff) { mem.marca.fill(0); mem.fechado.fill(0); mem.ger = 1; }
+    const {g, de, marca, fechado, alvo} = mem;
+    let heapI = mem.heapI, heapP = mem.heapP, tamHeap = 0;
+    // Heurística: distância até o círculo que contém cada alvo, mais o termo daquele alvo.
+    const circ = alvos.map((a) => {
+      let sc = 0, sr = 0;
+      for (const i of a.celulas) { sc += i % W; sr += (i / W) | 0; }
+      const cc = sc / a.celulas.length, rc = sr / a.celulas.length;
+      let raio = 0;
+      for (const i of a.celulas) raio = Math.max(raio, Math.hypot(i % W - cc, ((i / W) | 0) - rc));
+      return [cc, rc, raio + 1e-6, a.termo || 0];
+    });
     const h = (i) => {
-      if (!centros.length) return 0;
       const c = i % W, r = (i / W) | 0;
       let m = Infinity;
-      for (const [cc, rr] of centros) m = Math.min(m, Math.hypot(c - cc, r - rr));
-      return m * CELULA * 0.85;
+      for (const [cc, rc, raio, t] of circ) m = Math.min(m, Math.max(0, Math.hypot(c - cc, r - rc) - raio) * CELULA * CUSTO_MIN + t);
+      return m;
     };
     const push = (i, p) => {
-      heap.push(i); prio.push(p);
-      let k = heap.length - 1;
+      if (tamHeap === heapI.length) {
+        const ni = new Int32Array(heapI.length * 2), np = new Float64Array(heapI.length * 2);
+        ni.set(heapI); np.set(heapP); heapI = mem.heapI = ni; heapP = mem.heapP = np;
+      }
+      let k = tamHeap++;
       while (k > 0) {
         const pai = (k - 1) >> 1;
-        if (prio[pai] <= prio[k]) break;
-        [heap[pai], heap[k]] = [heap[k], heap[pai]]; [prio[pai], prio[k]] = [prio[k], prio[pai]];
-        k = pai;
+        if (heapP[pai] <= p) break;
+        heapI[k] = heapI[pai]; heapP[k] = heapP[pai]; k = pai;
       }
+      heapI[k] = i; heapP[k] = p;
     };
     const pop = () => {
-      const topo = heap[0], ult = heap.pop(), up = prio.pop();
-      if (heap.length) {
-        heap[0] = ult; prio[0] = up;
-        let k = 0;
-        for (;;) {
-          const a = 2 * k + 1, b = a + 1;
-          let m = k;
-          if (a < heap.length && prio[a] < prio[m]) m = a;
-          if (b < heap.length && prio[b] < prio[m]) m = b;
-          if (m === k) break;
-          [heap[m], heap[k]] = [heap[k], heap[m]]; [prio[m], prio[k]] = [prio[k], prio[m]];
-          k = m;
-        }
+      const topo = heapI[0];
+      const ui = heapI[--tamHeap], up = heapP[tamHeap];
+      let k = 0;
+      for (;;) {
+        const a = 2 * k + 1;
+        if (a >= tamHeap) break;
+        const m = a + 1 < tamHeap && heapP[a + 1] < heapP[a] ? a + 1 : a;
+        if (heapP[m] >= up) break;
+        heapI[k] = heapI[m]; heapP[k] = heapP[m]; k = m;
       }
+      heapI[k] = ui; heapP[k] = up;
       return topo;
     };
-    // Vários pontos de partida (todas as saídas de uma sala) começam juntos.
-    for (const [c0, r0] of inicios) {
-      const s0 = r0 * W + c0;
-      g[s0] = 0;
-      push(s0, h(s0));
-    }
-    const passos = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]];
-    while (heap.length) {
+    const marcados = [];
+    alvos.forEach((a, k) => { for (const i of a.celulas) { if (alvo[i] < 0) marcados.push(i); if (alvo[i] < 0 || (alvos[alvo[i]].termo || 0) > (a.termo || 0)) alvo[i] = k; } });
+    const fonteDe = new Map();
+    fontes.forEach((f, k) => {
+      for (const i of f.celulas) {
+        if (custo[i] === Infinity) continue;
+        if (marca[i] === ger && g[i] <= f.g0) continue;
+        marca[i] = ger; g[i] = f.g0; de[i] = -1; fonteDe.set(i, k);
+        push(i, f.g0 + h(i));
+      }
+    });
+    let melhor = Infinity, melhorI = -1;
+    while (tamHeap) {
+      const f = heapP[0];
+      if (f >= melhor) break;
       const i = pop();
-      if (fechado[i]) continue;
-      fechado[i] = 1;
-      if (alvo[i]) {
-        const cam = [];
-        for (let k = i; k >= 0; k = de[k]) cam.push([k % W, (k / W) | 0]);
-        return {celulas: cam.reverse(), custo: g[i]};
+      if (fechado[i] === ger) continue;
+      fechado[i] = ger;
+      if (alvo[i] >= 0) {
+        const tot = g[i] + (alvos[alvo[i]].termo || 0);
+        if (tot < melhor) { melhor = tot; melhorI = i; }
+        continue;
       }
-      const c = i % W, r = (i / W) | 0;
-      for (const [dc, dr, dist] of passos) {
-        const cc = c + dc, rr = r + dr;
-        if (cc < 0 || rr < 0 || cc >= W || rr >= H) continue;
-        const j = rr * W + cc;
-        if (fechado[j] || grade.custo[j] === Infinity) continue;
-        // Diagonal não corta quina de parede.
-        if (dc && dr && (grade.custo[r * W + cc] === Infinity || grade.custo[rr * W + c] === Infinity)) continue;
-        const ng = g[i] + dist * CELULA * (grade.custo[i] + grade.custo[j]) / 2;
-        if (ng < g[j]) { g[j] = ng; de[j] = i; push(j, ng + h(j)); }
+      const c = i % W, r = (i / W) | 0, gi = g[i], ei = ef[i];
+      for (const [dc, dr, dist] of VIZ) {
+        if (!passoLivre(grade, i, c, r, dc, dr)) continue;
+        const j = (r + dr) * W + c + dc;
+        if (fechado[j] === ger) continue;
+        const ng = gi + dist * CELULA * (ei + ef[j]) / 2;
+        if (marca[j] !== ger || ng < g[j]) { marca[j] = ger; g[j] = ng; de[j] = i; push(j, ng + h(j)); }
       }
     }
-    return null;
+    const k = melhorI >= 0 ? alvo[melhorI] : -1;
+    for (const i of marcados) alvo[i] = -1;
+    if (melhorI < 0) return null;
+    const cam = [];
+    let ini = melhorI;
+    for (let q = melhorI; q >= 0; q = de[q]) { cam.push(q); ini = q; }
+    cam.reverse();
+    return {celulas: cam, custo: melhor, custoCaminho: g[melhorI], alvo: k, fonte: fonteDe.get(ini) ?? 0};
   }
 
-  function mascara(grade, geoms, dilatarM = 0) {
-    const m = new Uint8Array(W * H);
+  // Células (índices) da grade dentro das geometrias, já só as livres; dilatarM alarga a borda.
+  function celulasDe(grade, geoms, dilatarM = 0) {
     const ctx = novoContexto(W, H);
     const px = (p) => { const [x, y] = paraM(p); return [(x + meiaL) / CELULA, (meiaA - y) / CELULA]; };
     ctx.fillStyle = '#fff'; ctx.strokeStyle = '#fff';
     ctx.lineWidth = Math.max(1, (2 * dilatarM) / CELULA); ctx.lineJoin = 'round';
+    let caixa = [Infinity, Infinity, -Infinity, -Infinity];
+    const abarca = ([x, y], m) => { caixa = [Math.min(caixa[0], x - m), Math.min(caixa[1], y - m), Math.max(caixa[2], x + m), Math.max(caixa[3], y + m)]; };
     for (const g of geoms) {
-      const aneis = g.type === 'Polygon' ? g.coordinates : g.type === 'Point' ? null : g.coordinates.flat();
-      if (!aneis) { const [x, y] = px(g.coordinates); ctx.beginPath(); ctx.arc(x, y, Math.max(1.5, dilatarM / CELULA), 0, 7); ctx.fill(); continue; }
+      if (g.type === 'Point') {
+        const [x, y] = px(g.coordinates), raio = Math.max(1.5, dilatarM / CELULA);
+        ctx.beginPath(); ctx.arc(x, y, raio, 0, 7); ctx.fill(); abarca([x, y], raio + 1); continue;
+      }
       ctx.beginPath();
-      for (const anel of aneis.slice(0, 1)) anel.forEach((p, i) => ctx[i ? 'lineTo' : 'moveTo'](...px(p)));
+      for (const anel of aneisDe(g).slice(0, 1)) anel.forEach((p, i) => { const q = px(p); abarca(q, dilatarM / CELULA + 1); ctx[i ? 'lineTo' : 'moveTo'](...q); });
       ctx.closePath();
       ctx.fill();
       if (dilatarM) ctx.stroke();
     }
     const d = ctx.getImageData(0, 0, W, H).data;
-    let n = 0;
-    for (let i = 0; i < W * H; i++) if (d[i * 4 + 3] > 100 && grade.custo[i] < Infinity) { m[i] = 1; n++; }
-    return n ? m : null;
+    const out = [];
+    const c0 = Math.max(0, Math.floor(caixa[0])), c1 = Math.min(W - 1, Math.ceil(caixa[2]));
+    const r0 = Math.max(0, Math.floor(caixa[1])), r1 = Math.min(H - 1, Math.ceil(caixa[3]));
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+      const i = r * W + c;
+      if (d[i * 4 + 3] > 100 && grade.custo[i] < Infinity) out.push(i);
+    }
+    return out;
+  }
+
+  // Células de um círculo (centro em metros) que estão em `base`.
+  function perto(base, centroM, raioM) {
+    const [c, r] = paraC(centroM);
+    return base.filter((i) => Math.hypot(i % W - c - 0.0, ((i / W) | 0) - r) * CELULA <= raioM);
   }
 
   /* ---------- pontas da rota ---------- */
@@ -276,43 +575,87 @@ export function criarMotor(campus, plantas, chao = null) {
   function ponta(x) {
     if (x.tipo === 'sala') {
       const p = plantas.get(x.predio);
-      const f = p.doc.features.find((k) => k.properties.tipo === 'ambiente' && k.properties.id === x.id);
+      const f = p?.doc.features.find((k) => k.properties.tipo === 'ambiente' && k.properties.id === x.id);
+      if (!f) return {erro: 'Sala não encontrada na planta.'};
       const r = typeof f.properties.rotulo === 'string' ? JSON.parse(f.properties.rotulo) : f.properties.rotulo;
-      return {andar: f.properties.andar, predio: p, geom: f.geometry, ponto: r, nome: f.properties.nome,
-        andavel: f.properties.categoria in ANDAVEL};
+      return {andar: f.properties.andar, predio: p, geom: f.geometry, ponto: r || centroAnel(f.geometry), nome: f.properties.nome || x.id,
+        andavel: f.properties.categoria in ANDAVEL, sala: true};
     }
     if (x.tipo === 'predio') {
       const p = x.feicao.properties.predio && plantas.get(x.feicao.properties.predio);
-      const anel = x.feicao.geometry.coordinates[0];
+      const anel = aneisDe(x.feicao.geometry)[0];
       const xs = anel.map((q) => q[0]), ys = anel.map((q) => q[1]);
       return {andar: 0, predio: null, plantaDoPredio: p, geom: x.feicao.geometry, ponto: [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2],
-        nome: p ? p.nome : x.feicao.properties.nome, contorno: true};
+        nome: p ? p.nome : x.feicao.properties.nome || 'Prédio', contorno: true};
     }
     const dentro = [...plantas.values()].find((p) => dentroDe(x.lngLat, p.predio.geometry.coordinates[0]));
-    return {andar: 0, predio: dentro || null, geom: {type: 'Point', coordinates: x.lngLat}, ponto: x.lngLat, nome: x.nome || 'Ponto escolhido'};
+    return {andar: 0, predio: dentro || null, geom: {type: 'Point', coordinates: x.lngLat}, ponto: x.lngLat, nome: x.nome || 'Ponto escolhido', pontual: true};
+  }
+
+  /* Opções de células de uma ponta na grade, da melhor para a pior:
+     sala/ambiente: as células dela (a rota sai/chega pela porta); se a sala não tem porta na
+       planta (fica isolada), as células livres em volta dela (até 1,6 m), de preferência fora de sala;
+     prédio sem planta: a volta dele (4 m); ponto: a célula livre mais perto. */
+  function opcoesDe(grade, x) {
+    if (x.pontual) return [{pontual: paraC(paraM(x.ponto))}];
+    if (x.contorno) return [{celulas: celulasDe(grade, [x.geom], 4)}];
+    const dentro = celulasDe(grade, [x.geom]);
+    const dentroSet = new Set(dentro);
+    const volta = celulasDe(grade, [x.geom], 1.6).filter((i) => !dentroSet.has(i));
+    const fora = volta.filter((i) => grade.custo[i] <= 2.7);
+    return [{celulas: dentro}, {celulas: fora, semPorta: true}, {celulas: volta, semPorta: true}];
+  }
+
+  // Escolhe as células de saída e de chegada que estão no mesmo pedaço ligado da grade.
+  function casar(grade, opA, opB) {
+    const {comp, tamanho} = grade;
+    const comps = (cel) => new Set(cel.map((i) => comp[i]));
+    const resolver = (op, outras) => {
+      if (!op.pontual) return op.celulas;
+      // Ponto: a célula mais perto que esteja ligada ao outro lado (ou a um pedaço grande).
+      const aceita = outras ? (i) => outras.has(comp[i]) : (i) => tamanho[comp[i]] > 400;
+      const m = maisPerto(grade, op.pontual, 60, aceita) || maisPerto(grade, op.pontual, 60);
+      return m ? [m[1] * W + m[0]] : [];
+    };
+    for (const a of opA) {
+      for (const b of opB) {
+        let ca, cb;
+        if (a.pontual && b.pontual) { cb = resolver(b, null); ca = resolver(a, comps(cb)); }
+        else if (a.pontual) { cb = resolver(b); ca = resolver(a, comps(cb)); }
+        else { ca = resolver(a); cb = resolver(b, comps(ca)); }
+        const ok = comps(ca);
+        const cbOk = cb.filter((i) => ok.has(comp[i]));
+        if (!cbOk.length) continue;
+        const okB = comps(cbOk);
+        return {de: ca.filter((i) => okB.has(comp[i])), para: cbOk, semPorta: a.semPorta || b.semPorta};
+      }
+    }
+    return null;
   }
 
   function conectores(p, andar, acessivel) {
     const tipos = acessivel ? CONECTORES_ACESSIVEIS : CONECTORES;
     const amb = (a) => p.doc.features.filter((f) => f.properties.tipo === 'ambiente' && f.properties.andar === a && tipos.includes(f.properties.categoria));
-    const centro = (f) => (typeof f.properties.rotulo === 'string' ? JSON.parse(f.properties.rotulo) : f.properties.rotulo);
     const pares = [];
     for (const b of amb(0)) {
-      const cand = amb(andar).filter((c) => c.properties.categoria === b.properties.categoria)
-        .map((c) => ({c, d: dist(paraM(centro(b)), paraM(centro(c)))})).sort((u, v) => u.d - v.d)[0];
-      if (cand && cand.d < (b.properties.categoria === 'rampa' ? 25 : 8)) pares.push({baixo: b, cima: cand.c, nome: b.properties.nome, categoria: b.properties.categoria});
+      const mesma = amb(andar).filter((c) => c.properties.categoria === b.properties.categoria);
+      // Rampa com o mesmo rampa_id nos dois andares é o par certo; senão, a mais perto.
+      let cima = b.properties.rampa_id && mesma.find((c) => c.properties.rampa_id === b.properties.rampa_id);
+      if (!cima) {
+        const cand = mesma.map((c) => ({c, d: dist(paraM(centroDe(b)), paraM(centroDe(c)))})).sort((u, v) => u.d - v.d)[0];
+        if (cand && cand.d < (b.properties.categoria === 'rampa' ? 25 : 8)) cima = cand.c;
+      }
+      if (cima) pares.push({baixo: b, cima, nome: b.properties.nome, categoria: b.properties.categoria});
     }
     return pares;
   }
 
   // Trajeto pela escada ou rampa: as peças da planta (degraus e trechos do tabuleiro) em
   // ordem de subida, do pé ao topo. A linha da rota acompanha lances, patamares e voltas.
-  function trajetoTroca(p, par, subindo) {
+  function trajetoTroca(p, par) {
+    if (par.trajeto !== undefined) return par.trajeto;
     const doc = p.doc.features;
-    const centroM = (f) => {
-      const anel = f.geometry.coordinates[0].slice(0, -1);
-      return paraM([anel.reduce((s, q) => s + q[0], 0) / anel.length, anel.reduce((s, q) => s + q[1], 0) / anel.length]);
-    };
+    const centroM = (f) => paraM(centroAnel(f.geometry));
     let pecas = [];
     if (par.categoria === 'escada') {
       const id = par.baixo.properties.id;
@@ -325,6 +668,7 @@ export function criarMotor(campus, plantas, chao = null) {
         && (!f.properties.parte_escada || f.properties.parte_escada === 'tabuleiro'))
         .sort((u, v) => u.properties.altura_m - v.properties.altura_m);
     }
+    par.trajeto = null;
     if (pecas.length < 2) return null;
     // Peças da mesma altura (pisos de um degrau largo, patamar) viram um ponto só.
     const pts = [];
@@ -332,90 +676,189 @@ export function criarMotor(campus, plantas, chao = null) {
       const c = centroM(f);
       if (!pts.length || dist(pts.at(-1), c) > 0.25) pts.push(c);
     }
-    const linha = simplificar(pts, 0.35);
-    return subindo ? linha : linha.reverse();
+    par.trajeto = simplificarRDP(pts, 0.35);
+    return par.trajeto;
+  }
+
+  // Onde se pega o conector em cada andar: perto do pé (térreo) ou do topo (em cima) da escada
+  // ou rampa; elevador, a cabine e a faixa em volta.
+  function bocaDe(grade, p, par, emCima) {
+    const f = emCima ? par.cima : par.baixo;
+    const todas = celulasDe(grade, [f.geometry], f.properties.categoria === 'elevador' ? 0.8 : 0.3);
+    const traj = trajetoTroca(p, par);
+    if (!traj || !todas.length) return todas;
+    const ponto = emCima ? traj.at(-1) : traj[0];
+    for (const raio of [1.5, 3, 6]) {
+      const c = perto(todas, ponto, raio);
+      if (c.length) return c;
+    }
+    return todas;
   }
 
   /* ---------- montagem da rota ---------- */
 
-  function trecho(grade, de, para, andar, predio) {
-    // Saindo de uma sala: parte das células andáveis coladas nela (as portas), não do
-    // ponto livre mais próximo, que pode estar do lado de fora da fachada.
-    let inicios = [];
-    if (de.geom && de.geom.type !== 'Point' && !de.contorno) {
-      const m = mascara(grade, [de.geom], de.andavel ? 0 : 1.6);
-      if (m) for (let i = 0; i < m.length; i++) if (m[i]) inicios.push([i % W, (i / W) | 0]);
-    }
-    if (!inicios.length) {
-      const ini = maisPerto(grade, paraC(paraM(de.ponto)));
-      if (!ini) return {erro: `Não achei caminho a partir de ${de.nome}.`};
-      inicios = [ini];
-    }
-    let alvo, centros;
-    if (para.alvoMascara) { alvo = para.alvoMascara; centros = para.centros || []; }
-    else if (para.andavel) { alvo = mascara(grade, [para.geom]); centros = [paraC(paraM(para.ponto))]; }
-    else if (para.contorno) { alvo = mascara(grade, [para.geom], 4); centros = [paraC(paraM(para.ponto))]; }
-    else { alvo = mascara(grade, [para.geom], 1.6); centros = [paraC(paraM(para.ponto))]; }
-    if (!alvo) {
-      const fim = maisPerto(grade, paraC(paraM(para.ponto)), 25);
-      if (!fim) return {erro: `Não achei como chegar em ${para.nome}.`};
-      alvo = new Uint8Array(W * H); alvo[fim[1] * W + fim[0]] = 1; centros = [fim];
-    }
-    const r = astar(grade, inicios, alvo, centros);
-    if (!r) return {erro: `Não há caminho conhecido até ${para.nome}.`};
-    const pts = simplificar(r.celulas.map(([c, rr]) => deC(c, rr)), 0.7);
-    return {andar, predio, pontosM: pts, classes: pts.map((q) => grade.classe[(paraC(q)[1]) * W + paraC(q)[0]] || 0), custo: r.custo};
+  // Uma perna desenhada a partir do caminho da grade.
+  function perna(grade, celulas, andar, predio) {
+    const pts = esticar(grade, celulas);
+    return {andar, predio, pontosM: pts, classes: pts.map((q) => { const [c, r] = paraC(q); return grade.classe[r * W + c] || 0; })};
+  }
+
+  // Busca de A a B no mesmo andar. Devolve {r, perna} ou {erro}.
+  function trecho(grade, a, b, andar, predio) {
+    const par = casar(grade, opcoesDe(grade, a), opcoesDe(grade, b));
+    if (!par) return {erro: `Não há caminho conhecido até ${b.nome}.`};
+    const r = astar(grade, [{celulas: par.de, g0: 0}], [{celulas: par.para, termo: 0}]);
+    if (!r) return {erro: `Não há caminho conhecido até ${b.nome}.`};
+    return {r, perna: perna(grade, r.celulas, andar, predio)};
   }
 
   function rota(origem, destino, {acessivel = false} = {}) {
     const a = ponta(origem), b = ponta(destino);
-    const pernas = [];
+    if (a.erro) return a;
+    if (b.erro) return b;
     const terreo = gradeTerreo(acessivel);
-    const subir = (p, andar) => {
-      const pares = conectores(p, andar, acessivel);
-      if (!pares.length) return null;
-      return pares;
-    };
-    let atual = a;
-    // 1) Descer do andar da origem, se for o caso.
-    if (a.andar > 0) {
-      const pares = subir(a.predio, a.andar);
-      if (!pares) return {erro: acessivel ? 'Este andar não tem rampa nem elevador na planta.' : 'Sem escada na planta.'};
-      const g = gradeAndar(a.predio, a.andar, acessivel);
-      const mesmo = b.predio === a.predio && b.andar === a.andar;
-      if (mesmo) return montar([trecho(g, a, b, a.andar, a.predio)], a, b);
-      const t = trecho(g, a, {alvoMascara: mascara(g, pares.map((x) => x.cima.geometry)), centros: [], nome: 'escada'}, a.andar, a.predio);
-      if (t.erro) return t;
-      pernas.push(t);
-      const fim = t.pontosM.at(-1);
-      const par = pares.map((x) => ({x, d: dist(fim, paraM(centroDe(x.cima)))})).sort((u, v) => u.d - v.d)[0].x;
-      pernas.push({troca: {de: a.andar, para: 0, via: par}});
-      const desce = trajetoTroca(a.predio, par, false);
-      if (desce) pernas.push({andar: 0, predio: a.predio, pontosM: desce, ligacao: true});
-      atual = {ponto: centroDe(par.baixo), nome: par.nome, andar: 0, predio: a.predio};
+    // Mesmo andar de cima do mesmo prédio: direto (se o andar não for dividido).
+    if (a.andar > 0 && b.predio === a.predio && b.andar === a.andar) {
+      const t = trecho(gradeAndar(a.predio, a.andar, acessivel), a, b, a.andar, a.predio);
+      if (!t.erro) return montar([t.perna], a, b);
     }
-    // 2) No térreo, até o destino ou até a escada do prédio do destino.
+    if (a.andar === 0 && b.andar === 0) {
+      const t = trecho(terreo, a, b, 0, b.predio);
+      return t.erro ? t : montar([t.perna], a, b);
+    }
+    const semConector = acessivel ? 'não tem rampa nem elevador na planta' : 'não tem escada na planta';
+
+    // 1) Andar da origem até cada conector (custo de cada um).
+    let saidas = null;
+    if (a.andar > 0) {
+      const g = gradeAndar(a.predio, a.andar, acessivel);
+      const pares = conectores(a.predio, a.andar, acessivel);
+      if (!pares.length) return {erro: `O andar da origem ${semConector}.`};
+      saidas = [];
+      for (const par of pares) {
+        const boca = bocaDe(g, a.predio, par, true);
+        if (!boca.length) continue;
+        const c = casar(g, opcoesDe(g, a), [{celulas: boca}]);
+        if (!c) continue;
+        const r = astar(g, [{celulas: c.de, g0: 0}], [{celulas: c.para, termo: 0}]);
+        if (r) saidas.push({par, r, grade: g, celulasTerreo: bocaDe(terreo, a.predio, par, false)});
+      }
+      saidas = saidas.filter((s) => s.celulasTerreo.length);
+      if (!saidas.length) return {erro: `Não há caminho até a ${acessivel ? 'rampa ou elevador' : 'escada'} a partir de ${a.nome}.`};
+    }
+    // 2) De cada conector até o destino, no andar do destino.
+    let chegadas = null;
     if (b.andar > 0) {
-      const pares = subir(b.predio, b.andar);
-      if (!pares) return {erro: acessivel ? 'O andar do destino não tem rampa nem elevador na planta.' : 'Sem escada na planta.'};
-      const t = trecho(terreo, atual, {alvoMascara: mascara(terreo, pares.map((x) => x.baixo.geometry)), centros: pares.map((x) => paraC(paraM(centroDe(x.baixo)))), nome: 'escada'}, 0, b.predio);
-      if (t.erro) return t;
-      pernas.push(t);
-      const fim = t.pontosM.at(-1);
-      const par = pares.map((x) => ({x, d: dist(fim, paraM(centroDe(x.baixo)))})).sort((u, v) => u.d - v.d)[0].x;
-      const sobe = trajetoTroca(b.predio, par, true);
-      if (sobe) pernas.push({andar: 0, predio: b.predio, pontosM: sobe, ligacao: true});
-      pernas.push({troca: {de: 0, para: b.andar, via: par}});
       const g = gradeAndar(b.predio, b.andar, acessivel);
-      const t2 = trecho(g, {ponto: centroDe(par.cima), nome: par.nome}, b, b.andar, b.predio);
-      if (t2.erro) return t2;
-      pernas.push(t2);
-    } else {
-      const t = trecho(terreo, atual, b, 0, b.predio);
-      if (t.erro) return t;
-      pernas.push(t);
+      const pares = conectores(b.predio, b.andar, acessivel);
+      if (!pares.length) return {erro: `O andar do destino ${semConector}.`};
+      chegadas = [];
+      for (const par of pares) {
+        const boca = bocaDe(g, b.predio, par, true);
+        if (!boca.length) continue;
+        const c = casar(g, [{celulas: boca}], opcoesDe(g, b));
+        if (!c) continue;
+        const r = astar(g, [{celulas: c.de, g0: 0}], [{celulas: c.para, termo: 0}]);
+        if (r) chegadas.push({par, r, grade: g, celulasTerreo: bocaDe(terreo, b.predio, par, false)});
+      }
+      chegadas = chegadas.filter((s) => s.celulasTerreo.length);
+      if (!chegadas.length) return {erro: `Não há caminho da ${acessivel ? 'rampa ou elevador' : 'escada'} até ${b.nome}.`};
+    }
+    // 3) No térreo: de qualquer saída (com o custo já gasto) a qualquer chegada (com o que falta).
+    let fontes, alvos;
+    if (saidas) fontes = saidas.map((s) => ({celulas: s.celulasTerreo, g0: s.r.custo + TROCA_CUSTO}));
+    if (chegadas) alvos = chegadas.map((s) => ({celulas: s.celulasTerreo, termo: s.r.custo + TROCA_CUSTO}));
+    if (!fontes || !alvos) {
+      // Uma das pontas está no térreo: ela entra como saída (ou chegada) única.
+      const opPonta = opcoesDe(terreo, fontes ? b : a);
+      const lado = (fontes || alvos).map((x) => ({celulas: x.celulas}));
+      const c = fontes ? casar(terreo, lado, opPonta) : casar(terreo, opPonta, lado);
+      if (!c) return {erro: `Não há caminho conhecido até ${b.nome}.`};
+      if (fontes) alvos = [{celulas: c.para, termo: 0}];
+      else fontes = [{celulas: c.de, g0: 0}];
+    }
+    // Pedaços ligados: só valem saídas que alcançam alguma chegada.
+    const compsAlvo = new Set(alvos.flatMap((x) => x.celulas.map((i) => terreo.comp[i])));
+    const fontesOk = fontes.map((f) => ({...f, celulas: f.celulas.filter((i) => compsAlvo.has(terreo.comp[i]))}));
+    const r = fontesOk.some((f) => f.celulas.length) ? astar(terreo, fontesOk, alvos) : null;
+    if (!r) return {erro: `Não há caminho conhecido até ${b.nome}.`};
+
+    const pernas = [];
+    if (saidas) {
+      const s = saidas[r.fonte];
+      pernas.push(perna(s.grade, s.r.celulas, a.andar, a.predio));
+      pernas.push({troca: {de: a.andar, para: 0, via: s.par}});
+      const traj = trajetoTroca(a.predio, s.par);
+      if (traj) pernas.push({andar: 0, predio: a.predio, pontosM: [...traj].reverse(), ligacao: true});
+    }
+    pernas.push(perna(terreo, r.celulas, 0, b.predio));
+    if (chegadas) {
+      const s = chegadas[r.alvo];
+      const traj = trajetoTroca(b.predio, s.par);
+      if (traj) pernas.push({andar: 0, predio: b.predio, pontosM: traj, ligacao: true});
+      pernas.push({troca: {de: 0, para: b.andar, via: s.par}});
+      pernas.push(perna(s.grade, s.r.celulas, b.andar, b.predio));
     }
     return montar(pernas, a, b);
+  }
+
+  /* ---------- linha esticada ---------- */
+
+  // Ponto livre (fora de parede e de célula bloqueada)? Usado também pelos testes.
+  function livre(grade, [x, y]) {
+    const [c, r] = paraC([x, y]);
+    if (!dentroGrade(c, r) || grade.custo[r * W + c] === Infinity) return false;
+    return !naParede(grade.finas, x, y);
+  }
+
+  // Folga (distância à parede) no ponto, interpolada entre os centros das células.
+  function folgaEm(grade, [x, y]) {
+    const fc = (x + meiaL) / CELULA - 0.5, fr = (meiaA - y) / CELULA - 0.5;
+    const c = Math.floor(fc), r = Math.floor(fr), tc = fc - c, tr = fr - r;
+    const v = (cc, rr) => (dentroGrade(cc, rr) ? Math.max(0, grade.folga[rr * W + cc]) : 0);
+    return (v(c, r) * (1 - tc) + v(c + 1, r) * tc) * (1 - tr) + (v(c, r + 1) * (1 - tc) + v(c + 1, r + 1) * tc) * tr;
+  }
+
+  // O segmento a-b pode substituir o caminho da grade? Sem parede, sem célula bloqueada,
+  // sem chão mais caro que `custoMax` e sem chegar mais perto da parede que `folgaMin`.
+  function visada(grade, a, b, custoMax, folgaMin) {
+    const L = dist(a, b);
+    const n = Math.max(1, Math.ceil(L / (FINO / 2)));
+    const comParede = grade.finas.length > 0;
+    for (let k = 1; k < n; k++) {
+      const q = [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n];
+      const [c, r] = paraC(q);
+      if (!dentroGrade(c, r)) return false;
+      const i = r * W + c;
+      if (grade.custo[i] > custoMax + 1e-6) return false;
+      // Longe das pontas (que são centros de célula da grade), o trecho reto não raspa na parede.
+      const rente = k * FINO / 2 > 0.15 && (n - k) * FINO / 2 > 0.15;
+      if (comParede && grade.folga[i] < 2 * CELULA && naParede(grade.finas, q[0], q[1], rente)) return false;
+      if (k % 4 === 0 && folgaEm(grade, q) < folgaMin - 0.2) return false;
+    }
+    return true;
+  }
+
+  // Estica o caminho da grade em segmentos retos (linha de visada), sem atravessar nada.
+  function esticar(grade, celulas) {
+    const pts = celulas.map((i) => deC(i % W, (i / W) | 0));
+    if (pts.length < 3) return pts;
+    const custoC = celulas.map((i) => grade.custo[i]);
+    const folgaC = pts.map((q) => Math.min(FOLGA_MAX, folgaEm(grade, q)));
+    const out = [pts[0]];
+    let i = 0;
+    while (i < pts.length - 1) {
+      let melhor = i + 1, cmax = Math.max(custoC[i], custoC[i + 1]), fmin = Math.min(folgaC[i], folgaC[i + 1]);
+      for (let k = i + 2; k < pts.length; k++) {
+        cmax = Math.max(cmax, custoC[k]);
+        fmin = Math.min(fmin, folgaC[k]);
+        if (visada(grade, pts[i], pts[k], cmax, fmin)) melhor = k;
+        else if (k - melhor > 12) break;
+      }
+      out.push(pts[melhor]);
+      i = melhor;
+    }
+    return out;
   }
 
   /* ---------- instruções ---------- */
@@ -586,7 +1029,14 @@ export function criarMotor(campus, plantas, chao = null) {
     return Math.abs(x) < meiaL && Math.abs(y) < meiaA;
   }
 
-  return {rota, dentroDoCampus, predioEm};
+  // Para os testes (tests/rotas_forca_bruta.mjs): as grades e o teste de ponto livre.
+  const _debug = {
+    grade: (predioId, andar, acessivel = false) => (andar === 0 ? gradeTerreo(acessivel) : gradeAndar(plantas.get(predioId), andar, acessivel)),
+    livre: (grade, lngLat) => livre(grade, paraM(lngLat)),
+    paraM, deM, W, H, CELULA,
+  };
+
+  return {rota, dentroDoCampus, predioEm, _debug};
 }
 
 /* ---------------------------------------------------------------- utilidades */
@@ -673,7 +1123,9 @@ export class Raster {
         for (let r = r0; r <= r1; r++) {
           for (let c = c0; c <= c1; c++) {
             const px = c + .5 - a[0], py = r + .5 - a[1];
-            const t = Math.max(0, Math.min(1, (px * dx + py * dy) / L2));
+            const t0 = (px * dx + py * dy) / L2;
+            if (this.lineCap === 'butt' && !sub.fechado && (t0 < 0 || t0 > 1)) continue;
+            const t = Math.max(0, Math.min(1, t0));
             const ex = px - t * dx, ey = py - t * dy;
             if (ex * ex + ey * ey <= m2) this.pintar(r * this.W + c, rgb);
           }
@@ -701,8 +1153,20 @@ export function dentroDe([x, y], anel) {
   return d;
 }
 
-// Ramer–Douglas–Peucker: tira o serrilhado da grade sem cortar canto de parede (tolerância baixa).
-function simplificar(pts, tol) {
+function aneisDe(g) {
+  if (!g) return [];
+  if (g.type === 'Polygon') return g.coordinates;
+  if (g.type === 'MultiPolygon') return g.coordinates.flat();
+  return [];
+}
+
+function centroAnel(g) {
+  const anel = aneisDe(g)[0].slice(0, -1);
+  return [anel.reduce((s, q) => s + q[0], 0) / anel.length, anel.reduce((s, q) => s + q[1], 0) / anel.length];
+}
+
+// Ramer–Douglas–Peucker: só para a linha da escada e da rampa (peças da planta, sem grade).
+function simplificarRDP(pts, tol) {
   if (pts.length < 3) return pts;
   const manter = new Uint8Array(pts.length);
   manter[0] = manter[pts.length - 1] = 1;

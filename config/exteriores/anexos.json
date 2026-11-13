@@ -1,0 +1,31 @@
+{
+  "_comentario": "Prédios pequenos do campus (sem planta interna) modelados por scripts/modelos_anexos.py. Cada anexo aponta o contorno do OSM (id em campus.geojson); as peças se encaixam no contorno e a altura total é a do OSM. Modelos escolhidos pela foto de satélite (Esri World Imagery, zoom 19): telhado metálico com faixas translúcidas, fibrocimento, laje clara, contêineres de 20 e 40 pés, garagem coberta. Cores das faces laterais estimadas (a foto só mostra o telhado).",
+  "anexos": [
+    {"osm": "osm-w1107122544", "modelo": "galpao", "claraboias": {"passo": 2.1, "largura": 0.8}, "cor_telhado": "#aeb4b7", "cor_parede": "#d7dad9", "_foto": "Laboratório entre a UED e a UAC: telhado de chapa cinza com faixas brancas translúcidas atravessando as águas."},
+    {"osm": "osm-w1107122545", "modelo": "telha", "cor_telhado": "#b6a68c", "_foto": "Laboratório junto à UAC: telhado bege de fibrocimento com cumeeira."},
+    {"osm": "osm-w1107122546", "modelo": "laje", "cor_laje": "#f1f1ee", "_foto": "Laboratório de cobertura branca plana."},
+    {"osm": "osm-w1107122547", "modelo": "conteiner", "cores": ["#e5e4df", "#d9dcdc"], "_foto": "Módulo pequeno de 7 x 5 m: dois contêineres de 20 pés lado a lado."},
+    {"osm": "osm-w1107122548", "modelo": "garagem", "_foto": "Garagem (OSM: building=garage, 5 vagas): cobertura escura sobre pilares."},
+    {"osm": "osm-w1107122553", "modelo": "telha", "cor_telhado": "#ad9d84", "_foto": "Empresa júnior: telhado de fibrocimento, parcialmente sob a copa."},
+    {"osm": "osm-w1509169992", "modelo": "telha", "cor_telhado": "#bdb3a2"},
+    {"osm": "osm-w1509172096", "modelo": "telha", "perfil": "uma_agua", "cor_telhado": "#c8c6bf", "_foto": "Faixa estreita encostada na garagem: telhado claro de uma água."},
+    {"osm": "osm-w1509173848", "modelo": "telha", "cor_telhado": "#a99880"},
+    {"osm": "osm-w1509174366", "modelo": "telha", "cor_telhado": "#a49580"},
+    {"osm": "osm-w1509170614", "modelo": "telha", "cor_telhado": "#c4beb2"},
+    {"osm": "osm-w1509170951", "modelo": "laje", "_foto": "Bloco ao norte da UAC, cobertura clara plana."},
+    {"osm": "osm-w1509170505", "modelo": "conteiner", "cores": ["#2f5d8a", "#e6e4de"], "_foto": "6 x 4,5 m e 2,5 m de altura: dois contêineres de 20 pés."},
+    {"osm": "osm-w1509173265", "modelo": "conteiner", "cores": ["#b4532f"], "_foto": "6,7 x 2,4 m: contêiner de 20 pés."},
+    {"osm": "osm-w1509177920", "modelo": "conteiner", "cores": ["#e6e4de"], "_foto": "6,6 x 2,4 m: contêiner de 20 pés."},
+    {"osm": "osm-w1509187987", "modelo": "conteiner", "cores": ["#d9dcdc", "#4f7a55"], "_foto": "7,4 x 5,1 m: dois contêineres de 20 pés."},
+    {"osm": "osm-w1107122535", "modelo": "conteiner", "cores": ["#2f5d8a", "#e9e7e1"], "_foto": "Cocreation Lab: 14,7 x 6,1 m, dois contêineres longos lado a lado (telhado cinza-claro na foto)."},
+    {"osm": "osm-w1107122537", "modelo": "conteiner", "cores": ["#e9e7e1", "#c9cdcf"]},
+    {"osm": "osm-w1107122538", "modelo": "conteiner", "cores": ["#d9dcdc", "#e9e7e1", "#2f5d8a"], "cor_telhado": "#b8bec2", "_foto": "11,3 x 7,9 m com 3,6 m de altura: contêineres sob cobertura metálica clara."},
+    {"osm": "osm-w1107122540", "modelo": "galpao", "perfil": "arco", "flecha": 0.9, "cor_telhado": "#bfc4c6", "cor_parede": "#d4d7d6", "_foto": "Galpão comprido (33 x 8 m) junto ao LDTEA: cobertura metálica clara; o 'lab' do OSM fica dentro dele."},
+    {"osm": "osm-w1107122541", "modelo": "telha", "cor_telhado": "#8f7f6c", "_foto": "Oficinas ao sul do LDTEA: telhados pequenos de fibrocimento escurecido."},
+    {"osm": "osm-w1107122542", "modelo": "telha", "cor_telhado": "#8f7f6c"},
+    {"osm": "osm-w1107122543", "modelo": "telha", "cor_telhado": "#8f7f6c"},
+    {"osm": "osm-w1426458286", "modelo": "galpao", "flecha": 0.6, "cor_telhado": "#c9cdcf", "_foto": "Lab de foguetes (Capital Rocket Team): bloco claro de chapa."},
+    {"osm": "osm-w1509181379", "modelo": "laje", "_foto": "Bloco baixo de concreto claro no canto sudoeste do lote."},
+    {"osm": "osm-w1509186006", "modelo": "laje"}
+  ]
+}

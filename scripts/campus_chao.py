@@ -346,6 +346,155 @@ def vagas_em_linha(q, areas, rgb, feicoes):
     return marcas
 
 
+# Postes: altura da luminária (m), braço (m) e espaçamento ao longo da linha (m).
+POSTES = {'via': (9.0, 1.6, 28.0), 'estacionamento': (9.0, 1.0, 26.0), 'caminho': (4.5, 0., 24.0)}
+
+
+def postes_do_campus(q, vias, areas, caminhos, livre, distancia_min=9.0):
+    """Postes de iluminação (x, y em metros do quadro; props do GeoJSON).
+
+    - via: na beira das ruas do campus (sem rodovia e rotatória), braço sobre a pista;
+    - estacionamento: no eixo dos canteiros do pátio norte (luminária dupla, entre as
+      árvores), na borda dos pátios desenhados e atrás das faixas de vagas;
+    - caminho: poste baixo de jardim ao lado dos caminhos de concreto.
+    Cada poste fica em chão livre (fora do asfalto, da brita e dos prédios) e a pelo menos
+    `distancia_min` de outro. "rumo" é o ângulo do braço em graus, anti-horário a partir
+    do leste; a luz fica a "braco_m" do poste nessa direção e a "altura_m" do chão.
+    """
+    saida = []
+
+    def por(x, y, modelo, rumo=0., **extra):
+        if not livre(x, y) or any(math.hypot(x - a, y - b) < distancia_min for a, b, _ in saida):
+            return False
+        altura, braco, _ = POSTES[modelo]
+        saida.append((x, y, {'modelo': modelo, 'altura_m': altura, 'braco_m': braco,
+                             'rumo': round(rumo % 360, 1), **extra}))
+        return True
+
+    def ao_longo(pts, modelo, desloc, inicio, lados=(1,), rumo_braco=None):
+        """Percorre a polilinha (metros, y para o sul) a cada espaçamento do modelo."""
+        passo = POSTES[modelo][2]
+        resto = inicio
+        for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+            d = math.hypot(bx - ax, by - ay)
+            if d < .1:
+                continue
+            ux, uy = (bx - ax) / d, (by - ay) / d
+            s_ = resto
+            while s_ < d:
+                for lado in lados:
+                    nx, ny = -uy * lado, ux * lado
+                    x, y = ax + ux * s_ + nx * desloc, ay + uy * s_ + ny * desloc
+                    # Braço volta para a linha (sobre a pista); y do quadro cresce para o sul.
+                    rumo = math.degrees(math.atan2(ny, -nx)) if rumo_braco is None else rumo_braco
+                    if por(x, y, modelo, rumo):
+                        break
+                s_ += passo
+            resto = s_ - d
+
+    for via in vias:
+        if via['tipo'] in ('primary', 'trunk', 'primary_link', 'busway') or via['rotatoria']:
+            continue
+        ao_longo(via['pts'], 'via', via['largura'] / 2 + .7, 10., lados=(1, -1))
+    for area in areas:
+        if 'referencial' in area:
+            ref = area['referencial']
+            (ox, oy), a = q.m(*ref['origem']), math.radians(ref['giro_graus'])
+            ux, uy = math.cos(a), math.sin(a)
+            nx, ny = -uy, ux
+            pos = lambda u, v: (ox + u * ux + v * nx, oy + u * uy + v * ny)
+            for c in area.get('canteiros', []):
+                # Entre as árvores do canteiro (uma a cada 7 m a partir de u0 + 7): no meio do vão.
+                u0, u1 = c['u']
+                k = u0 + 10.5
+                while k < u1 - 3:
+                    x, y = pos(k, c['v'])
+                    por(x, y, 'estacionamento', math.degrees(math.atan2(-ny, nx)), luzes=2)
+                    k += 28
+        if 'poligono' in area:
+            anel = [q.m(*p) for p in area['poligono']]
+            if anel[0] != anel[-1]:
+                anel.append(anel[0])
+            horario = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(anel, anel[1:])) > 0
+            ao_longo(anel, 'estacionamento', 1.2, 6., lados=(-1 if horario else 1, 1 if horario else -1))
+        elif 'linha' in area and area.get('piso') != 'brita':
+            pts = [q.m(*p) for p in area['linha']]
+            ao_longo(pts, 'estacionamento', area.get('largura', 5.) / 2 + 1.0, 8., lados=(1, -1))
+    for c in caminhos:
+        pts = [q.m(*p) for p in c['linha']]
+        ao_longo(pts, 'caminho', c.get('largura', 2.5) / 2 + .6, 8., lados=(1, -1))
+    return saida
+
+
+def luminarias_dos_patios():
+    """Postes dos pátios internos (UED: cuia; UAC: dois globos), já desenhados no exterior
+    pelo copiar_planta: entram só como pontos de luz ("desenhado": false), na cota real
+    do jardim (deslocamento do térreo + piso + chão do ambiente + altura do poste)."""
+    if __package__:
+        from .modelos_exterior import ESPESSURA_PISO, para_lonlat
+        from .modelos_paisagismo import ALTURA_CATEGORIA
+    else:
+        from modelos_exterior import ESPESSURA_PISO, para_lonlat
+        from modelos_paisagismo import ALTURA_CATEGORIA
+    saida = []
+    for pid in ('ued', 'uac'):
+        cfg_p, doc_p = RAIZ / f'config/plantas/{pid}.json', RAIZ / f'frontend/assets/data/{pid}.geojson'
+        if not cfg_p.exists() or not doc_p.exists():
+            continue
+        cfg = json.loads(cfg_p.read_text(encoding='utf-8'))
+        regra = cfg.get('paisagismo') or {}
+        modelo = regra.get('modelo_poste') or {}
+        copia = next((e for e in cfg.get('exterior', {}).get('elementos', []) if e['tipo'] == 'copiar_planta'), {})
+        o = copia.get('deslocamento_m', 0.) + ESPESSURA_PISO
+        solos = {}
+        for f in json.loads(doc_p.read_text(encoding='utf-8'))['features']:
+            pr = f['properties']
+            if pr.get('tipo') == 'ambiente' and pr.get('andar') == regra.get('andar', 0):
+                solos[pr['id']] = pr['altura_m'] if pr.get('altura_m') is not None else ALTURA_CATEGORIA.get(pr.get('categoria'), .2)
+        conv = para_lonlat(cfg['ancora'])
+        tipo = 'cuia' if modelo.get('tipo') == 'cuia' else 'globo'
+        for item in regra.get('postes', []):
+            codigo = item.get('jardim') or item.get('ambiente')
+            topo = o + solos.get(codigo, .2) + modelo.get('altura_m', 3.5)
+            saida.append({'type': 'Feature', 'properties': {
+                'tipo': 'poste', 'modelo': tipo, 'altura_m': round(topo, 2), 'braco_m': 0., 'rumo': 0.,
+                'predio': pid, 'desenhado': False, **({'luzes': 2, 'alcance_m': modelo.get('alcance_m', .8),
+                                                         'rumo': float(item.get('orientacao_graus', 0))} if tipo == 'globo' else {})},
+                'geometry': {'type': 'Point', 'coordinates': conv(*item['centro'])}})
+    return saida
+
+
+def limpar_arvores(feicoes):
+    """Árvore duplicada (canteiro e foto na mesma copa) ou com o tronco colado num poste,
+    banco, abrigo ou carro sai; das duplicadas fica a primeira (canteiros vêm antes)."""
+    kx = 111_320 * math.cos(math.radians(-15.99))
+    ky = 110_574
+    obstaculos = [(f['geometry']['coordinates'], {'poste': 1.3, 'banco': 1.2, 'ponto_onibus': 2.8, 'carro': 2.3,
+                                                   'guarita': 3.5}[f['properties']['tipo']])
+                  for f in feicoes if f['geometry']['type'] == 'Point'
+                  and f['properties']['tipo'] in ('poste', 'banco', 'ponto_onibus', 'carro', 'guarita')]
+    grade = {}
+    for c, r in obstaculos:
+        grade.setdefault((int(c[0] * kx / 10), int(c[1] * ky / 10)), []).append((c, r))
+    mantidas, saida = {}, []
+    for f in feicoes:
+        if f['properties']['tipo'] != 'arvore':
+            saida.append(f)
+            continue
+        x, y = f['geometry']['coordinates']
+        gx, gy = int(x * kx / 10), int(y * ky / 10)
+        perto = [o for i in (-1, 0, 1) for j in (-1, 0, 1) for o in grade.get((gx + i, gy + j), [])]
+        if any(math.hypot((x - c[0]) * kx, (y - c[1]) * ky) < r for c, r in perto):
+            continue
+        r = f['properties']['raio_m']
+        vizinhas = [m for i in (-1, 0, 1) for j in (-1, 0, 1) for m in mantidas.get((gx + i, gy + j), [])]
+        if any(math.hypot((x - a) * kx, (y - b) * ky) < max(1.0, .6 * min(r, rb)) for a, b, rb in vizinhas):
+            continue
+        mantidas.setdefault((gx, gy), []).append((x, y, r))
+        saida.append(f)
+    return saida
+
+
 def gerar(osm, poligonal, base_satelite=None, conferencia=None):
     nos = {e['id']: (e['lon'], e['lat']) for e in osm['elements'] if e['type'] == 'node'}
     lote = [tuple(p) for p in poligonal['coordinates']]
@@ -576,24 +725,15 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
             continue  # a cancela do OSM perto daqui é de outro terreno; a entrada vem da configuração
         elif t.get('highway') == 'bus_stop':
             ponto('ponto_onibus', x, y)
-    for via in vias:
-        if via['tipo'] in ('primary', 'trunk', 'primary_link', 'busway') or via['rotatoria']:
-            continue
-        resto = 10.
-        for (ax, ay), (bx, by) in zip(via['pts'], via['pts'][1:]):
-            d = math.hypot(bx - ax, by - ay)
-            if d < .1:
-                continue
-            ux, uy = (bx - ax) / d, (by - ay) / d
-            s = resto
-            off = via['largura'] / 2 + .7
-            while s < d:
-                x, y = ax + ux * s - uy * off, ay + uy * s + ux * off
-                i, j = int(y / RES), int(x / RES)
-                if 0 <= j < q.w and 0 <= i < q.h and perto[i, j] and not m_asfalto[i, j] and not m_predio[i, j]:
-                    ponto('poste', x, y)
-                s += 25
-            resto = s - d
+    # Iluminação: postes de via, de estacionamento e de caminho (ver postes_do_campus).
+    livre = lambda x, y: (0 <= int(x / RES) < q.w and 0 <= int(y / RES) < q.h and perto[int(y / RES), int(x / RES)]
+                          and not m_asfalto[int(y / RES), int(x / RES)] and not m_predio[int(y / RES), int(x / RES)]
+                          and not m_brita[int(y / RES), int(x / RES)])
+    caminhos_cfg = json.loads((RAIZ / 'config/campus_caminhos.json').read_text(encoding='utf-8'))['caminhos'] \
+        if (RAIZ / 'config/campus_caminhos.json').exists() else []
+    for x, y, props in postes_do_campus(q, vias, areas_manuais, caminhos_cfg, livre):
+        ponto('poste', x, y, **props)
+    feicoes.extend(luminarias_dos_patios())
     # Bancos nas praças do OSM, recuados das bordas.
     for e in osm['elements']:
         t = e.get('tags', {})
@@ -608,6 +748,7 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
                 if d > 5:
                     ponto('banco', x + dx / d * 2.5, y + dy / d * 2.5, rumo=round(math.degrees(math.atan2(-dy, dx)), 1))
 
+    feicoes = limpar_arvores(feicoes)
     return {'type': 'FeatureCollection', 'properties': {
         'fonte': 'scripts/campus_chao.py: lote oficial (CONPLAN 2023), vias e mobiliário do OpenStreetMap, '
                  'verdes e árvores da foto de satélite',

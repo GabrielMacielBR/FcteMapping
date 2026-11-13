@@ -21,6 +21,12 @@ let feitos = new Map();
 let fotos = new Map(), propostas = new Map(), urlsFila = [];
 const visiveis = new Set(Object.keys(CATEGORIAS));
 
+// Categoria que o app ainda não conhece (nova nos mapas gerados) ou ausente: aparece
+// como "a validar" em vez de sumir do mapa, da legenda e dos rótulos.
+const catDe = (p) => (Object.hasOwn(CATEGORIAS, p?.categoria ?? '') ? p.categoria : 'outro');
+const CATEGORIA = ['match', ['to-string', ['get', 'categoria']], Object.keys(CATEGORIAS),
+  ['to-string', ['get', 'categoria']], 'outro'];
+
 function ambientes() {
   return dados.features.filter((f) => f.properties.tipo === 'ambiente');
 }
@@ -57,7 +63,7 @@ function filtroAmbientes() {
     ['!', ['has', 'rampa_id']],
     ['!', ['has', 'modelo_id']],
     filtroAndar(),
-    ['in', ['get', 'categoria'], ['literal', [...visiveis]]]];
+    ['in', CATEGORIA, ['literal', [...visiveis]]]];
 }
 
 function porCategoria(campo, padrao) {
@@ -106,7 +112,7 @@ function filtroExtra(e) {
   // O mesmo lance é mostrado nos dois andares isolados, mas uma única vez no prédio.
   if (predioInteiro && ligacaoVertical(e)) filtros.push(['==', ['get', 'andar'], andarDaLigacao()]);
   if (e.tipo === 'rampa_trecho') filtros.push(['in', 'rampa', ['literal', [...visiveis]]]);
-  if (e.tipo === 'elemento_3d') filtros.push(['in', ['get', 'categoria'], ['literal', [...visiveis]]]);
+  if (e.tipo === 'elemento_3d') filtros.push(['in', CATEGORIA, ['literal', [...visiveis]]]);
   return filtros;
 }
 
@@ -220,14 +226,18 @@ function criarRotulo(f) {
 
 function rotuloDe(f) {
   const r = f.properties.rotulo;
-  return typeof r === 'string' ? JSON.parse(r) : r;
+  if (Array.isArray(r) && r.length === 2) return r;
+  if (typeof r === 'string') { try { return JSON.parse(r); } catch { /* cai no centro abaixo */ } }
+  // Sala sem ponto de rótulo (desenhada à mão): centro da caixa do polígono.
+  const [[w, s], [e, n]] = caixaDe(f.geometry.coordinates[0]) || [CENTRO_FGA, CENTRO_FGA];
+  return [(w + e) / 2, (s + n) / 2];
 }
 
 function atualizarRotulos() {
   marcadores.forEach((m) => m.remove());
   if (predioInteiro) { marcadores = []; return; }
   marcadores = ambientes()
-    .filter((f) => f.properties.andar === andarAtual && f.properties.nomeado && visiveis.has(f.properties.categoria))
+    .filter((f) => f.properties.andar === andarAtual && f.properties.nomeado && visiveis.has(catDe(f.properties)))
     .map((f) => {
       const m = criarRotulo(f).addTo(mapa);
       m.ambiente = f.properties.id;
@@ -354,7 +364,7 @@ function abrirFicha(id, aba = 'fotos') {
   if (!f) return;
   fichaAberta = id;
   const p = f.properties;
-  const info = CATEGORIAS[p.categoria] || CATEGORIAS.outro;
+  const info = CATEGORIAS[catDe(p)];
   $('f-tipo').textContent = info.um;
   $('f-tipo').style.background = info.cor;
   $('f-nome').textContent = p.nome;
@@ -449,7 +459,7 @@ function abrirRenomear() {
     const op = document.createElement('option');
     op.value = valor;
     op.textContent = info.um;
-    op.selected = valor === f.properties.categoria;
+    op.selected = valor === catDe(f.properties);
     return op;
   }));
   $('r-nome').value = f.properties.nome;
@@ -560,11 +570,12 @@ function selecionar(id, voar = false) {
   if (f.properties.andar !== andarAtual || predioInteiro) trocarAndar(f.properties.andar);
   mapa.setFeatureState({source: 'ued', id}, {sel: true});
   const p = f.properties;
-  const info = CATEGORIAS[p.categoria] || CATEGORIAS.outro;
+  const info = CATEGORIAS[catDe(p)];
   $('c-tipo').textContent = info.um;
   $('c-tipo').style.background = info.cor;
   $('c-nome').textContent = p.nome;
-  $('c-info').textContent = `${nomeAndar(p.andar)} · cerca de ${Math.round(p.area_m2)} m² · código ${p.id}`;
+  const area = Number.isFinite(p.area_m2) ? ` · cerca de ${Math.round(p.area_m2)} m²` : '';
+  $('c-info').textContent = `${nomeAndar(p.andar)}${area} · código ${p.id}`;
   if (p.altura_estimada) $('c-info').textContent += ` · altura visual aproximada: ${p.altura_m} m`;
   $('copiar').textContent = 'Copiar localização';
   const total = feitos.get(p.id) || 0;
@@ -618,7 +629,7 @@ function montarAndares() {
 }
 
 function montarLegenda() {
-  const usadas = new Set(ambientes().map((f) => f.properties.categoria));
+  const usadas = new Set(ambientes().map((f) => catDe(f.properties)));
   const box = $('legenda');
   for (const [cat, info] of Object.entries(CATEGORIAS)) {
     if (!usadas.has(cat)) continue;
@@ -646,12 +657,12 @@ function montarBusca() {
     const q = semAcento(input.value.trim());
     lista.replaceChildren();
     if (!q) { lista.hidden = true; return; }
-    const achados = todos.filter((f) => semAcento(f.properties.nome).includes(q) || semAcento(f.properties.id) === q
-      || semAcento(CATEGORIAS[f.properties.categoria]?.nome || '').includes(q)).slice(0, 12);
+    const achados = todos.filter((f) => semAcento(f.properties.nome || '').includes(q) || semAcento(f.properties.id || '') === q
+      || semAcento(CATEGORIAS[catDe(f.properties)].nome).includes(q)).slice(0, 12);
     for (const f of achados) {
       const li = document.createElement('li');
       li.setAttribute('role', 'option');
-      const cor = CATEGORIAS[f.properties.categoria]?.cor || '#ccc';
+      const cor = infoDe(f.properties).cor;
       li.innerHTML = `<i style="width:10px;height:10px;border-radius:3px;background:${cor};flex:none"></i>`;
       li.append(f.properties.nome);
       const andar = document.createElement('small');
@@ -742,10 +753,11 @@ async function montarPredios() {
 async function iniciar() {
   try {
     const resposta = await fetch(`/api/plantas/${encodeURIComponent(predioId)}`, {credentials: 'same-origin'});
+    if (resposta.status === 404) throw new Error('Prédio não encontrado. Escolha outro no mapa do campus.');
     if (!resposta.ok) throw new Error();
     dados = await resposta.json();
-  } catch {
-    $('aviso').textContent = 'Não foi possível carregar o mapa deste prédio. Abra uma vez com internet.';
+  } catch (erro) {
+    $('aviso').textContent = erro.message || 'Não foi possível carregar o mapa deste prédio. Abra uma vez com internet.';
     return;
   }
   PREDIO = dados.properties?.nome || predioId.toUpperCase();

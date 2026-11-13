@@ -1,0 +1,1070 @@
+{
+ "_comentario": "Planta estimada do LDTEA (sem PDF). Gerar com: python -m scripts.planta_manual config/plantas/ldtea.json",
+ "predio": "LDTEA",
+ "id": "ldtea",
+ "titulo": "Laboratório de Desenvolvimento de Transportes e Energias Alternativas",
+ "ancora": {
+  "lat": -15.9907364,
+  "lon": -48.0443534,
+  "rotacao_graus": 88.811
+ },
+ "pe_direito_m": 4.5,
+ "parede_m": 0.15,
+ "contorno": [
+  [
+   0,
+   0
+  ],
+  [
+   50.42,
+   0
+  ],
+  [
+   50.42,
+   0.38
+  ],
+  [
+   55.3,
+   0.38
+  ],
+  [
+   55.3,
+   1.25
+  ],
+  [
+   60.44,
+   1.25
+  ],
+  [
+   60.44,
+   6.36
+  ],
+  [
+   55.5,
+   6.37
+  ],
+  [
+   55.72,
+   22.88
+  ],
+  [
+   0,
+   22.88
+  ]
+ ],
+ "saida": "frontend/assets/data/ldtea.geojson",
+ "fontes": [
+  "https://fcte.unb.br/homologa_laboratorios/ (FCTE, lista de laboratórios: prédio, andar e sala de cada laboratório; LDTEA com salas 101-111 no térreo, 202-208 no 1º andar e 304-313 no 2º andar)",
+  "https://labnvh.unb.br/espaco-fisico/ (LabNVH: Prédio LDTEA, sala 109, térreo)",
+  "https://noticias.unb.br/images/Noticias/2024/Documentos/GAMA.pdf (Semana Universitária 2024: LDTEA sala 304, sala 312, Lab LATAME)",
+  "https://fcte.unb.br/wp-content/uploads/2024/07/227__Conselho_FGA.pdf (salas de aula e reuniões do LDTEA administradas pela pós-graduação)",
+  "https://noticias.unb.br/images/Artigos/FGA_15_anos_de_historia_e_uma_imensido_no_porvir.pdf (LDTEA = UEP, prédio de laboratórios de pesquisa)",
+  "config/exteriores/ldtea.json (âncora, contorno OSM way 850330735, torre de escada em x 55-60, portas de vidro na fachada leste em x 30-35 e 46-48,5, três pavimentos com ~13,6 m)"
+ ],
+ "observacao": "Fonte: número e andar de cada sala vêm da lista oficial de laboratórios da FCTE (térreo 1xx, 1º andar 2xx, 2º andar 3xx). Inferido: a planta em si (corredor central no sentido do comprimento, salas de ~9-10 m de fundo dos dois lados, núcleo de sanitários, escada e elevador no meio do lado oeste), a posição de cada número de sala, as larguras, a escada de emergência na torre norte e o uso das salas que não aparecem na lista. Pé-direito de 4,5 m pela altura do corpo (13,6 m / 3 pavimentos).",
+ "andares": [
+  {
+   "nivel": 0,
+   "nome": "Térreo",
+   "codigo": "T",
+   "ambientes": [
+    {
+     "nome": "Sanitário Feminino",
+     "categoria": "banheiro",
+     "retangulo": [
+      27,
+      0.38,
+      29.6,
+      10.0
+     ],
+     "codigo": "T-SF",
+     "portas": [
+      {
+       "em": [
+        28.3,
+        10.0
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Sanitário Masculino",
+     "categoria": "banheiro",
+     "retangulo": [
+      29.6,
+      0.38,
+      32.2,
+      10.0
+     ],
+     "codigo": "T-SM",
+     "portas": [
+      {
+       "em": [
+        30.9,
+        10.0
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Shaft técnico",
+     "categoria": "vazio",
+     "retangulo": [
+      35.4,
+      0.38,
+      37.6,
+      7.6
+     ]
+    },
+    {
+     "nome": "Corredor",
+     "categoria": "circulacao",
+     "retangulo": [
+      0,
+      10.0,
+      55.3,
+      12.6
+     ],
+     "codigo": "T-CO",
+     "portas": [
+      {
+       "em": [
+        0,
+        11.3
+       ],
+       "largura": 1.2
+      }
+     ]
+    },
+    {
+     "nome": "Hall da escada de emergência",
+     "categoria": "circulacao",
+     "retangulo": [
+      50.42,
+      0.38,
+      55.3,
+      10.0
+     ],
+     "codigo": "T-HN"
+    },
+    {
+     "nome": "Lab. Compartilhado de Nanotecnologia (LabNanotec) e Lab. de Tecnologias Limpas",
+     "categoria": "laboratorio",
+     "retangulo": [
+      0,
+      0.38,
+      9,
+      10.0
+     ],
+     "codigo": "101",
+     "portas": [
+      {
+       "em": [
+        4.5,
+        10.0
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Lab. do Grupo de Mecânica Experimental e Computacional (GMEC)",
+     "categoria": "laboratorio",
+     "retangulo": [
+      9,
+      0.38,
+      18,
+      10.0
+     ],
+     "codigo": "102",
+     "portas": [
+      {
+       "em": [
+        13.5,
+        10.0
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Lab. de Estruturas e Materiais Aeroespaciais (LEMA)",
+     "categoria": "laboratorio",
+     "retangulo": [
+      18,
+      0.38,
+      27,
+      10.0
+     ],
+     "codigo": "103",
+     "portas": [
+      {
+       "em": [
+        22.5,
+        10.0
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Lab. de Sistemas Espaciais (LaSE)",
+     "categoria": "laboratorio",
+     "retangulo": [
+      37.6,
+      0.38,
+      44,
+      10.0
+     ],
+     "codigo": "104",
+     "portas": [
+      {
+       "em": [
+        40.8,
+        10.0
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Sala 105",
+     "categoria": "sala",
+     "retangulo": [
+      44,
+      0.38,
+      50.42,
+      10.0
+     ],
+     "codigo": "105",
+     "portas": [
+      {
+       "em": [
+        47.21,
+        10.0
+       ],
+       "largura": 0.9
+      }
+     ],
+     "observacao": "Uso da sala não encontrado na lista oficial de laboratórios (inferido)."
+    },
+    {
+     "nome": "Automotive Research Center (ARC) e Lab. de Crashworthiness (LACEM)",
+     "categoria": "laboratorio",
+     "retangulo": [
+      0,
+      12.6,
+      7,
+      22.88
+     ],
+     "codigo": "111",
+     "portas": [
+      {
+       "em": [
+        3.5,
+        12.6
+       ],
+       "largura": 0.9
+      }
+     ],
+     "observacao": "Sala 111; a antessala do LTBIO também fica no 111."
+    },
+    {
+     "nome": "Lab. de Desempenho Automotivo e Lab. de Tribologia",
+     "categoria": "laboratorio",
+     "retangulo": [
+      7,
+      12.6,
+      14,
+      22.88
+     ],
+     "codigo": "110",
+     "portas": [
+      {
+       "em": [
+        10.5,
+        12.6
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Lab. de Acústica e Vibrações (LabNVH)",
+     "categoria": "laboratorio",
+     "retangulo": [
+      14,
+      12.6,
+      21,
+      22.88
+     ],
+     "codigo": "109",
+     "portas": [
+      {
+       "em": [
+        17.5,
+        12.6
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Lab. de Sistemas Espaciais (LaSE) - sala 108",
+     "categoria": "laboratorio",
+     "retangulo": [
+      21,
+      12.6,
+      28,
+      22.88
+     ],
+     "codigo": "108",
+     "portas": [
+      {
+       "em": [
+        24.5,
+        12.6
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Hall de entrada",
+     "categoria": "circulacao",
+     "retangulo": [
+      28,
+      12.6,
+      37,
+      22.88
+     ],
+     "codigo": "T-HE",
+     "portas": [
+      {
+       "em": [
+        32.5,
+        22.88
+       ],
+       "largura": 2.4
+      }
+     ],
+     "observacao": "Entrada principal na fachada leste (vidro, x 30 a 35), voltada ao estacionamento."
+    },
+    {
+     "nome": "Lab. de Processos de Fabricação",
+     "categoria": "laboratorio",
+     "retangulo": [
+      37,
+      12.6,
+      45.5,
+      22.88
+     ],
+     "codigo": "107",
+     "portas": [
+      {
+       "em": [
+        41.25,
+        12.6
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Hall lateral",
+     "categoria": "circulacao",
+     "retangulo": [
+      45.5,
+      12.6,
+      49,
+      22.88
+     ],
+     "codigo": "T-HL",
+     "portas": [
+      {
+       "em": [
+        47.25,
+        22.88
+       ],
+       "largura": 1.8
+      }
+     ],
+     "observacao": "Segunda porta de vidro da fachada leste (x 46 a 48,5)."
+    },
+    {
+     "nome": "Sala 106",
+     "categoria": "sala",
+     "retangulo": [
+      49,
+      12.6,
+      55.3,
+      22.88
+     ],
+     "codigo": "106",
+     "portas": [
+      {
+       "em": [
+        52.15,
+        12.6
+       ],
+       "largura": 0.9
+      }
+     ],
+     "observacao": "Uso da sala não encontrado na lista oficial de laboratórios (inferido)."
+    }
+   ]
+  },
+  {
+   "nivel": 1,
+   "nome": "1º andar",
+   "codigo": "1",
+   "ambientes": [
+    {
+     "nome": "Sanitário Feminino",
+     "categoria": "banheiro",
+     "retangulo": [
+      27,
+      0.38,
+      29.6,
+      10.0
+     ],
+     "codigo": "1-SF",
+     "portas": [
+      {
+       "em": [
+        28.3,
+        10.0
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Sanitário Masculino",
+     "categoria": "banheiro",
+     "retangulo": [
+      29.6,
+      0.38,
+      32.2,
+      10.0
+     ],
+     "codigo": "1-SM",
+     "portas": [
+      {
+       "em": [
+        30.9,
+        10.0
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Shaft técnico",
+     "categoria": "vazio",
+     "retangulo": [
+      35.4,
+      0.38,
+      37.6,
+      7.6
+     ]
+    },
+    {
+     "nome": "Corredor",
+     "categoria": "circulacao",
+     "retangulo": [
+      0,
+      10.0,
+      55.3,
+      12.6
+     ],
+     "codigo": "1-CO"
+    },
+    {
+     "nome": "Hall da escada de emergência",
+     "categoria": "circulacao",
+     "retangulo": [
+      50.42,
+      0.38,
+      55.3,
+      10.0
+     ],
+     "codigo": "1-HN"
+    },
+    {
+     "nome": "Sala 201",
+     "categoria": "sala",
+     "retangulo": [
+      0,
+      0.38,
+      9,
+      10.0
+     ],
+     "codigo": "201",
+     "portas": [
+      {
+       "em": [
+        4.5,
+        10.0
+       ],
+       "largura": 0.9
+      }
+     ],
+     "observacao": "Uso da sala não encontrado na lista oficial de laboratórios (inferido)."
+    },
+    {
+     "nome": "Lab. de Tecnologias Ambientais, Materiais e Energia (LATAME) e Programa BioGama",
+     "categoria": "laboratorio",
+     "retangulo": [
+      9,
+      0.38,
+      18,
+      10.0
+     ],
+     "codigo": "202",
+     "portas": [
+      {
+       "em": [
+        13.5,
+        10.0
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Lab. de Pesquisa em Recursos Renováveis e Energéticos (LAPRREn)",
+     "categoria": "laboratorio",
+     "retangulo": [
+      18,
+      0.38,
+      27,
+      10.0
+     ],
+     "codigo": "203",
+     "portas": [
+      {
+       "em": [
+        22.5,
+        10.0
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Lab. de Tecnologia da Biomassa (LTBIO)",
+     "categoria": "laboratorio",
+     "retangulo": [
+      37.6,
+      0.38,
+      50.42,
+      10.0
+     ],
+     "codigo": "204",
+     "portas": [
+      {
+       "em": [
+        44.01,
+        10.0
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Lab. de Robótica e Sistemas de Controle (LARSIS), BioEngLab e MAGPIE",
+     "categoria": "laboratorio",
+     "retangulo": [
+      0,
+      12.6,
+      14,
+      22.88
+     ],
+     "codigo": "208",
+     "portas": [
+      {
+       "em": [
+        7.0,
+        12.6
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Lab. de Microeletrônica e Sistemas Embarcados (LabMicro)",
+     "categoria": "laboratorio",
+     "retangulo": [
+      14,
+      12.6,
+      28,
+      22.88
+     ],
+     "codigo": "207",
+     "portas": [
+      {
+       "em": [
+        21.0,
+        12.6
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Sala de reuniões",
+     "categoria": "sala",
+     "retangulo": [
+      28,
+      12.6,
+      37,
+      22.88
+     ],
+     "codigo": "1-RE",
+     "portas": [
+      {
+       "em": [
+        32.5,
+        12.6
+       ],
+       "largura": 0.9
+      }
+     ],
+     "observacao": "Sobre o hall de entrada; uso inferido."
+    },
+    {
+     "nome": "Lab. de Sistemas de Energia Elétrica (LASEE) e LMPIE",
+     "categoria": "laboratorio",
+     "retangulo": [
+      37,
+      12.6,
+      46.15,
+      22.88
+     ],
+     "codigo": "206",
+     "portas": [
+      {
+       "em": [
+        41.58,
+        12.6
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Sala 205",
+     "categoria": "sala",
+     "retangulo": [
+      46.15,
+      12.6,
+      55.3,
+      22.88
+     ],
+     "codigo": "205",
+     "portas": [
+      {
+       "em": [
+        50.72,
+        12.6
+       ],
+       "largura": 0.9
+      }
+     ],
+     "observacao": "Uso da sala não encontrado na lista oficial de laboratórios (inferido)."
+    }
+   ]
+  },
+  {
+   "nivel": 2,
+   "nome": "2º andar",
+   "codigo": "2",
+   "ambientes": [
+    {
+     "nome": "Sanitário Feminino",
+     "categoria": "banheiro",
+     "retangulo": [
+      27,
+      0.38,
+      29.6,
+      10.0
+     ],
+     "codigo": "2-SF",
+     "portas": [
+      {
+       "em": [
+        28.3,
+        10.0
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Sanitário Masculino",
+     "categoria": "banheiro",
+     "retangulo": [
+      29.6,
+      0.38,
+      32.2,
+      10.0
+     ],
+     "codigo": "2-SM",
+     "portas": [
+      {
+       "em": [
+        30.9,
+        10.0
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Shaft técnico",
+     "categoria": "vazio",
+     "retangulo": [
+      35.4,
+      0.38,
+      37.6,
+      7.6
+     ]
+    },
+    {
+     "nome": "Corredor",
+     "categoria": "circulacao",
+     "retangulo": [
+      0,
+      10.0,
+      55.3,
+      12.6
+     ],
+     "codigo": "2-CO"
+    },
+    {
+     "nome": "Hall da escada de emergência",
+     "categoria": "circulacao",
+     "retangulo": [
+      50.42,
+      0.38,
+      55.3,
+      10.0
+     ],
+     "codigo": "2-HN"
+    },
+    {
+     "nome": "Sala 301",
+     "categoria": "sala",
+     "retangulo": [
+      0,
+      0.38,
+      6.75,
+      10.0
+     ],
+     "codigo": "301",
+     "portas": [
+      {
+       "em": [
+        3.38,
+        10.0
+       ],
+       "largura": 0.9
+      }
+     ],
+     "observacao": "Uso da sala não encontrado na lista oficial de laboratórios (inferido). Pode ser sala de aula ou reunião da pós-graduação."
+    },
+    {
+     "nome": "Sala 302",
+     "categoria": "sala",
+     "retangulo": [
+      6.75,
+      0.38,
+      13.5,
+      10.0
+     ],
+     "codigo": "302",
+     "portas": [
+      {
+       "em": [
+        10.12,
+        10.0
+       ],
+       "largura": 0.9
+      }
+     ],
+     "observacao": "Uso da sala não encontrado na lista oficial de laboratórios (inferido)."
+    },
+    {
+     "nome": "Sala 303",
+     "categoria": "sala",
+     "retangulo": [
+      13.5,
+      0.38,
+      20.25,
+      10.0
+     ],
+     "codigo": "303",
+     "portas": [
+      {
+       "em": [
+        16.88,
+        10.0
+       ],
+       "largura": 0.9
+      }
+     ],
+     "observacao": "Uso da sala não encontrado na lista oficial de laboratórios (inferido)."
+    },
+    {
+     "nome": "Computational Aerospace Simulations & Modeling Lab. (COSMOS)",
+     "categoria": "laboratorio",
+     "retangulo": [
+      20.25,
+      0.38,
+      27,
+      10.0
+     ],
+     "codigo": "304",
+     "portas": [
+      {
+       "em": [
+        23.62,
+        10.0
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Lab. Compartilhado de Telecomunicações - sala 305",
+     "categoria": "laboratorio",
+     "retangulo": [
+      37.6,
+      0.38,
+      44,
+      10.0
+     ],
+     "codigo": "305",
+     "portas": [
+      {
+       "em": [
+        40.8,
+        10.0
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Lab. Compartilhado de Telecomunicações - sala 306",
+     "categoria": "laboratorio",
+     "retangulo": [
+      44,
+      0.38,
+      50.42,
+      10.0
+     ],
+     "codigo": "306",
+     "portas": [
+      {
+       "em": [
+        47.21,
+        10.0
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "LAPPIS, LATEd e LIST (Engenharia de Software)",
+     "categoria": "laboratorio",
+     "retangulo": [
+      0,
+      12.6,
+      7,
+      22.88
+     ],
+     "codigo": "313",
+     "portas": [
+      {
+       "em": [
+        3.5,
+        12.6
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Information Technology Research and Application Center (ITRAC)",
+     "categoria": "laboratorio",
+     "retangulo": [
+      7,
+      12.6,
+      14,
+      22.88
+     ],
+     "codigo": "312",
+     "portas": [
+      {
+       "em": [
+        10.5,
+        12.6
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Lab. de Inteligência Artificial (AILAB)",
+     "categoria": "laboratorio",
+     "retangulo": [
+      14,
+      12.6,
+      21,
+      22.88
+     ],
+     "codigo": "311",
+     "portas": [
+      {
+       "em": [
+        17.5,
+        12.6
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Centro de Estudos, Desenvolvimento e Inovação em Software (CEDIS)",
+     "categoria": "laboratorio",
+     "retangulo": [
+      21,
+      12.6,
+      28,
+      22.88
+     ],
+     "codigo": "310",
+     "portas": [
+      {
+       "em": [
+        24.5,
+        12.6
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Sala 309",
+     "categoria": "sala",
+     "retangulo": [
+      28,
+      12.6,
+      37,
+      22.88
+     ],
+     "codigo": "309",
+     "portas": [
+      {
+       "em": [
+        32.5,
+        12.6
+       ],
+       "largura": 0.9
+      }
+     ],
+     "observacao": "Uso da sala não encontrado na lista oficial de laboratórios (inferido)."
+    },
+    {
+     "nome": "Sala 308",
+     "categoria": "sala",
+     "retangulo": [
+      37,
+      12.6,
+      46.15,
+      22.88
+     ],
+     "codigo": "308",
+     "portas": [
+      {
+       "em": [
+        41.58,
+        12.6
+       ],
+       "largura": 0.9
+      }
+     ],
+     "observacao": "Uso da sala não encontrado na lista oficial de laboratórios (inferido)."
+    },
+    {
+     "nome": "Lab. de Energia, Ambiente e Sociedade (LABENSO)",
+     "categoria": "laboratorio",
+     "retangulo": [
+      46.15,
+      12.6,
+      55.3,
+      22.88
+     ],
+     "codigo": "307",
+     "portas": [
+      {
+       "em": [
+        50.72,
+        12.6
+       ],
+       "largura": 0.9
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "escadas": [
+  {
+   "nome": "Escada principal",
+   "andar_origem": 0,
+   "andar_chegada": 2,
+   "retangulo": [
+    32.2,
+    0.38,
+    35.4,
+    10.0
+   ],
+   "eixo": "y",
+   "sentido": 1
+  },
+  {
+   "nome": "Escada da torre (emergência)",
+   "andar_origem": 0,
+   "andar_chegada": 2,
+   "retangulo": [
+    55.3,
+    1.3,
+    60.3,
+    6.3
+   ],
+   "eixo": "y",
+   "sentido": 1
+  }
+ ],
+ "elevadores": [
+  {
+   "nome": "Elevador",
+   "andares": [
+    0,
+    1,
+    2
+   ],
+   "retangulo": [
+    35.4,
+    7.6,
+    37.6,
+    10.0
+   ]
+  }
+ ]
+}

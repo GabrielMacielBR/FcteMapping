@@ -55,7 +55,8 @@
         "flecha": 2.4,
         "espessura": 0.25,
         "partes": 16,
-        "cor": "#d7d8d6"
+        "cor": "#d7d8d6",
+        "macica": true
       },
       {
         "tipo": "volume",

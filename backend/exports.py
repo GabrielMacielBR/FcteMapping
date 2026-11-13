@@ -1,6 +1,7 @@
 """Exportação em planilha: CSV e XLSX com uma linha por coleta."""
 from io import BytesIO, StringIO
 import csv
+import re
 
 COLUMNS = [
     ('id', 'id'), ('nome', 'name'), ('predio', 'building'), ('andar', 'floor'),
@@ -14,6 +15,8 @@ COLUMNS = [
 ]
 # Planilhas executam células que começam com estes caracteres como fórmula.
 FORMULA_START = ('=', '+', '-', '@', '\t', '\r')
+# Caracteres de controle que o formato XLSX não aceita (o openpyxl recusa a planilha inteira).
+CONTROLE = re.compile(r'[\x00-\x08\x0b\x0c\x0e-\x1f]')
 
 
 def row(record: dict) -> list:
@@ -55,7 +58,7 @@ def to_xlsx(records: list[dict]) -> bytes:
     sheet = book.create_sheet('coletas')
     sheet.append([title for title, _ in COLUMNS])
     for record in records:
-        sheet.append(row(record))
+        sheet.append([CONTROLE.sub('', value) if isinstance(value, str) else value for value in row(record)])
     output = BytesIO()
     book.save(output)
     return output.getvalue()

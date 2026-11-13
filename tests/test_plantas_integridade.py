@@ -1,4 +1,4 @@
-"""Varredura de integridade dos mapas 3D: plantas internas (UED, UAC), exteriores e chão.
+"""Varredura de integridade dos mapas 3D: plantas internas (todas do predios.json), exteriores e chão.
 
 Cada defeito aqui já apareceu como falha visível no mapa (piso com buraco, sala sem cor,
 guarda-corpo faltando) ou como rota quebrada entre andares.
@@ -15,7 +15,14 @@ from backend.plantas import CATEGORIAS, Feicao
 
 RAIZ = Path(__file__).resolve().parents[1]
 DADOS = RAIZ / 'frontend/assets/data'
-PLANTAS = ['ued', 'uac']
+PREDIOS = json.loads((RAIZ / 'config/plantas/predios.json').read_text(encoding='utf-8'))['predios']
+# Toda planta com mapa gerado (PDF ou planta_manual) passa pelas mesmas regras.
+PLANTAS = [p['id'] for p in PREDIOS if p.get('geojson')]
+GEOJSON = {p['id']: p['geojson'] for p in PREDIOS if p.get('geojson')}
+# Plantas escritas à mão (sem PDF): config/plantas/<id>.json com ambientes por andar.
+MANUAIS = sorted(c.stem for c in (RAIZ / 'config/plantas').glob('*.json')
+                 if c.stem != 'predios' and 'pdf' not in (d := json.loads(c.read_text(encoding='utf-8')))
+                 and any('ambientes' in a for a in d.get('andares', [])))
 
 
 def carregar(nome):
@@ -28,7 +35,46 @@ def m2(geom, lat=-15.989):
 
 @pytest.fixture(scope='module', params=PLANTAS)
 def planta(request):
-    return request.param, carregar(f'{request.param}.geojson')
+    return request.param, json.loads((RAIZ / GEOJSON[request.param]).read_text(encoding='utf-8'))
+
+
+def test_ued_uac_e_ru_tem_planta():
+    assert {'ued', 'uac', 'mesp'} <= set(PLANTAS)
+
+
+@pytest.mark.parametrize('pid', MANUAIS)
+def test_planta_manual_gera_e_todo_ambiente_tem_caminho(pid):
+    """O gerador confere sobreposição, portas e o caminho da entrada até cada ambiente."""
+    from scripts.planta_manual import Gerador
+    cfg = json.loads((RAIZ / f'config/plantas/{pid}.json').read_text(encoding='utf-8'))
+    geo, _ = Gerador(cfg).gerar()
+    assert any(f['properties']['tipo'] == 'porta' for f in geo['features'])
+
+
+@pytest.mark.parametrize('pid', [p for p in MANUAIS if p in GEOJSON])
+def test_planta_manual_gerada_esta_em_dia(pid):
+    """O GeoJSON registrado no predios.json saiu da configuração atual (rode o planta_manual)."""
+    from scripts.planta_manual import Gerador
+    cfg = json.loads((RAIZ / f'config/plantas/{pid}.json').read_text(encoding='utf-8'))
+    geo, _ = Gerador(cfg).gerar()
+    arquivo = json.loads((RAIZ / GEOJSON[pid]).read_text(encoding='utf-8'))
+    resumo = lambda d: sorted((f['properties'].get('id') or '', f['properties']['tipo'], f['properties'].get('nome') or '')
+                              for f in d['features'])
+    assert resumo(geo) == resumo(arquivo), f'{pid}: rode python -m scripts.planta_manual config/plantas/{pid}.json'
+
+
+def test_ambientes_dentro_do_predio_no_campus(planta):
+    pid, doc = planta
+    campus = carregar('campus.geojson')
+    predio = next((f for f in campus['features'] if f['properties'].get('tipo') == 'predio'
+                   and f['properties'].get('predio') == pid), None)
+    assert predio, f'{pid}: sem prédio com predio={pid!r} no campus.geojson (o interior não aparece)'
+    contorno = shape(predio['geometry']).buffer(0)
+    if pid in MANUAIS:  # plantas do PDF têm marquises e rampas fora do contorno do OSM
+        fora = [(f['properties']['id'], round(m2(shape(f['geometry']).difference(contorno)), 1))
+                for f in doc['features'] if f['properties']['tipo'] == 'ambiente'
+                and m2(shape(f['geometry']).difference(contorno)) > max(.5, .05 * m2(shape(f['geometry'])))]
+        assert not fora, f'{pid}: ambientes fora do prédio {fora}'
 
 
 def test_planta_cabe_no_editor_e_o_servidor_aceita(planta):

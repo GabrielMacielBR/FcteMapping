@@ -1,0 +1,47 @@
+{
+ "_comentario": "Planta estimada (Galpão de laboratório), sem PDF. Gerar com: python -m scripts.planta_manual config/plantas/lab-anexo-1.json",
+ "predio": "Galpão de laboratório",
+ "id": "lab-anexo-1",
+ "titulo": "Galpão de laboratório (entre a UAC e a UED)",
+ "ancora": {
+  "lat": -15.9897302,
+  "lon": -48.0447959,
+  "rotacao_graus": 44.05
+ },
+ "pe_direito_m": 4.0,
+ "parede_m": 0.15,
+ "saida": "frontend/assets/data/lab-anexo-1.geojson",
+ "fontes": [
+  "OpenStreetMap way 1107122544 (contorno do GDF, ref:GDF_CIU 199III5A0004, name=laboratório)",
+  "Satélite Google 2025/26 (forma do telhado e lado de acesso)"
+ ],
+ "observacao": "O OSM (contorno do GDF) chama o prédio de \"laboratório\", mas o nome do laboratório não foi encontrado: a lista oficial da FCTE só cita UED, UAC, LDTEA, containers e área externa do LDTEA. Interior genérico. Contorno do OSM osm-w1107122544 (21.0 x 12.87 m); âncora num canto do retângulo do contorno, x ao longo de um lado e y=0 na fachada da entrada.",
+ "andares": [
+  {
+   "nivel": 0,
+   "nome": "Térreo",
+   "codigo": "T",
+   "ambientes": [
+    {
+     "nome": "Laboratório (galpão)",
+     "categoria": "laboratorio",
+     "retangulo": [
+      0,
+      0,
+      21.0,
+      12.87
+     ],
+     "portas": [
+      {
+       "em": [
+        10.5,
+        0
+       ],
+       "largura": 3.0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

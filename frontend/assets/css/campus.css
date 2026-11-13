@@ -259,6 +259,16 @@ body.dentro .cp-brand { display:none; }
 .cp-step.escada .ico, .cp-step.rampa .ico, .cp-step.elevador .ico { background:#fdebd9; color:#a3540f; cursor:pointer; }
 .cp-step.entrar .ico, .cp-step.sair .ico { background:var(--verde-100); color:var(--verde-700); }
 .cp-step .txt { display:flex; flex-direction:column; padding-top:7px; font-size:var(--t-md); font-weight:var(--peso-medio); line-height:1.3; }
+/* Passo tocável: leva ao trecho no mapa; o passo aberto fica realçado. */
+.cp-step[role=button] { cursor:pointer; border-radius:var(--r-md); margin:0 calc(var(--e-2) * -1); padding-left:var(--e-2); padding-right:var(--e-2); }
+.cp-step[role=button]::before { left:calc(17px + var(--e-2)); }
+.cp-step[role=button]:hover { background:var(--superficie-2); }
+.cp-step[role=button]:focus-visible { outline:2px solid var(--azul-500); outline-offset:-2px; }
+.cp-step.atual { background:var(--azul-50); }
+.cp-step.atual .txt { color:var(--azul-700); font-weight:var(--peso-forte); }
+/* Ações da rota: quebram em duas linhas no celular em vez de espremer o texto. */
+#r-acoes .u-btn { min-width:7.5em; white-space:nowrap; }
+#r-acoes .u-btn svg { width:18px; height:18px; flex:none; }
 .cp-step small { color:var(--suave); font-size:var(--t-sm); font-weight:400; margin-top:2px; }
 
 /* Pontas da rota no mapa. */

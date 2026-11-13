@@ -1,0 +1,49 @@
+{
+ "_comentario": "Planta estimada (Lab. de Soldagem), sem PDF. Gerar com: python -m scripts.planta_manual config/plantas/lab-soldagem.json",
+ "predio": "Lab. de Soldagem",
+ "id": "lab-soldagem",
+ "titulo": "Laboratório de Soldagem (galpão ao lado do LDTEA)",
+ "ancora": {
+  "lat": -15.9908242,
+  "lon": -48.0442708,
+  "rotacao_graus": -1.2
+ },
+ "pe_direito_m": 3.0,
+ "parede_m": 0.15,
+ "saida": "frontend/assets/data/lab-soldagem.geojson",
+ "fontes": [
+  "https://fcte.unb.br/wp-content/uploads/2024/07/235__Conselho_FGA.pdf (ata da 235ª reunião do Conselho: \"três galpões situados na lateral esquerda ao prédio UEP - LDTEA\", onde funcionam os laboratórios de Biogás e Hidrogênio, Soldagem e Fundição; pedido de ampliação e de um galpão de 6 x 6 m para as equipes de competição)",
+  "https://fcte.unb.br/homologa_laboratorios/ (Laboratório de Soldagem: área externa ao LDTEA)",
+  "OpenStreetMap way 1107122542 (contorno do GDF, ref:GDF_CIU 199III5A0004, name=oficina)",
+  "Satélite Google 2025/26 (forma do telhado e lado de acesso)"
+ ],
+ "observacao": "Fonte: a ata 235 do Conselho da FGA diz que os três galpões ao lado do LDTEA abrigam os laboratórios de Biogás e Hidrogênio, Soldagem e Fundição. Inferido: qual galpão é de qual laboratório (ordem oeste-leste suposta) e a porta voltada ao norte, para o LDTEA. Contorno do OSM osm-w1107122542 (7.95 x 6.64 m); âncora num canto do retângulo do contorno, x ao longo de um lado e y=0 na fachada da entrada.",
+ "andares": [
+  {
+   "nivel": 0,
+   "nome": "Térreo",
+   "codigo": "T",
+   "ambientes": [
+    {
+     "nome": "Laboratório de Soldagem",
+     "categoria": "laboratorio",
+     "retangulo": [
+      0,
+      0,
+      7.95,
+      6.64
+     ],
+     "portas": [
+      {
+       "em": [
+        3.98,
+        0
+       ],
+       "largura": 1.6
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

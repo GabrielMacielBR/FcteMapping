@@ -1,0 +1,120 @@
+{
+ "_comentario": "Planta estimada da quadra poliesportiva, sem PDF. Gerar com: python -m scripts.planta_manual config/plantas/quadra.json",
+ "predio": "Quadra",
+ "id": "quadra",
+ "titulo": "Quadra poliesportiva",
+ "ancora": {
+  "lat": -15.9898004,
+  "lon": -48.0439035,
+  "rotacao_graus": -91.86
+ },
+ "pe_direito_m": 3.0,
+ "parede_m": 0.1,
+ "saida": "frontend/assets/data/quadra.geojson",
+ "fontes": [
+  "OpenStreetMap way 201928238 (leisure=pitch, sport=multi, name=Quadra Poliesportiva)",
+  "Satélite Google 2025/26: quadra descoberta com alambrado, piso pintado (área de jogo ~19 x 28,7 m)",
+  "https://fcte.unb.br/wp-content/uploads/2024/07/225__Conselho_FGA.pdf (festa junina dos estudantes na quadra poliesportiva)",
+  "OSM way 302367610: o prédio vizinho ao norte é o MESP (Módulo de Serviços e Equipamentos Esportivos), onde ficariam vestiários"
+ ],
+ "observacao": "Medido no satélite: contorno do alambrado (OSM, 35,7 x 28,7 m) e a área de jogo pintada. Sem arquibancada nem vestiário dentro da quadra: os vestiários esportivos devem ficar no MESP, ao norte (não confirmado). Portões inferidos: um no fundo norte (lado do MESP/RU) e um na lateral oeste (lado do LDTEA). x de norte para sul, y de leste para oeste.",
+ "andares": [
+  {
+   "nivel": 0,
+   "nome": "Térreo",
+   "codigo": "Q",
+   "ambientes": [
+    {
+     "nome": "Quadra poliesportiva (área de jogo)",
+     "categoria": "convivencia",
+     "retangulo": [
+      3.5,
+      3.2,
+      32.2,
+      22.2
+     ],
+     "portas": [
+      {
+       "em": [
+        17.85,
+        22.2
+       ],
+       "largura": 4.0
+      },
+      {
+       "em": [
+        17.85,
+        3.2
+       ],
+       "largura": 4.0
+      }
+     ],
+     "observacao": "Piso pintado com linhas de basquete, futsal e vôlei (satélite); sem cobertura nem arquibancada visível."
+    },
+    {
+     "nome": "Faixa lateral leste",
+     "categoria": "circulacao",
+     "retangulo": [
+      0,
+      0,
+      35.67,
+      3.2
+     ],
+     "codigo": "Q-FL"
+    },
+    {
+     "nome": "Faixa lateral oeste",
+     "categoria": "circulacao",
+     "retangulo": [
+      0,
+      22.2,
+      35.67,
+      28.65
+     ],
+     "codigo": "Q-FO",
+     "portas": [
+      {
+       "em": [
+        17.85,
+        28.65
+       ],
+       "largura": 2.0
+      }
+     ],
+     "observacao": "Faixa mais larga do lado oeste, com bancos junto ao alambrado (satélite, não confirmado)."
+    },
+    {
+     "nome": "Faixa de fundo norte",
+     "categoria": "circulacao",
+     "retangulo": [
+      0,
+      3.2,
+      3.5,
+      22.2
+     ],
+     "codigo": "Q-FN",
+     "portas": [
+      {
+       "em": [
+        0,
+        12.7
+       ],
+       "largura": 2.0
+      }
+     ]
+    },
+    {
+     "nome": "Faixa de fundo sul",
+     "categoria": "circulacao",
+     "retangulo": [
+      32.2,
+      3.2,
+      35.67,
+      22.2
+     ],
+     "codigo": "Q-FS"
+    }
+   ]
+  }
+ ]
+}

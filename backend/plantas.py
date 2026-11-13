@@ -15,6 +15,7 @@ import json
 from pathlib import Path
 import re
 import copy
+import hashlib
 import sqlite3
 import threading
 import unicodedata
@@ -22,14 +23,21 @@ import unicodedata
 from fastapi import FastAPI, HTTPException, Request, Response
 from PIL import Image, ImageOps
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from starlette.concurrency import run_in_threadpool
 
 from .cloud_store import StoreError
 
 ROOT = Path(__file__).resolve().parents[1]
 CATEGORIAS = ('sala', 'laboratorio', 'banheiro', 'escada', 'elevador', 'rampa', 'convivencia', 'servico',
               'circulacao', 'jardim', 'patio', 'outro')
+# Categorias dos mapas gerados (config/plantas) também valem: uma categoria nova vinda
+# de lá não pode impedir o editor de salvar o prédio. Preenchido por carregar_iniciais.
+CATEGORIAS_EXTRAS: set[str] = set()
 ID_PREDIO = r'^[a-z0-9][a-z0-9-]{0,59}$'
+# Mesmo número que o editor e o 3D aguentam; os mapas gerados passam de 3 mil feições.
+MAX_FEICOES = 20000
 MAX_FUNDO = 4096  # maior lado da imagem de fundo, em pixels
+MAX_FUNDO_BYTES = 25 * 1024 * 1024
 
 
 def agora():
@@ -38,11 +46,26 @@ def agora():
 
 def slug(texto: str) -> str:
     base = unicodedata.normalize('NFKD', texto).encode('ascii', 'ignore').decode().lower()
-    return re.sub(r'[^a-z0-9]+', '-', base).strip('-')[:60] or 'predio'
+    # Nome só com símbolos ou emoji: código estável derivado do nome, não "predio" para todos.
+    return (re.sub(r'[^a-z0-9]+', '-', base).strip('-')[:60]
+            or 'predio-' + hashlib.sha1(texto.strip().encode()).hexdigest()[:8])
+
+
+def id_valido(pid: str) -> bool:
+    # fullmatch: re.match com $ aceitaria "ued\n".
+    return re.fullmatch(ID_PREDIO[1:-1], pid) is not None
+
+
+def categoria_conhecida(v: str | None) -> str | None:
+    if v is not None and v not in CATEGORIAS and v not in CATEGORIAS_EXTRAS:
+        raise ValueError(f'Categoria desconhecida: {v}.')
+    return v
 
 
 # ---------------------------------------------------------------- modelo
 
+# allow_inf_nan=False em tudo que vira número salvo: um NaN gravado faria o
+# GET do prédio falhar (JSON não representa NaN) para todo mundo, até alguém corrigir.
 class Andar(BaseModel):
     model_config = ConfigDict(extra='forbid')
     nivel: int = Field(ge=-5, le=40)
@@ -52,7 +75,7 @@ class Andar(BaseModel):
 
 class Fundo(BaseModel):
     """Onde a imagem da planta fica no mapa: centro, largura real e giro."""
-    model_config = ConfigDict(extra='forbid')
+    model_config = ConfigDict(extra='forbid', allow_inf_nan=False)
     centro: tuple[float, float]
     largura_m: float = Field(gt=1, le=3000)
     proporcao: float = Field(gt=0.01, le=100)  # altura / largura da imagem
@@ -69,7 +92,7 @@ class Fundo(BaseModel):
 
 
 class Geometria(BaseModel):
-    model_config = ConfigDict(extra='forbid')
+    model_config = ConfigDict(extra='forbid', allow_inf_nan=False)
     type: str = Field(pattern=r'^Polygon$')
     coordinates: list[list[tuple[float, float]]] = Field(min_length=1, max_length=40)
 
@@ -85,7 +108,7 @@ class Geometria(BaseModel):
 
 
 class Propriedades(BaseModel):
-    model_config = ConfigDict(extra='forbid')
+    model_config = ConfigDict(extra='forbid', allow_inf_nan=False)
     # parede/divisoria/porta/janela/guarda: arquitetura gerada da planta, só para o 3D.
     tipo: str = Field(pattern=r'^(ambiente|piso|parede|divisoria|porta|janela|guarda|pilar|degrau|rampa_trecho|elemento_3d)$')
     andar: int = Field(ge=-5, le=40)
@@ -115,9 +138,7 @@ class Propriedades(BaseModel):
     @field_validator('categoria')
     @classmethod
     def categoria_valida(cls, v):
-        if v is not None and v not in CATEGORIAS:
-            raise ValueError(f'Categoria desconhecida: {v}.')
-        return v
+        return categoria_conhecida(v)
 
 
 class Feicao(BaseModel):
@@ -130,7 +151,7 @@ class Feicao(BaseModel):
 
 class PlantaInput(BaseModel):
     """O que o editor envia ao salvar. `versao` é a que ele recebeu ao abrir."""
-    model_config = ConfigDict(extra='forbid')
+    model_config = ConfigDict(extra='forbid', allow_inf_nan=False)
     versao: int = Field(ge=0)
     nome: str = Field(min_length=1, max_length=100)
     titulo: str = Field(default='', max_length=160)
@@ -142,7 +163,7 @@ class PlantaInput(BaseModel):
     pe_direito: float | None = Field(default=None, gt=1, le=20)
     # Origem visual elevada para representar rebaixos sem alturas negativas no renderizador.
     referencia_vertical_m: float = Field(default=0, ge=0, le=20)
-    features: list[Feicao] = Field(max_length=4000)
+    features: list[Feicao] = Field(max_length=MAX_FEICOES)
 
     @field_validator('andares')
     @classmethod
@@ -150,6 +171,14 @@ class PlantaInput(BaseModel):
         if len({a.nivel for a in andares}) != len(andares) or len({a.codigo for a in andares}) != len(andares):
             raise ValueError('Cada andar precisa de nível e código diferentes.')
         return sorted(andares, key=lambda a: a.nivel)
+
+    @field_validator('fundos')
+    @classmethod
+    def fundos_por_nivel(cls, fundos):
+        # A chave é o nível do andar ("0", "-1"); outra coisa quebraria o salvamento.
+        if any(not re.fullmatch(r'-?\d{1,2}', k) for k in fundos):
+            raise ValueError('Planta de fundo com andar inválido.')
+        return fundos
 
 
 class AmbienteEdit(BaseModel):
@@ -161,9 +190,7 @@ class AmbienteEdit(BaseModel):
     @field_validator('categoria')
     @classmethod
     def categoria_valida(cls, v):
-        if v is not None and v not in CATEGORIAS:
-            raise ValueError(f'Categoria desconhecida: {v}.')
-        return v
+        return categoria_conhecida(v)
 
 
 class NovaPlanta(BaseModel):
@@ -200,9 +227,13 @@ def preparar_fundo(dados: bytes) -> tuple[bytes, float]:
     """Reencoda a imagem (sem metadados) e devolve (jpeg, altura/largura)."""
     try:
         with Image.open(BytesIO(dados)) as img:
+            # Planta escaneada grande passa; bomba de descompressão (PNG minúsculo que
+            # abre em gigapixels) é recusada antes de ocupar a memória do servidor.
+            if img.width * img.height > 80_000_000:
+                raise ValueError('imagem grande demais')
             img.load()
             img = ImageOps.exif_transpose(img)
-            if img.mode in ('RGBA', 'LA', 'P'):
+            if img.mode in ('RGBA', 'LA', 'P', 'PA'):
                 fundo = Image.new('RGB', img.size, 'white')
                 fundo.paste(img.convert('RGBA'), mask=img.convert('RGBA').split()[-1])
                 img = fundo
@@ -232,6 +263,9 @@ def carregar_iniciais(caminho: Path) -> dict[str, dict]:
             except (OSError, ValueError):
                 pass
         props = doc.get('properties') or {}
+        CATEGORIAS_EXTRAS.update(c for f in doc.get('features') or ()
+                                 if isinstance(c := (f.get('properties') or {}).get('categoria'), str)
+                                 and re.fullmatch(r'[a-z_]{1,30}', c))
         andares = item.get('andares') or props.get('andares') or [{'nivel': 0, 'nome': 'Térreo', 'codigo': 'T'}]
         doc['properties'] = {
             'id': item['id'], 'nome': item['nome'], 'titulo': item.get('titulo', ''),
@@ -380,6 +414,8 @@ def registrar(app: FastAPI, store, iniciais: dict[str, dict], pode_editar, autor
                                      '(tabela plantas) e tente salvar outra vez.') from None
 
     def atual(pid: str, editar: bool = False) -> dict:
+        if not id_valido(pid):
+            raise HTTPException(404, 'Prédio não encontrado.')
         if editar:
             exigir_armazenamento()
         doc = salvo(pid) or iniciais.get(pid)
@@ -420,8 +456,6 @@ def registrar(app: FastAPI, store, iniciais: dict[str, dict], pode_editar, autor
 
     @app.get('/api/plantas/{pid}')
     def obter_planta(pid: str):
-        if not re.match(ID_PREDIO, pid):
-            raise HTTPException(404, 'Prédio não encontrado.')
         return atual(pid)
 
     @app.put('/api/plantas/{pid}')
@@ -460,7 +494,7 @@ def registrar(app: FastAPI, store, iniciais: dict[str, dict], pode_editar, autor
 
     @app.get('/api/plantas/{pid}/fundos/{nivel}')
     def obter_fundo(pid: str, nivel: int):
-        if not re.match(ID_PREDIO, pid):
+        if not id_valido(pid):
             raise HTTPException(404, 'Prédio não encontrado.')
         try:
             imagem = store.fundo(pid, nivel)
@@ -474,10 +508,17 @@ def registrar(app: FastAPI, store, iniciais: dict[str, dict], pode_editar, autor
     async def enviar_fundo(pid: str, nivel: int, request: Request):
         """Corpo = a imagem (PNG/JPEG/WebP). A posição no mapa vai junto do prédio ao salvar."""
         exigir_edicao(request)
-        doc = atual(pid, editar=True)
+        doc = await run_in_threadpool(atual, pid, True)
         nivel_valido(doc, nivel)
-        imagem, proporcao = preparar_fundo(await request.body())
-        store.salvar_fundo(pid, nivel, imagem)
+        # Sem Content-Length (envio em partes) o middleware não barra: conta aqui.
+        dados = bytearray()
+        async for parte in request.stream():
+            dados += parte
+            if len(dados) > MAX_FUNDO_BYTES:
+                raise HTTPException(413, 'Planta de fundo muito grande. Envie uma imagem de até 25 MB.')
+        # Reencodar e gravar bloqueiam: fora do laço de eventos, para o resto do app seguir respondendo.
+        imagem, proporcao = await run_in_threadpool(preparar_fundo, bytes(dados))
+        await run_in_threadpool(store.salvar_fundo, pid, nivel, imagem)
         return {'proporcao': proporcao, 'bytes': len(imagem)}
 
     @app.delete('/api/plantas/{pid}/fundos/{nivel}', status_code=204)

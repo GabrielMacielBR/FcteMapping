@@ -6,6 +6,9 @@ import * as records from './records.js';
 import * as tools from './tools.js';
 import {readGps} from './exif.js';
 
+// Centro do campus FCTE (Gama), [lat, lon] como o Leaflet pede.
+const CAMPUS = [-15.9892, -48.0444];
+
 const $ = (id) => document.getElementById(id);
 const labels = {visivel: 'visível', nao_verificado: 'não verificado', desconhecido: 'desconhecido'};
 // Formulário padrão; o servidor manda o atual em /api/form (config/form.json).
@@ -661,13 +664,16 @@ function initMaps() {
     return;
   }
   if (map) return;
-  map = L.map('map').setView([-14, -52], 3);
-  recordsMap = L.map('records-map').setView([-14, -52], 3);
+  // Abre no campus: o servidor só busca mosaicos a partir de TILE_MIN_ZOOM (12). Abrir no
+  // Brasil inteiro (zoom 3) pedia mosaicos recusados e acendia o aviso de mapa indisponível.
+  map = L.map('map').setView(CAMPUS, 16);
+  recordsMap = L.map('records-map').setView(CAMPUS, 16);
   const attribution = document.createElement('a');
   attribution.href = 'https://www.openstreetmap.org/copyright';
   attribution.textContent = config.map_attribution;
   for (const current of [map, recordsMap]) {
-    L.tileLayer(config.map_tile_url, {maxZoom: config.map_max_zoom || 19, attribution: attribution.outerHTML}).addTo(current)
+    L.tileLayer(config.map_tile_url, {maxZoom: config.map_max_zoom || 19, minZoom: config.map_min_zoom || 0,
+      attribution: attribution.outerHTML}).addTo(current)
       .on('tileerror', () => { $('map-status').textContent = 'Mapa base indisponível ou fora da área baixada. GPS e coordenadas manuais continuam funcionando.'; });
   }
   recordsLayer = L.featureGroup().addTo(recordsMap);

@@ -1,22 +1,38 @@
 /* Service worker da Coleta FCTE: app utilizável sem rede.
    Fotos e coletas ficam no IndexedDB (db.js). Quando o sistema acorda o
    service worker (Background Sync), ele mesmo envia a fila, sem precisar
-   de aba aberta. */
+   de aba aberta.
+
+   Páginas, JS, CSS e mapas vêm sempre da rede primeiro (o servidor responde
+   304 quando nada mudou) e a cópia guardada só entra sem rede ou com rede
+   travada. Assim um deploy novo aparece no próximo carregamento, sem aba
+   anônima. A versão abaixo muda sozinha a cada deploy (backend/web.py) e o
+   activate apaga os caches das versões antigas. */
 const VERSION = '__APP_VERSION__';
 const SHELL = `coleta-shell-${VERSION}`;
-const DATA = `coleta-dados-${VERSION}`;
+// Última cópia das respostas da API (mapas internos, catálogo): sobrevive aos deploys,
+// para quem está sem rede não perder os mapas só porque o app mudou de versão.
+const DATA = 'coleta-dados';
 const TILES = 'coleta-mosaicos';
 const TILE_LIMIT = 1600;
+// Rede lenta demais com cópia guardada: usa a cópia (e a resposta nova ainda atualiza o cache).
+const NETWORK_TIMEOUT = 6000;
 
 // Tudo que o app precisa para abrir sem rede nenhuma.
 const SHELL_FILES = [
   '/',
   '/coleta',
+  '/assets/css/tokens.css',
   '/assets/css/campus.css',
+  '/assets/css/clima.css',
   '/assets/js/campus.js',
   '/assets/js/ambientes.js',
   '/assets/js/geoplanta.js',
   '/assets/js/rotulos3d.js',
+  '/assets/js/rotas.js',
+  '/assets/js/rotavista.js',
+  '/assets/js/sol.js',
+  '/assets/js/clima.js',
   '/assets/data/campus.geojson',
   '/assets/data/exteriores.geojson',
   '/assets/data/chao.geojson',
@@ -51,8 +67,8 @@ const SHELL_FILES = [
   '/assets/icons/icon-512.png',
 ];
 
-// Páginas com HTML próprio (navegar para elas não abre a tela principal).
-const PAGES = ['/coleta', '/planta', '/planta/editar'];
+// Páginas do app. Outras navegações (/docs, downloads de /api/export.*) vão direto à rede.
+const PAGES = ['/', '/coleta', '/planta', '/planta/editar'];
 
 // Respostas pequenas que valem guardar para o app abrir configurado offline.
 const DATA_PATHS = ['/health', '/api/buildings', '/api/buildings/catalog', '/api/suggestions', '/api/form', '/api/consent'];
@@ -61,10 +77,11 @@ self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL);
     // addAll falha por inteiro se um arquivo faltar; aqui cada um é independente.
+    // 'no-cache' revalida com o servidor: arquivo igual volta como 304, sem baixar de novo.
     await Promise.all(SHELL_FILES.map(async (file) => {
       try {
-        const response = await fetch(file, {cache: 'reload', credentials: 'same-origin'});
-        if (response.ok) await cache.put(file, response);
+        const response = await fetch(file, {cache: 'no-cache', credentials: 'same-origin'});
+        if (response.ok && !response.redirected) await cache.put(file, response);
       } catch { /* sem rede na instalação: o fetch seguinte tenta de novo */ }
     }));
     await self.skipWaiting();
@@ -99,14 +116,33 @@ async function cacheTile(request) {
   return response;
 }
 
-async function shellFirst(request) {
-  const cache = await caches.open(SHELL);
-  const hit = await cache.match(request, {ignoreSearch: true});
-  const fresh = fetch(request).then(async (response) => {
-    if (response.ok) await cache.put(request, response.clone());
-    return response;
-  }).catch(() => null);
-  return hit || (await fresh) || new Response('Offline', {status: 503});
+function offline() {
+  return new Response('Sem conexão e sem cópia guardada deste arquivo.', {
+    status: 503, headers: {'Content-Type': 'text/plain; charset=utf-8'}});
+}
+
+// Rede primeiro; a cópia do cache só sem rede, com erro 5xx (servidor acordando) ou rede travada.
+async function networkFirst(event, request, key = request) {
+  const fresh = fetch(request);
+  // Guarda em segundo plano (o clone sai antes de a página ler a resposta), sem atrasar a página.
+  event.waitUntil(fresh.then((response) => {
+    // Resposta redirecionada não pode servir uma navegação depois: não guarda.
+    if (!response.ok || response.type !== 'basic' || response.redirected) return null;
+    const copy = response.clone();
+    return caches.open(SHELL).then((cache) => cache.put(key, copy));
+  }).catch(() => null));
+  const hit = await caches.open(SHELL).then((cache) => cache.match(key, {ignoreSearch: true}));
+  if (!hit) return fresh.catch(() => offline());
+  let timer;
+  const slow = new Promise((resolve) => { timer = setTimeout(() => resolve(null), NETWORK_TIMEOUT); });
+  try {
+    const response = await Promise.race([fresh, slow]);
+    // 401 precisa chegar ao navegador (pede a senha); 404 também é resposta de verdade.
+    if (response && response.status < 500) return response;
+  } catch { /* sem rede */ } finally {
+    clearTimeout(timer);
+  }
+  return hit;
 }
 
 async function dataFirst(request) {
@@ -133,6 +169,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;  // envios da fila nunca passam por cache
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) {
+    // De fora só mosaicos (imagem). APIs de terceiros (clima etc.) nunca são guardadas.
     if (request.destination === 'image') event.respondWith(cacheTile(request).catch(() => Response.error()));
     return;
   }
@@ -141,9 +178,14 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (request.mode === 'navigate') {
-    // Cada página tem a sua cópia; o resto cai no mapa do campus (tela inicial).
-    const page = PAGES.includes(url.pathname) ? url.pathname : '/';
-    event.respondWith(shellFirst(new Request(page, {credentials: 'same-origin'})));
+    if (!PAGES.includes(url.pathname)) return;  // /docs, downloads da exportação etc.
+    if (url.pathname === '/' && (url.searchParams.has('predio') || url.searchParams.has('sala'))) {
+      // Link antigo da coleta (/?predio=..&sala=..): o servidor redireciona; sem rede, redireciona aqui.
+      event.respondWith(fetch(request).catch(() => Response.redirect(new URL(`/coleta${url.search}`, url.origin).href, 302)));
+      return;
+    }
+    // Cada página tem a sua cópia, sem o ?predio=... da URL.
+    event.respondWith(networkFirst(event, request, url.pathname));
     return;
   }
   // Mapas internos e plantas de fundo: rede primeiro, última cópia quando offline.
@@ -152,7 +194,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (url.pathname === '/sw.js' || url.pathname === '/ping' || url.pathname.startsWith('/api/')) return;
-  event.respondWith(shellFirst(request));
+  if (!url.pathname.startsWith('/assets/') && !PAGES.includes(url.pathname) && url.pathname !== '/manifest.webmanifest') return;
+  event.respondWith(networkFirst(event, request));
 });
 
 async function prefetchTiles(urls, source) {

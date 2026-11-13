@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 from uuid import UUID
 
 from fastapi import Body, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.concurrency import run_in_threadpool
@@ -31,7 +32,7 @@ from .schemas import AnalysisResponse, Privacy
 from .tiles import SatelliteCache, TileCache, TileError
 from .plantas import carregar_iniciais, get_planta_store, registrar as registrar_plantas
 from .propostas import get_proposta_store, registrar as registrar_propostas
-from .web import mount_frontend
+from .web import cache_control, mount_frontend
 
 log = logging.getLogger('coleta')
 STATUS_PATTERN = '^(|' + '|'.join(STATUSES) + ')$'
@@ -99,10 +100,24 @@ def content_security_policy(settings: Settings) -> str:
         "style-src 'self' 'unsafe-inline'",
         f"img-src 'self' data: blob: {host}".strip(),
         "media-src 'self' blob:",
-        f"connect-src 'self' {host}".strip(),
+        # Previsão do tempo do mapa do campus (clima.js), direto do Open-Meteo, sem chave.
+        f"connect-src 'self' {host} https://api.open-meteo.com".replace('  ', ' '),
         "worker-src 'self'",
         "manifest-src 'self'",
     ])
+
+
+# Documentação da API (/docs, link "API ↗" da coleta): o FastAPI carrega o Swagger de um CDN
+# com script inline. Só essas páginas, sem dado de usuário, ganham essa exceção.
+DOCS_PATHS = frozenset({'/docs', '/docs/oauth2-redirect', '/redoc'})
+DOCS_POLICY = '; '.join([
+    "default-src 'self'", "base-uri 'none'", "object-src 'none'", "frame-ancestors 'none'",
+    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
+    "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com",
+    "img-src 'self' data: https://fastapi.tiangolo.com https://cdn.redoc.ly",
+    "worker-src 'self' blob:", "connect-src 'self'",
+])
 
 
 def create_app(settings: Settings | None = None, *, tile_transport=None) -> FastAPI:
@@ -212,8 +227,18 @@ def create_app(settings: Settings | None = None, *, tile_transport=None) -> Fast
     async def storage_error(request, exc):
         return JSONResponse({'detail': str(exc)}, status_code=503)
 
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(request, exc):
+        """Como o padrão do FastAPI, mas sem devolver o que foi enviado: um NaN no corpo
+        derrubava a própria resposta de erro (500) e um prédio inteiro voltava no 422."""
+        detail = [{'type': error.get('type'), 'loc': [str(part) for part in error.get('loc', ())],
+                   'msg': str(error.get('msg', ''))[:300]} for error in exc.errors()[:20]]
+        return JSONResponse({'detail': detail}, status_code=422)
+
     # Mapa público (PUBLIC_MAP): só leitura do que a página inicial carrega.
-    mapa_publico = re.compile(r'^(/|/sw\.js|/manifest\.webmanifest|/health|/assets/.*|/tiles/.*|/api/plantas(/[^/]+)?)$')
+    # Só o satélite: o mapa de ruas (OSM) é da coleta, que pede senha. Liberar /tiles/ inteiro
+    # deixava qualquer pessoa usar o servidor como intermediário de mosaicos do OSM.
+    mapa_publico = re.compile(r'^(/|/sw\.js|/manifest\.webmanifest|/health|/assets/.*|/tiles/sat/.*|/api/plantas(/[^/]+)?)$')
 
     def publico(request: Request) -> bool:
         return (settings.public_map and request.method in {'GET', 'HEAD'}
@@ -238,10 +263,10 @@ def create_app(settings: Settings | None = None, *, tile_transport=None) -> Fast
             except ValueError:
                 return Response(status_code=400)
         response = await call_next(request)
-        response.headers.setdefault('Cache-Control', 'no-store')
+        response.headers.setdefault('Cache-Control', cache_control(request.url.path))
         response.headers['X-Content-Type-Options'] = 'nosniff'
         response.headers['Referrer-Policy'] = 'same-origin'
-        response.headers['Content-Security-Policy'] = policy
+        response.headers['Content-Security-Policy'] = DOCS_POLICY if request.url.path in DOCS_PATHS else policy
         response.headers['Permissions-Policy'] = 'geolocation=(self), camera=(self), microphone=(self)'
         return response
     mount_frontend(app, settings)
@@ -265,6 +290,8 @@ def create_app(settings: Settings | None = None, *, tile_transport=None) -> Fast
             'satellite_attribution': settings.satellite_attribution,
             'satellite_max_zoom': settings.satellite_max_zoom,
             'map_max_zoom': settings.tile_max_zoom,
+            # Abaixo disso o cache de mosaicos recusa (404): o mapa da coleta nem pede.
+            'map_min_zoom': settings.tile_min_zoom if settings.tile_cache_enabled else 0,
             'storage_provider': settings.storage_provider,
             'app_version': settings.app_version,
             'offline_tile_budget': settings.offline_tile_budget,

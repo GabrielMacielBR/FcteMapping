@@ -4,6 +4,7 @@
     {"id": "ued", "nome": "UED", "titulo": "Unidade de Ensino e Docência", "geojson": "frontend/assets/data/ued.geojson"},
     {"id": "uac", "nome": "UAC", "titulo": "Unidade Acadêmica", "geojson": "frontend/assets/data/uac.geojson"},
     {"id": "ldtea", "nome": "LDTEA", "titulo": "", "andares": [{"nivel": 0, "nome": "Térreo", "codigo": "T"}]},
+    {"id": "mesp", "nome": "RU", "titulo": "Restaurante Universitário (MESP)", "geojson": "frontend/assets/data/mesp.geojson"},
     {"id": "quadra", "nome": "Quadra", "titulo": "Quadra poliesportiva", "andares": [{"nivel": 0, "nome": "Térreo", "codigo": "Q"}]},
     {"id": "praca-containers-norte", "nome": "Praça dos Containers Norte", "titulo": "", "andares": [{"nivel": 0, "nome": "Térreo", "codigo": "CN"}]},
     {"id": "praca-containers-sul", "nome": "Praça dos Containers Sul", "titulo": "", "andares": [{"nivel": 0, "nome": "Térreo", "codigo": "CS"}]},
