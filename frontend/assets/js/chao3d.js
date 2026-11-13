@@ -76,12 +76,33 @@ export function pecasDoChao(chao) {
       add(retangulo(c, 0.1, 0.4, r + 90, -0.75), 0, 0.42, '#5f6467', 'banco');
       add(retangulo(c, 0.1, 0.4, r + 90, 0.75), 0, 0.42, '#5f6467', 'banco');
     } else if (p.tipo === 'guarita') {
-      // Cabine com beiral largo e cancela listrada atravessando a via.
-      add(retangulo(c, 2.8, 2.8, 0, -4.5, 0), 0, 2.7, '#eeeeea', 'guarita');
-      add(retangulo(c, 2.4, 0.08, 0, -4.5, -1.43), 0.9, 2.2, '#5b7887', 'guarita');
-      add(retangulo(c, 4.0, 4.0, 0, -4.5, 0), 2.7, 2.95, '#9aa1a6', 'guarita');
-      add(retangulo(c, 0.4, 0.4, 0, -2.6, 0), 0, 1.0, '#e2c341', 'cancela');
-      for (let i = 0; i < 5; i++) add(retangulo(c, 1.0, 0.1, 0, -2.0 + i * 1.0 + 0.5, 0), 0.9, 1.0, i % 2 ? '#ffffff' : '#c8332b', 'cancela');
+      // Entrada norte (foto da equipe): cancela atravessando a via, cabine branca com janela e
+      // faixa azul ao lado, totem azul "Campus UnB Gama" do outro lado e cerca verde na divisa.
+      // Referencial local: x ao longo da via, y atravessando; rumo = direção da via.
+      const r = p.rumo_via || 0;
+      const meia = (p.largura_via || 6) / 2;
+      const b = (larg, comp, dx, dy, base, topo, cor, tipo = 'guarita') => add(retangulo(c, larg, comp, r, dx, dy), base, topo, cor, tipo);
+      const sinal = p.lado_cabine || -1;
+      const lado = sinal * (p.afastamento_cabine_m || meia + 2.2);
+      b(2.6, 2.6, 0, lado, 0, 2.8, '#f1f1ee');
+      b(2.66, 2.66, 0, lado, 1.0, 1.9, '#3e5566');
+      b(2.66, 2.66, 0, lado, 2.2, 2.55, '#1f4e9c');
+      b(3.3, 3.3, 0, lado, 2.8, 3.0, '#e9e9e5');
+      b(0.35, 0.35, 0, sinal * (meia + .4), 0, 1.0, '#e2c341', 'cancela');
+      for (let i = 0; i < 6; i++) {
+        const y = -meia + (i + .5) * (2 * meia) / 6;
+        b(0.1, (2 * meia) / 6, 0, y, 0.9, 1.0, i % 2 ? '#ffffff' : '#c8332b', 'cancela');
+      }
+      const totem = sinal * (meia + 2.0);
+      b(0.5, 1.3, 1.5, totem, 0, 6.5, '#1f4e9c', 'totem');
+      b(0.55, 1.35, 1.5, totem, 6.5, 7.2, '#f1f1ee', 'totem');
+      b(0.52, 0.25, 1.5, totem - sinal * .4, 5.2, 6.2, '#f1f1ee', 'totem');
+      // Cerca verde na divisa: paralela à via, atrás da cabine, de 25 m antes a 12 m depois.
+      const yc = lado + sinal * 2.5, x0 = -25, x1 = 12;
+      const n = Math.round((x1 - x0) / 2.5);
+      for (let i = 0; i <= n; i++) b(0.08, 0.08, x0 + (x1 - x0) * i / n, yc, 0, 1.8, '#3f8a4f', 'cerca');
+      b(x1 - x0, 0.05, (x0 + x1) / 2, yc, 0.85, 0.92, '#3f8a4f', 'cerca');
+      b(x1 - x0, 0.05, (x0 + x1) / 2, yc, 1.72, 1.8, '#3f8a4f', 'cerca');
     } else if (p.tipo === 'ponto_onibus') {
       add(retangulo(c, 4.5, 1.6), 2.4, 2.55, '#7c8a96', 'abrigo');
       add(retangulo(c, 0.12, 0.12, 0, -2.1, 0.6), 0, 2.4, '#5f6467', 'abrigo');

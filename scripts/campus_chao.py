@@ -533,6 +533,27 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
                         'geometry': {'type': 'Polygon', 'coordinates': aneis}})
     for x, y, raio in copas:
         ponto('arvore', x, y, raio_m=round(raio, 2))
+    # Entradas do campus (config/campus_estacionamentos.json, "entradas").
+    for ent in cfg_estac.get('entradas', []):
+        x, y = q.m(*ent['ponto'])
+        ponto('guarita', x, y, rumo_via=ent['rumo_via'], largura_via=ent.get('largura_via', 6.0),
+              lado_cabine=ent.get('lado_cabine', -1), afastamento_cabine_m=ent.get('afastamento_cabine_m'))
+    # Rotatórias: jardim no centro (grama com meio-fio e arbustos), como na entrada norte.
+    for via in vias:
+        if not via['rotatoria'] or len(via['pts']) < 5:
+            continue
+        pts = via['pts'][:-1] if via['pts'][0] == via['pts'][-1] else via['pts']
+        cx, cy = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
+        r = sum(math.hypot(p[0] - cx, p[1] - cy) for p in pts) / len(pts) - via['largura'] / 2 - .3
+        if r < 1.5:
+            continue
+        anel = [q.ll(cx + r * math.cos(k * math.tau / 32), cy + r * math.sin(k * math.tau / 32)) for k in range(32)]
+        feicoes.append({'type': 'Feature', 'properties': {'tipo': 'canteiro'},
+                        'geometry': {'type': 'Polygon', 'coordinates': [anel + [anel[0]]]}})
+        ponto('arvore', cx, cy, raio_m=round(min(2.5, r * .35), 2))
+        for k in range(6):
+            a = k * math.tau / 6 + .3
+            ponto('arvore', cx + r * .62 * math.cos(a), cy + r * .62 * math.sin(a), raio_m=round(min(1.0, r * .18), 2))
 
     # Mobiliário do OSM e postes a cada 25 m na beira das vias do campus.
     for e in osm['elements']:
@@ -544,7 +565,7 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
         if math.hypot(x - q.w * RES / 2, y - q.h * RES / 2) > max(q.w, q.h) * RES:
             continue
         if t.get('barrier') == 'lift_gate':
-            ponto('guarita', x, y)
+            continue  # a cancela do OSM perto daqui é de outro terreno; a entrada vem da configuração
         elif t.get('highway') == 'bus_stop':
             ponto('ponto_onibus', x, y)
     for via in vias:

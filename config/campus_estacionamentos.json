@@ -309,5 +309,19 @@
  "vias_brita": [
   971864852
  ],
- "_brita": "vias_brita: ids de vias do OSM que no local são de brita (a via que contorna a ponta oeste da UED e desce pelo lado sul). Áreas com \"piso\": \"brita\" ficam de brita, com vagas mas sem asfalto."
+ "_brita": "vias_brita: ids de vias do OSM que no local são de brita (a via que contorna a ponta oeste da UED e desce pelo lado sul). Áreas com \"piso\": \"brita\" ficam de brita, com vagas mas sem asfalto.",
+ "entradas": [
+  {
+   "nome": "Entrada norte",
+   "ponto": [
+    -48.043939,
+    -15.9882964
+   ],
+   "rumo_via": 4.8,
+   "largura_via": 6.0,
+   "lado_cabine": 1,
+   "afastamento_cabine_m": 8.5,
+   "observacao": "Cabine branca vista no satélite em zoom 19 junto à via que sai da rotatória do campus para oeste; aparência pela foto da equipe (cabine branca com faixa azul, totem azul \"Campus UnB Gama\", cerca verde)."
+  }
+ ]
 }
