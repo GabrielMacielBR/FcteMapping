@@ -187,8 +187,12 @@ O Dockerfile copia `backend`, `frontend` e `config`. Inclua as três pastas no G
 
 ## Mapa do campus (página inicial)
 
-`/` abre o campus em 3D sobre o satélite: prédios do OpenStreetMap com a altura real, vias, caminhos, estacionamentos e quadra. Ao aproximar de um prédio com planta (UED, UAC), as salas aparecem por andar; tocar numa sala leva à coleta (`/coleta?predio=..&sala=..`) e às fotos e propostas. A coleta fica em `/coleta`; o link antigo `/?predio=..&sala=..` redireciona para lá.
+`/` abre o campus em 3D: chão modelado (lote oficial, gramados, barro, ruas na largura real, calçadas com meio-fio, vagas e carros, árvores, postes, bancos, guarita, pontos de ônibus), prédios do OpenStreetMap com a altura real e exterior modelado da UED, UAC, RU e LDTEA. Sem `chao.geojson`, volta a foto de satélite. Ao aproximar de um prédio com planta (UED, UAC), as salas aparecem por andar; tocar numa sala leva à coleta (`/coleta?predio=..&sala=..`) e às fotos e propostas. A coleta fica em `/coleta`; o link antigo `/?predio=..&sala=..` redireciona para lá.
 
 - Dados do campus: `python -m scripts.campus_osm --saida frontend/assets/data/campus.geojson` (© colaboradores do OpenStreetMap, ODbL).
 - Satélite: servido e guardado pelo backend em `/tiles/sat/{z}/{x}/{y}.jpg`, só dentro de `SATELLITE_BBOX` (padrão: Esri World Imagery, com atribuição no mapa).
+- Perímetro: poligonal oficial do lote (CONPLAN 2023, 35,3 ha) em `config/campus_poligonal.json`, usada pelo `campus_osm`.
+- Chão 3D: `python -m scripts.campus_chao --mosaicos 'http://127.0.0.1:8000/tiles/sat/{z}/{x}/{y}.jpg'` (com o app rodando) gera `frontend/assets/data/chao.geojson`. Vias e mobiliário vêm do OSM; estacionamentos digitalizados em `config/campus_estacionamentos.json`, com fileiras e carros posicionados pelos carros da foto (zoom 19); gramados, barro e árvores lidos da foto.
+- Exterior dos prédios: `python -m scripts.modelos_exterior` gera `frontend/assets/data/exteriores.geojson` a partir da seção `exterior` de `config/plantas/*.json` (UED, UAC) e de `config/exteriores/*.json` (RU, LDTEA). Fontes das fachadas: fotos do ArchDaily (UED), FCTE, UnB Imagens e Secom UnB.
+- Acabamentos dos mapas internos (escadas por lances, rampas com patamares e guarda-corpo, jardins rebaixados, paisagismo): `python -m scripts.aplicar_modelos config/plantas/ued.json frontend/assets/data/ued.geojson`, sem reler o PDF.
 - Planta encaixada no prédio do OSM: `python -m scripts.encaixar_plantas config/plantas/ued.json --predio ued --mapa frontend/assets/data/ued.geojson --campus frontend/assets/data/campus.geojson` e depois gere o mapa interno de novo. Os códigos das salas são mantidos.

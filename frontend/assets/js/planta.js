@@ -82,7 +82,8 @@ const EXTRAS = [
   {id: 'degraus', tipo: 'degrau', cor: CATEGORIAS.escada.cor,
     alto: () => ['+', ESPESSURA_PISO, CATEGORIAS.circulacao.altura,
       ['*', ['get', 'subida'], ['coalesce', ['get', 'altura_escada'], PE_DIREITO]]]},
-  {id: 'rampas', tipo: 'rampa_trecho', cor: CATEGORIAS.rampa.cor,
+  // Guarda e corrimão de rampa trazem a própria cor; o tabuleiro usa a da categoria.
+  {id: 'rampas', tipo: 'rampa_trecho', cor: ['coalesce', ['get', 'cor_hex'], CATEGORIAS.rampa.cor],
     alto: () => ['+', ESPESSURA_PISO, ['get', 'altura_m']]},
   {id: 'detalhes', tipo: 'elemento_3d', cor: ['coalesce', ['get', 'cor_hex'], '#72787b'],
     alto: () => ['+', ESPESSURA_PISO, ['get', 'altura_m']]},

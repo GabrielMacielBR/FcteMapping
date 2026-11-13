@@ -1,0 +1,326 @@
+{
+  "_comentario": "Exterior do RU (Restaurante Universitário, no prédio do MESP) para o mapa do campus. Sem planta interna.",
+  "ancora": {
+    "lat": -15.9894754,
+    "lon": -48.0439183,
+    "rotacao_graus": 222.896
+  },
+  "_ancora": "Medida no contorno do OSM (osm-w302367610): x ao longo da fachada maior, y para o lado do gramado da UAC.",
+  "exterior": {
+    "observacao": "Fotos aéreas UnB Imagens (2023): térreo com coberturas claras em níveis, nave central mais alta com faixa de janelas, caixa de concreto no teto, painéis solares sobre a nave e varanda coberta de refeições voltada ao gramado. Alturas estimadas (OSM: 6,7 m).",
+    "elementos": [
+      {
+        "tipo": "volume",
+        "parte": "corpo",
+        "poligono": [
+          [
+            0.14,
+            0
+          ],
+          [
+            48.26,
+            0
+          ],
+          [
+            48.31,
+            24.47
+          ],
+          [
+            8.91,
+            24.4
+          ],
+          [
+            8.84,
+            16.09
+          ],
+          [
+            0,
+            16.16
+          ]
+        ],
+        "topo": 4.6,
+        "cor": "#d3d4cf"
+      },
+      {
+        "tipo": "volume",
+        "parte": "varanda",
+        "retangulo": [
+          14.0,
+          19.6,
+          36.0,
+          24.45
+        ],
+        "base": 0,
+        "topo": 0.15,
+        "cor": "#b9b6ae"
+      },
+      {
+        "tipo": "volume",
+        "parte": "sombra",
+        "retangulo": [
+          14.0,
+          19.4,
+          36.0,
+          19.7
+        ],
+        "base": 0.15,
+        "topo": 3.4,
+        "cor": "#4f5559"
+      },
+      {
+        "tipo": "volume",
+        "parte": "cobertura",
+        "poligono": [
+          [
+            -0.3,
+            -0.3
+          ],
+          [
+            48.6,
+            -0.3
+          ],
+          [
+            48.6,
+            24.8
+          ],
+          [
+            8.6,
+            24.8
+          ],
+          [
+            8.6,
+            16.4
+          ],
+          [
+            -0.3,
+            16.4
+          ]
+        ],
+        "base": 4.6,
+        "topo": 4.85,
+        "cor": "#c3c6c6"
+      },
+      {
+        "tipo": "volume",
+        "parte": "nave",
+        "retangulo": [
+          10.0,
+          5.5,
+          46.0,
+          18.5
+        ],
+        "base": 4.85,
+        "topo": 6.2,
+        "cor": "#dcdddb"
+      },
+      {
+        "tipo": "pele",
+        "parte": "janela",
+        "de": [
+          10.0,
+          5.5
+        ],
+        "ate": [
+          46.0,
+          5.5
+        ],
+        "fora": [
+          0,
+          -1
+        ],
+        "base": 5.05,
+        "topo": 5.85,
+        "espessura": 0.05,
+        "cor": "#5d6b73"
+      },
+      {
+        "tipo": "pele",
+        "parte": "janela",
+        "de": [
+          10.0,
+          18.5
+        ],
+        "ate": [
+          46.0,
+          18.5
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "base": 5.05,
+        "topo": 5.85,
+        "espessura": 0.05,
+        "cor": "#5d6b73"
+      },
+      {
+        "tipo": "volume",
+        "parte": "nave",
+        "retangulo": [
+          9.8,
+          5.3,
+          46.2,
+          18.7
+        ],
+        "base": 6.2,
+        "topo": 6.45,
+        "cor": "#c3c6c6"
+      },
+      {
+        "tipo": "volume",
+        "parte": "caixa",
+        "retangulo": [
+          36.5,
+          9.0,
+          40.5,
+          13.5
+        ],
+        "base": 6.45,
+        "topo": 8.6,
+        "cor": "#bdb9b0"
+      },
+      {
+        "tipo": "paineis_solares",
+        "cota": 6.47,
+        "fileira_m": 1.0,
+        "passo_m": 1.6,
+        "modulo_m": 5.5,
+        "folga_m": 0.4,
+        "regioes": [
+          [
+            11.0,
+            6.2,
+            35.0,
+            17.8
+          ]
+        ]
+      },
+      {
+        "tipo": "volume",
+        "parte": "pilar",
+        "retangulo": [
+          14.0,
+          24.0,
+          14.399999999999999,
+          24.4
+        ],
+        "topo": 4.6,
+        "cor": "#bdb9b0"
+      },
+      {
+        "tipo": "volume",
+        "parte": "pilar",
+        "retangulo": [
+          19.400000000000002,
+          24.0,
+          19.8,
+          24.4
+        ],
+        "topo": 4.6,
+        "cor": "#bdb9b0"
+      },
+      {
+        "tipo": "volume",
+        "parte": "pilar",
+        "retangulo": [
+          24.8,
+          24.0,
+          25.2,
+          24.4
+        ],
+        "topo": 4.6,
+        "cor": "#bdb9b0"
+      },
+      {
+        "tipo": "volume",
+        "parte": "pilar",
+        "retangulo": [
+          30.2,
+          24.0,
+          30.599999999999998,
+          24.4
+        ],
+        "topo": 4.6,
+        "cor": "#bdb9b0"
+      },
+      {
+        "tipo": "volume",
+        "parte": "pilar",
+        "retangulo": [
+          35.599999999999994,
+          24.0,
+          36.0,
+          24.4
+        ],
+        "topo": 4.6,
+        "cor": "#bdb9b0"
+      },
+      {
+        "tipo": "pele",
+        "parte": "janela",
+        "de": [
+          0.14,
+          0
+        ],
+        "ate": [
+          48.26,
+          0
+        ],
+        "fora": [
+          0,
+          -1
+        ],
+        "inicio": 2,
+        "base": 2.6,
+        "topo": 3.3,
+        "espessura": 0.05,
+        "cor": "#5d6b73",
+        "fim": 14.0
+      },
+      {
+        "tipo": "pele",
+        "parte": "janela",
+        "de": [
+          48.26,
+          0
+        ],
+        "ate": [
+          48.31,
+          24.47
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "inicio": 2,
+        "base": 2.6,
+        "topo": 3.3,
+        "espessura": 0.05,
+        "cor": "#5d6b73",
+        "fim": 14.0
+      },
+      {
+        "tipo": "pele",
+        "parte": "janela",
+        "de": [
+          0,
+          16.16
+        ],
+        "ate": [
+          0.14,
+          0
+        ],
+        "fora": [
+          -1,
+          0
+        ],
+        "inicio": 2,
+        "base": 2.6,
+        "topo": 3.3,
+        "espessura": 0.05,
+        "cor": "#5d6b73",
+        "fim": 14.0
+      }
+    ]
+  }
+}

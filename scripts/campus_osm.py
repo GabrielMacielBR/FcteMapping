@@ -19,9 +19,14 @@ from pathlib import Path
 import httpx
 
 RAIZ = Path(__file__).resolve().parents[1]
-CAIXA = (-48.0505, -15.9950, -48.0395, -15.9855)  # oeste, sul, leste, norte
+CAIXA = (-48.0525, -15.9985, -48.0395, -15.9855)  # oeste, sul, leste, norte (inclui o lote oficial)
 CAMPUS_WAY = 271258999  # amenity=university "UnB - Campus do Gama"
 AGENTE = 'ColetaFCTE/1.0 (mapa do campus, uso academico)'
+
+# Nome mostrado no mapa quando o do OSM não é o que a equipe usa.
+NOMES = {'mesp': 'RU - Restaurante Universitário (MESP)'}
+# Poligonal oficial do lote (CONPLAN 2023). Sem ela, vale o contorno do OSM.
+POLIGONAL = RAIZ / 'config' / 'campus_poligonal.json'
 
 # Nome no OSM -> id do mapa interno (config/plantas/predios.json).
 PREDIOS = {
@@ -105,7 +110,10 @@ def perto_do_campus(anel, campus, folga_m=40):
 
 
 def construido(feicoes):
-    pts = [p for f in feicoes if f['properties']['tipo'] in ('predio', 'estacionamento', 'quadra')
+    # Só os prédios com mapa interno, estacionamentos e quadra: galpões soltos no lote
+    # não devem afastar a câmera inicial.
+    pts = [p for f in feicoes if f['properties']['tipo'] in ('estacionamento', 'quadra')
+           or (f['properties']['tipo'] == 'predio' and f['properties'].get('predio'))
            for p in f['geometry']['coordinates'][0]]
     return [[round(min(p[0] for p in pts), 6), round(min(p[1] for p in pts), 6)],
             [round(max(p[0] for p in pts), 6), round(max(p[1] for p in pts), 6)]]
@@ -116,6 +124,8 @@ def gerar(dados):
     caminhos = {e['id']: [nos[n] for n in e['nodes'] if n in nos] for e in dados['elements'] if e['type'] == 'way'}
     tags = {(e['type'], e['id']): e.get('tags', {}) for e in dados['elements']}
     campus = caminhos[CAMPUS_WAY]
+    if POLIGONAL.exists():
+        campus = [tuple(p) for p in json.loads(POLIGONAL.read_text(encoding='utf-8'))['coordinates']]
     feicoes = [{'type': 'Feature', 'properties': {'tipo': 'campus', 'nome': 'UnB - Campus do Gama (FCTE)'},
                 'geometry': {'type': 'Polygon', 'coordinates': [campus]}}]
 
@@ -143,7 +153,7 @@ def gerar(dados):
             altura = float(t['height']) if t.get('height') else 3.0 * float(t.get('building:levels', 1))
             predio = next((pid for pid, chaves in PREDIOS.items()
                            if nome and any(sem_acento(nome).startswith(k) for k in chaves)), None)
-            area('predio', aneis, {'id': f"osm-{e['type'][0]}{e['id']}", 'nome': nome,
+            area('predio', aneis, {'id': f"osm-{e['type'][0]}{e['id']}", 'nome': NOMES.get(predio, nome),
                                    'altura': round(altura, 2), 'andares': int(float(t.get('building:levels', 1))),
                                    **({'predio': predio} if predio else {})})
         elif t.get('amenity') == 'parking' and fechado and perto_do_campus(anel, campus):

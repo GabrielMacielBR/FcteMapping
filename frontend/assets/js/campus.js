@@ -10,6 +10,7 @@ import {CATEGORIAS, DISCRETOS, ICONES, infoDe, elevacaoSelecao, alturaDoRotulo} 
 import {instalarRotulosElevados} from './rotulos3d.js';
 import {criarMotor, dentroDe} from './rotas.js';
 import {alturaNoAndar} from './geoplanta.js';
+import {COR_CHAO, pecasDoChao} from './chao3d.js';
 
 const $ = (id) => document.getElementById(id);
 const semAcento = (t) => (t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -42,6 +43,11 @@ const SVG = {
 };
 
 let mapa, campus, motor;
+// Fachadas, telhados e pátios vistos de fora (scripts/modelos_exterior.py).
+let exteriores = {type: 'FeatureCollection', features: []};
+let comExterior = [];
+// Chão em 3D (scripts/campus_chao.py): cobertura do solo, árvores e mobiliário.
+let chao = {type: 'FeatureCollection', features: []};
 
 let config = {};
 const plantas = new Map();
@@ -86,6 +92,11 @@ const caixaInicial = () => campus.properties.construido || caixaCampus();
 async function carregar() {
   campus = await (await fetch('/assets/data/campus.geojson')).json();
   try { config = await (await fetch('/health', {credentials: 'same-origin'})).json(); } catch { /* offline */ }
+  try { chao = await (await fetch('/assets/data/chao.geojson')).json(); } catch { /* sem o modelo: volta a foto */ }
+  try {
+    exteriores = await (await fetch('/assets/data/exteriores.geojson')).json();
+    comExterior = [...new Set(exteriores.features.map((f) => f.properties.predio))];
+  } catch { /* sem o modelo: os prédios ficam como blocos */ }
   try {
     const lista = await (await fetch('/api/plantas', {credentials: 'same-origin'})).json();
     await Promise.all(lista.filter((p) => p.ambientes > 0).map(async (p) => {
@@ -114,23 +125,56 @@ function montarCampus() {
     attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'});
   const tipo = (t) => ['==', ['get', 'tipo'], t];
   const largura = (base) => ['interpolate', ['exponential', 1.6], ['zoom'], 15, base, 19, base * 7];
-  mapa.addLayer({id: 'estacionamentos', type: 'fill', source: 'campus', filter: tipo('estacionamento'), paint: {'fill-color': '#dde3ea', 'fill-opacity': 0.4}});
-  mapa.addLayer({id: 'pracas', type: 'fill', source: 'campus', filter: tipo('praca'), paint: {'fill-color': '#9fd3a8', 'fill-opacity': 0.3}});
-  mapa.addLayer({id: 'quadra', type: 'fill', source: 'campus', filter: tipo('quadra'), paint: {'fill-color': '#1e8a50', 'fill-opacity': 0.55}});
+  const modelado = chao.features.length > 0;
+  if (modelado) {
+    // Chão do lote: base, mata, gramado, asfalto e pintura no plano; calçada sobe 15 cm (meio-fio).
+    mapa.addSource('chao', {type: 'geojson', data: chao, attribution: chao.properties?.atribuicao || ''});
+    const chaoTipo = (...t) => ['all', ['==', ['geometry-type'], 'Polygon'], ['in', ['get', 'tipo'], ['literal', t]]];
+    mapa.addLayer({id: 'chao', type: 'fill', source: 'chao', filter: chaoTipo('lote', 'barro', 'mata', 'grama', 'asfalto'),
+      layout: {'fill-sort-key': ['match', ['get', 'tipo'], 'lote', 0, 'barro', 1, 'mata', 2, 'grama', 3, 4]},
+      paint: {'fill-color': ['match', ['get', 'tipo'], 'lote', COR_CHAO.lote, 'barro', COR_CHAO.barro, 'mata', COR_CHAO.mata,
+        'grama', COR_CHAO.grama, COR_CHAO.asfalto]}});
+    mapa.addLayer({id: 'chao-marcas', type: 'fill', source: 'chao', filter: chaoTipo('marca'), minzoom: 16.5,
+      paint: {'fill-color': ['match', ['get', 'cor'], 'amarela', COR_CHAO.amarela, COR_CHAO.branca]}});
+    mapa.addLayer({id: 'chao-calcada', type: 'fill-extrusion', source: 'chao', filter: chaoTipo('calcada'),
+      paint: {'fill-extrusion-color': COR_CHAO.calcada, 'fill-extrusion-height': 0.15, 'fill-extrusion-base': 0}});
+  }
+  // Sem o chão modelado, as áreas e linhas do OSM aparecem sobre a foto de satélite.
+  if (!modelado) {
+    mapa.addLayer({id: 'estacionamentos', type: 'fill', source: 'campus', filter: tipo('estacionamento'), paint: {'fill-color': '#dde3ea', 'fill-opacity': 0.4}});
+    mapa.addLayer({id: 'pracas', type: 'fill', source: 'campus', filter: tipo('praca'), paint: {'fill-color': '#9fd3a8', 'fill-opacity': 0.3}});
+  }
+  mapa.addLayer({id: 'quadra', type: 'fill', source: 'campus', filter: tipo('quadra'), paint: {'fill-color': modelado ? '#3f8fb6' : '#2f8f5b', 'fill-opacity': modelado ? 1 : 0.55}});
   mapa.addLayer({id: 'piscina', type: 'fill', source: 'campus', filter: tipo('piscina'), paint: {'fill-color': '#5fb7d9', 'fill-opacity': 0.7}});
   mapa.addLayer({id: 'campus-contorno', type: 'line', source: 'campus', filter: tipo('campus'),
-    paint: {'line-color': '#ffffff', 'line-opacity': 0.5, 'line-width': 1.5, 'line-dasharray': [3, 2]}});
-  mapa.addLayer({id: 'rodovias', type: 'line', source: 'campus', filter: tipo('rodovia'), layout: {'line-cap': 'round', 'line-join': 'round'},
-    paint: {'line-color': '#d6dbe2', 'line-opacity': 0.35, 'line-width': largura(1.2)}});
-  mapa.addLayer({id: 'vias-borda', type: 'line', source: 'campus', filter: tipo('via'), layout: {'line-cap': 'round', 'line-join': 'round'},
-    paint: {'line-color': '#1b2a3a', 'line-opacity': 0.35, 'line-width': largura(2.6)}});
-  mapa.addLayer({id: 'vias', type: 'line', source: 'campus', filter: tipo('via'), layout: {'line-cap': 'round', 'line-join': 'round'},
-    paint: {'line-color': '#f8fafc', 'line-opacity': 0.92, 'line-width': largura(1.8)}});
-  mapa.addLayer({id: 'caminhos', type: 'line', source: 'campus', filter: tipo('caminho'), layout: {'line-cap': 'round', 'line-join': 'round'},
-    paint: {'line-color': '#ffffff', 'line-opacity': 0.95, 'line-width': largura(0.9), 'line-dasharray': [2, 1.4]}});
+    paint: {'line-color': '#ffffff', 'line-opacity': 0.7, 'line-width': 1.5, 'line-dasharray': [3, 2]}});
+  if (!modelado) {
+    mapa.addLayer({id: 'rodovias', type: 'line', source: 'campus', filter: tipo('rodovia'), layout: {'line-cap': 'round', 'line-join': 'round'},
+      paint: {'line-color': '#d6dbe2', 'line-opacity': 0.35, 'line-width': largura(1.2)}});
+    mapa.addLayer({id: 'vias-borda', type: 'line', source: 'campus', filter: tipo('via'), layout: {'line-cap': 'round', 'line-join': 'round'},
+      paint: {'line-color': '#1b2a3a', 'line-opacity': 0.35, 'line-width': largura(2.6)}});
+    mapa.addLayer({id: 'vias', type: 'line', source: 'campus', filter: tipo('via'), layout: {'line-cap': 'round', 'line-join': 'round'},
+      paint: {'line-color': '#f8fafc', 'line-opacity': 0.92, 'line-width': largura(1.8)}});
+    mapa.addLayer({id: 'caminhos', type: 'line', source: 'campus', filter: tipo('caminho'), layout: {'line-cap': 'round', 'line-join': 'round'},
+      paint: {'line-color': '#ffffff', 'line-opacity': 0.95, 'line-width': largura(0.9), 'line-dasharray': [2, 1.4]}});
+  }
+  if (modelado) {
+    mapa.addSource('chao-3d', {type: 'geojson', data: pecasDoChao(chao)});
+    mapa.addLayer({id: 'chao-3d', type: 'fill-extrusion', source: 'chao-3d', minzoom: 15.5,
+      paint: {'fill-extrusion-color': ['get', 'cor_hex'], 'fill-extrusion-base': ['get', 'base_m'],
+        'fill-extrusion-height': ['get', 'altura_m'], 'fill-extrusion-vertical-gradient': true}});
+  }
   const aberto = ['boolean', ['feature-state', 'dentro'], false];
   const ativo = ['boolean', ['feature-state', 'ativo'], false];
-  mapa.addLayer({id: 'predios', type: 'fill-extrusion', source: 'campus', filter: tipo('predio'),
+  // Prédio com exterior modelado não aparece como bloco: o modelo fica no lugar dele.
+  // Peças do OSM dentro de um prédio com planta (ex.: núcleo de sanitários da UED,
+  // mapeado com 11,8 m) também somem: furavam o telhado e o mapa interno.
+  const internos = campus.features.filter((f) => f.properties.tipo === 'predio' && !f.properties.predio
+    && [...plantas.values()].some((p) => dentroDe(centro(anelExterno(f)), anelExterno(p.predio))))
+    .map((f) => f.properties.id);
+  mapa.addLayer({id: 'predios', type: 'fill-extrusion', source: 'campus',
+    filter: ['all', tipo('predio'), ['!', ['in', ['coalesce', ['get', 'predio'], ''], ['literal', comExterior]]],
+      ['!', ['in', ['get', 'id'], ['literal', internos]]]],
     paint: {
       'fill-extrusion-color': ['case', ativo, '#1767b3', ['in', ['coalesce', ['get', 'predio'], ''], ['literal', [...plantas.keys()]]], '#e9eef5', '#d9dee5'],
       'fill-extrusion-height': ['case', aberto, 0.05, ['get', 'altura']],
@@ -138,8 +182,35 @@ function montarCampus() {
       'fill-extrusion-vertical-gradient': true,
       'fill-extrusion-height-transition': {duration: reduzMovimento ? 0 : 450},
     }});
+  // Telhado: os módulos baixos (contêineres e laboratórios) têm cobertura de telha bege nas
+  // fotos aéreas; os demais, laje clara. Faixa fina no topo, na mesma regra de filtro.
+  mapa.addLayer({id: 'predios-telhado', type: 'fill-extrusion', source: 'campus',
+    filter: ['all', tipo('predio'), ['!', ['in', ['coalesce', ['get', 'predio'], ''], ['literal', comExterior]]],
+      ['!', ['in', ['get', 'id'], ['literal', internos]]]],
+    paint: {
+      'fill-extrusion-color': ['case', ['<', ['get', 'altura'], 5], '#c7ad84', '#c9ccce'],
+      'fill-extrusion-base': ['case', aberto, 0.05, ['get', 'altura']],
+      'fill-extrusion-height': ['case', aberto, 0.06, ['+', ['get', 'altura'], 0.3]],
+    }});
   mapa.addLayer({id: 'predio-aberto', type: 'line', source: 'campus', filter: ['==', ['get', 'id'], ''],
     paint: {'line-color': '#ffffff', 'line-width': 2, 'line-opacity': 0.9}});
+  mapa.addSource('exteriores', {type: 'geojson', data: exteriores});
+  mapa.addLayer({id: 'exteriores', type: 'fill-extrusion', source: 'exteriores', filter: filtroExteriores(),
+    paint: {
+      'fill-extrusion-color': ['get', 'cor_hex'],
+      'fill-extrusion-base': ['get', 'base_m'],
+      'fill-extrusion-height': ['get', 'altura_m'],
+      'fill-extrusion-vertical-gradient': true,
+    }});
+}
+
+// Some o exterior dos prédios abertos (por dentro ou pela rota): as salas aparecem no lugar.
+function filtroExteriores() {
+  const abertos = [...abertosPelaRota, ...(dentro ? [dentro] : [])];
+  return ['!', ['in', ['get', 'predio'], ['literal', abertos]]];
+}
+function atualizarExteriores() {
+  if (mapa.getLayer('exteriores')) mapa.setFilter('exteriores', filtroExteriores());
 }
 
 const alturaSala = () => ['+', ESPESSURA_PISO, ['coalesce', ['get', 'altura_m'], porCategoria('altura', 1.6)], elevacaoSelecao()];
@@ -176,7 +247,7 @@ function montarInteriores() {
         'fill-extrusion-vertical-gradient': true}});
 
     mapa.addLayer({id: `${p.id}-rampas`, type: 'fill-extrusion', source: `int-${p.id}`, filter: doAndar('rampa_trecho'), ...base,
-      paint: {'fill-extrusion-color': CATEGORIAS.rampa.cor,
+      paint: {'fill-extrusion-color': ['coalesce', ['get', 'cor_hex'], CATEGORIAS.rampa.cor],
         'fill-extrusion-base': ['+', origem, ['get', 'base_m']],
         'fill-extrusion-height': ['+', origem, ['get', 'altura_m']],
         'fill-extrusion-vertical-gradient': true}});
@@ -237,6 +308,7 @@ function abrirPelaRota(ids) {
     mapa.setFeatureState({source: 'campus', id: p.predio.properties.id}, {dentro: true});
     for (const c of camadasDe(id)) mapa.setLayoutProperty(c, 'visibility', 'visible');
   }
+  atualizarExteriores();
 }
 
 function entrar(id) {
@@ -249,6 +321,7 @@ function entrar(id) {
   mapa.setFeatureState({source: 'campus', id: p.predio.properties.id}, {dentro: true});
   mapa.setFilter('predio-aberto', ['==', ['get', 'id'], p.predio.properties.id]);
   for (const c of camadasDe(id)) mapa.setLayoutProperty(c, 'visibility', 'visible');
+  atualizarExteriores();
   $('dentro-nome').textContent = p.nome;
   $('dentro').hidden = false;
   document.body.classList.add('dentro');
@@ -272,6 +345,7 @@ function sair(comCamera = true) {
   }
   if (selecao?.tipo === 'sala' && selecao.predio === dentro) limparSelecao();
   dentro = null;
+  atualizarExteriores();
   $('dentro').hidden = true;
   document.body.classList.remove('dentro');
   marcasSala.forEach((m) => m.remove());
@@ -1200,7 +1274,12 @@ async function iniciar() {
   const [[o, s], [l, n]] = caixaCampus();
   const opcoes = {
     container: 'mapa',
-    style: {
+    // Com o chão modelado (chao.geojson) o fundo é o cerrado em volta; a foto de
+    // satélite só aparece se o modelo não carregar.
+    style: chao.features.length ? {
+      version: 8, sources: {},
+      layers: [{id: 'fundo', type: 'background', paint: {'background-color': COR_CHAO.fundo}}],
+    } : {
       version: 8,
       sources: {sat: {type: 'raster', tiles: [config.satellite_url || '/tiles/sat/{z}/{x}/{y}.jpg'], tileSize: 256,
         minzoom: 13, maxzoom: config.satellite_max_zoom || 19, attribution: satAttr}},
@@ -1268,15 +1347,17 @@ async function iniciar() {
         const sala = mapa.queryRenderedFeatures(ev.point, {layers: [`${dentro}-salas`]})[0];
         if (sala) { selecionarSala(dentro, sala.properties.id); return; }
       }
-      const alvo = mapa.queryRenderedFeatures(ev.point, {layers: ['predios', 'quadra']})[0];
+      const alvo = mapa.queryRenderedFeatures(ev.point, {layers: ['predios', 'quadra', 'exteriores']})[0];
       if (alvo) {
-        const f = campus.features.find((x) => x.properties.id === alvo.properties.id);
+        const f = alvo.layer.id === 'exteriores'
+          ? campus.features.find((x) => x.properties.tipo === 'predio' && x.properties.predio === alvo.properties.predio)
+          : campus.features.find((x) => x.properties.id === alvo.properties.id);
         if (f) { selecionarPredio(f); return; }
       }
       if (!$('v-detalhe').hidden) inicio();
       else if ($('painel').dataset.altura !== 'baixo' && $('v-rota').hidden && !largo()) altura('baixo');
     });
-    for (const camada of ['predios', 'quadra', ...[...plantas.keys()].flatMap((id) => [`${id}-salas`, `${id}-rampas`])]) {
+    for (const camada of ['predios', 'quadra', 'exteriores', ...[...plantas.keys()].flatMap((id) => [`${id}-salas`, `${id}-rampas`])]) {
       mapa.on('mouseenter', camada, () => { mapa.getCanvas().style.cursor = 'pointer'; });
       mapa.on('mouseleave', camada, () => { mapa.getCanvas().style.cursor = ''; });
     }

@@ -1905,7 +1905,7 @@ def rebaixar_jardins(geo, cfg):
     regra = cfg.get('jardins_rebaixados')
     if not regra:
         return geo
-    modelo = 'uac-jardins'
+    modelo = regra.get('modelo_id', 'uac-jardins')
     geo['features'] = [f for f in geo['features'] if f['properties'].get('modelo_id') != modelo]
     jardins = [f for f in geo['features'] if f['properties'].get('tipo') == 'ambiente'
                and f['properties'].get('categoria') == 'jardim'
@@ -1938,7 +1938,7 @@ def aplicar_guarda_corpo(geo, cfg):
     regra = cfg.get('guarda_corpo_superior')
     if not regra:
         return geo
-    modelo = 'uac-guarda-superior'
+    modelo = regra.get('modelo_id', 'uac-guarda-superior')
     geo['features'] = [f for f in geo['features']
                        if f['properties'].get('modelo_id') != modelo]
     conv = para_lonlat(cfg['ancora'])
@@ -2089,19 +2089,26 @@ def main():
         else:
             from modelos_patio import aplicar_modelo_patio
         aplicar_modelo_patio(geo, cfg_modelos['modelo_patio'], para_lonlat(cfg_modelos['ancora']))
+    if __package__:
+        from .modelos_acessos import aplicar_escadas, aplicar_rampa_lances
+    else:
+        from modelos_acessos import aplicar_escadas, aplicar_rampa_lances
     recortar_area_externa(geo, cfg_modelos)
     unificar_circulacao(geo, cfg_modelos)
+    aplicar_escadas(geo, cfg_modelos)
     aplicar_acessos_verticais(geo, cfg_modelos)
     preencher_furos_piso(geo, cfg_modelos)
     aplicar_guarda_corpo(geo, cfg_modelos)
     aplicar_protecoes_rampa(geo, cfg_modelos)
+    aplicar_rampa_lances(geo, cfg_modelos)
     rebaixar_jardins(geo, cfg_modelos)
     if cfg_modelos.get('paisagismo'):
         if __package__:
             from .modelos_paisagismo import aplicar_paisagismo
         else:
             from modelos_paisagismo import aplicar_paisagismo
-        aplicar_paisagismo(geo, cfg_modelos['paisagismo'], para_lonlat(cfg_modelos['ancora']))
+        aplicar_paisagismo(geo, cfg_modelos['paisagismo'], para_lonlat(cfg_modelos['ancora']),
+                           de_lonlat(cfg_modelos['ancora']))
     if args.auditoria:
         tot = escrever_auditoria(args.auditoria, auditoria, globais, geo)
         print(f"Auditoria: {tot['APROVADO']} aprovados, {tot['ATENÇÃO']} atenção, {tot['ERRO']} erro -> {args.auditoria}")

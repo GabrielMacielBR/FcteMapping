@@ -841,5 +841,1788 @@
   ],
   "_areas": "'area' é a área do carimbo da planta (m²). O gerador cresce cada sala a partir do rótulo até a área bater; o relatório mostra o que precisa de conferência.",
   "_escala": "Escala medida nos degraus das escadas (0,30 m cada): 0,029528 m por ponto no térreo; pilares a 7,50 m.",
-  "_formas": "'retangulo' [x0,y0,x1,y1], 'poligono' [[x,y],...] (diagonais) ou 'circulo' {centro, raio} (curvas), com 'furos' opcionais; medidos na planta com grade de 1 m. Têm prioridade sobre a detecção."
+  "_formas": "'retangulo' [x0,y0,x1,y1], 'poligono' [[x,y],...] (diagonais) ou 'circulo' {centro, raio} (curvas), com 'furos' opcionais; medidos na planta com grade de 1 m. Têm prioridade sobre a detecção.",
+  "guarda_corpo_superior": {
+    "modelo_id": "ued-guarda-superior",
+    "andar": 1,
+    "ambiente_id": "S-083",
+    "base_m": 0.2,
+    "altura_m": 1.1,
+    "espacamento_m": 2.5,
+    "espessura_m": 0.07,
+    "montante_m": 0.065,
+    "observacao": "Guarda de chapa perfurada cinza com montantes metálicos nas bordas dos três vazios dos pátios, como nas fotos do ArchDaily (CEPLAN + CoGa, 2012). Bordas tiradas dos furos da laje do superior; vão livre na chegada da escada central e na passagem para o núcleo de sanitários. Altura e espaçamento aproximados.",
+    "trechos": [
+      {
+        "nome": "Vazio oeste (pátio da escada)",
+        "pontos": [
+          [
+            34.68,
+            14.68
+          ],
+          [
+            34.68,
+            10.05
+          ],
+          [
+            15.16,
+            10.05
+          ],
+          [
+            15.16,
+            24.98
+          ],
+          [
+            34.7,
+            24.98
+          ],
+          [
+            34.7,
+            20.7
+          ]
+        ]
+      },
+      {
+        "nome": "Vazio central",
+        "pontos": [
+          [
+            45.0,
+            10.05
+          ],
+          [
+            37.65,
+            10.05
+          ],
+          [
+            37.65,
+            24.98
+          ],
+          [
+            45.0,
+            24.98
+          ]
+        ]
+      },
+      {
+        "nome": "Vazio leste, borda norte, leste e sul",
+        "pontos": [
+          [
+            60.16,
+            16.07
+          ],
+          [
+            60.16,
+            10.05
+          ],
+          [
+            75.05,
+            10.05
+          ],
+          [
+            75.05,
+            24.98
+          ],
+          [
+            60.16,
+            24.98
+          ],
+          [
+            60.16,
+            18.97
+          ]
+        ]
+      }
+    ]
+  },
+  "paisagismo": {
+    "modelo_id": "ued-paisagismo",
+    "andar": 0,
+    "observacao": "Postes de haste fina com luminária em 'cuia' nos pátios, como nas fotos de 2012 (ArchDaily) e 2025 (FCTE). Posições escolhidas sobre o piso e os gramados de cada pátio, sem levantamento. Arbustos decorativos espalhados nos canteiros; sem inventário botânico.",
+    "modelo_poste": {
+      "tipo": "cuia",
+      "altura_m": 4.3,
+      "raio_cuia_m": 0.42,
+      "cor": "#4c5357",
+      "cor_cuia": "#d9dcd8"
+    },
+    "postes": [
+      {
+        "ambiente": "T-034",
+        "centro": [
+          27.0,
+          11.2
+        ]
+      },
+      {
+        "ambiente": "T-034",
+        "centro": [
+          27.0,
+          23.8
+        ]
+      },
+      {
+        "ambiente": "T-034",
+        "centro": [
+          21.5,
+          17.5
+        ]
+      },
+      {
+        "ambiente": "T-029",
+        "centro": [
+          16.2,
+          11.2
+        ]
+      },
+      {
+        "ambiente": "T-041",
+        "centro": [
+          16.2,
+          23.8
+        ]
+      },
+      {
+        "ambiente": "T-030",
+        "centro": [
+          38.6,
+          11.2
+        ]
+      },
+      {
+        "ambiente": "T-030",
+        "centro": [
+          40.5,
+          17.5
+        ]
+      },
+      {
+        "ambiente": "T-063",
+        "centro": [
+          38.6,
+          23.8
+        ]
+      },
+      {
+        "ambiente": "T-026",
+        "centro": [
+          61.3,
+          11.2
+        ]
+      },
+      {
+        "ambiente": "T-026",
+        "centro": [
+          73.8,
+          11.2
+        ]
+      },
+      {
+        "ambiente": "T-026",
+        "centro": [
+          71.5,
+          17.5
+        ]
+      },
+      {
+        "ambiente": "T-033",
+        "centro": [
+          61.3,
+          23.8
+        ]
+      },
+      {
+        "ambiente": "T-033",
+        "centro": [
+          65.0,
+          23.1
+        ]
+      }
+    ],
+    "arbustos": [
+      {
+        "jardim": "T-003",
+        "passo_m": 2.4,
+        "raio_m": 0.55,
+        "altura_m": 0.9
+      },
+      {
+        "jardim": "T-052",
+        "passo_m": 2.4,
+        "raio_m": 0.55,
+        "altura_m": 0.9
+      },
+      {
+        "jardim": "T-022",
+        "passo_m": 2.6,
+        "raio_m": 0.38,
+        "altura_m": 0.6
+      },
+      {
+        "jardim": "T-026",
+        "passo_m": 4.2,
+        "raio_m": 0.45,
+        "altura_m": 0.7
+      }
+    ]
+  },
+  "exterior": {
+    "observacao": "Exterior para o mapa do campus (scripts/modelos_exterior.py). Volumes da planta; fachadas pelas fotos do ArchDaily (CEPLAN + CoGa, 2012) e da FCTE (2025): brise cinza em quadro de concreto de x 7,4 a 52,9, entrada recuada de pé-direito duplo, caixa de chapa ondulada branca com faixa verde (laranja em 2012) de x 59,9 a 82,8, pórtico com pérgola e painel vermelho na ponta da rampa, auditório com terraço e cobertura curva, painéis solares no telhado (foto aérea UnB Imagens). Alturas estimadas: 9,6 m na ala de brise e 10,4 m na caixa de chapa; sem levantamento.",
+    "elementos": [
+      {
+        "tipo": "volume",
+        "parte": "corpo",
+        "retangulo": [
+          7.41,
+          0,
+          52.87,
+          35
+        ],
+        "furos": [
+          [
+            15.16,
+            9.8,
+            34.7,
+            25.25
+          ],
+          [
+            37.65,
+            9.8,
+            45.0,
+            25.25
+          ]
+        ],
+        "topo": 9.6,
+        "cor": "#e3e4e1"
+      },
+      {
+        "tipo": "volume",
+        "parte": "corpo",
+        "retangulo": [
+          52.87,
+          6.76,
+          59.92,
+          28.3
+        ],
+        "topo": 9.6,
+        "cor": "#e3e4e1"
+      },
+      {
+        "tipo": "volume",
+        "parte": "corpo",
+        "retangulo": [
+          59.92,
+          0,
+          82.82,
+          35
+        ],
+        "furos": [
+          [
+            60.16,
+            9.8,
+            75.05,
+            25.25
+          ]
+        ],
+        "topo": 10.4,
+        "cor": "#eceeee"
+      },
+      {
+        "tipo": "volume",
+        "parte": "auditorio",
+        "retangulo": [
+          82.82,
+          9.72,
+          87.46,
+          25.35
+        ],
+        "topo": 5.3,
+        "cor": "#eceeee"
+      },
+      {
+        "tipo": "pele",
+        "parte": "brise",
+        "de": [
+          7.41,
+          0
+        ],
+        "ate": [
+          52.87,
+          0
+        ],
+        "fora": [
+          0,
+          -1
+        ],
+        "base": 0.3,
+        "topo": 8.6,
+        "recuo": 0.12,
+        "espessura": 0.1,
+        "cor": "#a9aeb0"
+      },
+      {
+        "tipo": "ripas",
+        "parte": "brise",
+        "de": [
+          7.41,
+          0
+        ],
+        "ate": [
+          52.87,
+          0
+        ],
+        "fora": [
+          0,
+          -1
+        ],
+        "de_z": 0.55,
+        "ate_z": 8.45,
+        "passo": 0.55,
+        "altura_ripa": 0.05,
+        "recuo": 0.22,
+        "espessura": 0.04,
+        "cor": "#8e9497"
+      },
+      {
+        "tipo": "pilares",
+        "de": [
+          7.41,
+          0
+        ],
+        "ate": [
+          52.87,
+          0
+        ],
+        "fora": [
+          0,
+          -1
+        ],
+        "posicoes": [
+          0.23,
+          7.73,
+          15.23,
+          22.73,
+          30.23,
+          37.73,
+          45.23
+        ],
+        "largura": 0.5,
+        "saliencia": 0.45,
+        "topo": 9.6,
+        "cor": "#bab6ad"
+      },
+      {
+        "tipo": "pele",
+        "parte": "viga",
+        "de": [
+          7.41,
+          0
+        ],
+        "ate": [
+          52.87,
+          0
+        ],
+        "fora": [
+          0,
+          -1
+        ],
+        "base": 8.6,
+        "topo": 9.6,
+        "espessura": 0.45,
+        "cor": "#bab6ad"
+      },
+      {
+        "tipo": "ripas",
+        "parte": "chapa",
+        "de": [
+          59.92,
+          0
+        ],
+        "ate": [
+          82.82,
+          0
+        ],
+        "fora": [
+          0,
+          -1
+        ],
+        "de_z": 0.3,
+        "ate_z": 10.2,
+        "passo": 0.4,
+        "altura_ripa": 0.07,
+        "espessura": 0.05,
+        "cor": "#d2d7d9",
+        "pular": [
+          [
+            3.85,
+            5.05
+          ]
+        ]
+      },
+      {
+        "tipo": "pele",
+        "parte": "faixa",
+        "de": [
+          59.92,
+          0
+        ],
+        "ate": [
+          82.82,
+          0
+        ],
+        "fora": [
+          0,
+          -1
+        ],
+        "base": 3.9,
+        "topo": 5.0,
+        "espessura": 0.1,
+        "cor": "#3f7f4f"
+      },
+      {
+        "tipo": "pele",
+        "parte": "vidro",
+        "de": [
+          52.87,
+          6.76
+        ],
+        "ate": [
+          59.92,
+          6.76
+        ],
+        "fora": [
+          0,
+          -1
+        ],
+        "base": 0,
+        "topo": 3.7,
+        "espessura": 0.08,
+        "cor": "#5b7887"
+      },
+      {
+        "tipo": "pele",
+        "parte": "sombra",
+        "de": [
+          52.87,
+          6.76
+        ],
+        "ate": [
+          59.92,
+          6.76
+        ],
+        "fora": [
+          0,
+          -1
+        ],
+        "base": 3.7,
+        "topo": 8.6,
+        "espessura": 0.08,
+        "cor": "#646b6f"
+      },
+      {
+        "tipo": "volume",
+        "parte": "laje",
+        "retangulo": [
+          52.87,
+          0,
+          59.92,
+          6.76
+        ],
+        "base": 8.6,
+        "topo": 9.6,
+        "cor": "#bab6ad"
+      },
+      {
+        "tipo": "volume",
+        "parte": "marquise",
+        "retangulo": [
+          52.95,
+          -2.6,
+          59.85,
+          1.4
+        ],
+        "base": 3.7,
+        "topo": 3.86,
+        "cor": "#f2f2ef"
+      },
+      {
+        "tipo": "pele",
+        "parte": "brise",
+        "de": [
+          7.41,
+          35
+        ],
+        "ate": [
+          52.87,
+          35
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "base": 0.3,
+        "topo": 8.6,
+        "recuo": 0.12,
+        "espessura": 0.1,
+        "cor": "#a9aeb0"
+      },
+      {
+        "tipo": "ripas",
+        "parte": "brise",
+        "de": [
+          7.41,
+          35
+        ],
+        "ate": [
+          52.87,
+          35
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "de_z": 0.55,
+        "ate_z": 8.45,
+        "passo": 0.55,
+        "altura_ripa": 0.05,
+        "recuo": 0.22,
+        "espessura": 0.04,
+        "cor": "#8e9497"
+      },
+      {
+        "tipo": "pilares",
+        "de": [
+          7.41,
+          35
+        ],
+        "ate": [
+          52.87,
+          35
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "posicoes": [
+          0.23,
+          7.73,
+          15.23,
+          22.73,
+          30.23,
+          37.73,
+          45.23
+        ],
+        "largura": 0.5,
+        "saliencia": 0.45,
+        "topo": 9.6,
+        "cor": "#bab6ad"
+      },
+      {
+        "tipo": "pele",
+        "parte": "viga",
+        "de": [
+          7.41,
+          35
+        ],
+        "ate": [
+          52.87,
+          35
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "base": 8.6,
+        "topo": 9.6,
+        "espessura": 0.45,
+        "cor": "#bab6ad"
+      },
+      {
+        "tipo": "ripas",
+        "parte": "chapa",
+        "de": [
+          59.92,
+          35
+        ],
+        "ate": [
+          82.82,
+          35
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "de_z": 0.3,
+        "ate_z": 10.2,
+        "passo": 0.4,
+        "altura_ripa": 0.07,
+        "espessura": 0.05,
+        "cor": "#d2d7d9",
+        "pular": [
+          [
+            3.85,
+            5.05
+          ]
+        ]
+      },
+      {
+        "tipo": "pele",
+        "parte": "faixa",
+        "de": [
+          59.92,
+          35
+        ],
+        "ate": [
+          82.82,
+          35
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "base": 3.9,
+        "topo": 5.0,
+        "espessura": 0.1,
+        "cor": "#3f7f4f"
+      },
+      {
+        "tipo": "pele",
+        "parte": "vidro",
+        "de": [
+          52.87,
+          28.3
+        ],
+        "ate": [
+          59.92,
+          28.3
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "base": 0,
+        "topo": 3.7,
+        "espessura": 0.08,
+        "cor": "#5b7887"
+      },
+      {
+        "tipo": "pele",
+        "parte": "sombra",
+        "de": [
+          52.87,
+          28.3
+        ],
+        "ate": [
+          59.92,
+          28.3
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "base": 3.7,
+        "topo": 8.6,
+        "espessura": 0.08,
+        "cor": "#646b6f"
+      },
+      {
+        "tipo": "volume",
+        "parte": "laje",
+        "retangulo": [
+          52.87,
+          28.3,
+          59.92,
+          35
+        ],
+        "base": 8.6,
+        "topo": 9.6,
+        "cor": "#bab6ad"
+      },
+      {
+        "tipo": "volume",
+        "parte": "marquise",
+        "retangulo": [
+          52.95,
+          33.6,
+          59.85,
+          37.6
+        ],
+        "base": 3.7,
+        "topo": 3.86,
+        "cor": "#f2f2ef"
+      },
+      {
+        "tipo": "ripas",
+        "parte": "chapa",
+        "de": [
+          82.82,
+          0
+        ],
+        "ate": [
+          82.82,
+          9.72
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "de_z": 0.3,
+        "ate_z": 10.2,
+        "passo": 0.4,
+        "altura_ripa": 0.07,
+        "espessura": 0.05,
+        "cor": "#d2d7d9",
+        "pular": [
+          [
+            3.85,
+            5.05
+          ]
+        ]
+      },
+      {
+        "tipo": "pele",
+        "parte": "faixa",
+        "de": [
+          82.82,
+          0
+        ],
+        "ate": [
+          82.82,
+          9.72
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "base": 3.9,
+        "topo": 5.0,
+        "espessura": 0.1,
+        "cor": "#3f7f4f"
+      },
+      {
+        "tipo": "ripas",
+        "parte": "chapa",
+        "de": [
+          82.82,
+          25.35
+        ],
+        "ate": [
+          82.82,
+          35
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "de_z": 0.3,
+        "ate_z": 10.2,
+        "passo": 0.4,
+        "altura_ripa": 0.07,
+        "espessura": 0.05,
+        "cor": "#d2d7d9",
+        "pular": [
+          [
+            3.85,
+            5.05
+          ]
+        ]
+      },
+      {
+        "tipo": "pele",
+        "parte": "faixa",
+        "de": [
+          82.82,
+          25.35
+        ],
+        "ate": [
+          82.82,
+          35
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "base": 3.9,
+        "topo": 5.0,
+        "espessura": 0.1,
+        "cor": "#3f7f4f"
+      },
+      {
+        "tipo": "pele",
+        "parte": "faixa",
+        "de": [
+          87.46,
+          9.72
+        ],
+        "ate": [
+          87.46,
+          25.35
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "base": 3.9,
+        "topo": 5.0,
+        "espessura": 0.1,
+        "cor": "#3f7f4f"
+      },
+      {
+        "tipo": "pele",
+        "parte": "guarda",
+        "de": [
+          87.46,
+          9.72
+        ],
+        "ate": [
+          87.46,
+          25.35
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "base": 5.3,
+        "topo": 6.35,
+        "recuo": -0.1,
+        "espessura": 0.06,
+        "cor": "#c9cdcf"
+      },
+      {
+        "tipo": "pele",
+        "parte": "faixa",
+        "de": [
+          82.82,
+          9.72
+        ],
+        "ate": [
+          87.46,
+          9.72
+        ],
+        "fora": [
+          0,
+          -1
+        ],
+        "base": 3.9,
+        "topo": 5.0,
+        "espessura": 0.1,
+        "cor": "#3f7f4f"
+      },
+      {
+        "tipo": "pele",
+        "parte": "guarda",
+        "de": [
+          82.82,
+          9.72
+        ],
+        "ate": [
+          87.46,
+          9.72
+        ],
+        "fora": [
+          0,
+          -1
+        ],
+        "base": 5.3,
+        "topo": 6.35,
+        "recuo": -0.1,
+        "espessura": 0.06,
+        "cor": "#c9cdcf"
+      },
+      {
+        "tipo": "pele",
+        "parte": "faixa",
+        "de": [
+          82.82,
+          25.35
+        ],
+        "ate": [
+          87.46,
+          25.35
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "base": 3.9,
+        "topo": 5.0,
+        "espessura": 0.1,
+        "cor": "#3f7f4f"
+      },
+      {
+        "tipo": "pele",
+        "parte": "guarda",
+        "de": [
+          82.82,
+          25.35
+        ],
+        "ate": [
+          87.46,
+          25.35
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "base": 5.3,
+        "topo": 6.35,
+        "recuo": -0.1,
+        "espessura": 0.06,
+        "cor": "#c9cdcf"
+      },
+      {
+        "tipo": "abobada",
+        "perfil": "quarto",
+        "retangulo": [
+          82.82,
+          9.72,
+          87.6,
+          25.35
+        ],
+        "eixo": "x",
+        "base": 7.4,
+        "flecha": 2.2,
+        "espessura": 0.14,
+        "partes": 10,
+        "cor": "#8a6450"
+      },
+      {
+        "tipo": "cilindro",
+        "centro": [
+          87.25,
+          10.1
+        ],
+        "raio": 0.09,
+        "base": 5.3,
+        "topo": 7.5,
+        "cor": "#6d5446"
+      },
+      {
+        "tipo": "cilindro",
+        "centro": [
+          87.25,
+          14.0
+        ],
+        "raio": 0.09,
+        "base": 5.3,
+        "topo": 7.5,
+        "cor": "#6d5446"
+      },
+      {
+        "tipo": "cilindro",
+        "centro": [
+          87.25,
+          17.5
+        ],
+        "raio": 0.09,
+        "base": 5.3,
+        "topo": 7.5,
+        "cor": "#6d5446"
+      },
+      {
+        "tipo": "cilindro",
+        "centro": [
+          87.25,
+          21.0
+        ],
+        "raio": 0.09,
+        "base": 5.3,
+        "topo": 7.5,
+        "cor": "#6d5446"
+      },
+      {
+        "tipo": "cilindro",
+        "centro": [
+          87.25,
+          24.9
+        ],
+        "raio": 0.09,
+        "base": 5.3,
+        "topo": 7.5,
+        "cor": "#6d5446"
+      },
+      {
+        "tipo": "volume",
+        "parte": "painel",
+        "retangulo": [
+          -0.3,
+          6.9,
+          0.1,
+          28.2
+        ],
+        "base": 0.3,
+        "topo": 5.6,
+        "cor": "#b0452f"
+      },
+      {
+        "tipo": "volume",
+        "parte": "muro",
+        "retangulo": [
+          -0.3,
+          -0.27,
+          0.1,
+          6.9
+        ],
+        "topo": 6.3,
+        "cor": "#e9e8e3"
+      },
+      {
+        "tipo": "volume",
+        "parte": "muro",
+        "retangulo": [
+          -0.3,
+          28.2,
+          0.1,
+          35.35
+        ],
+        "topo": 6.3,
+        "cor": "#e9e8e3"
+      },
+      {
+        "tipo": "volume",
+        "parte": "muro",
+        "retangulo": [
+          -0.35,
+          -0.27,
+          0.15,
+          6.9
+        ],
+        "base": 3.5,
+        "topo": 3.9,
+        "cor": "#8f8e8a"
+      },
+      {
+        "tipo": "volume",
+        "parte": "muro",
+        "retangulo": [
+          -0.35,
+          28.2,
+          0.15,
+          35.35
+        ],
+        "base": 3.5,
+        "topo": 3.9,
+        "cor": "#8f8e8a"
+      },
+      {
+        "tipo": "volume",
+        "parte": "portico",
+        "retangulo": [
+          -1.35,
+          -1.35,
+          -0.65,
+          -0.65
+        ],
+        "topo": 10.4,
+        "cor": "#bab6ad"
+      },
+      {
+        "tipo": "volume",
+        "parte": "portico",
+        "retangulo": [
+          -1.35,
+          6.550000000000001,
+          -0.65,
+          7.25
+        ],
+        "topo": 10.4,
+        "cor": "#bab6ad"
+      },
+      {
+        "tipo": "volume",
+        "parte": "portico",
+        "retangulo": [
+          -1.35,
+          27.849999999999998,
+          -0.65,
+          28.55
+        ],
+        "topo": 10.4,
+        "cor": "#bab6ad"
+      },
+      {
+        "tipo": "volume",
+        "parte": "portico",
+        "retangulo": [
+          -1.35,
+          35.65,
+          -0.65,
+          36.35
+        ],
+        "topo": 10.4,
+        "cor": "#bab6ad"
+      },
+      {
+        "tipo": "volume",
+        "parte": "portico",
+        "retangulo": [
+          -1.35,
+          -1.35,
+          -0.65,
+          36.35
+        ],
+        "base": 9.6,
+        "topo": 10.4,
+        "cor": "#bab6ad"
+      },
+      {
+        "tipo": "volume",
+        "parte": "portico",
+        "retangulo": [
+          -1.35,
+          -1.35,
+          7.41,
+          -0.65
+        ],
+        "base": 9.6,
+        "topo": 10.4,
+        "cor": "#bab6ad"
+      },
+      {
+        "tipo": "volume",
+        "parte": "portico",
+        "retangulo": [
+          -1.35,
+          35.65,
+          7.41,
+          36.35
+        ],
+        "base": 9.6,
+        "topo": 10.4,
+        "cor": "#bab6ad"
+      },
+      {
+        "tipo": "pergola",
+        "retangulo": [
+          -0.65,
+          -0.65,
+          7.41,
+          35.65
+        ],
+        "eixo": "x",
+        "largura_viga": 0.25,
+        "passo": 1.1,
+        "base": 9.75,
+        "topo": 10.35,
+        "cor": "#c4bfb5"
+      },
+      {
+        "tipo": "faixas_vazio",
+        "contorno": [
+          [
+            15.16,
+            9.8
+          ],
+          [
+            34.7,
+            9.8
+          ],
+          [
+            34.7,
+            25.25
+          ],
+          [
+            15.16,
+            25.25
+          ]
+        ],
+        "faixas": [
+          {
+            "parte": "galeria",
+            "base": 0.15,
+            "topo": 3.9,
+            "espessura": 0.04,
+            "cor": "#6c757a"
+          },
+          {
+            "parte": "guarda",
+            "base": 4.75,
+            "topo": 5.85,
+            "recuo": 0.02,
+            "espessura": 0.06,
+            "cor": "#c3c8ca"
+          },
+          {
+            "parte": "galeria",
+            "base": 5.85,
+            "topo": 6.5,
+            "espessura": 0.04,
+            "cor": "#79828a"
+          },
+          {
+            "parte": "brise",
+            "base": 6.5,
+            "topo": 9.3,
+            "recuo": 0.02,
+            "espessura": 0.06,
+            "cor": "#b9bebf"
+          }
+        ],
+        "pilares": {
+          "passo": 7.5,
+          "largura": 0.45,
+          "topo": 9.6,
+          "cor": "#bab6ad"
+        }
+      },
+      {
+        "tipo": "faixas_vazio",
+        "contorno": [
+          [
+            37.65,
+            9.8
+          ],
+          [
+            45.0,
+            9.8
+          ],
+          [
+            45.0,
+            25.25
+          ],
+          [
+            37.65,
+            25.25
+          ]
+        ],
+        "faixas": [
+          {
+            "parte": "galeria",
+            "base": 0.15,
+            "topo": 3.9,
+            "espessura": 0.04,
+            "cor": "#6c757a"
+          },
+          {
+            "parte": "guarda",
+            "base": 4.75,
+            "topo": 5.85,
+            "recuo": 0.02,
+            "espessura": 0.06,
+            "cor": "#c3c8ca"
+          },
+          {
+            "parte": "galeria",
+            "base": 5.85,
+            "topo": 6.5,
+            "espessura": 0.04,
+            "cor": "#79828a"
+          },
+          {
+            "parte": "brise",
+            "base": 6.5,
+            "topo": 9.3,
+            "recuo": 0.02,
+            "espessura": 0.06,
+            "cor": "#b9bebf"
+          }
+        ],
+        "pilares": {
+          "passo": 7.5,
+          "largura": 0.45,
+          "topo": 9.6,
+          "cor": "#bab6ad"
+        }
+      },
+      {
+        "tipo": "faixas_vazio",
+        "contorno": [
+          [
+            60.16,
+            9.8
+          ],
+          [
+            75.05,
+            9.8
+          ],
+          [
+            75.05,
+            25.25
+          ],
+          [
+            60.16,
+            25.25
+          ]
+        ],
+        "faixas": [
+          {
+            "parte": "galeria",
+            "base": 0.15,
+            "topo": 3.9,
+            "espessura": 0.04,
+            "cor": "#6c757a"
+          },
+          {
+            "parte": "guarda",
+            "base": 4.75,
+            "topo": 5.85,
+            "recuo": 0.02,
+            "espessura": 0.06,
+            "cor": "#c3c8ca"
+          },
+          {
+            "parte": "galeria",
+            "base": 5.85,
+            "topo": 6.5,
+            "espessura": 0.04,
+            "cor": "#79828a"
+          },
+          {
+            "parte": "brise",
+            "base": 6.5,
+            "topo": 9.3,
+            "recuo": 0.02,
+            "espessura": 0.06,
+            "cor": "#b9bebf"
+          }
+        ],
+        "pilares": {
+          "passo": 7.5,
+          "largura": 0.45,
+          "topo": 9.6,
+          "cor": "#bab6ad"
+        }
+      },
+      {
+        "tipo": "volume",
+        "parte": "sanitarios",
+        "retangulo": [
+          60.86,
+          13.65,
+          69.43,
+          21.38
+        ],
+        "topo": 8.6,
+        "cor": "#c7cbcc"
+      },
+      {
+        "tipo": "volume",
+        "parte": "elevador",
+        "retangulo": [
+          32.6,
+          16.8,
+          34.3,
+          18.4
+        ],
+        "topo": 9.9,
+        "cor": "#d6c6a3"
+      },
+      {
+        "tipo": "volume",
+        "parte": "casa_de_maquinas",
+        "retangulo": [
+          46.0,
+          11.5,
+          52.0,
+          17.0
+        ],
+        "base": 9.6,
+        "topo": 11.2,
+        "cor": "#dcdcd6"
+      },
+      {
+        "tipo": "paineis_solares",
+        "cota": 9.62,
+        "fileira_m": 1.0,
+        "passo_m": 1.7,
+        "modulo_m": 6.0,
+        "folga_m": 0.5,
+        "regioes": [
+          [
+            8.0,
+            0.6,
+            52.3,
+            9.3
+          ],
+          [
+            8.0,
+            25.8,
+            52.3,
+            34.5
+          ],
+          [
+            45.6,
+            17.6,
+            52.3,
+            24.7
+          ],
+          [
+            8.0,
+            10.4,
+            14.6,
+            24.7
+          ]
+        ]
+      },
+      {
+        "tipo": "paineis_solares",
+        "cota": 10.42,
+        "fileira_m": 1.0,
+        "passo_m": 1.7,
+        "modulo_m": 6.0,
+        "folga_m": 0.5,
+        "regioes": [
+          [
+            60.5,
+            0.6,
+            82.3,
+            9.3
+          ],
+          [
+            60.5,
+            25.8,
+            82.3,
+            34.5
+          ],
+          [
+            75.6,
+            10.4,
+            82.3,
+            24.7
+          ]
+        ]
+      },
+      {
+        "tipo": "copiar_planta",
+        "categorias": [
+          "jardim",
+          "patio",
+          "circulacao",
+          "rampa"
+        ],
+        "modelos": [
+          "ued-paisagismo"
+        ],
+        "degraus": true,
+        "deslocamento_m": 0.45,
+        "rampas": true
+      }
+    ]
+  },
+  "escadas_modeladas": [
+    {
+      "nome": "Escada Central",
+      "codigo_terreo": "T-035",
+      "codigo_superior": "S-036",
+      "andar_origem": 0,
+      "andar_chegada": 1,
+      "area_m": [
+        30.2,
+        14.9,
+        34.45,
+        20.75
+      ],
+      "abertura_m": [
+        30.25,
+        14.95,
+        34.4,
+        20.7
+      ],
+      "chegada_m": [
+        34.4,
+        18.6,
+        34.72,
+        20.7
+      ],
+      "segmentos": [
+        {
+          "lance": [
+            32.4,
+            14.95,
+            34.4,
+            16.55
+          ],
+          "eixo": "x",
+          "sentido": -1,
+          "espelhos": 8
+        },
+        {
+          "patamar": [
+            30.25,
+            14.95,
+            32.4,
+            16.55
+          ]
+        },
+        {
+          "lance": [
+            30.25,
+            16.55,
+            32.4,
+            18.45
+          ],
+          "eixo": "y",
+          "sentido": 1,
+          "espelhos": 8
+        },
+        {
+          "patamar": [
+            30.25,
+            18.45,
+            32.4,
+            20.7
+          ]
+        },
+        {
+          "lance": [
+            32.4,
+            18.6,
+            34.4,
+            20.7
+          ],
+          "eixo": "x",
+          "sentido": 1,
+          "espelhos": 8
+        }
+      ]
+    },
+    {
+      "nome": "Escada Leste Norte",
+      "codigo_terreo": "T-023",
+      "codigo_superior": "S-029",
+      "andar_origem": 0,
+      "andar_chegada": 1,
+      "area_m": [
+        77.55,
+        6.9,
+        82.4,
+        9.75
+      ],
+      "abertura_m": [
+        77.59,
+        6.95,
+        82.36,
+        9.71
+      ],
+      "chegada_m": [
+        77.25,
+        6.95,
+        77.59,
+        8.25
+      ],
+      "segmentos": [
+        {
+          "lance": [
+            77.59,
+            8.4,
+            80.85,
+            9.71
+          ],
+          "eixo": "x",
+          "sentido": 1,
+          "espelhos": 12
+        },
+        {
+          "patamar": [
+            80.85,
+            6.95,
+            82.36,
+            9.71
+          ]
+        },
+        {
+          "lance": [
+            77.59,
+            6.95,
+            80.85,
+            8.25
+          ],
+          "eixo": "x",
+          "sentido": -1,
+          "espelhos": 12
+        }
+      ]
+    },
+    {
+      "nome": "Escada Leste Sul",
+      "codigo_terreo": "T-044",
+      "codigo_superior": "S-042",
+      "andar_origem": 0,
+      "andar_chegada": 1,
+      "area_m": [
+        77.55,
+        25.15,
+        82.4,
+        28.15
+      ],
+      "abertura_m": [
+        77.59,
+        25.19,
+        82.36,
+        28.12
+      ],
+      "chegada_m": [
+        77.25,
+        26.86,
+        77.59,
+        28.12
+      ],
+      "segmentos": [
+        {
+          "lance": [
+            77.59,
+            25.19,
+            80.85,
+            26.62
+          ],
+          "eixo": "x",
+          "sentido": 1,
+          "espelhos": 12
+        },
+        {
+          "patamar": [
+            80.85,
+            25.19,
+            82.36,
+            28.12
+          ]
+        },
+        {
+          "lance": [
+            77.59,
+            26.86,
+            80.85,
+            28.12
+          ],
+          "eixo": "x",
+          "sentido": -1,
+          "espelhos": 12
+        }
+      ]
+    }
+  ],
+  "_escadas_modeladas": "Escadas leste em U: a divisória desenhada no meio (AR-COR, de x 77,55 a 80,81) separa os dois lances e deixa o patamar na ponta leste; 24 espelhos de 17 cm para os 4,10 m. Escada central em três lances contornando o elevador (parede em y 18,6 junto ao poço), com patamares nos cantos oeste e chegada a leste, na faixa entre os pátios. Sentido de subida inferido pela chegada no superior; sem levantamento no local.",
+  "jardins_rebaixados": {
+    "modelo_id": "ued-jardins",
+    "andar": 0,
+    "desnivel_m": 0.45,
+    "nivel_passeio_m": 0.2,
+    "espessura_m": 0.15,
+    "observacao": "Gramados dos pátios e canteiros 45 cm abaixo do passeio, como na UAC."
+  },
+  "rampas_lances": [
+    {
+      "id": "ued-rampa-oeste",
+      "ambientes": [
+        "T-064",
+        "S-028"
+      ],
+      "andar_origem": 0,
+      "andar_chegada": 1,
+      "largura_m": 1.6,
+      "espessura_m": 0.16,
+      "passo_m": 0.3,
+      "nos": [
+        [
+          7.35,
+          7.75,
+          4.3
+        ],
+        [
+          6.55,
+          7.75,
+          4.3
+        ],
+        [
+          1.65,
+          7.75,
+          3.815
+        ],
+        [
+          1.65,
+          27.25,
+          1.886
+        ],
+        [
+          5.45,
+          27.25,
+          1.51
+        ],
+        [
+          5.45,
+          14.0,
+          0.2
+        ],
+        [
+          7.35,
+          14.0,
+          0.2
+        ]
+      ],
+      "sem_guarda_entre_nos": [
+        [
+          0,
+          1
+        ],
+        [
+          5,
+          6
+        ]
+      ],
+      "vao_superior_m": [
+        0.6,
+        6.9,
+        6.5,
+        28.3
+      ],
+      "guarda": {
+        "altura_m": 0.95,
+        "espessura_m": 0.04,
+        "cor": "#d3d8da",
+        "cor_corrimao": "#7f898e"
+      },
+      "observacao": "Rampa da ponta oeste pelas guardas do térreo na planta (AR-COR): um U externo (faixas norte, oeste e sul, x 0,8 a 2,4 e y 7 a 8,5 / 26,5 a 28) e um U interno em volta do jardim T-022 e da faixa leste, ambos abertos só para o prédio. Sai do superior no canto norte, desce pela faixa norte e pela oeste junto à parede vermelha, vira na faixa sul, dá mais uma volta descendo pela faixa leste (x 4,6 a 6,3) para o norte e sai no térreo para a galeria logo ao norte da cantina (y 14), com a cantina à direita de quem sai. Cerca de 41 m inclinados para 4,10 m (média de 10%); cotas interpoladas, sem levantamento."
+    },
+    {
+      "id": "ued-rampa-mockup",
+      "ambientes": [
+        "T-033"
+      ],
+      "andar_origem": 0,
+      "andar_chegada": 0,
+      "andares": [
+        0
+      ],
+      "largura_m": 1.8,
+      "espessura_m": 0.16,
+      "passo_m": 0.3,
+      "nos": [
+        [
+          60.3,
+          23.35,
+          0.2
+        ],
+        [
+          73.03,
+          23.35,
+          0.432
+        ],
+        [
+          73.03,
+          14.15,
+          0.6
+        ],
+        [
+          74.7,
+          14.15,
+          0.6
+        ]
+      ],
+      "guarda_lados": [
+        "direita"
+      ],
+      "sem_guarda_entre_nos": [
+        [
+          2,
+          3
+        ]
+      ],
+      "guarda": {
+        "altura_m": 0.95,
+        "espessura_m": 0.04,
+        "cor": "#d3d8da",
+        "cor_corrimao": "#7f898e"
+      },
+      "observacao": "Rampa em L do pátio leste até a porta do Lab. de Mockup (x 74,8, y 13,4 a 14,8): sai do pátio junto à galeria sul, vira para o norte rente ao Lab. de Mockup e termina num patamar na porta. Guarda só do lado do jardim. Desnível de 0,40 m estimado (2% de inclinação); a planta não traz a cota do laboratório."
+    }
+  ]
 }

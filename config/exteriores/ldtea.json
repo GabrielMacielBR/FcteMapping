@@ -1,0 +1,412 @@
+{
+  "_comentario": "Exterior do LDTEA (Laboratório de Desenvolvimento de Transportes e Energias Alternativas) para o mapa do campus. Sem planta interna.",
+  "ancora": {
+    "lat": -15.9907364,
+    "lon": -48.0443534,
+    "rotacao_graus": 88.811
+  },
+  "_ancora": "Medida no contorno do OSM (osm-w850330735): x ao longo da fachada maior, torre de escada em x 55 a 60.",
+  "exterior": {
+    "observacao": "Fotos da inauguração (Raquel Aviani/Secom UnB, 19/09/2019) e aérea (UnB Imagens): caixa branca de painéis com nervuras verticais, torre de escada mais alta com frisos, telhado de duas águas com painéis solares. Cerca de 3 mil m² em três pavimentos (Andifes). Alturas estimadas (OSM: 16,3 m).",
+    "elementos": [
+      {
+        "tipo": "volume",
+        "parte": "corpo",
+        "poligono": [
+          [
+            0,
+            0
+          ],
+          [
+            50.42,
+            0
+          ],
+          [
+            50.42,
+            0.38
+          ],
+          [
+            55.3,
+            0.38
+          ],
+          [
+            55.72,
+            22.88
+          ],
+          [
+            0,
+            22.88
+          ]
+        ],
+        "topo": 13.6,
+        "cor": "#eceae3"
+      },
+      {
+        "tipo": "abobada",
+        "perfil": "duas_aguas",
+        "retangulo": [
+          -0.2,
+          -0.2,
+          55.9,
+          23.1
+        ],
+        "eixo": "y",
+        "base": 13.6,
+        "flecha": 2.4,
+        "espessura": 0.25,
+        "partes": 16,
+        "cor": "#d7d8d6"
+      },
+      {
+        "tipo": "volume",
+        "parte": "torre",
+        "retangulo": [
+          55.3,
+          0.04,
+          60.45,
+          6.36
+        ],
+        "topo": 19.2,
+        "cor": "#f1efe9"
+      },
+      {
+        "tipo": "ripas",
+        "parte": "friso",
+        "de": [
+          60.45,
+          0.04
+        ],
+        "ate": [
+          60.45,
+          6.36
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "de_z": 3.0,
+        "ate_z": 19.0,
+        "passo": 3.2,
+        "altura_ripa": 0.18,
+        "espessura": 0.06,
+        "cor": "#d8c9b4"
+      },
+      {
+        "tipo": "ripas",
+        "parte": "friso",
+        "de": [
+          55.3,
+          0.04
+        ],
+        "ate": [
+          60.45,
+          0.04
+        ],
+        "fora": [
+          0,
+          -1
+        ],
+        "de_z": 3.0,
+        "ate_z": 19.0,
+        "passo": 3.2,
+        "altura_ripa": 0.18,
+        "espessura": 0.06,
+        "cor": "#d8c9b4"
+      },
+      {
+        "tipo": "ripas",
+        "parte": "friso",
+        "de": [
+          55.3,
+          6.36
+        ],
+        "ate": [
+          60.45,
+          6.36
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "de_z": 3.0,
+        "ate_z": 19.0,
+        "passo": 3.2,
+        "altura_ripa": 0.18,
+        "espessura": 0.06,
+        "cor": "#d8c9b4"
+      },
+      {
+        "tipo": "pele",
+        "parte": "vidro",
+        "de": [
+          0,
+          22.88
+        ],
+        "ate": [
+          55.72,
+          22.88
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "inicio": 30,
+        "fim": 35,
+        "base": 0,
+        "topo": 3.2,
+        "espessura": 0.08,
+        "cor": "#5b7887"
+      },
+      {
+        "tipo": "pele",
+        "parte": "vidro",
+        "de": [
+          0,
+          22.88
+        ],
+        "ate": [
+          55.72,
+          22.88
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "inicio": 46,
+        "fim": 48.5,
+        "base": 0,
+        "topo": 2.8,
+        "espessura": 0.08,
+        "cor": "#5b7887"
+      },
+      {
+        "tipo": "paineis_solares",
+        "cota": 14.1,
+        "eixo": "x",
+        "fileira_m": 1.0,
+        "passo_m": 1.5,
+        "modulo_m": 7.0,
+        "folga_m": 0.5,
+        "regioes": [
+          [
+            3,
+            2.5,
+            52,
+            9.5
+          ],
+          [
+            3,
+            13.5,
+            52,
+            20.5
+          ]
+        ]
+      },
+      {
+        "tipo": "pilares",
+        "parte": "nervura",
+        "de": [
+          0,
+          0
+        ],
+        "ate": [
+          50.42,
+          0
+        ],
+        "fora": [
+          0,
+          -1
+        ],
+        "posicoes": [
+          0.6,
+          1.8,
+          3.0,
+          4.2,
+          5.4,
+          6.6,
+          7.8,
+          9.0,
+          10.2,
+          11.4,
+          12.6,
+          13.8,
+          15.0,
+          16.2,
+          17.4,
+          18.6,
+          19.8,
+          21.0,
+          22.2,
+          23.4,
+          24.6,
+          25.8,
+          27.0,
+          28.2,
+          29.4,
+          30.6,
+          31.8,
+          33.0,
+          34.2,
+          35.4,
+          36.6,
+          37.8,
+          39.0,
+          40.2,
+          41.4,
+          42.6,
+          43.8,
+          45.0,
+          46.2,
+          47.4,
+          48.6
+        ],
+        "largura": 0.08,
+        "saliencia": 0.06,
+        "topo": 13.5,
+        "cor": "#d9d6cc"
+      },
+      {
+        "tipo": "pilares",
+        "parte": "nervura",
+        "de": [
+          0,
+          22.88
+        ],
+        "ate": [
+          55.72,
+          22.88
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "posicoes": [
+          0.6,
+          1.8,
+          3.0,
+          4.2,
+          5.4,
+          6.6,
+          7.8,
+          9.0,
+          10.2,
+          11.4,
+          12.6,
+          13.8,
+          15.0,
+          16.2,
+          17.4,
+          18.6,
+          19.8,
+          21.0,
+          22.2,
+          23.4,
+          24.6,
+          25.8,
+          27.0,
+          28.2,
+          29.4,
+          30.6,
+          31.8,
+          33.0,
+          34.2,
+          35.4,
+          36.6,
+          37.8,
+          39.0,
+          40.2,
+          41.4,
+          42.6,
+          43.8,
+          45.0,
+          46.2,
+          47.4,
+          48.6,
+          49.8,
+          51.0,
+          52.2,
+          53.4
+        ],
+        "largura": 0.08,
+        "saliencia": 0.06,
+        "topo": 13.5,
+        "cor": "#d9d6cc"
+      },
+      {
+        "tipo": "pilares",
+        "parte": "nervura",
+        "de": [
+          0,
+          0
+        ],
+        "ate": [
+          0,
+          22.88
+        ],
+        "fora": [
+          -1,
+          0
+        ],
+        "posicoes": [
+          0.6,
+          1.8,
+          3.0,
+          4.2,
+          5.4,
+          6.6,
+          7.8,
+          9.0,
+          10.2,
+          11.4,
+          12.6,
+          13.8,
+          15.0,
+          16.2,
+          17.4,
+          18.6,
+          19.8,
+          21.0
+        ],
+        "largura": 0.08,
+        "saliencia": 0.06,
+        "topo": 13.5,
+        "cor": "#d9d6cc"
+      },
+      {
+        "tipo": "pilares",
+        "parte": "nervura",
+        "de": [
+          55.72,
+          6.4
+        ],
+        "ate": [
+          55.72,
+          22.88
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "posicoes": [
+          0.6,
+          1.8,
+          3.0,
+          4.2,
+          5.4,
+          6.6,
+          7.8,
+          9.0,
+          10.2,
+          11.4,
+          12.6,
+          13.8,
+          15.0
+        ],
+        "largura": 0.08,
+        "saliencia": 0.06,
+        "topo": 13.5,
+        "cor": "#d9d6cc"
+      }
+    ]
+  }
+}

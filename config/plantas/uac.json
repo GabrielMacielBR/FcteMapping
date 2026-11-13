@@ -4760,5 +4760,1470 @@
         "altura_m": 0.35
       }
     ]
+  },
+  "exterior": {
+    "observacao": "Exterior para o mapa do campus (scripts/modelos_exterior.py). Volumes da laje do superior; fachadas pelas fotos da FCTE (2025) e do UnB Imagens (2023): brise cinza em quadro de concreto na ala norte (foto Entrada Norte), torres de escada em cobogó nas pontas, chapa branca nas pontas e no sul, auditório mais alto com rasgo de janela, balanço sobre o vidro da entrada sul, painéis solares (fotos aéreas). Pátio, arena, passarela, postes e jardins vêm do mapa interno, 0,65 m acima do chão externo (pátio +0,55 na planta). Alturas estimadas: 9,3 m nas alas e 11,2 m no auditório; sem levantamento.",
+    "elementos": [
+      {
+        "tipo": "volume",
+        "parte": "corpo",
+        "poligono": [
+          [
+            -0.21,
+            -0.27
+          ],
+          [
+            70.78,
+            -0.27
+          ],
+          [
+            70.77,
+            14.69
+          ],
+          [
+            69.01,
+            14.69
+          ],
+          [
+            68.99,
+            24.94
+          ],
+          [
+            70.78,
+            24.94
+          ],
+          [
+            70.79,
+            55.52
+          ],
+          [
+            60.1,
+            55.52
+          ],
+          [
+            60.1,
+            47.72
+          ],
+          [
+            60.44,
+            47.72
+          ],
+          [
+            60.44,
+            17.55
+          ],
+          [
+            10.07,
+            17.55
+          ],
+          [
+            10.07,
+            34.72
+          ],
+          [
+            22.7,
+            34.72
+          ],
+          [
+            28.17,
+            35.72
+          ],
+          [
+            28.17,
+            53.6
+          ],
+          [
+            10.5,
+            55.3
+          ],
+          [
+            10.07,
+            55.54
+          ],
+          [
+            -0.21,
+            55.54
+          ],
+          [
+            -0.21,
+            24.93
+          ],
+          [
+            1.57,
+            24.93
+          ],
+          [
+            1.57,
+            14.69
+          ],
+          [
+            -0.21,
+            14.69
+          ]
+        ],
+        "topo": 9.3,
+        "cor": "#ecedea"
+      },
+      {
+        "tipo": "volume",
+        "parte": "balanco",
+        "poligono": [
+          [
+            10.07,
+            55.54
+          ],
+          [
+            37.15,
+            55.54
+          ],
+          [
+            37.15,
+            52.03
+          ],
+          [
+            28.17,
+            52.03
+          ],
+          [
+            28.17,
+            53.6
+          ],
+          [
+            10.5,
+            55.3
+          ]
+        ],
+        "base": 3.9,
+        "topo": 9.3,
+        "cor": "#ecedea"
+      },
+      {
+        "tipo": "volume",
+        "parte": "auditorio",
+        "poligono": [
+          [
+            37.15,
+            37.4
+          ],
+          [
+            43.3,
+            38.5
+          ],
+          [
+            50.58,
+            39.98
+          ],
+          [
+            50.68,
+            55.54
+          ],
+          [
+            37.15,
+            55.54
+          ]
+        ],
+        "topo": 11.2,
+        "cor": "#efefeb"
+      },
+      {
+        "tipo": "volume",
+        "parte": "escada",
+        "retangulo": [
+          -0.21,
+          14.69,
+          1.57,
+          24.93
+        ],
+        "topo": 9.3,
+        "cor": "#7d5a46"
+      },
+      {
+        "tipo": "volume",
+        "parte": "escada",
+        "retangulo": [
+          69.01,
+          14.69,
+          70.78,
+          24.94
+        ],
+        "topo": 9.3,
+        "cor": "#7d5a46"
+      },
+      {
+        "tipo": "pele",
+        "parte": "brise",
+        "de": [
+          -0.21,
+          -0.27
+        ],
+        "ate": [
+          70.78,
+          -0.27
+        ],
+        "fora": [
+          0,
+          -1
+        ],
+        "inicio": 0.0,
+        "base": 0.3,
+        "topo": 8.3,
+        "recuo": 0.12,
+        "espessura": 0.1,
+        "cor": "#a9aeb0"
+      },
+      {
+        "tipo": "ripas",
+        "parte": "brise",
+        "de": [
+          -0.21,
+          -0.27
+        ],
+        "ate": [
+          70.78,
+          -0.27
+        ],
+        "fora": [
+          0,
+          -1
+        ],
+        "inicio": 0.0,
+        "de_z": 0.55,
+        "ate_z": 8.2,
+        "passo": 0.5,
+        "altura_ripa": 0.05,
+        "recuo": 0.22,
+        "espessura": 0.04,
+        "cor": "#8e9497"
+      },
+      {
+        "tipo": "pilares",
+        "de": [
+          -0.21,
+          -0.27
+        ],
+        "ate": [
+          70.78,
+          -0.27
+        ],
+        "fora": [
+          0,
+          -1
+        ],
+        "posicoes": [
+          0.25,
+          10.2,
+          20.2,
+          30.2,
+          40.2,
+          50.2,
+          60.2,
+          70.74
+        ],
+        "largura": 0.5,
+        "saliencia": 0.45,
+        "topo": 9.3,
+        "cor": "#bab6ad"
+      },
+      {
+        "tipo": "pele",
+        "parte": "viga",
+        "de": [
+          -0.21,
+          -0.27
+        ],
+        "ate": [
+          70.78,
+          -0.27
+        ],
+        "fora": [
+          0,
+          -1
+        ],
+        "inicio": 0.0,
+        "base": 8.3,
+        "topo": 9.3,
+        "espessura": 0.45,
+        "cor": "#bab6ad"
+      },
+      {
+        "tipo": "pele",
+        "parte": "base",
+        "de": [
+          -0.21,
+          -0.27
+        ],
+        "ate": [
+          70.78,
+          -0.27
+        ],
+        "fora": [
+          0,
+          -1
+        ],
+        "inicio": 0.5,
+        "fim": 20.0,
+        "base": 0,
+        "topo": 3.6,
+        "recuo": 0.27,
+        "espessura": 0.08,
+        "cor": "#efefeb"
+      },
+      {
+        "tipo": "pele",
+        "parte": "brise",
+        "de": [
+          -0.21,
+          -0.27
+        ],
+        "ate": [
+          -0.21,
+          14.69
+        ],
+        "fora": [
+          -1,
+          0
+        ],
+        "inicio": 0.0,
+        "base": 0.3,
+        "topo": 8.3,
+        "recuo": 0.12,
+        "espessura": 0.1,
+        "cor": "#a9aeb0"
+      },
+      {
+        "tipo": "ripas",
+        "parte": "brise",
+        "de": [
+          -0.21,
+          -0.27
+        ],
+        "ate": [
+          -0.21,
+          14.69
+        ],
+        "fora": [
+          -1,
+          0
+        ],
+        "inicio": 0.0,
+        "de_z": 0.55,
+        "ate_z": 8.2,
+        "passo": 0.5,
+        "altura_ripa": 0.05,
+        "recuo": 0.22,
+        "espessura": 0.04,
+        "cor": "#8e9497"
+      },
+      {
+        "tipo": "pilares",
+        "de": [
+          -0.21,
+          -0.27
+        ],
+        "ate": [
+          -0.21,
+          14.69
+        ],
+        "fora": [
+          -1,
+          0
+        ],
+        "posicoes": [
+          0.25,
+          7.5,
+          14.7
+        ],
+        "largura": 0.5,
+        "saliencia": 0.45,
+        "topo": 9.3,
+        "cor": "#bab6ad"
+      },
+      {
+        "tipo": "pele",
+        "parte": "viga",
+        "de": [
+          -0.21,
+          -0.27
+        ],
+        "ate": [
+          -0.21,
+          14.69
+        ],
+        "fora": [
+          -1,
+          0
+        ],
+        "inicio": 0.0,
+        "base": 8.3,
+        "topo": 9.3,
+        "espessura": 0.45,
+        "cor": "#bab6ad"
+      },
+      {
+        "tipo": "pele",
+        "parte": "cobogo",
+        "de": [
+          -0.21,
+          14.69
+        ],
+        "ate": [
+          -0.21,
+          24.94
+        ],
+        "fora": [
+          -1,
+          0
+        ],
+        "base": 0,
+        "topo": 9.3,
+        "espessura": 0.2,
+        "cor": "#9a6a4f"
+      },
+      {
+        "tipo": "ripas",
+        "parte": "cobogo",
+        "de": [
+          -0.21,
+          14.69
+        ],
+        "ate": [
+          -0.21,
+          24.94
+        ],
+        "fora": [
+          -1,
+          0
+        ],
+        "de_z": 0.2,
+        "ate_z": 9.100000000000001,
+        "passo": 0.45,
+        "altura_ripa": 0.08,
+        "recuo": 0.2,
+        "espessura": 0.05,
+        "cor": "#6f4a37"
+      },
+      {
+        "tipo": "pilares",
+        "de": [
+          -0.21,
+          14.69
+        ],
+        "ate": [
+          -0.21,
+          24.94
+        ],
+        "fora": [
+          -1,
+          0
+        ],
+        "posicoes": [
+          0.25,
+          0.75,
+          1.25,
+          1.75,
+          2.25,
+          2.75,
+          3.25,
+          3.75,
+          4.25,
+          4.75,
+          5.25,
+          5.75,
+          6.25,
+          6.75,
+          7.25,
+          7.75,
+          8.25,
+          8.75,
+          9.25,
+          9.75
+        ],
+        "largura": 0.08,
+        "recuo": 0.2,
+        "saliencia": 0.05,
+        "topo": 9.3,
+        "cor": "#6f4a37"
+      },
+      {
+        "tipo": "ripas",
+        "parte": "chapa",
+        "de": [
+          -0.21,
+          24.94
+        ],
+        "ate": [
+          -0.21,
+          55.54
+        ],
+        "fora": [
+          -1,
+          0
+        ],
+        "inicio": 0.0,
+        "de_z": 0.3,
+        "ate_z": 9.100000000000001,
+        "passo": 0.4,
+        "altura_ripa": 0.07,
+        "espessura": 0.05,
+        "cor": "#d4d8d9"
+      },
+      {
+        "tipo": "pele",
+        "parte": "brise",
+        "de": [
+          70.79,
+          -0.27
+        ],
+        "ate": [
+          70.79,
+          14.69
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "inicio": 0.0,
+        "base": 0.3,
+        "topo": 8.3,
+        "recuo": 0.12,
+        "espessura": 0.1,
+        "cor": "#a9aeb0"
+      },
+      {
+        "tipo": "ripas",
+        "parte": "brise",
+        "de": [
+          70.79,
+          -0.27
+        ],
+        "ate": [
+          70.79,
+          14.69
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "inicio": 0.0,
+        "de_z": 0.55,
+        "ate_z": 8.2,
+        "passo": 0.5,
+        "altura_ripa": 0.05,
+        "recuo": 0.22,
+        "espessura": 0.04,
+        "cor": "#8e9497"
+      },
+      {
+        "tipo": "pilares",
+        "de": [
+          70.79,
+          -0.27
+        ],
+        "ate": [
+          70.79,
+          14.69
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "posicoes": [
+          0.25,
+          7.5,
+          14.7
+        ],
+        "largura": 0.5,
+        "saliencia": 0.45,
+        "topo": 9.3,
+        "cor": "#bab6ad"
+      },
+      {
+        "tipo": "pele",
+        "parte": "viga",
+        "de": [
+          70.79,
+          -0.27
+        ],
+        "ate": [
+          70.79,
+          14.69
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "inicio": 0.0,
+        "base": 8.3,
+        "topo": 9.3,
+        "espessura": 0.45,
+        "cor": "#bab6ad"
+      },
+      {
+        "tipo": "pele",
+        "parte": "cobogo",
+        "de": [
+          70.79,
+          14.69
+        ],
+        "ate": [
+          70.79,
+          24.94
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "base": 0,
+        "topo": 9.3,
+        "espessura": 0.2,
+        "cor": "#9a6a4f"
+      },
+      {
+        "tipo": "ripas",
+        "parte": "cobogo",
+        "de": [
+          70.79,
+          14.69
+        ],
+        "ate": [
+          70.79,
+          24.94
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "de_z": 0.2,
+        "ate_z": 9.100000000000001,
+        "passo": 0.45,
+        "altura_ripa": 0.08,
+        "recuo": 0.2,
+        "espessura": 0.05,
+        "cor": "#6f4a37"
+      },
+      {
+        "tipo": "pilares",
+        "de": [
+          70.79,
+          14.69
+        ],
+        "ate": [
+          70.79,
+          24.94
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "posicoes": [
+          0.25,
+          0.75,
+          1.25,
+          1.75,
+          2.25,
+          2.75,
+          3.25,
+          3.75,
+          4.25,
+          4.75,
+          5.25,
+          5.75,
+          6.25,
+          6.75,
+          7.25,
+          7.75,
+          8.25,
+          8.75,
+          9.25,
+          9.75
+        ],
+        "largura": 0.08,
+        "recuo": 0.2,
+        "saliencia": 0.05,
+        "topo": 9.3,
+        "cor": "#6f4a37"
+      },
+      {
+        "tipo": "ripas",
+        "parte": "chapa",
+        "de": [
+          70.79,
+          24.94
+        ],
+        "ate": [
+          70.79,
+          55.54
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "inicio": 0.0,
+        "de_z": 0.3,
+        "ate_z": 9.100000000000001,
+        "passo": 0.4,
+        "altura_ripa": 0.07,
+        "espessura": 0.05,
+        "cor": "#d4d8d9"
+      },
+      {
+        "tipo": "ripas",
+        "parte": "chapa",
+        "de": [
+          -0.21,
+          55.54
+        ],
+        "ate": [
+          10.07,
+          55.54
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "inicio": 0.0,
+        "de_z": 0.3,
+        "ate_z": 9.100000000000001,
+        "passo": 0.4,
+        "altura_ripa": 0.07,
+        "espessura": 0.05,
+        "cor": "#d4d8d9"
+      },
+      {
+        "tipo": "ripas",
+        "parte": "chapa",
+        "de": [
+          60.1,
+          55.52
+        ],
+        "ate": [
+          70.79,
+          55.52
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "inicio": 0.0,
+        "de_z": 0.3,
+        "ate_z": 9.100000000000001,
+        "passo": 0.4,
+        "altura_ripa": 0.07,
+        "espessura": 0.05,
+        "cor": "#d4d8d9"
+      },
+      {
+        "tipo": "pele",
+        "parte": "brise",
+        "de": [
+          -0.21,
+          55.54
+        ],
+        "ate": [
+          10.07,
+          55.54
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "inicio": 0.6,
+        "fim": 7.2,
+        "base": 0.4,
+        "topo": 9.0,
+        "recuo": 0.1,
+        "espessura": 0.1,
+        "cor": "#a9aeb0"
+      },
+      {
+        "tipo": "ripas",
+        "parte": "brise",
+        "de": [
+          -0.21,
+          55.54
+        ],
+        "ate": [
+          10.07,
+          55.54
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "inicio": 0.6,
+        "fim": 7.2,
+        "de_z": 0.6,
+        "ate_z": 8.9,
+        "passo": 0.5,
+        "altura_ripa": 0.05,
+        "recuo": 0.2,
+        "espessura": 0.04,
+        "cor": "#8e9497"
+      },
+      {
+        "tipo": "pele",
+        "parte": "janela",
+        "de": [
+          10.07,
+          55.54
+        ],
+        "ate": [
+          50.68,
+          55.54
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "inicio": 1.5,
+        "fim": 38.0,
+        "base": 6.5,
+        "topo": 7.1,
+        "espessura": 0.05,
+        "cor": "#4f5b62"
+      },
+      {
+        "tipo": "pele",
+        "parte": "vidro",
+        "de": [
+          10.5,
+          55.3
+        ],
+        "ate": [
+          28.17,
+          53.6
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "base": 0,
+        "topo": 3.9,
+        "espessura": 0.08,
+        "cor": "#5b7887"
+      },
+      {
+        "tipo": "pele",
+        "parte": "vidro",
+        "de": [
+          28.17,
+          52.03
+        ],
+        "ate": [
+          37.15,
+          52.03
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "base": 0,
+        "topo": 3.9,
+        "espessura": 0.08,
+        "cor": "#5b7887"
+      },
+      {
+        "tipo": "pele",
+        "parte": "brise",
+        "de": [
+          37.15,
+          37.4
+        ],
+        "ate": [
+          50.58,
+          39.98
+        ],
+        "fora": [
+          0,
+          -1
+        ],
+        "inicio": 2.0,
+        "fim": 5.5,
+        "base": 0.5,
+        "topo": 10.9,
+        "recuo": 0.05,
+        "espessura": 0.12,
+        "cor": "#a9aeb0"
+      },
+      {
+        "tipo": "pele",
+        "parte": "janela",
+        "de": [
+          37.15,
+          37.4
+        ],
+        "ate": [
+          50.58,
+          39.98
+        ],
+        "fora": [
+          0,
+          -1
+        ],
+        "inicio": 7.0,
+        "fim": 13.2,
+        "base": 8.2,
+        "topo": 8.9,
+        "espessura": 0.05,
+        "cor": "#4f5b62"
+      },
+      {
+        "tipo": "pele",
+        "de": [
+          10.07,
+          17.55
+        ],
+        "ate": [
+          60.44,
+          17.55
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "parte": "galeria",
+        "base": 0.15,
+        "topo": 2.6,
+        "espessura": 0.04,
+        "cor": "#6c757a"
+      },
+      {
+        "tipo": "pele",
+        "de": [
+          10.07,
+          17.55
+        ],
+        "ate": [
+          60.44,
+          17.55
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "parte": "brise",
+        "base": 2.6,
+        "topo": 3.9,
+        "recuo": 0.02,
+        "espessura": 0.06,
+        "cor": "#b5babc"
+      },
+      {
+        "tipo": "pele",
+        "de": [
+          10.07,
+          17.55
+        ],
+        "ate": [
+          60.44,
+          17.55
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "parte": "guarda",
+        "base": 4.4,
+        "topo": 5.5,
+        "recuo": 0.02,
+        "espessura": 0.06,
+        "cor": "#cfd3d4"
+      },
+      {
+        "tipo": "pele",
+        "de": [
+          10.07,
+          17.55
+        ],
+        "ate": [
+          60.44,
+          17.55
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "parte": "galeria",
+        "base": 5.5,
+        "topo": 6.3,
+        "espessura": 0.04,
+        "cor": "#79828a"
+      },
+      {
+        "tipo": "pele",
+        "de": [
+          10.07,
+          17.55
+        ],
+        "ate": [
+          60.44,
+          17.55
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "parte": "brise",
+        "base": 6.3,
+        "topo": 9.0,
+        "recuo": 0.02,
+        "espessura": 0.06,
+        "cor": "#b5babc"
+      },
+      {
+        "tipo": "pilares",
+        "de": [
+          10.07,
+          17.55
+        ],
+        "ate": [
+          60.44,
+          17.55
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "posicoes": [
+          0.3,
+          5.3,
+          10.3,
+          15.3,
+          20.3,
+          25.3,
+          30.3,
+          35.3,
+          40.3,
+          45.3,
+          50.3
+        ],
+        "largura": 0.4,
+        "saliencia": 0.4,
+        "topo": 9.3,
+        "cor": "#bab6ad"
+      },
+      {
+        "tipo": "pele",
+        "de": [
+          10.07,
+          17.55
+        ],
+        "ate": [
+          10.07,
+          34.72
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "parte": "galeria",
+        "base": 0.15,
+        "topo": 2.6,
+        "espessura": 0.04,
+        "cor": "#6c757a"
+      },
+      {
+        "tipo": "pele",
+        "de": [
+          10.07,
+          17.55
+        ],
+        "ate": [
+          10.07,
+          34.72
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "parte": "brise",
+        "base": 2.6,
+        "topo": 3.9,
+        "recuo": 0.02,
+        "espessura": 0.06,
+        "cor": "#b5babc"
+      },
+      {
+        "tipo": "pele",
+        "de": [
+          10.07,
+          17.55
+        ],
+        "ate": [
+          10.07,
+          34.72
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "parte": "guarda",
+        "base": 4.4,
+        "topo": 5.5,
+        "recuo": 0.02,
+        "espessura": 0.06,
+        "cor": "#cfd3d4"
+      },
+      {
+        "tipo": "pele",
+        "de": [
+          10.07,
+          17.55
+        ],
+        "ate": [
+          10.07,
+          34.72
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "parte": "galeria",
+        "base": 5.5,
+        "topo": 6.3,
+        "espessura": 0.04,
+        "cor": "#79828a"
+      },
+      {
+        "tipo": "pele",
+        "de": [
+          10.07,
+          17.55
+        ],
+        "ate": [
+          10.07,
+          34.72
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "parte": "brise",
+        "base": 6.3,
+        "topo": 9.0,
+        "recuo": 0.02,
+        "espessura": 0.06,
+        "cor": "#b5babc"
+      },
+      {
+        "tipo": "pilares",
+        "de": [
+          10.07,
+          17.55
+        ],
+        "ate": [
+          10.07,
+          34.72
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "posicoes": [
+          0.3,
+          5.3,
+          10.3,
+          15.3
+        ],
+        "largura": 0.4,
+        "saliencia": 0.4,
+        "topo": 9.3,
+        "cor": "#bab6ad"
+      },
+      {
+        "tipo": "pele",
+        "de": [
+          60.44,
+          17.55
+        ],
+        "ate": [
+          60.44,
+          47.72
+        ],
+        "fora": [
+          -1,
+          0
+        ],
+        "parte": "galeria",
+        "base": 0.15,
+        "topo": 2.6,
+        "espessura": 0.04,
+        "cor": "#6c757a"
+      },
+      {
+        "tipo": "pele",
+        "de": [
+          60.44,
+          17.55
+        ],
+        "ate": [
+          60.44,
+          47.72
+        ],
+        "fora": [
+          -1,
+          0
+        ],
+        "parte": "brise",
+        "base": 2.6,
+        "topo": 3.9,
+        "recuo": 0.02,
+        "espessura": 0.06,
+        "cor": "#b5babc"
+      },
+      {
+        "tipo": "pele",
+        "de": [
+          60.44,
+          17.55
+        ],
+        "ate": [
+          60.44,
+          47.72
+        ],
+        "fora": [
+          -1,
+          0
+        ],
+        "parte": "guarda",
+        "base": 4.4,
+        "topo": 5.5,
+        "recuo": 0.02,
+        "espessura": 0.06,
+        "cor": "#cfd3d4"
+      },
+      {
+        "tipo": "pele",
+        "de": [
+          60.44,
+          17.55
+        ],
+        "ate": [
+          60.44,
+          47.72
+        ],
+        "fora": [
+          -1,
+          0
+        ],
+        "parte": "galeria",
+        "base": 5.5,
+        "topo": 6.3,
+        "espessura": 0.04,
+        "cor": "#79828a"
+      },
+      {
+        "tipo": "pele",
+        "de": [
+          60.44,
+          17.55
+        ],
+        "ate": [
+          60.44,
+          47.72
+        ],
+        "fora": [
+          -1,
+          0
+        ],
+        "parte": "brise",
+        "base": 6.3,
+        "topo": 9.0,
+        "recuo": 0.02,
+        "espessura": 0.06,
+        "cor": "#b5babc"
+      },
+      {
+        "tipo": "pilares",
+        "de": [
+          60.44,
+          17.55
+        ],
+        "ate": [
+          60.44,
+          47.72
+        ],
+        "fora": [
+          -1,
+          0
+        ],
+        "posicoes": [
+          0.3,
+          5.3,
+          10.3,
+          15.3,
+          20.3,
+          25.3
+        ],
+        "largura": 0.4,
+        "saliencia": 0.4,
+        "topo": 9.3,
+        "cor": "#bab6ad"
+      },
+      {
+        "tipo": "pele",
+        "parte": "galeria",
+        "de": [
+          10.07,
+          34.72
+        ],
+        "ate": [
+          22.7,
+          34.72
+        ],
+        "fora": [
+          0,
+          -1
+        ],
+        "base": 0.15,
+        "topo": 7.6,
+        "espessura": 0.04,
+        "cor": "#6c757a"
+      },
+      {
+        "tipo": "pele",
+        "parte": "galeria",
+        "de": [
+          22.7,
+          34.72
+        ],
+        "ate": [
+          28.17,
+          35.72
+        ],
+        "fora": [
+          0,
+          -1
+        ],
+        "base": 0.15,
+        "topo": 7.6,
+        "espessura": 0.04,
+        "cor": "#6c757a"
+      },
+      {
+        "tipo": "pele",
+        "parte": "galeria",
+        "de": [
+          28.17,
+          35.72
+        ],
+        "ate": [
+          28.17,
+          52.03
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "base": 0.15,
+        "topo": 7.6,
+        "espessura": 0.04,
+        "cor": "#6c757a"
+      },
+      {
+        "tipo": "torre",
+        "centro": [
+          48.083,
+          33.673
+        ],
+        "raio": 2.236,
+        "topo": 16.65,
+        "cor": "#e7e6de",
+        "identidade": {
+          "largura_m": 2.9,
+          "faces_graus": [
+            240
+          ],
+          "azul": "#154b8b",
+          "verde": "#214a30",
+          "bandeira": {
+            "topo_m": 15.65,
+            "altura_m": 1.7
+          },
+          "linhas": [
+            {
+              "texto": "UnB",
+              "topo_m": 13.6,
+              "altura_m": 0.95
+            },
+            {
+              "texto": "Gama",
+              "topo_m": 12.35,
+              "altura_m": 0.95
+            }
+          ],
+          "observacao": "Recriacao geometrica da marca conforme a fotografia do usuario. Posicao e escala visuais aproximadas."
+        },
+        "brise": {
+          "face_graus": 330,
+          "largura": 0.75,
+          "base": 0.6,
+          "topo": 16.2,
+          "cor": "#a3a9ac"
+        }
+      },
+      {
+        "tipo": "paineis_solares",
+        "cota": 9.32,
+        "fileira_m": 1.0,
+        "passo_m": 1.7,
+        "modulo_m": 6.0,
+        "folga_m": 0.5,
+        "regioes": [
+          [
+            0.6,
+            0.5,
+            70.2,
+            14.2
+          ]
+        ]
+      },
+      {
+        "tipo": "paineis_solares",
+        "cota": 9.32,
+        "eixo": "y",
+        "fileira_m": 1.0,
+        "passo_m": 1.7,
+        "modulo_m": 6.0,
+        "folga_m": 0.5,
+        "regioes": [
+          [
+            1.9,
+            25.4,
+            9.6,
+            54.9
+          ],
+          [
+            60.9,
+            25.4,
+            70.2,
+            47.2
+          ],
+          [
+            10.6,
+            37.0,
+            27.6,
+            51.0
+          ]
+        ]
+      },
+      {
+        "tipo": "copiar_planta",
+        "deslocamento_m": 0.65,
+        "categorias": [
+          "jardim",
+          "patio",
+          "circulacao"
+        ],
+        "modelos": [
+          "uac-paisagismo",
+          "uac-patio"
+        ],
+        "excluir_ambientes": [
+          "T-031",
+          "T-037"
+        ]
+      }
+    ]
   }
 }

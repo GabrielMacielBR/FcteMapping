@@ -1,0 +1,161 @@
+{
+ "_comentario": "Estacionamentos digitalizados sobre o satélite em zoom 19 (Esri), com grade métrica. Polígono = pátio; linha + largura (m) = faixa de vagas ao longo de uma via. As fileiras e as vagas são posicionadas pelos carros da foto dentro de cada área (scripts/campus_chao.py).",
+ "areas": [
+  {
+   "nome": "Estacionamento norte (principal)",
+   "poligono": [
+    [
+     -48.0445088,
+     -15.9884465
+    ],
+    [
+     -48.0440883,
+     -15.9884013
+    ],
+    [
+     -48.0438547,
+     -15.9885257
+    ],
+    [
+     -48.0436561,
+     -15.9886839
+    ],
+    [
+     -48.0436444,
+     -15.989317
+    ],
+    [
+     -48.0438313,
+     -15.9893509
+    ],
+    [
+     -48.0443219,
+     -15.9890005
+    ],
+    [
+     -48.0444271,
+     -15.988797
+    ]
+   ]
+  },
+  {
+   "nome": "Faixa da via de acesso norte",
+   "linha": [
+    [
+     -48.0444995,
+     -15.988381
+    ],
+    [
+     -48.0440416,
+     -15.9882996
+    ]
+   ],
+   "largura": 6
+  },
+  {
+   "nome": "Faixa em frente à UAC",
+   "linha": [
+    [
+     -48.0452097,
+     -15.9889688
+    ],
+    [
+     -48.0448172,
+     -15.9886432
+    ]
+   ],
+   "largura": 6
+  },
+  {
+   "nome": "Faixa noroeste da UED",
+   "linha": [
+    [
+     -48.0462843,
+     -15.9899636
+    ],
+    [
+     -48.0457891,
+     -15.9895476
+    ]
+   ],
+   "largura": 6
+  },
+  {
+   "nome": "Faixa sudeste da UED",
+   "linha": [
+    [
+     -48.0459666,
+     -15.9902259
+    ],
+    [
+     -48.0455741,
+     -15.9899817
+    ]
+   ],
+   "largura": 6
+  },
+  {
+   "nome": "Bolsão sudoeste da UED",
+   "linha": [
+    [
+     -48.0462937,
+     -15.9900631
+    ],
+    [
+     -48.0461629,
+     -15.9902259
+    ]
+   ],
+   "largura": 7
+  },
+  {
+   "nome": "Faixa do LDTEA",
+   "linha": [
+    [
+     -48.044107,
+     -15.9902078
+    ],
+    [
+     -48.044107,
+     -15.9905696
+    ]
+   ],
+   "largura": 6
+  },
+  {
+   "nome": "Estacionamento leste: coluna junto à via",
+   "linha": [
+    [
+     -48.0437426,
+     -15.9897195
+    ],
+    [
+     -48.0437426,
+     -15.9901355
+    ]
+   ],
+   "largura": 6
+  },
+  {
+   "nome": "Estacionamento leste: fileiras",
+   "poligono": [
+    [
+     -48.0436958,
+     -15.9897014
+    ],
+    [
+     -48.0433875,
+     -15.9897014
+    ],
+    [
+     -48.0433875,
+     -15.9901355
+    ],
+    [
+     -48.0436958,
+     -15.9901355
+    ]
+   ]
+  }
+ ]
+}

@@ -1,0 +1,48 @@
+{
+ "nome": "Lote 1 do Complexo de Educação, Cultura, Esporte e Lazer: Campus UnB Gama",
+ "area_oficial_m2": 352751.75,
+ "fonte": "CONPLAN, relato do processo 0111-002042/2004 (13/03/2023), Figura 5, sobre URB/MDE 197/2021 e DIUPE 53/2022: https://www.seduh.df.gov.br/documents/8133848/9833516/5.3.2-Relato-Wilde-Processo-0111-002042-2004-Campus-UnB-Gama.pdf",
+ "metodo": "Figura georreferenciada pelas duas rotatórias do terminal BRT (OSM), escala pela área oficial do complexo (986.428,25 m²). Área resultante 353.262 m² (0,1% acima da oficial); erro de posição estimado em 20 m. Sem quadro de coordenadas do MDE.",
+ "coordinates": [
+  [
+   -48.0521667,
+   -15.9951637
+  ],
+  [
+   -48.044739,
+   -15.9883787
+  ],
+  [
+   -48.043905,
+   -15.9882022
+  ],
+  [
+   -48.0435141,
+   -15.9881265
+  ],
+  [
+   -48.0435141,
+   -15.9916829
+  ],
+  [
+   -48.0482574,
+   -15.9960969
+  ],
+  [
+   -48.0491175,
+   -15.995542
+  ],
+  [
+   -48.0491696,
+   -15.9958195
+  ],
+  [
+   -48.0515152,
+   -15.9957438
+  ],
+  [
+   -48.0521667,
+   -15.9951637
+  ]
+ ]
+}
