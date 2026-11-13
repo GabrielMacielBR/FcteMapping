@@ -59,9 +59,7 @@ export function criarMotor(campus, plantas, chao = null) {
 
   function desenhar(chave, pintar) {
     if (grades.has(chave)) return grades.get(chave);
-    const canvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H)
-      : Object.assign(document.createElement('canvas'), {width: W, height: H});
-    const ctx = canvas.getContext('2d', {willReadFrequently: true});
+    const ctx = novoContexto(W, H);
     const px = (p) => {
       const [x, y] = paraM(p);
       return [(x + meiaL) / CELULA, (meiaA - y) / CELULA];
@@ -253,9 +251,7 @@ export function criarMotor(campus, plantas, chao = null) {
 
   function mascara(grade, geoms, dilatarM = 0) {
     const m = new Uint8Array(W * H);
-    const canvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H)
-      : Object.assign(document.createElement('canvas'), {width: W, height: H});
-    const ctx = canvas.getContext('2d', {willReadFrequently: true});
+    const ctx = novoContexto(W, H);
     const px = (p) => { const [x, y] = paraM(p); return [(x + meiaL) / CELULA, (meiaA - y) / CELULA]; };
     ctx.fillStyle = '#fff'; ctx.strokeStyle = '#fff';
     ctx.lineWidth = Math.max(1, (2 * dilatarM) / CELULA); ctx.lineJoin = 'round';
@@ -307,6 +303,37 @@ export function criarMotor(campus, plantas, chao = null) {
       if (cand && cand.d < (b.properties.categoria === 'rampa' ? 25 : 8)) pares.push({baixo: b, cima: cand.c, nome: b.properties.nome, categoria: b.properties.categoria});
     }
     return pares;
+  }
+
+  // Trajeto pela escada ou rampa: as peças da planta (degraus e trechos do tabuleiro) em
+  // ordem de subida, do pé ao topo. A linha da rota acompanha lances, patamares e voltas.
+  function trajetoTroca(p, par, subindo) {
+    const doc = p.doc.features;
+    const centroM = (f) => {
+      const anel = f.geometry.coordinates[0].slice(0, -1);
+      return paraM([anel.reduce((s, q) => s + q[0], 0) / anel.length, anel.reduce((s, q) => s + q[1], 0) / anel.length]);
+    };
+    let pecas = [];
+    if (par.categoria === 'escada') {
+      const id = par.baixo.properties.id;
+      pecas = doc.filter((f) => f.properties.tipo === 'degrau' && f.properties.andar === par.baixo.properties.andar
+        && f.properties.ambiente_id === id).sort((u, v) => u.properties.subida - v.properties.subida);
+    } else if (par.categoria === 'rampa' && par.baixo.properties.rampa_id) {
+      const rid = par.baixo.properties.rampa_id;
+      pecas = doc.filter((f) => f.properties.tipo === 'rampa_trecho' && f.properties.rampa_id === rid
+        && f.properties.andar === par.baixo.properties.andar && !f.properties.modelo_id
+        && (!f.properties.parte_escada || f.properties.parte_escada === 'tabuleiro'))
+        .sort((u, v) => u.properties.altura_m - v.properties.altura_m);
+    }
+    if (pecas.length < 2) return null;
+    // Peças da mesma altura (pisos de um degrau largo, patamar) viram um ponto só.
+    const pts = [];
+    for (const f of pecas) {
+      const c = centroM(f);
+      if (!pts.length || dist(pts.at(-1), c) > 0.25) pts.push(c);
+    }
+    const linha = simplificar(pts, 0.35);
+    return subindo ? linha : linha.reverse();
   }
 
   /* ---------- montagem da rota ---------- */
@@ -363,6 +390,8 @@ export function criarMotor(campus, plantas, chao = null) {
       const fim = t.pontosM.at(-1);
       const par = pares.map((x) => ({x, d: dist(fim, paraM(centroDe(x.cima)))})).sort((u, v) => u.d - v.d)[0].x;
       pernas.push({troca: {de: a.andar, para: 0, via: par}});
+      const desce = trajetoTroca(a.predio, par, false);
+      if (desce) pernas.push({andar: 0, predio: a.predio, pontosM: desce, ligacao: true});
       atual = {ponto: centroDe(par.baixo), nome: par.nome, andar: 0, predio: a.predio};
     }
     // 2) No térreo, até o destino ou até a escada do prédio do destino.
@@ -374,6 +403,8 @@ export function criarMotor(campus, plantas, chao = null) {
       pernas.push(t);
       const fim = t.pontosM.at(-1);
       const par = pares.map((x) => ({x, d: dist(fim, paraM(centroDe(x.baixo)))})).sort((u, v) => u.d - v.d)[0].x;
+      const sobe = trajetoTroca(b.predio, par, true);
+      if (sobe) pernas.push({andar: 0, predio: b.predio, pontosM: sobe, ligacao: true});
       pernas.push({troca: {de: 0, para: b.andar, via: par}});
       const g = gradeAndar(b.predio, b.andar, acessivel);
       const t2 = trecho(g, {ponto: centroDe(par.cima), nome: par.nome}, b, b.andar, b.predio);
@@ -417,10 +448,10 @@ export function criarMotor(campus, plantas, chao = null) {
         continue;
       }
       metros += comprimento(p.pontosM);
-      passos.push(...instrucoes(p));
+      if (!p.ligacao) passos.push(...instrucoes(p));
     }
     // Lado da chegada: à esquerda ou à direita de quem anda.
-    const ult = pernas.filter((p) => p.pontosM).at(-1);
+    const ult = pernas.filter((p) => p.pontosM && !p.ligacao).at(-1);
     let lado = '';
     if (ult && ult.pontosM.length > 1 && b.ponto) {
       const [p1, p2] = ult.pontosM.slice(-2);
@@ -431,7 +462,7 @@ export function criarMotor(campus, plantas, chao = null) {
     passos.push({icone: 'chegada', texto: `Chegue em ${b.nome}${lado}`});
     const segundos = metros / VELOCIDADE + trocas * TROCA_ANDAR_S;
     const linhas = pernas.filter((p) => p.pontosM).map((p) => ({
-      type: 'Feature', properties: {andar: p.andar, predio: p.predio?.id || ''},
+      type: 'Feature', properties: {andar: p.andar, predio: p.predio?.id || '', ligacao: !!p.ligacao},
       geometry: {type: 'LineString', coordinates: p.pontosM.map(deM)},
     }));
     const entrada = passos.find((p) => p.icone === 'entrar');
@@ -559,6 +590,99 @@ export function criarMotor(campus, plantas, chao = null) {
 }
 
 /* ---------------------------------------------------------------- utilidades */
+
+// Canvas 2D do navegador; sem navegador (testes no Node), o rasterizador abaixo.
+function novoContexto(W, H) {
+  if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(W, H).getContext('2d', {willReadFrequently: true});
+  if (typeof document !== 'undefined') {
+    return Object.assign(document.createElement('canvas'), {width: W, height: H}).getContext('2d', {willReadFrequently: true});
+  }
+  return new Raster(W, H);
+}
+
+/* Só o pedaço da API do canvas que o motor usa: caminho (moveTo/lineTo/closePath/arc),
+   fill par-ímpar, stroke com ponta e emenda redondas, fillRect e getImageData.
+   Sem suavização de borda: cada célula vale o centro dela. */
+export class Raster {
+  constructor(W, H) {
+    this.W = W; this.H = H;
+    this.px = new Uint8ClampedArray(W * H * 4);
+    this.fillStyle = '#000'; this.strokeStyle = '#000'; this.lineWidth = 1;
+    this.lineCap = 'butt'; this.lineJoin = 'miter';
+    this.beginPath();
+  }
+  static cor(c) {
+    const m = /^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/.exec(c);
+    if (m) return [+m[1], +m[2], +m[3]];
+    if (c === '#fff' || c === '#ffffff') return [255, 255, 255];
+    return [0, 0, 0];
+  }
+  beginPath() { this.subs = []; this.atual = null; }
+  moveTo(x, y) { this.atual = [[x, y]]; this.subs.push(this.atual); }
+  lineTo(x, y) { if (!this.atual) this.moveTo(x, y); else this.atual.push([x, y]); }
+  closePath() { if (this.atual?.length) { this.atual.fechado = true; } }
+  arc(x, y, r) {
+    this.moveTo(x + r, y);
+    for (let i = 1; i <= 24; i++) this.lineTo(x + r * Math.cos(i * Math.PI / 12), y + r * Math.sin(i * Math.PI / 12));
+    this.closePath();
+  }
+  pintar(i, rgb) {
+    const k = i * 4;
+    this.px[k] = rgb[0]; this.px[k + 1] = rgb[1]; this.px[k + 2] = rgb[2]; this.px[k + 3] = 255;
+  }
+  fillRect(x, y, w, h) {
+    const rgb = Raster.cor(this.fillStyle);
+    for (let r = Math.max(0, y | 0); r < Math.min(this.H, y + h); r++) {
+      for (let c = Math.max(0, x | 0); c < Math.min(this.W, x + w); c++) this.pintar(r * this.W + c, rgb);
+    }
+  }
+  fill() {
+    const rgb = Raster.cor(this.fillStyle);
+    const arestas = [];
+    for (const sub of this.subs) {
+      for (let i = 0; i < sub.length; i++) {
+        const a = sub[i], b = sub[(i + 1) % sub.length];
+        if (a[1] !== b[1]) arestas.push(a[1] < b[1] ? [a, b] : [b, a]);
+      }
+    }
+    if (!arestas.length) return;
+    const y0 = Math.max(0, Math.floor(Math.min(...arestas.map((e) => e[0][1]))));
+    const y1 = Math.min(this.H - 1, Math.ceil(Math.max(...arestas.map((e) => e[1][1]))));
+    for (let r = y0; r <= y1; r++) {
+      const yc = r + .5, xs = [];
+      for (const [a, b] of arestas) {
+        if (yc >= a[1] && yc < b[1]) xs.push(a[0] + (yc - a[1]) * (b[0] - a[0]) / (b[1] - a[1]));
+      }
+      xs.sort((u, v) => u - v);
+      for (let k = 0; k + 1 < xs.length; k += 2) {
+        const c0 = Math.max(0, Math.ceil(xs[k] - .5)), c1 = Math.min(this.W - 1, Math.floor(xs[k + 1] - .5));
+        for (let c = c0; c <= c1; c++) this.pintar(r * this.W + c, rgb);
+      }
+    }
+  }
+  stroke() {
+    const rgb = Raster.cor(this.strokeStyle);
+    const m = this.lineWidth / 2, m2 = m * m;
+    for (const sub of this.subs) {
+      const pts = sub.fechado ? [...sub, sub[0]] : sub;
+      for (let i = 0; i < pts.length - (pts.length > 1 ? 1 : 0); i++) {
+        const a = pts[i], b = pts[Math.min(i + 1, pts.length - 1)];
+        const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-9;
+        const c0 = Math.max(0, Math.floor(Math.min(a[0], b[0]) - m)), c1 = Math.min(this.W - 1, Math.ceil(Math.max(a[0], b[0]) + m));
+        const r0 = Math.max(0, Math.floor(Math.min(a[1], b[1]) - m)), r1 = Math.min(this.H - 1, Math.ceil(Math.max(a[1], b[1]) + m));
+        for (let r = r0; r <= r1; r++) {
+          for (let c = c0; c <= c1; c++) {
+            const px = c + .5 - a[0], py = r + .5 - a[1];
+            const t = Math.max(0, Math.min(1, (px * dx + py * dy) / L2));
+            const ex = px - t * dx, ey = py - t * dy;
+            if (ex * ex + ey * ey <= m2) this.pintar(r * this.W + c, rgb);
+          }
+        }
+      }
+    }
+  }
+  getImageData() { return {data: this.px}; }
+}
 
 function dist(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); }
 

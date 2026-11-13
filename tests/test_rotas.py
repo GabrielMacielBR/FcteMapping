@@ -1,0 +1,70 @@
+"""Rotas a pé de verdade, com o motor do frontend rodando no Node (rasterizador próprio)."""
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+RAIZ = Path(__file__).resolve().parents[1]
+node = shutil.which('node')
+pytestmark = pytest.mark.skipif(node is None, reason='Node não instalado')
+
+ENTRADA_NORTE = {'tipo': 'ponto', 'lngLat': [-48.043939, -15.9882964], 'nome': 'Entrada norte'}
+CASOS = [
+    {'de': {'tipo': 'sala', 'predio': 'ued', 'id': 'T-007'}, 'para': {'tipo': 'sala', 'predio': 'uac', 'id': 'T-005'}},
+    {'de': ENTRADA_NORTE, 'para': {'tipo': 'sala', 'predio': 'ued', 'id': 'S-001'}},
+    {'de': ENTRADA_NORTE, 'para': {'tipo': 'sala', 'predio': 'ued', 'id': 'S-001'}, 'acessivel': True},
+    {'de': {'tipo': 'sala', 'predio': 'ued', 'id': 'S-001'}, 'para': {'tipo': 'sala', 'predio': 'uac', 'id': 'T-005'}},
+    {'de': {'tipo': 'ponto', 'lngLat': [-48.04355, -15.99045], 'nome': 'Estacionamento leste'}, 'para': {'predio': 'mesp'}},
+    {'de': {'tipo': 'sala', 'predio': 'uac', 'id': 'T-005'}, 'para': {'tipo': 'sala', 'predio': 'uac', 'id': 'S-040'}},
+]
+
+
+@pytest.fixture(scope='module')
+def rotas():
+    r = subprocess.run([node, str(RAIZ / 'tests/rotas_node.mjs'), json.dumps(CASOS)],
+                       capture_output=True, text=True, timeout=240)
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)
+
+
+def test_todas_as_rotas_tem_caminho(rotas):
+    for caso, r in zip(CASOS, rotas):
+        assert not r['erro'], (caso, r['erro'])
+        assert 20 < r['metros'] < 600, (caso, r['metros'])
+        assert r['passos'][0].startswith('Saia') and r['passos'][-1].startswith('Chegue')
+
+
+def test_entre_predios_sai_de_um_e_entra_no_outro(rotas):
+    passos = rotas[0]['passos']
+    assert any(p.startswith('Saia da UED') for p in passos)
+    assert any(p.startswith('Entre na UAC') for p in passos)
+    assert 120 < rotas[0]['metros'] < 260
+
+
+def test_de_fora_ate_o_superior_usa_calcada_entra_e_sobe_escada(rotas):
+    passos = rotas[1]['passos']
+    escada = next(i for i, p in enumerate(passos) if p.startswith('Suba pela Escada'))
+    assert 'degraus' in passos[escada]
+    assert any(p.startswith('Entre na UED') for p in passos[:escada]), passos
+    assert any('calçada' in p or 'Atravesse' in p for p in passos[:escada]), passos
+
+
+def test_acessivel_nao_usa_escada(rotas):
+    r = rotas[2]
+    assert not any('Escada' in p for p in r['passos']), r['passos']
+    assert any(p.startswith('Pegue o Elevador') or 'Rampa' in p for p in r['passos']), r['passos']
+
+
+def test_linha_acompanha_a_escada_e_a_rampa(rotas):
+    """A troca de andar desenha a ligação (lances e patamares, ou o tabuleiro da rampa)."""
+    for r in (rotas[1], rotas[3]):
+        ligacoes = [l for l in r['linhas'] if l['ligacao']]
+        assert ligacoes and all(l['n'] >= 3 for l in ligacoes), r['linhas']
+
+
+def test_mesmo_predio_de_um_andar_ao_outro(rotas):
+    passos = rotas[5]['passos']
+    assert any(p.startswith('Suba pel') or p.startswith('Pegue') for p in passos), passos
+    assert not any(p.startswith('Saia da UAC') for p in passos), passos

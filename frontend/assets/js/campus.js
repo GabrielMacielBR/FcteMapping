@@ -1028,7 +1028,9 @@ function desenharRota(animar = false) {
   const r = rotaAtual?.resultado;
   const andarAberto = dentro ? plantas.get(dentro).andar : 0;
   fonte.setData({type: 'FeatureCollection', features: (r?.linhas || []).map((l) => ({...l,
-    properties: {...l.properties, visivel: l.properties.andar === 0 ? andarAberto === 0 : (dentro === l.properties.predio && andarAberto === l.properties.andar)}}))});
+    // Escada e rampa ligam os andares: aparecem tanto no térreo quanto no andar de cima do prédio.
+    properties: {...l.properties, visivel: l.properties.ligacao ? (andarAberto === 0 || dentro === l.properties.predio)
+      : l.properties.andar === 0 ? andarAberto === 0 : (dentro === l.properties.predio && andarAberto === l.properties.andar)}}))});
   marcasRota.forEach((m) => m.remove());
   marcasRota = [];
   if (!r) return;
