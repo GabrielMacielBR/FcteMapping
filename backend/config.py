@@ -79,6 +79,9 @@ class Settings(BaseSettings):
     # Quem pode aprovar ou devolver coleta de outra pessoa: "ana,bruno". Vazio: qualquer conta.
     app_reviewers: str = ''
     app_require_auth: bool = False
+    # Página inicial do mapa sem login (só leitura: mapa, plantas e mosaicos). Coleta, fotos,
+    # registros, exportação e edição continuam pedindo senha. False fecha o mapa também.
+    public_map: bool = True
     # Limites por conta (ou IP, sem senha configurada), por minuto.
     rate_limit_records: int = Field(default=60, ge=0, le=1000)
     rate_limit_analyze: int = Field(default=12, ge=0, le=1000)

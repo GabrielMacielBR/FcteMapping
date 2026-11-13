@@ -189,6 +189,10 @@ O Dockerfile copia `backend`, `frontend` e `config`. Inclua as três pastas no G
 
 `/` abre o campus em 3D: chão modelado (lote oficial, gramados, barro, ruas na largura real, calçadas com meio-fio, vagas e carros, árvores, postes, bancos, guarita, pontos de ônibus), prédios do OpenStreetMap com a altura real e exterior modelado da UED, UAC, RU e LDTEA. Sem `chao.geojson`, volta a foto de satélite. Ao aproximar de um prédio com planta (UED, UAC), as salas aparecem por andar; tocar numa sala leva à coleta (`/coleta?predio=..&sala=..`) e às fotos e propostas. A coleta fica em `/coleta`; o link antigo `/?predio=..&sala=..` redireciona para lá.
 
+O mapa abre sem login mesmo com senha configurada (`PUBLIC_MAP=true`, padrão): só leitura do mapa, das plantas e dos mosaicos. Coleta, fotos, registros, exportação e edição continuam pedindo senha; `PUBLIC_MAP=false` fecha o mapa também.
+
+Rotas a pé (`frontend/assets/js/rotas.js`): grade de 50 cm sobre o lote inteiro com o chão modelado. Calçada e caminho custam menos, brita e estacionamento um pouco mais, rua mais ainda (a rota usa a calçada e atravessa quando compensa), grama, barro e mata mais caro; canteiro, quadra e prédio sem planta bloqueiam. As instruções dizem quando atravessar a rua ou o estacionamento, seguir pela calçada, entrar e sair dos prédios, e quantos degraus tem a escada. No modo acessível só rampa e elevador.
+
 - Dados do campus: `python -m scripts.campus_osm --saida frontend/assets/data/campus.geojson` (© colaboradores do OpenStreetMap, ODbL).
 - Satélite: servido e guardado pelo backend em `/tiles/sat/{z}/{x}/{y}.jpg`, só dentro de `SATELLITE_BBOX` (padrão: Esri World Imagery, com atribuição no mapa).
 - Perímetro: poligonal oficial do lote (CONPLAN 2023, 35,3 ha) em `config/campus_poligonal.json`, usada pelo `campus_osm`.

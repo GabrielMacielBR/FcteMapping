@@ -108,7 +108,7 @@ async function carregar() {
         andar: doc.properties.andares[0].nivel, predio});
     }));
   } catch { /* sem a API: o campus abre sem as salas */ }
-  motor = criarMotor(campus, plantas);
+  motor = criarMotor(campus, plantas, chao);
 }
 
 /* ================================================================ camadas */

@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 import base64
 import json
+import re
 import logging
 import secrets
 import threading
@@ -211,6 +212,13 @@ def create_app(settings: Settings | None = None, *, tile_transport=None) -> Fast
     async def storage_error(request, exc):
         return JSONResponse({'detail': str(exc)}, status_code=503)
 
+    # Mapa público (PUBLIC_MAP): só leitura do que a página inicial carrega.
+    mapa_publico = re.compile(r'^(/|/sw\.js|/manifest\.webmanifest|/health|/assets/.*|/tiles/.*|/api/plantas(/[^/]+)?)$')
+
+    def publico(request: Request) -> bool:
+        return (settings.public_map and request.method in {'GET', 'HEAD'}
+                and bool(mapa_publico.match(request.url.path)))
+
     @app.middleware('http')
     async def protect(request: Request, call_next):
         if request.url.path == '/ping':
@@ -218,7 +226,7 @@ def create_app(settings: Settings | None = None, *, tile_transport=None) -> Fast
         request.state.user = None
         if accounts:
             request.state.user = authenticate(request.headers.get('authorization', ''), accounts)
-            if not request.state.user:
+            if not request.state.user and not publico(request):
                 return Response(status_code=401, headers={'WWW-Authenticate': 'Basic realm="Coleta FCTE", charset="UTF-8"'})
         if request.method not in {'GET', 'HEAD', 'OPTIONS'}:
             origin = request.headers.get('origin')
