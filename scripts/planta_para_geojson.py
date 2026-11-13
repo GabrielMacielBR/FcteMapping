@@ -2109,6 +2109,12 @@ def main():
             from modelos_paisagismo import aplicar_paisagismo
         aplicar_paisagismo(geo, cfg_modelos['paisagismo'], para_lonlat(cfg_modelos['ancora']),
                            de_lonlat(cfg_modelos['ancora']))
+    if __package__:
+        from .geometria import sanear
+    else:
+        from geometria import sanear
+    geo, rel = sanear(geo)
+    print('Saneamento:', rel)
     if args.auditoria:
         tot = escrever_auditoria(args.auditoria, auditoria, globais, geo)
         print(f"Auditoria: {tot['APROVADO']} aprovados, {tot['ATENÇÃO']} atenção, {tot['ERRO']} erro -> {args.auditoria}")

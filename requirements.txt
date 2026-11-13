@@ -9,3 +9,5 @@ httpx>=0.28,<1
 openpyxl>=3.1,<4
 # Censura automática de rostos. Sem ele o app sobe, mas não borra nada.
 opencv-python-headless>=4.10,<5
+# Saneamento das geometrias geradas para o mapa 3D (scripts/geometria.py).
+shapely>=2.0,<3

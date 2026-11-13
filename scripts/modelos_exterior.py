@@ -309,6 +309,11 @@ def gerar(predios_json=RAIZ / 'config/plantas/predios.json'):
             continue
         doc = json.loads((RAIZ / item['geojson']).read_text(encoding='utf-8')) if item.get('geojson') else {'features': []}
         features += gerar_predio(item['id'], cfg, doc)
+    if __package__:
+        from .geometria import sanear
+    else:
+        from geometria import sanear
+    features = sanear({'features': features}, recalcular_area=())[0]['features']
     return {'type': 'FeatureCollection', 'properties': {
         'fonte': 'scripts/modelos_exterior.py (config/plantas/*.json, seção "exterior")',
         'aviso': 'Volumes aproximados a partir das plantas e de fotografias; alturas e acabamentos estimados.'},
