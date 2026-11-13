@@ -1,15 +1,10 @@
 /* Editor do mapa interno: mapa à esquerda (em cima no celular), propriedades ao lado. */
 :root {
-  --green:#174c3c;
-  --ink:#173e32;
-  --muted:#4d5f55;
-  --line:#dbe5dc;
-  --bg:#eef1ec;
-  --card:#ffffff;
-  --field:#f6f8f5;
-  --hover:#eef4ee;
-  --danger:#a23b2c;
-  font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  /* Cores da interface vêm de tokens.css; estes apelidos mantêm o arquivo legível. */
+  --green:var(--primary);
+  --card:var(--surface);
+  --hover:var(--surface-2);
+  font-family:var(--font);
   color:var(--ink);
 }
 * { box-sizing:border-box; }
@@ -25,13 +20,13 @@ body { display:flex; flex-direction:column; overflow:hidden; }
 }
 .ed-back {
   display:inline-flex; align-items:center; justify-content:center; width:40px; height:40px; flex:none;
-  border-radius:20px; border:1px solid var(--line); color:var(--green);
+  border-radius:20px; border:1px solid var(--line); color:var(--primary-ink);
 }
 .ed-predio { display:flex; flex-direction:column; gap:2px; min-width:0; }
 .ed-mini { font-size:11px; color:var(--muted); font-weight:500; }
-.ed-predio select { height:36px; max-width:220px; border-radius:10px; border:1px solid var(--line); background:var(--field); font:inherit; font-weight:600; color:var(--green); padding:0 8px; }
+.ed-predio select { height:36px; max-width:220px; border-radius:10px; border:1px solid var(--line); background:var(--field); font:inherit; font-weight:600; color:var(--primary-ink); padding:0 8px; }
 .ed-estado { margin-left:auto; align-self:center; font-size:13px; color:var(--muted); }
-.ed-estado.sujo { color:#9a5b00; font-weight:600; }
+.ed-estado.sujo { color:var(--warn-ink); font-weight:600; }
 .ed-salvar {
   height:40px; padding:0 18px; border-radius:20px; border:0; background:var(--green); color:#fff;
   font:inherit; font-weight:650; cursor:pointer;
@@ -39,13 +34,13 @@ body { display:flex; flex-direction:column; overflow:hidden; }
 .ed-salvar:disabled { opacity:.45; cursor:default; }
 
 .ed-main { position:relative; flex:1; min-height:0; display:grid; grid-template-columns:1fr 340px; }
-.ed-mapa { position:relative; min-height:0; }
+.ed-mapa { position:relative; min-height:0; background:#eef1f4; }
 .ed-ferramentas {
   position:absolute; top:12px; left:12px; z-index:2; display:flex; gap:6px; flex-wrap:wrap;
 }
 .ed-ferramentas button {
   height:38px; padding:0 14px; border-radius:19px; border:1px solid var(--line); background:var(--card);
-  color:var(--green); font:inherit; font-weight:600; font-size:14px; cursor:pointer; box-shadow:0 2px 8px rgba(23,62,50,.12);
+  color:var(--primary-ink); font:inherit; font-weight:600; font-size:14px; cursor:pointer; box-shadow:0 2px 8px rgba(0,42,82,.12);
 }
 .ed-ferramentas button[aria-pressed=true] { background:var(--green); color:#fff; border-color:var(--green); }
 
@@ -68,16 +63,16 @@ body { display:flex; flex-direction:column; overflow:hidden; }
 .ed-curto { max-width:120px; }
 .ed-sec-btn, .ed-perigo, .ed-arquivo {
   min-height:38px; padding:0 12px; border-radius:10px; border:1px solid var(--line); background:var(--card);
-  color:var(--green); font:inherit; font-size:13px; font-weight:600; cursor:pointer;
+  color:var(--primary-ink); font:inherit; font-size:13px; font-weight:600; cursor:pointer;
 }
 .ed-perigo { color:var(--danger); }
 .ed-sec-btn[aria-pressed=true] { background:var(--green); color:#fff; border-color:var(--green); }
 .ed-giro > * { flex:1 1 0; padding:0 4px; }
-.ed-arquivo { display:flex !important; flex-direction:row !important; align-items:center; justify-content:center; color:var(--green) !important; }
+.ed-arquivo { display:flex !important; flex-direction:row !important; align-items:center; justify-content:center; color:var(--primary-ink) !important; }
 .ed-arquivo input { position:absolute; width:1px; height:1px; opacity:0; }
-.ed-erro { margin:0; padding:10px 12px; border-radius:10px; background:#fbe9e5; color:var(--danger); font-size:13px; }
+.ed-erro { margin:0; padding:10px 12px; border-radius:10px; background:var(--danger-soft); color:var(--danger); font-size:13px; }
 
-.ed-dialogo { border:0; border-radius:18px; padding:20px; width:min(380px, calc(100% - 32px)); box-shadow:0 20px 50px rgba(0,0,0,.25); }
+.ed-dialogo { color:var(--ink); background:var(--surface); border:0; border-radius:18px; padding:20px; width:min(380px, calc(100% - 32px)); box-shadow:0 20px 50px rgba(0,0,0,.25); }
 .ed-dialogo form { display:flex; flex-direction:column; gap:12px; }
 .ed-dialogo h2 { margin:0; font-size:18px; }
 
@@ -89,7 +84,7 @@ body { display:flex; flex-direction:column; overflow:hidden; }
 .ed-mapa.longe .ed-rotulo { display:none; }
 .ed-alca {
   width:22px; height:22px; border-radius:11px; background:#fff; border:2px solid var(--green);
-  display:flex; align-items:center; justify-content:center; font-size:12px; color:var(--green);
+  display:flex; align-items:center; justify-content:center; font-size:12px; color:var(--primary-ink);
   box-shadow:0 2px 6px rgba(0,0,0,.25); cursor:grab; touch-action:none;
 }
 .ed-alca.fundo { width:30px; height:30px; border-radius:15px; background:var(--green); color:#fff; font-size:15px; }
@@ -100,3 +95,12 @@ body { display:flex; flex-direction:column; overflow:hidden; }
   .ed-estado { flex-basis:100%; order:5; margin-left:0; }
   .ed-predio select { max-width:140px; }
 }
+
+/* ---------- marca, hover e foco ---------- */
+.ed-top { position:relative; }
+.ed-top::after { content:""; position:absolute; left:0; right:0; top:0; height:3px; background:linear-gradient(90deg, var(--unb-azul), var(--unb-verde) 70%, var(--fcte-amarelo)); }
+.ed-salvar:hover:not(:disabled) { background:var(--primary-hover); }
+.ed-sec-btn:hover, .ed-perigo:hover, .ed-arquivo:hover, .ed-ferramentas button:hover, .ed-back:hover { background:var(--surface-2); }
+.ed-sec-btn[aria-pressed=true]:hover, .ed-ferramentas button[aria-pressed=true]:hover { background:var(--primary-hover); }
+a:focus-visible, button:focus-visible { outline:3px solid var(--focus); outline-offset:2px; }
+.ed-dialogo::backdrop { background:var(--overlay); }

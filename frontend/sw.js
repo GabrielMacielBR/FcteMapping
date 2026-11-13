@@ -11,7 +11,13 @@ const TILE_LIMIT = 1600;
 // Tudo que o app precisa para abrir sem rede nenhuma.
 const SHELL_FILES = [
   '/',
+  '/coleta',
   '/manifest.webmanifest',
+  '/assets/css/tokens.css',
+  '/assets/css/chat.css',
+  '/assets/js/chat.js',
+  '/assets/fonts/source-sans-3-latin-wght-normal.woff2',
+  '/assets/fonts/source-sans-3-latin-ext-wght-normal.woff2',
   '/assets/css/style.css',
   '/assets/js/app.js',
   '/assets/js/db.js',
@@ -42,10 +48,10 @@ const SHELL_FILES = [
 ];
 
 // Páginas com HTML próprio (navegar para elas não abre a tela principal).
-const PAGES = ['/planta', '/planta/editar'];
+const PAGES = ['/coleta', '/planta', '/planta/editar'];
 
 // Respostas pequenas que valem guardar para o app abrir configurado offline.
-const DATA_PATHS = ['/health', '/api/buildings', '/api/buildings/catalog', '/api/suggestions', '/api/form', '/api/consent'];
+const DATA_PATHS = ['/health', '/api/chat/estado', '/api/buildings', '/api/buildings/catalog', '/api/suggestions', '/api/form', '/api/consent'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
@@ -131,7 +137,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (request.mode === 'navigate') {
-    // Cada página tem a sua cópia; o resto cai na tela principal.
+    // Cada página tem a sua cópia; o resto cai no chat (tela inicial).
     const page = PAGES.includes(url.pathname) ? url.pathname : '/';
     event.respondWith(shellFirst(new Request(page, {credentials: 'same-origin'})));
     return;

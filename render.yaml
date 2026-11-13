@@ -44,7 +44,7 @@ services:
         sync: false
       # Altere a cada deploy para o app offline buscar a versão nova.
       - key: APP_VERSION
-        value: "7"
+        value: "8"
       # Caixa do campus (oeste,sul,leste,norte): fora dela o servidor não busca mosaicos.
       # Valor aproximado da FCTE/Gama; confira no mapa antes do deploy.
       - key: TILE_BBOX
@@ -53,4 +53,11 @@ services:
         value: "14"
       # Quem pode aprovar ou devolver coletas: "ana,bruno". Vazio: qualquer conta.
       - key: APP_REVIEWERS
+        sync: false
+      # Assistente: chave do OpenRouter (modelos ":free") e endereço da API do RUmo (Grupo 04).
+      - key: CHAT_LLM_KEY
+        sync: false
+      - key: CHAT_LLM_MODEL
+        sync: false
+      - key: RUMO_API_URL
         sync: false

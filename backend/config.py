@@ -82,6 +82,19 @@ class Settings(BaseSettings):
     map_tile_url: str = ''
     map_attribution: str = '© OpenStreetMap contributors'
 
+    # --- assistente (chat) ---
+    # LLM em API compatível com OpenAI. Padrão: OpenRouter, modelos com sufixo ":free".
+    # Sem chave, o chat continua funcionando com roteamento por palavras-chave e respostas
+    # montadas direto dos dados (sem LLM).
+    chat_llm_url: str = 'https://openrouter.ai/api/v1'
+    chat_llm_key: SecretStr = SecretStr('')
+    chat_llm_model: str = Field(default='meta-llama/llama-3.3-70b-instruct:free', pattern=r'^[A-Za-z0-9._:/-]{1,120}$')
+    chat_llm_timeout_seconds: int = Field(default=45, ge=5, le=180)
+    # API do RUmo (Grupo 04): RU e fluxo de disciplinas. Vazio: o chat avisa que essa parte está fora.
+    rumo_api_url: str = ''
+    rumo_timeout_seconds: int = Field(default=90, ge=5, le=300)
+    rate_limit_chat: int = Field(default=30, ge=0, le=1000)
+
     def users(self) -> dict[str, str]:
         """Contas válidas. Sem APP_USERS, cai para a conta única compartilhada."""
         raw = self.app_users.get_secret_value().strip()

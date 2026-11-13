@@ -591,7 +591,7 @@ function acceptFix(position) {
   if (map) {
     map.setView([originalLocation.latitude, originalLocation.longitude], 18);
     if (accuracyCircle) accuracyCircle.remove();
-    if (accuracy !== null) accuracyCircle = L.circle([originalLocation.latitude, originalLocation.longitude], {radius: accuracy, color: '#56806a', weight: 1}).addTo(map);
+    if (accuracy !== null) accuracyCircle = L.circle([originalLocation.latitude, originalLocation.longitude], {radius: accuracy, color: '#0a4f93', weight: 1}).addTo(map);
   }
   // No modo rápido não existe etapa de confirmação: o ponto vale assim que chega.
   if (quickMode && selectedFile) { confirmedLocation = true; suggestBuilding(); checkNearby(); }

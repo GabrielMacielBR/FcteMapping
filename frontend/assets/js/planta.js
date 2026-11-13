@@ -76,7 +76,7 @@ function montarCamadas() {
   mapa.addLayer({
     id: 'ambientes', type: 'fill-extrusion', source: 'ued', filter: filtroAmbientes(),
     paint: {
-      'fill-extrusion-color': ['case', ['boolean', ['feature-state', 'sel'], false], '#1f7a5a', porCategoria('cor', '#dad6cd')],
+      'fill-extrusion-color': ['case', ['boolean', ['feature-state', 'sel'], false], '#0a4f93', porCategoria('cor', '#dad6cd')],
       'fill-extrusion-height': ['+', porCategoria('altura', 1.6),
         ['case', ['boolean', ['feature-state', 'sel'], false], 0.8, 0]],
       'fill-extrusion-base': 0.15,
@@ -485,7 +485,7 @@ function selecionar(id, voar = false) {
   $('c-feito').hidden = !total;
   $('c-feito').textContent = `✓ ${total === 1 ? '1 coleta' : `${total} coletas`} deste ambiente`;
   $('fotografar').textContent = total ? 'Fotografar de novo' : 'Fotografar este ambiente';
-  $('fotografar').href = `/?predio=${encodeURIComponent(predioId)}&sala=${encodeURIComponent(p.id)}`;
+  $('fotografar').href = `/coleta?predio=${encodeURIComponent(predioId)}&sala=${encodeURIComponent(p.id)}`;
   const nFotos = (fotos.get(p.id) || []).length, nProp = (propostas.get(p.id) || []).length;
   $('ver-ficha').textContent = `Fotos (${nFotos}) e propostas (${nProp})`;
   $('cartao').hidden = false;
@@ -657,7 +657,7 @@ async function iniciar() {
 
   maplibregl.setWorkerUrl('/assets/vendor/maplibre/maplibre-gl-csp-worker.js');
   const caixa = limites();
-  const fundo = getComputedStyle(document.documentElement).getPropertyValue('--map-bg').trim() || '#eef1ec';
+  const fundo = getComputedStyle(document.documentElement).getPropertyValue('--map-bg').trim() || '#eef1f4';
   // Em tela em pé o prédio (comprido) gira para ocupar a altura.
   const emPe = innerHeight > innerWidth * 1.1;
   const giro = dados.properties?.grade || 0;

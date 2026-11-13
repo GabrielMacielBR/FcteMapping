@@ -1,0 +1,162 @@
+"""Chat do campus: roteamento, busca nos mapas internos, RUmo (Grupo 04) e LLM simulados."""
+import json
+
+import httpx
+from fastapi.testclient import TestClient
+import pytest
+
+from backend.assistente import buscar_no_mapa, rotear_por_regras
+from backend.main import create_app
+from tests.conftest import make_settings
+
+
+def predio(pid, nome, salas, andares=((0, 'Térreo', 'T'),)):
+    return {'type': 'FeatureCollection',
+            'properties': {'id': pid, 'nome': nome, 'titulo': '',
+                           'andares': [{'nivel': n, 'nome': a, 'codigo': c} for n, a, c in andares]},
+            'features': [{'type': 'Feature', 'properties': {'tipo': 'ambiente', 'id': sid, 'nome': snome,
+                                                            'categoria': cat, 'andar': nivel}, 'geometry': None}
+                         for sid, snome, cat, nivel in salas]}
+
+
+DOCS = [predio('ued', 'UED', [('T-004', 'Lab. de Hardware', 'laboratorio', 0),
+                              ('T-002', 'Sanitário 5 - Feminino', 'banheiro', 0),
+                              ('S-010', 'Sanitário Masculino', 'banheiro', 1),
+                              ('T-012', 'Almoxarifado', 'servico', 0)],
+                andares=((0, 'Térreo', 'T'), (1, 'Superior', 'S'))),
+        predio('uac', 'UAC', [])]
+
+
+def test_rotas_por_regras_dividem_pergunta_composta():
+    rotas = rotear_por_regras('Onde fica o Lab. de Hardware e o que tem no almoço hoje?')
+    assert rotas == {'grupo09': 'Onde fica o Lab. de Hardware', 'grupo04': 'o que tem no almoço hoje'}
+    assert rotear_por_regras('Quais os pré-requisitos de Testes de Software?').keys() == {'grupo04'}
+    assert rotear_por_regras('oi') == {}
+
+
+def test_busca_por_nome_codigo_tipo_e_andar():
+    assert [a['id'] for a in buscar_no_mapa('onde fica o laboratório de hardware?', DOCS)['ambientes']] == ['T-004']
+    assert [a['id'] for a in buscar_no_mapa('t-012', DOCS)['ambientes']] == ['T-012']
+    banheiros = buscar_no_mapa('banheiro no térreo da UED', DOCS)['ambientes']
+    assert [a['id'] for a in banheiros] == ['T-002']
+    # prédio citado como origem não esconde o destino em outro prédio
+    assert [a['id'] for a in buscar_no_mapa('Estou na UAC, onde fica o almoxarifado?', DOCS)['ambientes']] == ['T-012']
+    assert buscar_no_mapa('fala da UED', DOCS)['predio']['properties']['id'] == 'ued'
+    assert buscar_no_mapa('qual a capital da frança', DOCS)['ambientes'] == []
+
+
+def rumo_e_llm(llm_respostas=None, rumo_status=200):
+    """Transporte falso: /perguntar do RUmo e /chat/completions do LLM."""
+    chamadas = []
+    llm_respostas = list(llm_respostas or [])
+
+    def tratar(request: httpx.Request):
+        corpo = json.loads(request.content or b'{}')
+        chamadas.append((request.url.path, corpo, request.headers.get('authorization')))
+        if request.url.path.endswith('/perguntar'):
+            if rumo_status != 200:
+                return httpx.Response(rumo_status)
+            return httpx.Response(200, json={
+                'grupo': 'grupo04', 'resposta': 'O almoço custa R$ 5,20 [1].', 'encontrou_base': True,
+                'fontes': [{'n': 1, 'doc_id': 'F01', 'titulo': 'Resolução CAD', 'orgao': 'UnB', 'pagina': 2,
+                            'url': 'https://ru.unb.br/x.pdf', 'chunk_id': 'F01-0001'}],
+                'valores_sem_fonte': []})
+        if request.url.path.endswith('/chat/completions'):
+            if not llm_respostas:
+                return httpx.Response(503)
+            return httpx.Response(200, json={'choices': [{'message': {'content': llm_respostas.pop(0)}}]})
+        return httpx.Response(404)
+    return httpx.MockTransport(tratar), chamadas
+
+
+@pytest.fixture
+def chat(tmp_path):
+    def criar(transport, **campos):
+        return TestClient(create_app(make_settings(tmp_path, **campos), chat_transport=transport))
+    return criar
+
+
+def test_chat_sem_llm_e_sem_rumo(chat):
+    transport, chamadas = rumo_e_llm()
+    with chat(transport) as c:
+        r = c.post('/api/chat', json={'mensagem': 'Onde fica o Lab. de Hardware e quanto custa o almoço no RU?'}).json()
+    assert r['roteamento'] == 'regras' and not r['llm']
+    partes = {p['grupo']: p for p in r['partes']}
+    assert partes['grupo09']['encontrou_base'] and 'T-004' in partes['grupo09']['resposta']
+    assert partes['grupo09']['fontes'][0]['url'] == '/planta?predio=ued#T-004'
+    assert partes['grupo09']['acoes'][0]['url'] == '/planta?predio=ued#T-004'
+    assert partes['grupo04']['indisponivel'] and 'RUMO_API_URL' in partes['grupo04']['resposta']
+    assert chamadas == []  # sem RUmo e sem chave, nenhuma chamada externa
+
+
+def test_chat_chama_rumo_no_contrato(chat):
+    transport, chamadas = rumo_e_llm()
+    with chat(transport, rumo_api_url='http://rumo.local') as c:
+        r = c.post('/api/chat', json={'mensagem': 'Quanto custa o almoço no RU?'}).json()
+    [parte] = r['partes']
+    assert parte['grupo'] == 'grupo04' and parte['encontrou_base']
+    assert parte['fontes'] == [{'n': 1, 'doc_id': 'F01', 'titulo': 'Resolução CAD', 'orgao': 'UnB', 'pagina': 2,
+                                'url': 'https://ru.unb.br/x.pdf'}]
+    caminho, corpo, _ = chamadas[0]
+    assert caminho == '/perguntar' and corpo['contexto']['campus'] == 'gama' and corpo['contexto']['data']
+
+
+def test_rumo_fora_do_ar_nao_derruba_o_mapa(chat):
+    transport, _ = rumo_e_llm(rumo_status=500)
+    with chat(transport, rumo_api_url='http://rumo.local') as c:
+        r = c.post('/api/chat', json={'mensagem': 'Onde fica o almoxarifado e o que tem no almoço hoje?'}).json()
+    partes = {p['grupo']: p for p in r['partes']}
+    assert partes['grupo04']['indisponivel'] and partes['grupo09']['encontrou_base']
+
+
+def test_llm_roteia_e_redige_com_citacao(chat):
+    roteador = json.dumps({'grupo09': 'Onde fica o almoxarifado da UED?', 'grupo04': None, 'conversa': None})
+    redacao = 'O almoxarifado fica no térreo da UED, código T-012 [1].'
+    transport, chamadas = rumo_e_llm([roteador, redacao])
+    with chat(transport, chat_llm_key='sk-teste') as c:
+        r = c.post('/api/chat', json={'mensagem': 'e o almoxarifado?',
+                                      'historico': [{'papel': 'usuario', 'texto': 'Estou na UED'}]}).json()
+    assert r['roteamento'] == 'llm' and r['partes'][0]['resposta'] == redacao
+    assert chamadas[0][2] == 'Bearer sk-teste'
+    assert 'Estou na UED' in chamadas[0][1]['messages'][1]['content']  # histórico chega ao roteador
+
+
+def test_llm_sem_citacao_cai_para_resposta_fiel(chat):
+    roteador = json.dumps({'grupo09': 'almoxarifado', 'grupo04': None, 'conversa': None})
+    transport, _ = rumo_e_llm([roteador, 'Fica perto da cantina, no segundo andar.'])
+    with chat(transport, chat_llm_key='sk-teste') as c:
+        r = c.post('/api/chat', json={'mensagem': 'almoxarifado'}).json()
+    assert r['partes'][0]['resposta'].startswith('**Almoxarifado** fica na UED')
+
+
+def test_llm_fora_do_ar_usa_regras(chat):
+    transport, _ = rumo_e_llm([])  # LLM responde 503
+    with chat(transport, chat_llm_key='sk-teste') as c:
+        r = c.post('/api/chat', json={'mensagem': 'oi'}).json()
+    assert r['roteamento'] == 'regras' and r['partes'][0]['grupo'] == 'assistente'
+
+
+def test_contrato_perguntar_do_grupo09(chat):
+    transport, _ = rumo_e_llm()
+    with chat(transport) as c:
+        r = c.post('/perguntar', json={'pergunta': 'onde fica o lab de hardware', 'contexto': {'campus': 'gama'}}).json()
+        estado = c.get('/api/chat/estado').json()
+    assert r['grupo'] == 'grupo09' and r['encontrou_base'] and r['fontes'][0]['doc_id'] == 'planta-ued'
+    assert estado == {'llm': False, 'modelo': None, 'rumo': False}
+
+
+def test_chat_valida_entrada_e_limita(chat):
+    transport, _ = rumo_e_llm()
+    with chat(transport, rate_limit_chat=2) as c:
+        assert c.post('/api/chat', json={'mensagem': ''}).status_code == 422
+        assert c.post('/api/chat', json={'mensagem': 'x' * 1001}).status_code == 422
+        c.post('/api/chat', json={'mensagem': 'oi'})
+        c.post('/api/chat', json={'mensagem': 'oi'})
+        assert c.post('/api/chat', json={'mensagem': 'oi'}).status_code == 429
+
+
+def test_paginas(client):
+    assert 'chat.js' in client.get('/').text
+    assert 'app.js' in client.get('/coleta').text
+    assert client.get('/assets/css/tokens.css').status_code == 200
+    assert client.get('/assets/fonts/source-sans-3-latin-wght-normal.woff2').status_code == 200

@@ -29,6 +29,7 @@ from .records import (STATUSES, RecordEdit, RecordInput, ReviewInput, add_histor
 from .schemas import AnalysisResponse, Privacy
 from .tiles import TileCache, TileError
 from .plantas import carregar_iniciais, get_planta_store, registrar as registrar_plantas
+from .assistente import registrar as registrar_assistente
 from .propostas import get_proposta_store, registrar as registrar_propostas
 from .web import mount_frontend
 
@@ -104,7 +105,7 @@ def content_security_policy(settings: Settings) -> str:
     ])
 
 
-def create_app(settings: Settings | None = None, *, tile_transport=None) -> FastAPI:
+def create_app(settings: Settings | None = None, *, tile_transport=None, chat_transport=None) -> FastAPI:
     settings = settings or Settings()
     store = get_store(settings)
     form = load_form(settings.form_config_path)
@@ -145,7 +146,8 @@ def create_app(settings: Settings | None = None, *, tile_transport=None) -> Fast
               'analyze': RateLimiter(settings.rate_limit_analyze),
               # Fotos enviadas uma a uma depois da coleta: muitas por minuto é normal.
               'photos': RateLimiter(max(240, settings.rate_limit_records * 4)),
-              'errors': RateLimiter(30)}
+              'errors': RateLimiter(30),
+              'chat': RateLimiter(settings.rate_limit_chat)}
     client_errors: deque = deque(maxlen=200)
     try:
         consent = json.loads(settings.consent_path.read_text(encoding='utf-8-sig'))
@@ -271,8 +273,21 @@ def create_app(settings: Settings | None = None, *, tile_transport=None) -> Fast
     def pode_editar_mapas(request: Request) -> bool:
         return request.state.user in reviewers if reviewers else True
 
-    registrar_plantas(app, get_planta_store(settings, store), carregar_iniciais(settings.plantas_config_path),
+    planta_store = get_planta_store(settings, store)
+    plantas_iniciais = carregar_iniciais(settings.plantas_config_path)
+    registrar_plantas(app, planta_store, plantas_iniciais,
                       pode_editar=pode_editar_mapas, autor=lambda request: author(request) or request.state.user)
+
+    def todas_plantas() -> list[dict]:
+        """Prédios iniciais com as edições salvas por cima (o mesmo que o mapa interno mostra)."""
+        try:
+            salvos = {d['properties']['id']: d for d in planta_store.listar()}
+        except StoreError:
+            salvos = {}
+        return list({**plantas_iniciais, **salvos}.values())
+
+    # ---------- assistente (chat: porta de entrada do app) ----------
+    registrar_assistente(app, settings, todas_plantas, throttle, chat_transport)
     registrar_propostas(app, get_proposta_store(settings, store), pode_moderar=pode_editar_mapas,
                         autor=author, individual=individual, throttle=throttle)
 

@@ -1,6 +1,8 @@
-# Coleta FCTE — fotos e mapeamento
+# Campus FCTE — assistente, mapa interno e coleta
 
-Protótipo de pesquisa com interface mobile por etapas, GPS, mapa, análise Gemini/mock e registros em SQLite local ou Supabase. Não usa planta oficial nem inventa dados reais da UnB.
+A tela inicial (`/`) é um **chat**: a pessoa pergunta onde fica uma sala, um laboratório ou o banheiro, e também sobre o RU e as disciplinas. O chat junta dois sistemas, cada um com as próprias fontes: o **mapa da FCTE** (este projeto, Grupo 09) e o **RUmo** (Grupo 04, RAG com documentos oficiais da UnB). Veja [Assistente](#assistente-tela-inicial).
+
+A coleta de fotos fica em `/coleta`: protótipo de pesquisa com interface mobile por etapas, GPS, mapa, análise Gemini/mock e registros em SQLite local ou Supabase. Não usa planta oficial nem inventa dados reais da UnB.
 
 O app funciona **offline**: instalado no celular, ele abre sem rede, guarda cada coleta numa fila local e envia tudo quando houver internet. Ao chegar no servidor, a foto passa por **censura automática de rostos e placas** antes de ser salva ou analisada. Outra pessoa da equipe revisa, aprova ou devolve cada coleta.
 
@@ -15,7 +17,32 @@ Copy-Item .env.example .env
 .\.venv\Scripts\python.exe -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
-Não sobrescreva seu `.env` existente. Abra http://127.0.0.1:8000. Documentação da API em `/docs`.
+Não sobrescreva seu `.env` existente. Abra http://127.0.0.1:8000 (chat) ou http://127.0.0.1:8000/coleta (coleta). Documentação da API em `/docs`.
+
+## Assistente (tela inicial)
+
+`/` é o chat. Cada pergunta passa pelo orquestrador (`POST /api/chat`, em `backend/assistente.py`), que a divide entre os dois sistemas:
+
+| Parte | Quem responde | Com o quê |
+|---|---|---|
+| **Mapa da FCTE** (Grupo 09) | este servidor | salas, laboratórios, banheiros e prédios dos mapas internos (`/planta`), com link que abre a sala no mapa 3D |
+| **RUmo** (Grupo 04) | API do RUmo (`RUMO_API_URL`) | preços, cardápio e horários do RU; pré-requisitos e fluxo das disciplinas |
+
+As respostas voltam **separadas**, cada uma com o selo do grupo e as fontes citadas `[n]`. Foi o combinado com o mentor: nenhum sistema responde pelo outro. Pergunta composta ("onde fica o Lab. de Software e o que tem no almoço hoje?") vira duas subperguntas, consultadas em paralelo. Se o RUmo estiver fora do ar, a parte do mapa sai normalmente, com um aviso.
+
+**IA gratuita (OpenRouter).** Com `CHAT_LLM_KEY` (chave de https://openrouter.ai/keys) e um modelo `:free` em `CHAT_LLM_MODEL`, um LLM divide a pergunta, entende o histórico ("e no andar de cima?") e redige a parte do mapa. A redação só é aceita se citar os ambientes encontrados; senão, fica a resposta montada pelos dados. Sem chave, tudo funciona por regras (palavras-chave e busca por nome, código, tipo, prédio e andar), com respostas mais secas. Modelos gratuitos têm limite diário e podem demorar: o chat avisa enquanto espera.
+
+**RUmo.** No repositório do Grupo 04: `pip install -r requirements-api.txt` e, dentro de `rag/`, `uvicorn rumo_rag.api:app --port 8001`. Para a geração usar o OpenRouter: `RUMO_LLM_BACKEND=openai RUMO_OPENAI_URL=https://openrouter.ai/api/v1 RUMO_OPENAI_MODEL=<modelo>:free RUMO_OPENAI_KEY=<chave>`. Aqui: `RUMO_API_URL=http://127.0.0.1:8001`.
+
+**Contrato comum.** `POST /perguntar` responde só a parte do Grupo 09 no formato combinado entre os grupos (`grupo`, `resposta`, `encontrou_base`, `fontes`), para qualquer orquestrador externo. `GET /api/chat/estado` informa se o LLM e o RUmo estão ligados.
+
+**OpenClaw.** A skill em `integracoes/openclaw/skills/campus-fcte` leva o mesmo assistente para a interface do OpenClaw (e para Telegram ou WhatsApp). O passo a passo, com o OpenRouter gratuito, está em [integracoes/openclaw/README.md](integracoes/openclaw/README.md).
+
+`RATE_LIMIT_CHAT` (padrão 30) limita perguntas por minuto por conta ou IP. O chat precisa de rede; o mapa interno e a coleta continuam funcionando offline.
+
+## Identidade visual
+
+As telas seguem a identidade combinada com o Grupo 04: azul UnB `#003F7A`, verde UnB `#008137`, laranja `#F39325` e amarelo `#FFCC00` da FCTE como apoio, fonte Source Sans 3 (servida localmente, licença OFL em `frontend/assets/fonts/OFL.txt`). Cores, raios, sombras e tamanhos de texto ficam em `frontend/assets/css/tokens.css`, carregado por todas as páginas. O tema escuro acompanha o sistema. O alto contraste (☀) da coleta continua valendo por cima de tudo.
 
 Testes: `python -m pip install pytest` e `python -m pytest`. Cobrem gravação, idempotência, várias fotos, contas, revisão, edição com histórico, censura obrigatória e manual, limite de envios, filtros, exportação, expurgo, mosaicos, Supabase (simulado) e, com Node instalado, a leitura de GPS da foto e a sugestão de prédio offline.
 
@@ -160,9 +187,13 @@ Um prédio só é sugerido se o ponto estiver inequivocamente dentro da área e 
 - `backend/exports.py`, `backend/limits.py`: planilhas e limite de envios.
 - `backend/providers.py`, `backend/schemas.py`: Gemini/mock.
 - `backend/web.py`: entrega do frontend na mesma origem da API.
+- `backend/assistente.py`: chat (`/api/chat`), roteamento entre Grupo 09 e RUmo, busca nos mapas internos, LLM opcional e contrato `/perguntar`.
 - `scripts/export_dataset.py`: exportação ZIP com registros, fotos e hashes.
 - `scripts/medir_censura.py`: medição do acerto da censura.
-- `frontend/index.html`, `frontend/assets/css/style.css`: telas e estilos.
+- `frontend/chat.html`, `frontend/assets/js/chat.js`, `frontend/assets/css/chat.css`: chat da tela inicial.
+- `frontend/assets/css/tokens.css`, `frontend/assets/fonts/`: identidade visual comum (cores, fonte, tema escuro).
+- `frontend/index.html`, `frontend/assets/css/style.css`: telas e estilos da coleta (`/coleta`).
+- `integracoes/openclaw/`: skill e guia para usar o assistente no OpenClaw.
 - `frontend/assets/js/app.js`: coleta, fila e navegação.
 - `frontend/assets/js/records.js`: coletas salvas, revisão, edição, cobertura e censura manual.
 - `frontend/assets/js/db.js`, `sync.js`: fila no IndexedDB, cópia de segurança e envio.

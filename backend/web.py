@@ -16,6 +16,12 @@ def mount_frontend(app: FastAPI, settings: Settings | None = None):
 
     @app.get('/', include_in_schema=False)
     def home():
+        """Chat do campus: a porta de entrada (AI first)."""
+        return FileResponse(FRONTEND / 'chat.html')
+
+    @app.get('/coleta', include_in_schema=False)
+    def coleta():
+        """App de coleta de fotos e pontos (fila offline, revisão)."""
         return FileResponse(FRONTEND / 'index.html')
 
     @app.get('/planta', include_in_schema=False)
