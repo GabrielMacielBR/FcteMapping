@@ -156,6 +156,34 @@ def verdes(rgb):
     return grama.astype(np.uint8), mata.astype(np.uint8)
 
 
+def caminhos_da_foto(rgb, m_predio, m_asfalto, perto):
+    hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
+    lab = cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB)
+    luz = lab[..., 0].astype(np.float32)
+    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(7 / RES) | 1,) * 2)
+    tophat = luz - cv2.morphologyEx(luz, cv2.MORPH_OPEN, k)
+    fino = cv2.GaussianBlur(tophat, (int(.9 / RES) | 1,) * 2, 0)
+    claro = (fino > 16) & (hsv[..., 1] < 85) & (luz > 140)
+    mask = claro.astype(np.uint8)
+    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((int(.9 / RES),) * 2, np.uint8))
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(1.8 / RES) | 1,) * 2))
+    longe = 1 - cv2.dilate(m_predio, np.ones((int(1.2 / RES),) * 2, np.uint8))
+    mask &= longe & (1 - cv2.dilate(m_asfalto, np.ones((int(1.5 / RES),) * 2, np.uint8))) & perto
+    saida = np.zeros_like(mask)
+    n, rot, stats, _ = cv2.connectedComponentsWithStats(mask, 8)
+    for i in range(1, n):
+        area = stats[i, cv2.CC_STAT_AREA] * RES * RES
+        if area < 6:
+            continue
+        ys, xs = np.nonzero(rot == i)
+        (_, _), (w, h), _ = cv2.minAreaRect(np.stack([xs, ys], 1).astype(np.float32))
+        comprido, curto = max(w, h) * RES, max(.1, min(w, h) * RES)
+        # Caminho: comprido e fino; praça: grande e cheia. Mancha solta curta é terra clara.
+        if (comprido >= 7 and area / (comprido * curto) > .25) or area >= 60:
+            saida[rot == i] = 1
+    return saida
+
+
 def barro(rgb):
     """Chão de terra vermelha exposta (trilhas largas, áreas sem grama), alisado."""
     hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV).astype(np.int16)
@@ -408,19 +436,16 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
         m_estac &= (1 - m_predio)
         m_asfalto = m_via | m_estac
         m_calcada &= (1 - m_asfalto)
-    # Caminhos de concreto que o OSM não tem: piso claro e neutro na foto, fora de telhado e asfalto.
+    # Caminhos de concreto que o OSM não tem. Na foto são faixas bege-claras, estreitas, mais
+    # claras que a terra e a grama em volta: top-hat morfológico do brilho (estruturas claras
+    # mais finas que 7 m) e pouca saturação. Fica o que é alongado (caminho) ou largo (praça).
+    manual = RAIZ / 'config/campus_caminhos.json'
+    if manual.exists():
+        for c in json.loads(manual.read_text(encoding='utf-8'))['caminhos']:
+            faixa_px(q, m_calcada, c['linha'], c['largura'])
+        m_calcada &= (1 - m_asfalto)
     if rgb is not None:
-        hsv_c = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
-        claro = ((hsv_c[..., 1] < 40) & (hsv_c[..., 2] > 150)).astype(np.float32)
-        claro = cv2.GaussianBlur(claro, (int(1.2 / RES) | 1,) * 2, 0) > .5
-        claro = cv2.morphologyEx(claro.astype(np.uint8), cv2.MORPH_OPEN, np.ones((int(1.2 / RES),) * 2, np.uint8))
-        claro = cv2.morphologyEx(claro, cv2.MORPH_CLOSE, np.ones((int(1.6 / RES),) * 2, np.uint8))
-        longe_teto = 1 - cv2.dilate(m_predio, np.ones((int(1.5 / RES),) * 2, np.uint8))
-        claro &= longe_teto & (1 - cv2.dilate(m_asfalto, np.ones((int(3 / RES),) * 2, np.uint8))) & perto
-        n, rot, stats, _ = cv2.connectedComponentsWithStats(claro, 8)
-        for i in range(1, n):
-            if stats[i, cv2.CC_STAT_AREA] * RES * RES >= 8:
-                m_calcada |= (rot == i).astype(np.uint8)
+        m_calcada |= caminhos_da_foto(rgb, m_predio, m_asfalto, perto)
         m_calcada &= (1 - m_predio)
 
     marcas = vagas(q, m_vagas_area if m_vagas_area.any() else m_estac, m_principal, corredores, feicoes, rgb)

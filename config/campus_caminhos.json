@@ -1,0 +1,165 @@
+{
+ "_comentario": "Caminhos de concreto digitalizados sobre o satélite em zoom 19 (Esri) com grade métrica (metros do quadro do campus). linha em lon/lat, largura em metros. O detector da foto (scripts/campus_chao.py) completa os trechos menores.",
+ "caminhos": [
+  {
+   "nome": "Passeio do RU até o estacionamento norte (diagonal)",
+   "linha": [
+    [
+     -48.0443687,
+     -15.9893577
+    ],
+    [
+     -48.0442098,
+     -15.9892492
+    ],
+    [
+     -48.0441164,
+     -15.9891859
+    ]
+   ],
+   "largura": 2.5
+  },
+  {
+   "nome": "Passeio do RU ao longo da fachada noroeste",
+   "linha": [
+    [
+     -48.0444621,
+     -15.9896381
+    ],
+    [
+     -48.0442192,
+     -15.9894029
+    ]
+   ],
+   "largura": 2.5
+  },
+  {
+   "nome": "Passeio do RU até a via leste",
+   "linha": [
+    [
+     -48.0439949,
+     -15.9894391
+    ],
+    [
+     -48.0437426,
+     -15.9894391
+    ]
+   ],
+   "largura": 2.5
+  },
+  {
+   "nome": "Passeio da quadra (lado oeste)",
+   "linha": [
+    [
+     -48.0443219,
+     -15.9897466
+    ],
+    [
+     -48.0443219,
+     -15.9901535
+    ]
+   ],
+   "largura": 2.5
+  },
+  {
+   "nome": "Praça do LDTEA",
+   "linha": [
+    [
+     -48.0444621,
+     -15.9899908
+    ],
+    [
+     -48.0442846,
+     -15.9899908
+    ],
+    [
+     -48.0442846,
+     -15.9901716
+    ],
+    [
+     -48.0444621,
+     -15.9901716
+    ]
+   ],
+   "largura": 4.0
+  },
+  {
+   "nome": "Passeio entre UAC e laboratórios",
+   "linha": [
+    [
+     -48.0448546,
+     -15.9895024
+    ],
+    [
+     -48.0446677,
+     -15.9893396
+    ]
+   ],
+   "largura": 2.5
+  },
+  {
+   "nome": "Passeio dos laboratórios até o RU",
+   "linha": [
+    [
+     -48.0446677,
+     -15.9896109
+    ],
+    [
+     -48.0444621,
+     -15.9896381
+    ]
+   ],
+   "largura": 2.5
+  },
+  {
+   "nome": "Passeio UED-UAC (ligação entre os prédios)",
+   "linha": [
+    [
+     -48.0452003,
+     -15.9895748
+    ],
+    [
+     -48.0450228,
+     -15.989421
+    ],
+    [
+     -48.0449294,
+     -15.9893396
+    ]
+   ],
+   "largura": 3.0
+  },
+  {
+   "nome": "Passeio dos contêineres (eixo norte-sul)",
+   "linha": [
+    [
+     -48.0452751,
+     -15.9896471
+    ],
+    [
+     -48.0452751,
+     -15.9899908
+    ],
+    [
+     -48.0452097,
+     -15.990045
+    ]
+   ],
+   "largura": 2.0
+  },
+  {
+   "nome": "Passeio dos contêineres (eixo leste-oeste)",
+   "linha": [
+    [
+     -48.0452751,
+     -15.9897918
+    ],
+    [
+     -48.0448639,
+     -15.9897918
+    ]
+   ],
+   "largura": 2.0
+  }
+ ]
+}
