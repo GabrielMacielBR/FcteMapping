@@ -1,6 +1,6 @@
 # Campus FCTE — assistente, mapa interno e coleta
 
-A tela inicial (`/`) é um **chat**: a pessoa pergunta onde fica uma sala, um laboratório ou o banheiro, e também sobre o RU e as disciplinas. O chat junta dois sistemas, cada um com as próprias fontes: o **mapa da FCTE** (este projeto, Grupo 09) e o **RUmo** (Grupo 04, RAG com documentos oficiais da UnB). Veja [Assistente](#assistente-tela-inicial).
+A tela inicial (`/`) é o **mapa 3D do campus**, com rotas a pé e, por cima dele, o **assistente**: o botão **Perguntar** abre um chat onde a pessoa pergunta onde fica uma sala, um laboratório ou o banheiro, e também sobre o RU e as disciplinas. O chat junta dois sistemas, cada um com as próprias fontes: o **mapa da FCTE** (este projeto, Grupo 09) e o **RUmo** (Grupo 04, RAG com documentos oficiais da UnB). Veja [Assistente](#assistente).
 
 A coleta de fotos fica em `/coleta`: protótipo de pesquisa com interface mobile por etapas, GPS, mapa, análise Gemini/mock e registros em SQLite local ou Supabase. Não usa planta oficial nem inventa dados reais da UnB.
 
@@ -17,15 +17,15 @@ Copy-Item .env.example .env
 .\.venv\Scripts\python.exe -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
-Não sobrescreva seu `.env` existente. Abra http://127.0.0.1:8000 (chat) ou http://127.0.0.1:8000/coleta (coleta). Documentação da API em `/docs`.
+Não sobrescreva seu `.env` existente. Abra http://127.0.0.1:8000 (mapa e assistente) ou http://127.0.0.1:8000/coleta (coleta). Documentação da API em `/docs`.
 
-## Assistente (tela inicial)
+## Assistente
 
-`/` é o chat. Cada pergunta passa pelo orquestrador (`POST /api/chat`, em `backend/assistente.py`), que a divide entre os dois sistemas:
+O botão **Perguntar**, no topo do mapa (e o atalho na folha de busca), abre o chat: tela cheia no celular, coluna à direita no computador, com o mapa visível ao lado. `/?pergunta=...` já abre o assistente perguntando. Cada pergunta passa pelo orquestrador (`POST /api/chat`, em `backend/assistente.py`), que a divide entre os dois sistemas:
 
 | Parte | Quem responde | Com o quê |
 |---|---|---|
-| **Mapa da FCTE** (Grupo 09) | este servidor | salas, laboratórios, banheiros e prédios dos mapas internos (`/planta`), com link que abre a sala no mapa 3D |
+| **Mapa da FCTE** (Grupo 09) | este servidor | salas, laboratórios, banheiros e prédios dos mapas internos, com **Ver no mapa** (`/#ued/T-004`), que leva a câmera até a sala; de lá, **Como chegar** traça a rota a pé |
 | **RUmo** (Grupo 04) | API do RUmo (`RUMO_API_URL`) | preços, cardápio e horários do RU; pré-requisitos e fluxo das disciplinas |
 
 As respostas voltam **separadas**, cada uma com o selo do grupo e as fontes citadas `[n]`. Foi o combinado com o mentor: nenhum sistema responde pelo outro. Pergunta composta ("onde fica o Lab. de Software e o que tem no almoço hoje?") vira duas subperguntas, consultadas em paralelo. Se o RUmo estiver fora do ar, a parte do mapa sai normalmente, com um aviso.
@@ -38,13 +38,11 @@ As respostas voltam **separadas**, cada uma com o selo do grupo e as fontes cita
 
 **OpenClaw.** A skill em `integracoes/openclaw/skills/campus-fcte` leva o mesmo assistente para a interface do OpenClaw (e para Telegram ou WhatsApp). O passo a passo, com o OpenRouter gratuito, está em [integracoes/openclaw/README.md](integracoes/openclaw/README.md).
 
-`RATE_LIMIT_CHAT` (padrão 30) limita perguntas por minuto por conta ou IP. O chat precisa de rede; o mapa interno e a coleta continuam funcionando offline.
+Com `PUBLIC_MAP=true` (padrão), o assistente abre sem login, como o mapa: ele só lê o que já é público (salas e documentos oficiais). `RATE_LIMIT_CHAT` (padrão 30) limita perguntas por minuto por conta ou IP. O chat precisa de rede; o mapa e a coleta continuam funcionando offline.
 
 ## Identidade visual
 
-As telas seguem a identidade combinada com o Grupo 04: azul UnB `#003F7A`, verde UnB `#008137`, laranja `#F39325` e amarelo `#FFCC00` da FCTE como apoio, fonte Source Sans 3 (servida localmente, licença OFL em `frontend/assets/fonts/OFL.txt`). Cores, raios, sombras e tamanhos de texto ficam em `frontend/assets/css/tokens.css`, carregado por todas as páginas. O tema escuro acompanha o sistema. O alto contraste (☀) da coleta continua valendo por cima de tudo.
-
-Testes: `python -m pip install pytest` e `python -m pytest`. Cobrem gravação, idempotência, várias fotos, contas, revisão, edição com histórico, censura obrigatória e manual, limite de envios, filtros, exportação, expurgo, mosaicos, Supabase (simulado) e, com Node instalado, a leitura de GPS da foto e a sugestão de prédio offline.
+Todas as telas usam o design system de `frontend/assets/css/tokens.css`: azul UnB `#003366`, verde UnB `#006633`, neutros levemente azulados e componentes `u-btn`, `u-fab`, `u-chip` e `u-tag`. O assistente (`chat.css`, prefixo `as-`) usa só esses tokens. O alto contraste (☀) da coleta continua valendo por cima de tudo.
 
 ## Contas, revisão e prazo de guarda
 
@@ -190,8 +188,7 @@ Um prédio só é sugerido se o ponto estiver inequivocamente dentro da área e 
 - `backend/assistente.py`: chat (`/api/chat`), roteamento entre Grupo 09 e RUmo, busca nos mapas internos, LLM opcional e contrato `/perguntar`.
 - `scripts/export_dataset.py`: exportação ZIP com registros, fotos e hashes.
 - `scripts/medir_censura.py`: medição do acerto da censura.
-- `frontend/chat.html`, `frontend/assets/js/chat.js`, `frontend/assets/css/chat.css`: chat da tela inicial.
-- `frontend/assets/css/tokens.css`, `frontend/assets/fonts/`: identidade visual comum (cores, fonte, tema escuro).
+- `frontend/assets/js/chat.js`, `frontend/assets/css/chat.css`: assistente (painel sobre o mapa do campus).
 - `frontend/index.html`, `frontend/assets/css/style.css`: telas e estilos da coleta (`/coleta`).
 - `integracoes/openclaw/`: skill e guia para usar o assistente no OpenClaw.
 - `frontend/assets/js/app.js`: coleta, fila e navegação.
@@ -215,3 +212,19 @@ O Dockerfile copia `backend`, `frontend` e `config`. Inclua as três pastas no G
 - **Escala:** filtros e cobertura rodam em memória no servidor; bom para milhares de coletas, não para centenas de milhares. Limite de envios e erros do celular ficam na memória de uma instância.
 - **Mosaicos no Render Free:** o cache em disco some a cada deploy.
 - `VisionProvider` permite adicionar OpenAI; esse adaptador não foi implementado.
+
+## Mapa do campus (página inicial)
+
+`/` abre o campus em 3D: chão modelado (lote oficial, gramados, barro, ruas na largura real, calçadas com meio-fio, vagas e carros, árvores, postes, bancos, guarita, pontos de ônibus), prédios do OpenStreetMap com a altura real e exterior modelado da UED, UAC, RU e LDTEA. Sem `chao.geojson`, volta a foto de satélite. Ao aproximar de um prédio com planta (UED, UAC), as salas aparecem por andar; tocar numa sala leva à coleta (`/coleta?predio=..&sala=..`) e às fotos e propostas. A coleta fica em `/coleta`; o link antigo `/?predio=..&sala=..` redireciona para lá.
+
+O mapa abre sem login mesmo com senha configurada (`PUBLIC_MAP=true`, padrão): só leitura do mapa, das plantas e dos mosaicos. Coleta, fotos, registros, exportação e edição continuam pedindo senha; `PUBLIC_MAP=false` fecha o mapa também.
+
+Rotas a pé (`frontend/assets/js/rotas.js`): grade de 50 cm sobre o lote inteiro com o chão modelado. Calçada e caminho custam menos, brita e estacionamento um pouco mais, rua mais ainda (a rota usa a calçada e atravessa quando compensa), grama, barro e mata mais caro; canteiro, quadra e prédio sem planta bloqueiam. As instruções dizem quando atravessar a rua ou o estacionamento, seguir pela calçada, entrar e sair dos prédios, e quantos degraus tem a escada. No modo acessível só rampa e elevador.
+
+- Dados do campus: `python -m scripts.campus_osm --saida frontend/assets/data/campus.geojson` (© colaboradores do OpenStreetMap, ODbL).
+- Satélite: servido e guardado pelo backend em `/tiles/sat/{z}/{x}/{y}.jpg`, só dentro de `SATELLITE_BBOX` (padrão: Esri World Imagery, com atribuição no mapa).
+- Perímetro: poligonal oficial do lote (CONPLAN 2023, 35,3 ha) em `config/campus_poligonal.json`, usada pelo `campus_osm`.
+- Chão 3D: `python -m scripts.campus_chao --mosaicos 'http://127.0.0.1:8000/tiles/sat/{z}/{x}/{y}.jpg'` (com o app rodando) gera `frontend/assets/data/chao.geojson`. Vias e mobiliário vêm do OSM; estacionamentos e caminhos digitalizados em `config/campus_estacionamentos.json` e `config/campus_caminhos.json`, com fileiras e carros posicionados pelos carros da foto (zoom 19); gramados, barro e árvores lidos da foto.
+- Exterior dos prédios: `python -m scripts.modelos_exterior` gera `frontend/assets/data/exteriores.geojson` a partir da seção `exterior` de `config/plantas/*.json` (UED, UAC) e de `config/exteriores/*.json` (RU, LDTEA). Fontes das fachadas: fotos do ArchDaily (UED), FCTE, UnB Imagens e Secom UnB.
+- Acabamentos dos mapas internos (escadas por lances, rampas com patamares e guarda-corpo, jardins rebaixados, paisagismo): `python -m scripts.aplicar_modelos config/plantas/ued.json frontend/assets/data/ued.geojson`, sem reler o PDF.
+- Planta encaixada no prédio do OSM: `python -m scripts.encaixar_plantas config/plantas/ued.json --predio ued --mapa frontend/assets/data/ued.geojson --campus frontend/assets/data/campus.geojson` e depois gere o mapa interno de novo. Os códigos das salas são mantidos.

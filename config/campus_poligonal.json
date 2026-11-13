@@ -1,0 +1,49 @@
+{
+ "nome": "Lote 1 do Complexo de Educação, Cultura, Esporte e Lazer: Campus UnB Gama",
+ "area_oficial_m2": 352751.75,
+ "fonte": "CONPLAN, relato do processo 0111-002042/2004 (13/03/2023), Figura 5, sobre URB/MDE 197/2021 e DIUPE 53/2022: https://www.seduh.df.gov.br/documents/8133848/9833516/5.3.2-Relato-Wilde-Processo-0111-002042-2004-Campus-UnB-Gama.pdf",
+ "metodo": "Figura georreferenciada pelas duas rotatórias do terminal BRT (OSM), escala pela área oficial do complexo (986.428,25 m²). Área resultante 353.262 m² (0,1% acima da oficial); erro de posição estimado em 20 m. Sem quadro de coordenadas do MDE.",
+ "coordinates": [
+  [
+   -48.0521669,
+   -15.9951638
+  ],
+  [
+   -48.0447387,
+   -15.9883783
+  ],
+  [
+   -48.0439052,
+   -15.9881187
+  ],
+  [
+   -48.0433501,
+   -15.9879831
+  ],
+  [
+   -48.0433501,
+   -15.9918266
+  ],
+  [
+   -48.048257,
+   -15.9960971
+  ],
+  [
+   -48.0491177,
+   -15.9955418
+  ],
+  [
+   -48.04917,
+   -15.9958194
+  ],
+  [
+   -48.0515155,
+   -15.9957435
+  ],
+  [
+   -48.0521669,
+   -15.9951638
+  ]
+ ],
+ "ajuste": "Borda leste e nordeste levadas à cerca visível no satélite (zoom 19): a via leste. o estacionamento leste e o acesso norte ficam dentro do lote. como na foto. Área resultante 369.720 m² (oficial 352.751.75 m²); a diferença vem do erro da georreferência da figura."
+}

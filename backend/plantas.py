@@ -86,15 +86,31 @@ class Geometria(BaseModel):
 
 class Propriedades(BaseModel):
     model_config = ConfigDict(extra='forbid')
-    tipo: str = Field(pattern=r'^(ambiente|piso)$')
+    # parede/divisoria/porta/janela/guarda: arquitetura gerada da planta, só para o 3D.
+    tipo: str = Field(pattern=r'^(ambiente|piso|parede|divisoria|porta|janela|guarda|pilar|degrau|rampa_trecho|elemento_3d)$')
     andar: int = Field(ge=-5, le=40)
     id: str | None = Field(default=None, pattern=r'^[A-Za-z0-9-]{1,24}$')
     nome: str | None = Field(default=None, max_length=120)
     categoria: str | None = None
     area_m2: float | None = Field(default=None, ge=0, le=1_000_000)
     rotulo: tuple[float, float] | None = None
+    codigos_anteriores: list[str] | None = Field(default=None, max_length=20)
     nomeado: bool | None = None
     auto: bool | None = None  # piso calculado sozinho pelo editor
+    subida: float | None = Field(default=None, ge=0, le=1)  # degrau: fração da altura da escada
+
+    andar_origem: int | None = Field(default=None, ge=-5, le=40)
+    base_subida: float | None = Field(default=None, ge=0, le=1)
+    altura_escada: float | None = Field(default=None, gt=0, le=20)
+    parte_escada: str | None = Field(default=None, max_length=30)
+    rampa_id: str | None = Field(default=None, max_length=40)
+    base_m: float | None = Field(default=None, ge=-20, le=60)
+    altura_m: float | None = Field(default=None, ge=-20, le=60)
+    cor_hex: str | None = Field(default=None, pattern=r'^#[0-9a-fA-F]{6}$')
+    modelo_id: str | None = Field(default=None, max_length=40)
+    ambiente_id: str | None = Field(default=None, pattern=r'^[A-Za-z0-9-]{1,24}$')
+    altura_estimada: bool | None = None
+    observacao_modelo: str | None = Field(default=None, max_length=500)
 
     @field_validator('categoria')
     @classmethod
@@ -122,6 +138,10 @@ class PlantaInput(BaseModel):
     fundos: dict[str, Fundo] = Field(default_factory=dict)
     # Giro do prédio no mapa (graus, horário): alinha a grade de desenho e a câmera do 3D.
     grade: float = Field(default=0, ge=-360, le=360)
+    # Distância entre os pisos (m), lida dos níveis da planta: empilha os andares no 3D.
+    pe_direito: float | None = Field(default=None, gt=1, le=20)
+    # Origem visual elevada para representar rebaixos sem alturas negativas no renderizador.
+    referencia_vertical_m: float = Field(default=0, ge=0, le=20)
     features: list[Feicao] = Field(max_length=4000)
 
     @field_validator('andares')
@@ -168,6 +188,8 @@ def documento(pid: str, entrada: PlantaInput, versao: int, autor: str | None) ->
             'andares': [a.model_dump() for a in entrada.andares],
             'fundos': {k: v.model_dump() for k, v in entrada.fundos.items() if int(k) in niveis},
             'grade': entrada.grade,
+            **({'pe_direito': entrada.pe_direito} if entrada.pe_direito else {}),
+            'referencia_vertical_m': entrada.referencia_vertical_m,
             'versao': versao, 'atualizado_em': agora(), 'atualizado_por': autor,
         },
         'features': [f.model_dump(exclude_none=True) for f in entrada.features],
@@ -215,6 +237,8 @@ def carregar_iniciais(caminho: Path) -> dict[str, dict]:
             'id': item['id'], 'nome': item['nome'], 'titulo': item.get('titulo', ''),
             'andares': [{k: a[k] for k in ('nivel', 'nome', 'codigo')} for a in andares],
             'fundos': {}, 'versao': 0, 'atualizado_em': None, 'atualizado_por': None,
+            **({'pe_direito': props['pe_direito']} if props.get('pe_direito') else {}),
+            'referencia_vertical_m': props.get('referencia_vertical_m', 0),
         }
         iniciais[item['id']] = doc
     return iniciais

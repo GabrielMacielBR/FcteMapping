@@ -1,0 +1,1412 @@
+/* Página inicial: o campus em 3D, como um app de navegação.
+   - Visão macro: satélite, caminhos e prédios (OpenStreetMap).
+   - Ao aproximar de um prédio com planta, as salas aparecem por andar.
+   - Folha inferior (painel no computador): "Para onde?", atalhos, prédios, detalhe e rota.
+   - Rota a pé de qualquer ponto (GPS, toque no mapa ou "estou na X e quero ir para Y")
+     até uma sala, atravessando prédios e andares (rotas.js). Localização e rota podem
+     ser compartilhadas por link. */
+
+import {CATEGORIAS, DISCRETOS, ICONES, infoDe, elevacaoSelecao, alturaDoRotulo} from './ambientes.js';
+import {instalarRotulosElevados} from './rotulos3d.js';
+import {criarMotor, dentroDe} from './rotas.js';
+import {alturaNoAndar} from './geoplanta.js';
+import {COR_CHAO, pecasDoChao} from './chao3d.js';
+
+const $ = (id) => document.getElementById(id);
+const semAcento = (t) => (t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const reduzMovimento = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const largo = () => innerWidth >= 900;
+
+const ZOOM_ENTRA = 18.4;
+const ZOOM_SAI = 18.0;
+const ZOOM_SALAS = 18.6;
+const ZOOM_PREDIOS = 15.4;
+const ESPESSURA_PISO = 0.12;
+const RUMO = -32.3;          // câmera de referência (Google Earth, rumo 327,7°)
+const INCLINACAO = 52;
+
+const SVG = {
+  predio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg>',
+  seta: '<svg class="seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
+  pino: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 00-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 00-7-7zm0 9.5A2.5 2.5 0 1112 6.5a2.5 2.5 0 010 5z"/></svg>',
+  andar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 4l8 4-8 4-8-4 8-4z"/><path d="M4 12l8 4 8-4M4 16l8 4 8-4"/></svg>',
+  area: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16M9 4v16"/></svg>',
+  codigo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 9h14M5 15h14M10 4L8 20M16 4l-2 16"/></svg>',
+  altura: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/></svg>',
+  inicio: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="currentColor"/></svg>',
+  chegada: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 3v18h2v-7h9l-2-3.5L17 7H8V3z"/></svg>',
+  esquerda: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M17 20v-7a4 4 0 00-4-4H6"/><path d="M10 5L6 9l4 4"/></svg>',
+  direita: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20v-7a4 4 0 014-4h7"/><path d="M14 5l4 4-4 4"/></svg>',
+  reto: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5M7 10l5-5 5 5"/></svg>',
+  entrar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5"/><path d="M3 12h11M10 8l4 4-4 4"/></svg>',
+  sair: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H5v16h5"/><path d="M21 12H10M17 8l4 4-4 4"/></svg>',
+};
+
+let mapa, campus, motor;
+// Fachadas, telhados e pátios vistos de fora (scripts/modelos_exterior.py).
+let exteriores = {type: 'FeatureCollection', features: []};
+let comExterior = [];
+// Chão em 3D (scripts/campus_chao.py): cobertura do solo, árvores e mobiliário.
+let chao = {type: 'FeatureCollection', features: []};
+
+let config = {};
+const plantas = new Map();
+let dentro = null;
+let selecao = null;
+let marcasPredio = [], marcasSala = [];
+let tresD = true;
+let historico = [];           // pilha de vistas do painel
+let rotaAtual = null;         // {origem, destino, acessivel, resultado}
+let escolhendo = null;        // 'origem' | 'destino' enquanto escolhe na busca ou no mapa
+let meuPonto = null;          // [lng, lat]
+let marcaEu = null, vigia = null, navegando = false;
+let marcasRota = [];
+let indice = [];
+
+/* ================================================================ geometria */
+
+const anelExterno = (f) => (f.geometry.type === 'Polygon' ? f.geometry.coordinates[0] : f.geometry.coordinates[0][0]);
+function centro(anel) {
+  const xs = anel.map((p) => p[0]), ys = anel.map((p) => p[1]);
+  return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+}
+function metros([x1, y1], [x2, y2]) {
+  const kx = 111320 * Math.cos((y1 * Math.PI) / 180);
+  return Math.hypot((x2 - x1) * kx, (y2 - y1) * 110574);
+}
+function caixa(aneis) {
+  let o = 180, s = 90, l = -180, n = -90;
+  for (const a of aneis) for (const [x, y] of a) { o = Math.min(o, x); l = Math.max(l, x); s = Math.min(s, y); n = Math.max(n, y); }
+  return [[o, s], [l, n]];
+}
+const rotuloDe = (f) => (typeof f.properties.rotulo === 'string' ? JSON.parse(f.properties.rotulo) : f.properties.rotulo);
+const nomeCurto = (nome) => (nome || '').split(' - ')[0].trim();
+const nomeAndar = (p, nivel) => p.andares.find((a) => a.nivel === nivel)?.nome || '';
+const ambienteDe = (p, id) => p?.doc.features.find((f) => f.properties.tipo === 'ambiente'
+  && (f.properties.id === id || f.properties.codigos_anteriores?.includes(id)));
+const caixaCampus = () => caixa([anelExterno(campus.features.find((f) => f.properties.tipo === 'campus'))]);
+const caixaInicial = () => campus.properties.construido || caixaCampus();
+
+/* ================================================================ dados */
+
+async function carregar() {
+  campus = await (await fetch('/assets/data/campus.geojson')).json();
+  try { config = await (await fetch('/health', {credentials: 'same-origin'})).json(); } catch { /* offline */ }
+  try { chao = await (await fetch('/assets/data/chao.geojson')).json(); } catch { /* sem o modelo: volta a foto */ }
+  try {
+    exteriores = await (await fetch('/assets/data/exteriores.geojson')).json();
+    comExterior = [...new Set(exteriores.features.map((f) => f.properties.predio))];
+  } catch { /* sem o modelo: os prédios ficam como blocos */ }
+  try {
+    const lista = await (await fetch('/api/plantas', {credentials: 'same-origin'})).json();
+    await Promise.all(lista.filter((p) => p.ambientes > 0).map(async (p) => {
+      const doc = await (await fetch(`/api/plantas/${encodeURIComponent(p.id)}`, {credentials: 'same-origin'})).json();
+      const predio = campus.features.find((f) => f.properties.tipo === 'predio' && f.properties.predio === p.id);
+      if (!predio) return;
+      doc.features = doc.features.filter((f) => ['ambiente', 'piso', 'porta', 'degrau', 'rampa_trecho', 'elemento_3d'].includes(f.properties.tipo));
+      plantas.set(p.id, {id: p.id, nome: p.nome, titulo: p.titulo, doc, andares: doc.properties.andares,
+        andar: doc.properties.andares[0].nivel, predio});
+    }));
+  } catch { /* sem a API: o campus abre sem as salas */ }
+  motor = criarMotor(campus, plantas, chao);
+}
+
+/* ================================================================ camadas */
+
+function porCategoria(campo, padrao) {
+  const expr = ['match', ['get', 'categoria']];
+  for (const [cat, info] of Object.entries(CATEGORIAS)) expr.push(cat, info[campo]);
+  expr.push(padrao);
+  return expr;
+}
+
+function montarCampus() {
+  mapa.addSource('campus', {type: 'geojson', data: campus, promoteId: 'id',
+    attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'});
+  const tipo = (t) => ['==', ['get', 'tipo'], t];
+  const largura = (base) => ['interpolate', ['exponential', 1.6], ['zoom'], 15, base, 19, base * 7];
+  const modelado = chao.features.length > 0;
+  if (modelado) {
+    // Chão do lote: base, mata, gramado, asfalto e pintura no plano; calçada sobe 15 cm (meio-fio).
+    mapa.addSource('chao', {type: 'geojson', data: chao, attribution: chao.properties?.atribuicao || ''});
+    const chaoTipo = (...t) => ['all', ['==', ['geometry-type'], 'Polygon'], ['in', ['get', 'tipo'], ['literal', t]]];
+    mapa.addLayer({id: 'chao', type: 'fill', source: 'chao', filter: chaoTipo('lote', 'barro', 'mata', 'grama', 'brita', 'asfalto'),
+      layout: {'fill-sort-key': ['match', ['get', 'tipo'], 'lote', 0, 'barro', 1, 'mata', 2, 'grama', 3, 'brita', 4, 5]},
+      paint: {'fill-color': ['match', ['get', 'tipo'], 'lote', COR_CHAO.lote, 'barro', COR_CHAO.barro, 'mata', COR_CHAO.mata,
+        'grama', COR_CHAO.grama, 'brita', COR_CHAO.brita, COR_CHAO.asfalto]}});
+    mapa.addLayer({id: 'chao-marcas', type: 'fill', source: 'chao', filter: chaoTipo('marca'), minzoom: 16.5,
+      paint: {'fill-color': ['match', ['get', 'cor'], 'amarela', COR_CHAO.amarela, COR_CHAO.branca]}});
+    mapa.addLayer({id: 'chao-calcada', type: 'fill-extrusion', source: 'chao', filter: chaoTipo('calcada'),
+      paint: {'fill-extrusion-color': COR_CHAO.calcada, 'fill-extrusion-height': 0.15, 'fill-extrusion-base': 0}});
+    // Canteiros do estacionamento: faixa verde e pontas de terra, com meio-fio.
+    mapa.addLayer({id: 'chao-canteiro', type: 'fill-extrusion', source: 'chao', filter: chaoTipo('canteiro', 'canteiro_ponta'),
+      paint: {'fill-extrusion-color': ['match', ['get', 'tipo'], 'canteiro_ponta', COR_CHAO.barro, COR_CHAO.canteiro],
+        'fill-extrusion-height': 0.18, 'fill-extrusion-base': 0}});
+  }
+  // Sem o chão modelado, as áreas e linhas do OSM aparecem sobre a foto de satélite.
+  if (!modelado) {
+    mapa.addLayer({id: 'estacionamentos', type: 'fill', source: 'campus', filter: tipo('estacionamento'), paint: {'fill-color': '#dde3ea', 'fill-opacity': 0.4}});
+    mapa.addLayer({id: 'pracas', type: 'fill', source: 'campus', filter: tipo('praca'), paint: {'fill-color': '#9fd3a8', 'fill-opacity': 0.3}});
+  }
+  mapa.addLayer({id: 'quadra', type: 'fill', source: 'campus', filter: tipo('quadra'), paint: {'fill-color': modelado ? '#3f8fb6' : '#2f8f5b', 'fill-opacity': modelado ? 1 : 0.55}});
+  mapa.addLayer({id: 'piscina', type: 'fill', source: 'campus', filter: tipo('piscina'), paint: {'fill-color': '#5fb7d9', 'fill-opacity': 0.7}});
+  mapa.addLayer({id: 'campus-contorno', type: 'line', source: 'campus', filter: tipo('campus'),
+    paint: {'line-color': '#ffffff', 'line-opacity': 0.7, 'line-width': 1.5, 'line-dasharray': [3, 2]}});
+  if (!modelado) {
+    mapa.addLayer({id: 'rodovias', type: 'line', source: 'campus', filter: tipo('rodovia'), layout: {'line-cap': 'round', 'line-join': 'round'},
+      paint: {'line-color': '#d6dbe2', 'line-opacity': 0.35, 'line-width': largura(1.2)}});
+    mapa.addLayer({id: 'vias-borda', type: 'line', source: 'campus', filter: tipo('via'), layout: {'line-cap': 'round', 'line-join': 'round'},
+      paint: {'line-color': '#1b2a3a', 'line-opacity': 0.35, 'line-width': largura(2.6)}});
+    mapa.addLayer({id: 'vias', type: 'line', source: 'campus', filter: tipo('via'), layout: {'line-cap': 'round', 'line-join': 'round'},
+      paint: {'line-color': '#f8fafc', 'line-opacity': 0.92, 'line-width': largura(1.8)}});
+    mapa.addLayer({id: 'caminhos', type: 'line', source: 'campus', filter: tipo('caminho'), layout: {'line-cap': 'round', 'line-join': 'round'},
+      paint: {'line-color': '#ffffff', 'line-opacity': 0.95, 'line-width': largura(0.9), 'line-dasharray': [2, 1.4]}});
+  }
+  if (modelado) {
+    mapa.addSource('chao-3d', {type: 'geojson', data: pecasDoChao(chao)});
+    mapa.addLayer({id: 'chao-3d', type: 'fill-extrusion', source: 'chao-3d', minzoom: 15.5,
+      paint: {'fill-extrusion-color': ['get', 'cor_hex'], 'fill-extrusion-base': ['get', 'base_m'],
+        'fill-extrusion-height': ['get', 'altura_m'], 'fill-extrusion-vertical-gradient': true}});
+  }
+  const aberto = ['boolean', ['feature-state', 'dentro'], false];
+  const ativo = ['boolean', ['feature-state', 'ativo'], false];
+  // Prédio com exterior modelado não aparece como bloco: o modelo fica no lugar dele.
+  // Peças do OSM dentro de um prédio com planta (ex.: núcleo de sanitários da UED,
+  // mapeado com 11,8 m) também somem: furavam o telhado e o mapa interno.
+  const internos = campus.features.filter((f) => f.properties.tipo === 'predio' && !f.properties.predio
+    && [...plantas.values()].some((p) => dentroDe(centro(anelExterno(f)), anelExterno(p.predio))))
+    .map((f) => f.properties.id);
+  mapa.addLayer({id: 'predios', type: 'fill-extrusion', source: 'campus',
+    filter: ['all', tipo('predio'), ['!', ['in', ['coalesce', ['get', 'predio'], ''], ['literal', comExterior]]],
+      ['!', ['in', ['get', 'id'], ['literal', internos]]]],
+    paint: {
+      'fill-extrusion-color': ['case', ativo, '#1767b3', ['in', ['coalesce', ['get', 'predio'], ''], ['literal', [...plantas.keys()]]], '#e9eef5', '#d9dee5'],
+      'fill-extrusion-height': ['case', aberto, 0.05, ['get', 'altura']],
+      'fill-extrusion-opacity': 0.95,
+      'fill-extrusion-vertical-gradient': true,
+      'fill-extrusion-height-transition': {duration: reduzMovimento ? 0 : 450},
+    }});
+  // Telhado: os módulos baixos (contêineres e laboratórios) têm cobertura de telha bege nas
+  // fotos aéreas; os demais, laje clara. Faixa fina no topo, na mesma regra de filtro.
+  mapa.addLayer({id: 'predios-telhado', type: 'fill-extrusion', source: 'campus',
+    filter: ['all', tipo('predio'), ['!', ['in', ['coalesce', ['get', 'predio'], ''], ['literal', comExterior]]],
+      ['!', ['in', ['get', 'id'], ['literal', internos]]]],
+    paint: {
+      'fill-extrusion-color': ['case', ['<', ['get', 'altura'], 5], '#c7ad84', '#c9ccce'],
+      'fill-extrusion-base': ['case', aberto, 0.05, ['get', 'altura']],
+      'fill-extrusion-height': ['case', aberto, 0.06, ['+', ['get', 'altura'], 0.3]],
+    }});
+  mapa.addLayer({id: 'predio-aberto', type: 'line', source: 'campus', filter: ['==', ['get', 'id'], ''],
+    paint: {'line-color': '#ffffff', 'line-width': 2, 'line-opacity': 0.9}});
+  mapa.addSource('exteriores', {type: 'geojson', data: exteriores});
+  mapa.addLayer({id: 'exteriores', type: 'fill-extrusion', source: 'exteriores', filter: filtroExteriores(),
+    paint: {
+      'fill-extrusion-color': ['get', 'cor_hex'],
+      'fill-extrusion-base': ['get', 'base_m'],
+      'fill-extrusion-height': ['get', 'altura_m'],
+      'fill-extrusion-vertical-gradient': true,
+    }});
+}
+
+// Some o exterior dos prédios abertos (por dentro ou pela rota): as salas aparecem no lugar.
+function filtroExteriores() {
+  const abertos = [...abertosPelaRota, ...(dentro ? [dentro] : [])];
+  return ['!', ['in', ['get', 'predio'], ['literal', abertos]]];
+}
+function atualizarExteriores() {
+  if (mapa.getLayer('exteriores')) mapa.setFilter('exteriores', filtroExteriores());
+}
+
+const alturaSala = () => ['+', ESPESSURA_PISO, ['coalesce', ['get', 'altura_m'], porCategoria('altura', 1.6)], elevacaoSelecao()];
+
+function montarInteriores() {
+  for (const p of plantas.values()) {
+    const referencia = p.doc.properties.referencia_vertical_m || 0;
+    const peDireito = p.doc.properties.pe_direito || 4.1;
+    const nivel = (altura, ligacao = false) => alturaNoAndar(referencia, peDireito, altura, ligacao);
+    const piso = nivel(ESPESSURA_PISO);
+    const origem = nivel(ESPESSURA_PISO, true);
+    mapa.addSource(`int-${p.id}`, {type: 'geojson', data: p.doc, promoteId: 'id'});
+    const doAndar = (t) => ['all', ['==', ['get', 'tipo'], t], ['==', ['get', 'andar'], p.andar]];
+    const base = {layout: {visibility: 'none'}};
+    mapa.addLayer({id: `${p.id}-piso`, type: 'fill-extrusion', source: `int-${p.id}`, filter: doAndar('piso'), ...base,
+      paint: {'fill-extrusion-color': '#d9dde3',
+        'fill-extrusion-height': nivel(['+', ESPESSURA_PISO, ['coalesce', ['get', 'altura_m'], 0]]),
+        'fill-extrusion-base': ['case', ['==', ['get', 'andar'], 0], 0, nivel(0)]}});
+    mapa.addLayer({id: `${p.id}-salas`, type: 'fill-extrusion', source: `int-${p.id}`, filter: ['all', doAndar('ambiente'), ['!', ['has', 'rampa_id']], ['!', ['has', 'modelo_id']]], ...base,
+      paint: {
+        'fill-extrusion-color': ['case', ['boolean', ['feature-state', 'sel'], false], '#1767b3', ['coalesce', ['get', 'cor_hex'], porCategoria('cor', '#dad6cd')]],
+        'fill-extrusion-height': nivel(alturaSala()), 'fill-extrusion-base': ['+', piso, ['coalesce', ['get', 'base_m'], 0]],
+        'fill-extrusion-opacity': 0.97, 'fill-extrusion-vertical-gradient': true,
+      }});
+    mapa.addLayer({id: `${p.id}-portas`, type: 'fill-extrusion', source: `int-${p.id}`, filter: doAndar('porta'), ...base,
+      paint: {'fill-extrusion-color': CATEGORIAS.circulacao.cor, 'fill-extrusion-base': piso,
+        'fill-extrusion-height': ['+', piso, CATEGORIAS.circulacao.altura]}});
+    mapa.addLayer({id: `${p.id}-degraus`, type: 'fill-extrusion', source: `int-${p.id}`, filter: doAndar('degrau'), ...base,
+      paint: {'fill-extrusion-color': CATEGORIAS.escada.cor,
+        'fill-extrusion-base': ['+', origem, CATEGORIAS.circulacao.altura,
+          ['*', ['coalesce', ['get', 'base_subida'], 0], ['coalesce', ['get', 'altura_escada'], peDireito]]],
+        'fill-extrusion-height': ['+', origem, CATEGORIAS.circulacao.altura,
+          ['*', ['get', 'subida'], ['coalesce', ['get', 'altura_escada'], peDireito]]],
+        'fill-extrusion-vertical-gradient': true}});
+
+    mapa.addLayer({id: `${p.id}-rampas`, type: 'fill-extrusion', source: `int-${p.id}`, filter: doAndar('rampa_trecho'), ...base,
+      paint: {'fill-extrusion-color': ['coalesce', ['get', 'cor_hex'], CATEGORIAS.rampa.cor],
+        'fill-extrusion-base': ['+', origem, ['get', 'base_m']],
+        'fill-extrusion-height': ['+', origem, ['get', 'altura_m']],
+        'fill-extrusion-vertical-gradient': true}});
+    mapa.addLayer({id: `${p.id}-detalhes`, type: 'fill-extrusion', source: `int-${p.id}`, filter: doAndar('elemento_3d'), ...base,
+      paint: {'fill-extrusion-color': ['coalesce', ['get', 'cor_hex'], '#72787b'],
+        'fill-extrusion-base': ['+', piso, ['get', 'base_m']],
+        'fill-extrusion-height': ['+', piso, ['get', 'altura_m']],
+        'fill-extrusion-vertical-gradient': true}});
+  }
+}
+
+// Rota: borda branca e linha com degradê verde (saída) -> azul (chegada); outro andar tracejado.
+function montarRota() {
+  mapa.addSource('rota', {type: 'geojson', data: {type: 'FeatureCollection', features: []}, lineMetrics: true});
+  const largura = (b) => ['interpolate', ['exponential', 1.5], ['zoom'], 15, b, 20, b * 3.2];
+  mapa.addLayer({id: 'rota-borda', type: 'line', source: 'rota', filter: ['==', ['get', 'visivel'], true],
+    layout: {'line-cap': 'round', 'line-join': 'round'}, paint: {'line-color': '#ffffff', 'line-width': largura(8)}});
+  mapa.addLayer({id: 'rota', type: 'line', source: 'rota', filter: ['==', ['get', 'visivel'], true],
+    layout: {'line-cap': 'round', 'line-join': 'round'}, paint: {'line-width': largura(5), 'line-gradient': gradiente(1)}});
+  mapa.addLayer({id: 'rota-outro', type: 'line', source: 'rota', filter: ['==', ['get', 'visivel'], false],
+    layout: {'line-cap': 'round', 'line-join': 'round'},
+    paint: {'line-color': '#1767b3', 'line-opacity': 0.8, 'line-width': largura(3), 'line-dasharray': [1, 1.6]}});
+}
+
+function gradiente(t) {
+  if (t >= 1) return ['interpolate', ['linear'], ['line-progress'], 0, '#1e8a50', 1, '#1767b3'];
+  const a = Math.max(0.001, t);
+  return ['interpolate', ['linear'], ['line-progress'], 0, '#1e8a50', a, '#1767b3', Math.min(0.9999, a + 0.0005), 'rgba(23,103,179,0)', 1, 'rgba(23,103,179,0)'];
+}
+
+const camadasDe = (id) => [`${id}-piso`, `${id}-salas`, `${id}-portas`, `${id}-degraus`, `${id}-rampas`, `${id}-detalhes`];
+
+function filtrarAndar(p) {
+  for (const [t, tipo] of [['piso', 'piso'], ['salas', 'ambiente'], ['portas', 'porta'], ['degraus', 'degrau'], ['rampas', 'rampa_trecho'], ['detalhes', 'elemento_3d']]) {
+    const filtro = ['all', ['==', ['get', 'tipo'], tipo], ['==', ['get', 'andar'], p.andar]];
+    if (tipo === 'ambiente') filtro.push(['!', ['has', 'rampa_id']]);
+    if (tipo === 'ambiente') filtro.push(['!', ['has', 'modelo_id']]);
+    mapa.setFilter(`${p.id}-${t}`, filtro);
+  }
+}
+
+/* ================================================================ entrar e sair do prédio */
+
+// Mostra o térreo de um prédio sem "entrar" nele (a casca desce): usado para ver a rota.
+const abertosPelaRota = new Set();
+function abrirPelaRota(ids) {
+  for (const id of abertosPelaRota) {
+    if (ids.includes(id) || id === dentro) continue;
+    const p = plantas.get(id);
+    mapa.setFeatureState({source: 'campus', id: p.predio.properties.id}, {dentro: false});
+    for (const c of camadasDe(id)) mapa.setLayoutProperty(c, 'visibility', 'none');
+    abertosPelaRota.delete(id);
+  }
+  for (const id of ids) {
+    const p = plantas.get(id);
+    if (!p || id === dentro) continue;
+    abertosPelaRota.add(id);
+    mapa.setFeatureState({source: 'campus', id: p.predio.properties.id}, {dentro: true});
+    for (const c of camadasDe(id)) mapa.setLayoutProperty(c, 'visibility', 'visible');
+  }
+  atualizarExteriores();
+}
+
+function entrar(id) {
+  if (dentro === id) return;
+  abertosPelaRota.delete(id);
+  if (dentro) sair(false);
+  const p = plantas.get(id);
+  if (!p) return;
+  dentro = id;
+  mapa.setFeatureState({source: 'campus', id: p.predio.properties.id}, {dentro: true});
+  mapa.setFilter('predio-aberto', ['==', ['get', 'id'], p.predio.properties.id]);
+  for (const c of camadasDe(id)) mapa.setLayoutProperty(c, 'visibility', 'visible');
+  atualizarExteriores();
+  $('dentro-nome').textContent = p.nome;
+  $('dentro').hidden = false;
+  document.body.classList.add('dentro');
+  montarAndares(p);
+  atualizarRotulosPredio();
+  atualizarSalas();
+  desenharRota();
+}
+
+function sair(comCamera = true) {
+  if (!dentro) return;
+  const p = plantas.get(dentro);
+  if (!rotaAtual?.resultado?.predios?.includes(dentro)) mapa.setFeatureState({source: 'campus', id: p.predio.properties.id}, {dentro: false});
+  mapa.setFilter('predio-aberto', ['==', ['get', 'id'], '']);
+  const manter = rotaAtual?.resultado?.predios?.includes(dentro) && p.andar === 0;
+  if (!manter) {
+    for (const c of camadasDe(dentro)) mapa.setLayoutProperty(c, 'visibility', 'none');
+  } else {
+    abertosPelaRota.add(dentro);
+    mapa.setFeatureState({source: 'campus', id: p.predio.properties.id}, {dentro: true});
+  }
+  if (selecao?.tipo === 'sala' && selecao.predio === dentro) limparSelecao();
+  dentro = null;
+  atualizarExteriores();
+  $('dentro').hidden = true;
+  document.body.classList.remove('dentro');
+  marcasSala.forEach((m) => m.remove());
+  marcasSala = [];
+  atualizarRotulosPredio();
+  desenharRota();
+  if (comCamera && mapa.getZoom() > ZOOM_SAI - 0.4) mapa.easeTo({zoom: 17.2, duration: reduzMovimento ? 0 : 700});
+}
+
+function montarAndares(p) {
+  const box = $('andares');
+  box.replaceChildren();
+  box.hidden = p.andares.length < 2;
+  for (const a of p.andares) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = a.nome;
+    b.dataset.nivel = a.nivel;
+    b.setAttribute('aria-pressed', String(a.nivel === p.andar));
+    b.addEventListener('click', () => trocarAndar(a.nivel));
+    box.append(b);
+  }
+}
+
+function trocarAndar(nivel) {
+  const p = plantas.get(dentro);
+  if (!p || p.andar === nivel) return;
+  p.andar = nivel;
+  filtrarAndar(p);
+  $('andares').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.nivel) === nivel)));
+  if (selecao?.tipo === 'sala' && selecao.andar !== nivel) limparSelecao();
+  atualizarSalas();
+  desenharRota();
+}
+
+function conferirDentro() {
+  const z = mapa.getZoom(), c = mapa.getCenter().toArray();
+  if (dentro) {
+    const anel = anelExterno(plantas.get(dentro).predio);
+    if (z < ZOOM_SAI || (!dentroDe(c, anel) && metros(c, centro(anel)) > 70)) sair(false);
+    return;
+  }
+  if (z < ZOOM_ENTRA) return;
+  for (const p of plantas.values()) {
+    const anel = anelExterno(p.predio);
+    if (dentroDe(c, anel) || metros(c, centro(anel)) < 25) { entrar(p.id); return; }
+  }
+}
+
+/* ================================================================ rótulos no mapa */
+
+function marcaPredio(f) {
+  const p = f.properties;
+  const planta = p.predio && plantas.get(p.predio);
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = 'cp-pin' + (planta ? '' : ' simples');
+  el.innerHTML = planta ? `<span class="ico">${SVG.predio}</span>` : '';
+  const txt = document.createElement('span');
+  txt.textContent = planta ? planta.nome : nomeCurto(p.nome);
+  el.append(txt);
+  el.setAttribute('aria-label', `${p.nome}${planta ? ', com mapa por dentro' : ''}`);
+  el.addEventListener('click', (ev) => { ev.stopPropagation(); selecionarPredio(f, true); });
+  const m = new maplibregl.Marker({element: el, anchor: 'bottom', offset: [0, -6]}).setLngLat(centro(anelExterno(f)));
+  m.feicao = f;
+  m.importante = Boolean(planta);
+  m.generico = !planta && /^(lab|laborat[oó]rio|oficina)$/i.test((p.nome || '').trim());
+  return m;
+}
+
+function montarRotulosPredio() {
+  marcasPredio = campus.features
+    .filter((f) => (f.properties.tipo === 'predio' && (f.properties.nome || f.properties.predio)) || f.properties.tipo === 'quadra')
+    .map(marcaPredio);
+  atualizarRotulosPredio();
+}
+
+function atualizarRotulosPredio() {
+  const z = mapa.getZoom();
+  for (const m of marcasPredio) {
+    const aberto = dentro && m.feicao.properties.predio === dentro;
+    const minimo = m.importante ? ZOOM_PREDIOS - 1.6 : m.generico ? 17.4 : ZOOM_PREDIOS + 0.6;
+    const mostra = !aberto && z >= minimo;
+    if (mostra && !m._map) m.addTo(mapa);
+    if (!mostra && m._map) m.remove();
+    m.getElement().classList.toggle('ativo', selecao?.tipo === 'predio' && selecao.id === m.feicao.properties.id);
+  }
+  requestAnimationFrame(() => evitarSobreposicao(marcasPredio.filter((m) => m._map), (m) => (m.importante ? 2 : 1)));
+}
+
+function marcaSala(p, f) {
+  const props = f.properties;
+  const info = infoDe(props);
+  const el = document.createElement('div');
+  el.className = 'cp-room';
+  el.style.visibility = 'hidden';
+  if (DISCRETOS.has(props.categoria)) el.classList.add('discreto');
+  if (info.icone) {
+    const ico = document.createElement('span');
+    ico.className = 'ico';
+    ico.style.background = info.cor === '#fbf8f1' ? '#2f8f8a' : info.cor;
+    ico.innerHTML = ICONES[info.icone];
+    el.append(ico);
+  }
+  const nome = document.createElement('span');
+  nome.className = 'nome';
+  nome.textContent = props.nome;
+  el.append(nome);
+  el.addEventListener('click', (ev) => { ev.stopPropagation(); selecionarSala(p.id, props.id); });
+  const m = new maplibregl.Marker({element: el, anchor: 'bottom'}).setLngLat(rotuloDe(f));
+  m.feicao = f;
+  m.meta = p.doc.properties;
+  m.sala = props.id;
+  m.categoria = props.categoria;
+  m.peso = (info.icone ? 1e6 : 0) + (DISCRETOS.has(props.categoria) ? -1e6 : 0) + (props.area_m2 || 0);
+  return m;
+}
+
+function atualizarSalas() {
+  marcasSala.forEach((m) => m.remove());
+  marcasSala = [];
+  if (!dentro || mapa.getZoom() < ZOOM_SALAS) return;
+  const p = plantas.get(dentro);
+  marcasSala = p.doc.features
+    .filter((f) => f.properties.tipo === 'ambiente' && f.properties.andar === p.andar && f.properties.nomeado)
+    .map((f) => marcaSala(p, f).addTo(mapa));
+  marcarSalaAtiva();
+}
+
+function marcarSalaAtiva() {
+  const realce = $('atalhos').querySelector('[aria-pressed=true]')?.dataset.cats?.split(',') || [];
+  for (const m of marcasSala) {
+    m.getElement().classList.toggle('ativo', selecao?.tipo === 'sala' && selecao.id === m.sala);
+    m.getElement().classList.toggle('realce', realce.includes(m.categoria));
+  }
+  mapa.triggerRepaint();
+  requestAnimationFrame(() => evitarSobreposicao(marcasSala, (m) => (selecao?.id === m.sala ? 1e9 : m.peso), '.nome'));
+}
+
+function evitarSobreposicao(marcas, peso, parte = null) {
+  const ocupados = [];
+  for (const m of [...marcas].sort((a, b) => peso(b) - peso(a))) {
+    const el = parte ? m.getElement().querySelector(parte) : m.getElement();
+    if (!el) continue;
+    el.style.visibility = '';
+    const r = el.getBoundingClientRect();
+    if (!r.width) continue;
+    if (ocupados.some((o) => r.left < o.right + 4 && r.right > o.left - 4 && r.top < o.bottom + 2 && r.bottom > o.top - 2)) el.style.visibility = 'hidden';
+    else ocupados.push(r);
+  }
+}
+
+/* ================================================================ folha inferior */
+
+const ALTURAS = {baixo: () => 178, meio: () => Math.round(innerHeight * 0.5), alto: () => innerHeight - 84};
+
+function altura(nome) {
+  const painel = $('painel');
+  painel.dataset.altura = nome;
+  if (largo()) {
+    painel.style.height = '';
+    document.documentElement.style.setProperty('--folha', '0px');
+    return;
+  }
+  const px = ALTURAS[nome]();
+  // Folha aberta no celular: o mapa fica livre (sem os botões flutuantes por cima).
+  document.body.classList.toggle('folha-aberta', nome !== 'baixo');
+  painel.style.height = `${px}px`;
+  document.documentElement.style.setProperty('--folha', `${px}px`);
+}
+
+// Arrasta pela alça entre baixo, meio e alto; toque simples alterna baixo/meio.
+function arrastavel() {
+  const painel = $('painel'), alca = $('alca');
+  let y0 = 0, h0 = 0, ativo = false, moveu = false;
+  alca.addEventListener('pointerdown', (ev) => {
+    if (largo()) return;
+    ativo = true; moveu = false; y0 = ev.clientY; h0 = painel.getBoundingClientRect().height;
+    painel.classList.add('arrastando');
+    alca.setPointerCapture(ev.pointerId);
+  });
+  alca.addEventListener('pointermove', (ev) => {
+    if (!ativo) return;
+    const dy = y0 - ev.clientY;
+    if (Math.abs(dy) > 4) moveu = true;
+    const h = Math.max(ALTURAS.baixo(), Math.min(ALTURAS.alto(), h0 + dy));
+    painel.style.height = `${h}px`;
+    document.documentElement.style.setProperty('--folha', `${h}px`);
+  });
+  const fim = (ev) => {
+    if (!ativo) return;
+    ativo = false;
+    painel.classList.remove('arrastando');
+    if (!moveu) { altura(painel.dataset.altura === 'baixo' ? 'meio' : 'baixo'); return; }
+    const h = painel.getBoundingClientRect().height + (y0 > ev.clientY ? 60 : -60);  // empurra no sentido do gesto
+    const alvo = Object.entries(ALTURAS).sort((a, b) => Math.abs(a[1]() - h) - Math.abs(b[1]() - h))[0][0];
+    altura(alvo);
+  };
+  alca.addEventListener('pointerup', fim);
+  alca.addEventListener('pointercancel', fim);
+}
+
+const VISTAS = ['v-inicio', 'v-lista', 'v-detalhe', 'v-rota'];
+
+function mostrarVista(id, {empilhar = true, alt} = {}) {
+  const atual = VISTAS.find((v) => !$(v).hidden);
+  if (empilhar && atual && atual !== id) historico.push(atual);
+  for (const v of VISTAS) $(v).hidden = v !== id;
+  $('painel').querySelector('.cp-sheet-body').scrollTop = 0;
+  if (alt) altura(alt);
+}
+
+function voltar() {
+  const atual = VISTAS.find((v) => !$(v).hidden);
+  const anterior = historico.pop() || 'v-inicio';
+  if (atual === 'v-detalhe') limparSelecao();
+  if (atual === 'v-rota') limparRota();
+  if (anterior === 'v-inicio') { inicio(); return; }
+  mostrarVista(anterior, {empilhar: false, alt: 'meio'});
+}
+
+function inicio() {
+  historico = [];
+  limparSelecao();
+  limparRota();
+  escolhendo = null;
+  $('atalhos').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', 'false'));
+  mostrarVista('v-inicio', {empilhar: false, alt: 'baixo'});
+  history.replaceState(null, '', dentro ? `#${dentro}` : location.pathname);
+}
+
+/* ---------- atalhos (pontos de interesse) ---------- */
+
+const ATALHOS = [
+  {nome: 'Banheiros', cats: ['banheiro'], icone: 'wc', cor: CATEGORIAS.banheiro.cor},
+  {nome: 'Lanche e copa', cats: ['convivencia'], icone: 'cafe', cor: CATEGORIAS.convivencia.cor},
+  {nome: 'Salas de aula', cats: ['sala'], filtro: /aula/i, cor: '#d9a441'},
+  {nome: 'Laboratórios', cats: ['laboratorio'], cor: '#4f86c6'},
+  {nome: 'Escadas', cats: ['escada'], icone: 'escada', cor: CATEGORIAS.escada.cor},
+  {nome: 'Acessível', cats: ['elevador', 'rampa'], icone: 'rampa', cor: '#d98a1e'},
+];
+
+function montarAtalhos() {
+  const box = $('atalhos');
+  for (const a of ATALHOS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'u-chip';
+    b.dataset.cats = a.cats.join(',');
+    b.setAttribute('aria-pressed', 'false');
+    b.innerHTML = `<span class="bola" style="background:${a.cor}">${a.icone ? ICONES[a.icone] : SVG.pino}</span>`;
+    b.append(a.nome);
+    b.addEventListener('click', () => abrirAtalho(a, b));
+    box.append(b);
+  }
+}
+
+function abrirAtalho(a, botao) {
+  $('atalhos').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === botao)));
+  const itens = [];
+  for (const p of plantas.values()) {
+    for (const f of p.doc.features) {
+      const s = f.properties;
+      if (s.tipo !== 'ambiente' || !s.nomeado || !a.cats.includes(s.categoria) || (a.filtro && !a.filtro.test(s.nome))) continue;
+      itens.push(itemSala(p, f));
+    }
+  }
+  itens.sort((x, y) => (x.distancia ?? 0) - (y.distancia ?? 0) || x.extra.localeCompare(y.extra) || x.rotulo.localeCompare(y.rotulo));
+  listar(a.nome, itens, meuPonto ? 'Mais perto de você primeiro.' : `${itens.length} no campus.`);
+  marcarSalaAtiva();
+}
+
+/* ---------- listas ---------- */
+
+function montarListaPredios() {
+  $('lista-predios').replaceChildren(...[...plantas.values()].map((p) => {
+    const n = p.doc.features.filter((f) => f.properties.tipo === 'ambiente' && f.properties.nomeado).length;
+    const li = document.createElement('li');
+    li.append(botaoItem({rotulo: `${p.nome} · ${p.titulo}`, extra: `${p.andares.length} andares · ${n} ambientes`,
+      cor: 'var(--azul-700)', icone: SVG.predio, ir: () => selecionarPredio(p.predio, true)}));
+    return li;
+  }));
+}
+
+function botaoItem(it, i, atual) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'cp-item';
+  b.setAttribute('role', 'option');
+  if (i !== undefined) b.setAttribute('aria-selected', String(i === atual));
+  b.innerHTML = `<span class="ico" style="background:${it.cor}">${it.icone || SVG.pino}</span>`;
+  const txt = document.createElement('span');
+  txt.className = 'txt';
+  const forte = document.createElement('strong');
+  forte.textContent = it.rotulo;
+  const peq = document.createElement('small');
+  peq.textContent = it.extra + (it.distancia != null ? ` · ${distTexto(it.distancia)}` : '');
+  txt.append(forte, peq);
+  b.append(txt);
+  b.insertAdjacentHTML('beforeend', SVG.seta);
+  b.addEventListener('click', () => it.ir());
+  return b;
+}
+
+function distTexto(m) { return m < 1000 ? `${Math.max(5, Math.round(m / 5) * 5)} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`; }
+
+function itemSala(p, f) {
+  const s = f.properties;
+  const info = infoDe(s);
+  const alvo = {tipo: 'sala', predio: p.id, id: s.id, nome: `${s.nome} (${p.nome})`};
+  return {rotulo: s.nome, extra: `${p.nome} · ${nomeAndar(p, s.andar)}`, cor: info.cor === '#fbf8f1' ? '#2f8f8a' : info.cor,
+    icone: info.icone ? ICONES[info.icone] : null, distancia: meuPonto ? metros(meuPonto, rotuloDe(f)) : null,
+    chave: semAcento(`${s.nome} ${info.um} ${s.id} ${p.nome} ${p.titulo}`), alvo,
+    ir: () => (escolhendo ? definirPonta(alvo) : selecionarSala(p.id, s.id, true))};
+}
+
+function listar(titulo, itens, nota) {
+  $('lista-titulo').textContent = titulo;
+  const ul = $('resultados');
+  ul.replaceChildren(...(itens.length ? itens.map((it) => { const li = document.createElement('li'); li.append(botaoItem(it)); return li; })
+    : [Object.assign(document.createElement('li'), {className: 'cp-vazio', textContent: 'Nada por aqui ainda.'})]));
+  if (nota) ul.prepend(Object.assign(document.createElement('li'), {className: 'cp-nota', textContent: nota}));
+  mostrarVista('v-lista', {alt: 'meio'});
+}
+
+/* ================================================================ seleção e detalhe */
+
+function limparSelecao() {
+  if (!selecao) return;
+  if (selecao.tipo === 'predio') mapa.setFeatureState({source: 'campus', id: selecao.id}, {ativo: false});
+  if (selecao.tipo === 'sala') mapa.setFeatureState({source: `int-${selecao.predio}`, id: selecao.id}, {sel: false});
+  selecao = null;
+  atualizarRotulosPredio();
+  marcarSalaAtiva();
+}
+
+function fato(svg, texto) {
+  const li = document.createElement('li');
+  li.innerHTML = svg;
+  li.append(texto);
+  return li;
+}
+
+const BOTOES = ['d-rota', 'd-entrar', 'd-fotografar', 'd-ficha', 'd-coletar', 'd-compartilhar'];
+
+function detalhe({tipo, nome, fatos, cor, botoes, nota}) {
+  $('d-tipo').textContent = tipo;
+  $('d-tipo').style.background = cor || '';
+  $('d-nome').textContent = nome;
+  $('d-fatos').replaceChildren(...fatos);
+  for (const id of BOTOES) $(id).hidden = !(id in botoes);
+  for (const [id, v] of Object.entries(botoes)) {
+    if (v?.href) $(id).href = v.href;
+    if (v?.texto) $(id).querySelector('.rotulo').textContent = v.texto;
+  }
+  $('d-nota').hidden = !nota;
+  $('d-nota').textContent = nota || '';
+  mostrarVista('v-detalhe', {alt: 'meio'});
+}
+
+function selecionarPredio(f, voar = false) {
+  if (escolhendo) { definirPonta({tipo: 'predio', feicao: f, nome: nomeDoPredio(f)}); return; }
+  limparSelecao();
+  const p = f.properties;
+  const planta = p.predio && plantas.get(p.predio);
+  selecao = {tipo: 'predio', id: p.id, feicao: f};
+  mapa.setFeatureState({source: 'campus', id: p.id}, {ativo: true});
+  const fatos = [];
+  if (planta) fatos.push(fato(SVG.andar, planta.andares.map((a) => a.nome).join(' e ')));
+  else if (p.andares) fatos.push(fato(SVG.andar, p.andares === 1 ? '1 pavimento' : `${p.andares} pavimentos`));
+  if (p.altura) fatos.push(fato(SVG.altura, `${Math.round(p.altura)} m de altura`));
+  if (planta) fatos.push(fato(SVG.area, `${planta.doc.features.filter((x) => x.properties.tipo === 'ambiente' && x.properties.nomeado).length} ambientes`));
+  if (meuPonto) fatos.push(fato(SVG.pino, `a ${distTexto(metros(meuPonto, centro(anelExterno(f))))} de você`));
+  detalhe({
+    tipo: planta ? 'Prédio · mapa por dentro' : p.tipo === 'quadra' ? 'Área esportiva' : 'Prédio',
+    nome: nomeDoPredio(f), fatos,
+    botoes: {'d-rota': null, ...(planta ? {'d-entrar': null, 'd-ficha': {href: `/planta?predio=${encodeURIComponent(planta.id)}`, texto: 'Mapa interno completo'}} : {'d-coletar': null}), 'd-compartilhar': null},
+    nota: planta ? '' : 'Este prédio ainda não tem planta no mapa. A coleta funciona pelo GPS.',
+  });
+  atualizarRotulosPredio();
+  history.replaceState(null, '', planta ? `#${planta.id}` : location.pathname);
+  if (voar) mapa.fitBounds(caixa([anelExterno(f)]), {padding: margem(), maxZoom: 17.6, pitch: tresD ? INCLINACAO : 0, bearing: mapa.getBearing(), duration: reduzMovimento ? 0 : 900});
+}
+
+function nomeDoPredio(f) {
+  const planta = f.properties.predio && plantas.get(f.properties.predio);
+  return planta ? `${planta.nome} · ${planta.titulo}` : (f.properties.nome || 'Prédio sem nome');
+}
+
+function selecionarSala(predioId, salaId, voar = false) {
+  const p = plantas.get(predioId);
+  const f = ambienteDe(p, salaId);
+  if (!f) return;
+  salaId = f.properties.id;
+  if (escolhendo) { definirPonta({tipo: 'sala', predio: predioId, id: salaId, nome: `${f.properties.nome} (${p.nome})`}); return; }
+  limparSelecao();
+  if (dentro !== predioId) entrar(predioId);
+  if (p.andar !== f.properties.andar) trocarAndar(f.properties.andar);
+  selecao = {tipo: 'sala', id: salaId, predio: predioId, andar: f.properties.andar};
+  mapa.setFeatureState({source: `int-${predioId}`, id: salaId}, {sel: true});
+  const s = f.properties;
+  const info = infoDe(s);
+  const fatos = [fato(SVG.predio, `${p.nome} · ${nomeAndar(p, s.andar)}`), fato(SVG.area, `${Math.round(s.area_m2)} m²`), fato(SVG.codigo, s.id)];
+  if (meuPonto) fatos.push(fato(SVG.pino, `a ${distTexto(metros(meuPonto, rotuloDe(f)))} de você`));
+  detalhe({
+    tipo: info.um, cor: info.cor, nome: s.nome, fatos,
+    botoes: {
+      'd-rota': null,
+      'd-fotografar': {href: `/coleta?predio=${encodeURIComponent(predioId)}&sala=${encodeURIComponent(salaId)}`},
+      'd-ficha': {href: `/planta?predio=${encodeURIComponent(predioId)}#${encodeURIComponent(salaId)}`, texto: 'Fotos e propostas'},
+      'd-compartilhar': null,
+    },
+  });
+  marcarSalaAtiva();
+  history.replaceState(null, '', `#${predioId}/${salaId}`);
+  if (voar) mapa.easeTo({center: rotuloDe(f), zoom: Math.max(mapa.getZoom(), 19.3), padding: margem(), duration: reduzMovimento ? 0 : 900});
+}
+
+function margem() {
+  if (largo()) return {top: 80, bottom: 60, left: 420, right: 80};
+  return {top: 80, bottom: ALTURAS[$('painel').dataset.altura === 'alto' ? 'meio' : $('painel').dataset.altura]() + 24, left: 30, right: 70};
+}
+
+function irParaPredio(id) {
+  const p = plantas.get(id);
+  if (!p) return;
+  mapa.fitBounds(caixa([anelExterno(p.predio)]), {padding: margem(), maxZoom: 19.2, pitch: tresD ? INCLINACAO : 0, bearing: mapa.getBearing(), duration: reduzMovimento ? 0 : 1100});
+  mapa.once('moveend', () => { if (mapa.getZoom() < ZOOM_ENTRA) mapa.easeTo({zoom: ZOOM_ENTRA + 0.3, duration: 300}); entrar(id); });
+}
+
+/* ================================================================ busca */
+
+function montarIndice() {
+  indice = [];
+  for (const f of campus.features) {
+    const p = f.properties;
+    if (p.tipo !== 'predio' && p.tipo !== 'quadra') continue;
+    const planta = p.predio && plantas.get(p.predio);
+    if (!p.nome && !planta) continue;
+    const nome = nomeDoPredio(f);
+    const alvo = {tipo: 'predio', feicao: f, nome};
+    indice.push({rotulo: nome, extra: planta ? 'Prédio · mapa por dentro' : p.tipo === 'quadra' ? 'Área esportiva' : 'Prédio',
+      cor: planta ? 'var(--azul-700)' : '#8a96a6', icone: SVG.predio, peso: planta ? 3 : 1,
+      chave: semAcento(`${nome} ${p.nome || ''}`), alvo,
+      ir: () => (escolhendo ? definirPonta(alvo) : selecionarPredio(f, true))});
+  }
+  for (const p of plantas.values()) {
+    for (const f of p.doc.features) if (f.properties.tipo === 'ambiente' && f.properties.nomeado) indice.push({...itemSala(p, f), peso: 2});
+  }
+}
+
+const VAZIAS = new Set(['de', 'da', 'do', 'das', 'dos', 'na', 'no', 'a', 'o', 'e', 'em']);
+
+function procurar(texto, limite = 12) {
+  const termos = semAcento(texto).split(/\s+/).filter((t) => t.length > 1 && !VAZIAS.has(t));
+  if (!termos.length) return [];
+  const q = semAcento(texto).trim();
+  return indice.filter((it) => termos.every((t) => it.chave.includes(t)))
+    .map((it) => ({it, s: (semAcento(it.rotulo) === q ? 100 : 0) + (semAcento(it.rotulo).startsWith(q) ? 20 : 0) + it.peso * 3 - it.rotulo.length / 20
+      - (it.distancia != null ? it.distancia / 200 : 0)}))
+    .sort((a, b) => b.s - a.s).slice(0, limite).map((x) => x.it);
+}
+
+// "estou na UED e quero ir para a cantina", "da biblioteca para o banheiro", "como chego na UAC"
+export function entenderFrase(texto) {
+  const t = texto.trim();
+  const padroes = [
+    /^(?:eu\s+)?(?:estou|to|tô|estamos)\s+(?:na|no|em|perto\s+d[aeo])\s+(.+?)\s*,?\s*(?:e\s+)?(?:quero|queria|preciso|vou|gostaria\s+de)\s+(?:ir\s+)?(?:para|pra|pro|até|ao|à|a|na|no)\s+(.+)$/i,
+    /^(?:sair\s+)?d[aeo]s?\s+(.+?)\s+(?:para|pra|pro|até|ao|à)\s+(.+)$/i,
+    /^(?:como\s+(?:chego|chegar|vou)|quero\s+ir|ir|me\s+leva|leva\s+me)\s+(?:para|pra|pro|até|ao|à|a|na|no)\s+(.+)$/i,
+  ];
+  const limpa = (s) => s.replace(/^(?:a|o|as|os)\s+/i, '').replace(/[?.!]+$/, '').trim();
+  for (const [i, re] of padroes.entries()) {
+    const m = t.match(re);
+    if (m) return i === 2 ? {de: null, para: limpa(m[1])} : {de: limpa(m[1]), para: limpa(m[2])};
+  }
+  return null;
+}
+
+function montarBusca() {
+  const campo = $('busca');
+  let achados = [], atual = 0;
+  const desenhar = () => {
+    const frase = entenderFrase(campo.value);
+    $('lista-titulo').textContent = escolhendo === 'origem' ? 'De onde você sai?' : escolhendo === 'destino' ? 'Para onde você vai?' : campo.value.trim() ? 'Resultados' : 'Buscar';
+    const extras = [];
+    if (escolhendo === 'origem') extras.push({rotulo: 'Minha localização', extra: 'Usar o GPS do aparelho', cor: 'var(--azul-500)', icone: SVG.inicio, ir: () => usarGps()});
+    if (escolhendo) extras.push({rotulo: 'Escolher no mapa', extra: 'Toque no ponto do mapa', cor: '#5f6e80', icone: SVG.pino, ir: () => escolherNoMapa()});
+    if (frase && !escolhendo) extras.push({rotulo: frase.de ? `De ${frase.de} para ${frase.para}` : `Ir para ${frase.para}`, extra: 'Traçar a rota a pé', cor: 'var(--verde-700)', icone: SVG.reto, ir: () => rotaPorFrase(frase)});
+    const ul = $('resultados');
+    ul.replaceChildren(...[...extras, ...achados].map((it, i) => { const li = document.createElement('li'); li.append(botaoItem(it, i, atual)); return li; }));
+    if (!campo.value.trim() && !escolhendo) {
+      ul.append(Object.assign(document.createElement('li'), {className: 'cp-nota', textContent: 'Dica: escreva ou fale "estou na UED e quero ir para a cantina da UAC".'}));
+    } else if (campo.value.trim() && !achados.length && !frase) {
+      ul.append(Object.assign(document.createElement('li'), {className: 'cp-vazio', textContent: 'Nada encontrado. Tente o nome do prédio, da sala ou "banheiro".'}));
+    }
+    campo.setAttribute('aria-expanded', 'true');
+  };
+  campo.addEventListener('focus', () => {
+    if ($('v-lista').hidden || !escolhendo) mostrarVista('v-lista', {alt: 'alto'});
+    else altura('alto');
+    achados = procurar(campo.value);
+    desenhar();
+  });
+  campo.addEventListener('input', () => {
+    $('limpar').hidden = !campo.value;
+    achados = procurar(campo.value);
+    atual = 0;
+    desenhar();
+  });
+  campo.addEventListener('keydown', (ev) => {
+    const botoes = [...$('resultados').querySelectorAll('.cp-item')];
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+      ev.preventDefault();
+      atual = (atual + (ev.key === 'ArrowDown' ? 1 : botoes.length - 1)) % Math.max(1, botoes.length);
+      botoes.forEach((b, i) => b.setAttribute('aria-selected', String(i === atual)));
+    } else if (ev.key === 'Enter') {
+      ev.preventDefault();
+      const frase = entenderFrase(campo.value);
+      if (frase && !escolhendo) rotaPorFrase(frase);
+      else botoes[atual]?.click();
+    } else if (ev.key === 'Escape') {
+      campo.blur();
+      escolhendo = null;
+      sairDaBusca();
+      voltar();
+    }
+  });
+  $('limpar').addEventListener('click', () => { campo.value = ''; $('limpar').hidden = true; campo.focus(); campo.dispatchEvent(new Event('input')); });
+  // Voz: "estou na UED e quero ir para a cantina".
+  const Reconhecer = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (Reconhecer) {
+    const mic = $('falar');
+    mic.hidden = false;
+    mic.addEventListener('click', () => {
+      const r = new Reconhecer();
+      r.lang = 'pt-BR';
+      mic.setAttribute('aria-pressed', 'true');
+      aviso('Fale, por exemplo: "estou na UED e quero ir para a cantina"');
+      r.onresult = (ev) => {
+        campo.value = ev.results[0][0].transcript;
+        const frase = entenderFrase(campo.value);
+        if (frase) rotaPorFrase(frase);
+        else { campo.focus(); campo.dispatchEvent(new Event('input')); }
+      };
+      r.onend = () => mic.setAttribute('aria-pressed', 'false');
+      r.onerror = () => aviso('Não consegui ouvir. Tente digitar.');
+      r.start();
+    });
+  }
+}
+
+function sairDaBusca() {
+  $('busca').value = '';
+  $('limpar').hidden = true;
+  $('busca').blur();
+}
+
+/* ================================================================ rotas */
+
+const textoPonta = (x) => (x ? x.nome : '');
+
+function abrirRota(destino, origem = null) {
+  sairDaBusca();
+  limparSelecao();
+  const acessivel = rotaAtual?.acessivel || false;
+  rotaAtual = {origem: origem || (meuPonto && motor.dentroDoCampus(meuPonto) ? {tipo: 'ponto', lngLat: meuPonto, nome: 'Sua localização'} : null), destino, acessivel};
+  mostrarVista('v-rota', {alt: 'meio'});
+  atualizarCamposRota();
+  if (!rotaAtual.origem) usarGps(true);
+  else calcularRota();
+}
+
+function atualizarCamposRota() {
+  const {origem, destino, acessivel} = rotaAtual;
+  $('r-de').querySelector('.rotulo').textContent = textoPonta(origem) || 'Escolha o ponto de partida';
+  $('r-de').classList.toggle('vazio', !origem);
+  $('r-para').querySelector('.rotulo').textContent = textoPonta(destino) || 'Escolha o destino';
+  $('r-para').classList.toggle('vazio', !destino);
+  $('r-acessivel').setAttribute('aria-pressed', String(acessivel));
+}
+
+function definirPonta(x) {
+  const qual = escolhendo || 'destino';
+  escolhendo = null;
+  sairDaBusca();
+  $('aviso').hidden = true;
+  if (!rotaAtual) rotaAtual = {origem: null, destino: null, acessivel: false};
+  rotaAtual[qual] = x;
+  historico = historico.filter((v) => v !== 'v-lista' && v !== 'v-rota');
+  mostrarVista('v-rota', {empilhar: false, alt: 'meio'});
+  atualizarCamposRota();
+  calcularRota();
+}
+
+function escolherPonta(qual) {
+  escolhendo = qual;
+  mostrarVista('v-lista', {alt: 'alto'});
+  $('busca').value = '';
+  $('busca').focus();
+}
+
+function escolherNoMapa() {
+  $('busca').value = '';
+  $('busca').blur();
+  altura('baixo');
+  aviso(escolhendo === 'origem' ? 'Toque no mapa onde você está' : 'Toque no mapa para onde quer ir', 0);
+}
+
+function rotaPorFrase(frase) {
+  const achar = (t) => {
+    if (/^(aqui|onde estou|minha localiza)/i.test(t)) return meuPonto ? {tipo: 'ponto', lngLat: meuPonto, nome: 'Sua localização'} : null;
+    return procurar(t, 1)[0]?.alvo || null;
+  };
+  const para = achar(frase.para);
+  if (!para) { aviso(`Não encontrei "${frase.para}".`); return; }
+  const de = frase.de ? achar(frase.de) : null;
+  if (frase.de && !de) { aviso(`Não encontrei "${frase.de}".`); return; }
+  abrirRota(para, de);
+}
+
+function calcularRota() {
+  limparDesenhoRota();
+  const {origem, destino, acessivel} = rotaAtual;
+  $('r-resumo').hidden = true;
+  $('r-passos').replaceChildren();
+  $('r-erro').hidden = true;
+  $('r-acoes').hidden = true;
+  if (!origem || !destino) return;
+  $('r-calculando').hidden = false;
+  // Deixa o "Calculando" aparecer antes do trabalho pesado.
+  setTimeout(() => {
+    let r;
+    try { r = motor.rota(origem, destino, {acessivel}); } catch (e) { console.error(e); r = {erro: 'Não foi possível calcular a rota.'}; }
+    $('r-calculando').hidden = true;
+    if (r.erro) { $('r-erro').textContent = r.erro; $('r-erro').hidden = false; return; }
+    rotaAtual.resultado = r;
+    mostrarResultado(r);
+    history.replaceState(null, '', `#rota=${origem.nome === 'Sua localização' ? '' : codificar(origem)}|${codificar(destino)}${acessivel ? '|a' : ''}`);
+  }, 40);
+}
+
+function mostrarResultado(r) {
+  $('r-tempo').textContent = `${r.minutos} min`;
+  $('r-distancia').textContent = `${distTexto(r.metros)} a pé${rotaAtual.acessivel ? ' · sem escadas' : ''}`;
+  $('r-resumo').hidden = false;
+  $('r-acoes').hidden = false;
+  $('r-passos').replaceChildren(...r.passos.map((p, i) => {
+    const li = document.createElement('li');
+    li.className = `cp-step ${p.icone}${i === r.passos.length - 1 ? ' fim' : ''}`;
+    const icone = SVG[p.icone] || ICONES[p.icone] || SVG.reto;
+    li.innerHTML = `<span class="ico">${icone}</span>`;
+    const txt = document.createElement('span');
+    txt.className = 'txt';
+    txt.append(p.texto);
+    if (p.metros) { const m = document.createElement('small'); m.textContent = distTexto(p.metros); txt.append(m); }
+    li.append(txt);
+    // Passo de troca de andar: tocar abre o prédio já no andar seguinte da rota.
+    if (p.andar !== undefined && (p.predio || r.predioDestino)) {
+      li.tabIndex = 0;
+      li.setAttribute('role', 'button');
+      li.title = 'Ver este andar no mapa';
+      li.addEventListener('click', () => { irParaPredio(p.predio || r.predioDestino); mapa.once('moveend', () => setTimeout(() => trocarAndar(p.andar), 350)); });
+    }
+    return li;
+  }));
+  abrirPelaRota(r.predios || []);
+  desenharRota(true);
+  const pts = r.linhas.flatMap((l) => l.geometry.coordinates);
+  mapa.fitBounds(caixa([pts]), {padding: margem(), maxZoom: 19.2, pitch: tresD ? 45 : 0, bearing: mapa.getBearing(), duration: reduzMovimento ? 0 : 900});
+}
+
+function desenharRota(animar = false) {
+  const fonte = mapa?.getSource('rota');
+  if (!fonte) return;
+  const r = rotaAtual?.resultado;
+  const andarAberto = dentro ? plantas.get(dentro).andar : 0;
+  fonte.setData({type: 'FeatureCollection', features: (r?.linhas || []).map((l) => ({...l,
+    // Escada e rampa ligam os andares: aparecem tanto no térreo quanto no andar de cima do prédio.
+    properties: {...l.properties, visivel: l.properties.ligacao ? (andarAberto === 0 || dentro === l.properties.predio)
+      : l.properties.andar === 0 ? andarAberto === 0 : (dentro === l.properties.predio && andarAberto === l.properties.andar)}}))});
+  marcasRota.forEach((m) => m.remove());
+  marcasRota = [];
+  if (!r) return;
+  const a = document.createElement('div');
+  a.className = 'cp-rota-a';
+  const b = document.createElement('div');
+  b.className = 'cp-rota-b';
+  b.innerHTML = SVG.chegada;
+  marcasRota.push(new maplibregl.Marker({element: a}).setLngLat(r.linhas[0].geometry.coordinates[0]).addTo(mapa));
+  marcasRota.push(new maplibregl.Marker({element: b, anchor: 'bottom'}).setLngLat(r.linhas.at(-1).geometry.coordinates.at(-1)).addTo(mapa));
+  if (animar && !reduzMovimento) {
+    const t0 = performance.now();
+    const passo = (t) => {
+      const k = Math.min(1, (t - t0) / 1300);
+      mapa.setPaintProperty('rota', 'line-gradient', gradiente(1 - (1 - k) ** 3));
+      if (k < 1) requestAnimationFrame(passo);
+    };
+    requestAnimationFrame(passo);
+  } else mapa.setPaintProperty('rota', 'line-gradient', gradiente(1));
+}
+
+function limparDesenhoRota() {
+  if (mapa?.getSource('campus')) abrirPelaRota([]);
+  marcasRota.forEach((m) => m.remove());
+  marcasRota = [];
+  mapa?.getSource('rota')?.setData({type: 'FeatureCollection', features: []});
+}
+
+function limparRota() {
+  pararNavegacao();
+  if (rotaAtual) rotaAtual.resultado = null;
+  limparDesenhoRota();
+}
+
+// Pontas no link: "ued/T-012", "p:lng,lat", "b:osm-r123".
+function codificar(x) {
+  if (x.tipo === 'sala') return `${x.predio}/${x.id}`;
+  if (x.tipo === 'predio') return `b:${x.feicao.properties.id}`;
+  return `p:${x.lngLat.map((v) => v.toFixed(6)).join(',')}`;
+}
+function decodificar(s) {
+  if (!s) return null;
+  if (s.startsWith('p:')) {
+    const [lng, lat] = s.slice(2).split(',').map(Number);
+    return Number.isFinite(lng) && Number.isFinite(lat) ? {tipo: 'ponto', lngLat: [lng, lat], nome: 'Ponto compartilhado'} : null;
+  }
+  if (s.startsWith('b:')) {
+    const f = campus.features.find((k) => k.properties.id === s.slice(2));
+    return f ? {tipo: 'predio', feicao: f, nome: nomeDoPredio(f)} : null;
+  }
+  const [predio, id] = s.split('/');
+  const p = plantas.get(predio);
+  const f = ambienteDe(p, id);
+  return f ? {tipo: 'sala', predio, id: f.properties.id, nome: `${f.properties.nome} (${p.nome})`} : null;
+}
+
+/* ---------- navegação: segue o GPS pela rota ---------- */
+
+function iniciarNavegacao() {
+  if (!navigator.geolocation) { aviso('Este aparelho não informa a localização.'); return; }
+  navegando = true;
+  $('r-iniciar').hidden = true;
+  $('r-parar').hidden = false;
+  altura('baixo');
+  vigiar();
+  aviso('Siga a linha azul. O mapa acompanha você.');
+  if (meuPonto) mapa.easeTo({center: meuPonto, zoom: 19, pitch: tresD ? 55 : 0, duration: reduzMovimento ? 0 : 800});
+}
+
+function pararNavegacao() {
+  navegando = false;
+  $('r-iniciar').hidden = false;
+  $('r-parar').hidden = true;
+}
+
+/* ================================================================ localização */
+
+let esperando = [];
+
+function vigiar(quandoAchar) {
+  if (quandoAchar) esperando.push(quandoAchar);
+  if (meuPonto && quandoAchar) { esperando = []; quandoAchar(meuPonto); return; }
+  if (vigia !== null || !navigator.geolocation) { if (!navigator.geolocation) { esperando.forEach((f) => f(null)); esperando = []; } return; }
+  vigia = navigator.geolocation.watchPosition((pos) => {
+    meuPonto = [pos.coords.longitude, pos.coords.latitude];
+    if (!marcaEu) {
+      const el = document.createElement('div');
+      el.className = 'cp-eu';
+      el.setAttribute('aria-label', 'Você está aqui');
+      marcaEu = new maplibregl.Marker({element: el}).setLngLat(meuPonto).addTo(mapa);
+    } else marcaEu.setLngLat(meuPonto);
+    $('localizar').setAttribute('aria-pressed', 'true');
+    const fila = esperando;
+    esperando = [];
+    fila.forEach((f) => f(meuPonto));
+    if (navegando) {
+      mapa.easeTo({center: meuPonto, duration: 600});
+      const r = rotaAtual?.resultado;
+      if (r && metros(meuPonto, r.linhas.at(-1).geometry.coordinates.at(-1)) < 10) {
+        pararNavegacao();
+        aviso(`Você chegou: ${textoPonta(rotaAtual.destino)}`);
+      }
+    }
+  }, () => {
+    navigator.geolocation.clearWatch(vigia);
+    vigia = null;
+    const fila = esperando;
+    esperando = [];
+    fila.forEach((f) => f(null));
+    $('localizar').setAttribute('aria-pressed', 'false');
+  }, {enableHighAccuracy: true, maximumAge: 5000, timeout: 15000});
+}
+
+function localizar() {
+  if (!navigator.geolocation) { aviso('Este aparelho não informa a localização.'); return; }
+  if (!meuPonto) aviso('Procurando você…', 0);
+  vigiar((p) => {
+    if (!p) { aviso('Não deu para pegar a localização. Verifique a permissão do navegador.'); return; }
+    $('aviso').hidden = true;
+    if (!motor.dentroDoCampus(p)) { aviso('Você está fora do campus.'); return; }
+    mapa.easeTo({center: p, zoom: Math.max(mapa.getZoom(), 18), duration: reduzMovimento ? 0 : 800});
+  });
+}
+
+function usarGps(automatico = false) {
+  const continuar = (p) => {
+    $('aviso').hidden = true;
+    if (!p || !motor.dentroDoCampus(p)) {
+      if (p) aviso('Você está fora do campus. Escolha de onde vai sair.');
+      else if (!automatico) aviso('Não deu para pegar a localização. Escolha de onde vai sair.');
+      escolhendo = null;
+      mostrarVista('v-rota', {empilhar: false, alt: 'meio'});
+      atualizarCamposRota();
+      return;
+    }
+    escolhendo = 'origem';
+    definirPonta({tipo: 'ponto', lngLat: p, nome: 'Sua localização'});
+  };
+  sairDaBusca();
+  if (!automatico) aviso('Procurando você…', 0);
+  vigiar(continuar);
+}
+
+/* ---------- compartilhar ---------- */
+
+async function compartilhar(titulo, hash) {
+  const url = `${location.origin}/#${hash}`;
+  try {
+    if (navigator.share) { await navigator.share({title: titulo, text: titulo, url}); return; }
+    await navigator.clipboard.writeText(url);
+    aviso('Link copiado. É só colar na conversa.');
+  } catch (e) {
+    if (e?.name !== 'AbortError') aviso(url, 10000);
+  }
+}
+
+function compartilharLocal() {
+  aviso('Procurando você…', 0);
+  vigiar((p) => {
+    $('aviso').hidden = true;
+    if (!p) { aviso('Não deu para pegar a localização. Verifique a permissão do navegador.'); return; }
+    compartilhar('Estou aqui no campus FCTE', `aqui=${p[1].toFixed(6)},${p[0].toFixed(6)}`);
+  });
+}
+
+function compartilharSelecao() {
+  if (selecao?.tipo === 'sala') {
+    const p = plantas.get(selecao.predio);
+    const f = p.doc.features.find((k) => k.properties.id === selecao.id && k.properties.tipo === 'ambiente');
+    compartilhar(`${f.properties.nome} · ${p.nome}`, `${selecao.predio}/${selecao.id}`);
+  } else if (selecao?.tipo === 'predio') {
+    compartilhar(nomeDoPredio(selecao.feicao), selecao.feicao.properties.predio || `rota=|b:${selecao.id}`);
+  } else if (selecao?.tipo === 'ponto') {
+    compartilhar('Ponto no campus FCTE', `aqui=${selecao.lngLat[1].toFixed(6)},${selecao.lngLat[0].toFixed(6)}`);
+  }
+}
+
+/* ================================================================ diversos */
+
+let temporizador;
+function aviso(texto, ms = 4500) {
+  const el = $('aviso');
+  el.textContent = texto;
+  el.hidden = false;
+  clearTimeout(temporizador);
+  if (ms) temporizador = setTimeout(() => { el.hidden = true; }, ms);
+}
+
+function visaoGeral(animar = true) {
+  if (dentro) sair(false);
+  inicio();
+  mapa.fitBounds(caixaInicial(), {padding: largo() ? {top: 60, bottom: 60, left: 420, right: 80} : {top: 70, bottom: ALTURAS.baixo() + 30, left: 16, right: 16},
+    bearing: RUMO, pitch: tresD ? INCLINACAO : 0, duration: animar && !reduzMovimento ? 1200 : 0});
+}
+
+function aplicarHash() {
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (!h) return false;
+  if (h.startsWith('aqui=')) {
+    const [lat, lng] = h.slice(5).split(',').map(Number);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+    const el = document.createElement('div');
+    el.className = 'cp-rota-b compartilhado';
+    el.innerHTML = SVG.pino;
+    new maplibregl.Marker({element: el, anchor: 'bottom'}).setLngLat([lng, lat]).addTo(mapa);
+    mapa.jumpTo({center: [lng, lat], zoom: 18.3, bearing: RUMO, pitch: tresD ? INCLINACAO : 0});
+    const predio = motor.predioEm([lng, lat]);
+    detalhe({tipo: 'Localização compartilhada', nome: predio ? `Na ${predio.nome}` : 'Neste ponto do campus',
+      fatos: [fato(SVG.pino, 'Enviado por link')], botoes: {'d-rota': null}});
+    selecao = {tipo: 'ponto', lngLat: [lng, lat]};
+    return true;
+  }
+  if (h.startsWith('rota=')) {
+    const [o, d, a] = h.slice(5).split('|');
+    const destino = decodificar(d);
+    if (!destino) return false;
+    visaoGeral(false);
+    rotaAtual = {acessivel: a === 'a'};
+    abrirRota(destino, decodificar(o));
+    return true;
+  }
+  const [predio, sala] = h.split('/');
+  if (!plantas.has(predio)) return false;
+  if (sala) {
+    const f = ambienteDe(plantas.get(predio), sala);
+    if (f) {
+      entrar(predio);
+      selecionarSala(predio, sala);
+      mapa.jumpTo({center: rotuloDe(f), zoom: 19.3, pitch: tresD ? INCLINACAO : 0, bearing: RUMO, padding: margem()});
+      atualizarSalas();
+      return true;
+    }
+  }
+  mapa.fitBounds(caixa([anelExterno(plantas.get(predio).predio)]), {padding: margem(), bearing: RUMO, pitch: INCLINACAO, duration: 0, maxZoom: 19});
+  if (mapa.getZoom() < ZOOM_ENTRA) mapa.jumpTo({zoom: ZOOM_ENTRA + 0.2});
+  entrar(predio);
+  return true;
+}
+
+/* ================================================================ início */
+
+async function iniciar() {
+  await carregar();
+  maplibregl.setWorkerUrl('/assets/vendor/maplibre/maplibre-gl-csp-worker.js');
+  altura('baixo');
+  const satAttr = config.satellite_attribution || 'Imagem © Esri, Maxar, Earthstar Geographics';
+  const [[o, s], [l, n]] = caixaCampus();
+  const opcoes = {
+    container: 'mapa',
+    // Com o chão modelado (chao.geojson) o fundo é o cerrado em volta; a foto de
+    // satélite só aparece se o modelo não carregar.
+    style: chao.features.length ? {
+      version: 8, sources: {},
+      layers: [{id: 'fundo', type: 'background', paint: {'background-color': COR_CHAO.fundo}}],
+    } : {
+      version: 8,
+      sources: {sat: {type: 'raster', tiles: [config.satellite_url || '/tiles/sat/{z}/{x}/{y}.jpg'], tileSize: 256,
+        minzoom: 13, maxzoom: config.satellite_max_zoom || 19, attribution: satAttr}},
+      layers: [
+        {id: 'fundo', type: 'background', paint: {'background-color': '#53604f'}},
+        {id: 'satelite', type: 'raster', source: 'sat',
+          paint: {'raster-saturation': -0.35, 'raster-brightness-max': 0.84, 'raster-contrast': -0.05, 'raster-fade-duration': 120}},
+      ],
+    },
+    bounds: caixaInicial(), fitBoundsOptions: {padding: 20},
+    bearing: reduzMovimento ? RUMO : 0, pitch: reduzMovimento ? INCLINACAO : 0,
+    maxPitch: 70, minZoom: 14, maxZoom: 21,
+    maxBounds: [[o - 0.01, s - 0.008], [l + 0.01, n + 0.008]],
+    attributionControl: {compact: true}, antialias: true,
+    pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+  };
+  try { mapa = new maplibregl.Map(opcoes); } catch { $('mapa').replaceChildren(); mapa = new maplibregl.Map({...opcoes, antialias: false}); }
+  mapa.on('error', () => { /* mosaico que falha (offline) não derruba o mapa */ });
+
+  montarAtalhos();
+  montarListaPredios();
+  montarIndice();
+  montarBusca();
+  arrastavel();
+
+  mapa.on('load', () => {
+    montarCampus();
+    montarInteriores();
+    instalarRotulosElevados(mapa, {
+      id: 'rotulos-elevados', marcadores: () => marcasSala,
+      altura: (m) => alturaDoRotulo(m.feicao.properties, m.meta,
+        selecao?.tipo === 'sala' && selecao.id === m.sala),
+      aoAtualizar: () => evitarSobreposicao(marcasSala,
+        (m) => selecao?.id === m.sala ? 1e9 : m.peso, '.nome'),
+    });
+    montarRota();
+    montarRotulosPredio();
+    if (!aplicarHash()) visaoGeral(true);
+    // Links internos (ex.: "Ver no mapa" do assistente) trocam só o #: abre a sala sem recarregar.
+    addEventListener('hashchange', () => { try { aplicarHash(); } catch (e) { console.error(e); } });
+
+    let pendente = false;
+    mapa.on('move', () => {
+      if (pendente) return;
+      pendente = true;
+      requestAnimationFrame(() => { pendente = false; conferirDentro(); });
+    });
+    mapa.on('zoomend', () => { atualizarRotulosPredio(); atualizarSalas(); });
+    mapa.on('moveend', () => {
+      if (dentro && !marcasSala.length && mapa.getZoom() >= ZOOM_SALAS) atualizarSalas();
+      requestAnimationFrame(() => { evitarSobreposicao(marcasPredio.filter((m) => m._map), (m) => (m.importante ? 2 : 1)); marcarSalaAtiva(); });
+    });
+    mapa.on('rotate', () => { $('bussola').querySelector('svg').style.transform = `rotate(${-mapa.getBearing()}deg)`; });
+
+    mapa.on('click', (ev) => {
+      if (escolhendo) { definirPonta({tipo: 'ponto', lngLat: ev.lngLat.toArray(), nome: motor.predioEm(ev.lngLat.toArray())?.nome ? `Ponto na ${motor.predioEm(ev.lngLat.toArray()).nome}` : 'Ponto no mapa'}); return; }
+      if (dentro) {
+        const detalhe = mapa.queryRenderedFeatures(ev.point, {layers: [`${dentro}-detalhes`, `${dentro}-degraus`]})[0];
+        if (detalhe?.properties.ambiente_id) { selecionarSala(dentro, detalhe.properties.ambiente_id); return; }
+        const trecho = mapa.queryRenderedFeatures(ev.point, {layers: [`${dentro}-rampas`]})[0];
+        if (trecho) {
+          const p = plantas.get(dentro);
+          const rampa = p.doc.features.find(f => f.properties.tipo === 'ambiente'
+            && f.properties.rampa_id === trecho.properties.rampa_id && f.properties.andar === p.andar);
+          if (rampa) { selecionarSala(dentro, rampa.properties.id); return; }
+        }
+        const sala = mapa.queryRenderedFeatures(ev.point, {layers: [`${dentro}-salas`]})[0];
+        if (sala) { selecionarSala(dentro, sala.properties.id); return; }
+      }
+      const alvo = mapa.queryRenderedFeatures(ev.point, {layers: ['predios', 'quadra', 'exteriores']})[0];
+      if (alvo) {
+        const f = alvo.layer.id === 'exteriores'
+          ? campus.features.find((x) => x.properties.tipo === 'predio' && x.properties.predio === alvo.properties.predio)
+          : campus.features.find((x) => x.properties.id === alvo.properties.id);
+        if (f) { selecionarPredio(f); return; }
+      }
+      if (!$('v-detalhe').hidden) inicio();
+      else if ($('painel').dataset.altura !== 'baixo' && $('v-rota').hidden && !largo()) altura('baixo');
+    });
+    for (const camada of ['predios', 'quadra', 'exteriores', ...[...plantas.keys()].flatMap((id) => [`${id}-salas`, `${id}-rampas`])]) {
+      mapa.on('mouseenter', camada, () => { mapa.getCanvas().style.cursor = 'pointer'; });
+      mapa.on('mouseleave', camada, () => { mapa.getCanvas().style.cursor = ''; });
+    }
+  });
+
+  $('lista-voltar').addEventListener('click', () => { const tinha = escolhendo; escolhendo = null; sairDaBusca(); if (tinha) mostrarVista('v-rota', {empilhar: false, alt: 'meio'}); else voltar(); });
+  $('detalhe-voltar').addEventListener('click', voltar);
+  $('detalhe-fechar').addEventListener('click', inicio);
+  $('rota-fechar').addEventListener('click', () => { rotaAtual = null; inicio(); });
+  $('d-entrar').addEventListener('click', () => { const id = selecao?.feicao?.properties.predio; if (id) { altura('baixo'); irParaPredio(id); } });
+  $('d-rota').addEventListener('click', () => {
+    if (selecao?.tipo === 'sala') {
+      const p = plantas.get(selecao.predio);
+      const f = p.doc.features.find((k) => k.properties.id === selecao.id && k.properties.tipo === 'ambiente');
+      abrirRota({tipo: 'sala', predio: selecao.predio, id: selecao.id, nome: `${f.properties.nome} (${p.nome})`});
+    } else if (selecao?.tipo === 'predio') abrirRota({tipo: 'predio', feicao: selecao.feicao, nome: nomeDoPredio(selecao.feicao)});
+    else if (selecao?.tipo === 'ponto') abrirRota({tipo: 'ponto', lngLat: selecao.lngLat, nome: 'Ponto compartilhado'});
+  });
+  $('d-compartilhar').addEventListener('click', compartilharSelecao);
+  $('r-de').addEventListener('click', () => escolherPonta('origem'));
+  $('r-para').addEventListener('click', () => escolherPonta('destino'));
+  $('r-trocar').addEventListener('click', () => { [rotaAtual.origem, rotaAtual.destino] = [rotaAtual.destino, rotaAtual.origem]; atualizarCamposRota(); calcularRota(); });
+  $('r-acessivel').addEventListener('click', () => { rotaAtual.acessivel = !rotaAtual.acessivel; atualizarCamposRota(); calcularRota(); });
+  $('r-iniciar').addEventListener('click', iniciarNavegacao);
+  $('r-parar').addEventListener('click', pararNavegacao);
+  $('r-compartilhar').addEventListener('click', () => rotaAtual?.destino && compartilhar(`Rota até ${textoPonta(rotaAtual.destino)}`,
+    `rota=${rotaAtual.origem && rotaAtual.origem.nome !== 'Sua localização' ? codificar(rotaAtual.origem) : ''}|${codificar(rotaAtual.destino)}${rotaAtual.acessivel ? '|a' : ''}`));
+  $('compartilhar-local').addEventListener('click', compartilharLocal);
+  $('sair').addEventListener('click', () => sair(true));
+  $('bussola').addEventListener('click', () => visaoGeral(true));
+  $('localizar').addEventListener('click', localizar);
+  $('perspectiva').addEventListener('click', () => {
+    tresD = !tresD;
+    $('perspectiva').setAttribute('aria-pressed', String(tresD));
+    $('perspectiva').textContent = tresD ? '3D' : '2D';
+    mapa.easeTo({pitch: tresD ? INCLINACAO : 0, duration: reduzMovimento ? 0 : 600});
+  });
+  addEventListener('resize', () => altura($('painel').dataset.altura));
+}
+
+iniciar().catch((e) => {
+  console.error(e);
+  aviso('Não foi possível abrir o mapa do campus. A coleta continua em /coleta.', 0);
+});

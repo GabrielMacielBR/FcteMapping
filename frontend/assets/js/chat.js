@@ -1,17 +1,23 @@
-/* Chat do campus: manda a pergunta ao orquestrador (/api/chat) e mostra cada parte
-   da resposta com o selo do sistema que respondeu e as fontes dele.
+/* Assistente do campus, em painel sobre o mapa 3D (página inicial).
+   Manda a pergunta ao orquestrador (/api/chat) e mostra cada parte da resposta com o selo
+   do sistema que respondeu (Grupo 09: mapa; Grupo 04: RUmo) e as fontes dele.
+   "Ver no mapa" troca só o # da URL: o campus.js abre o prédio e a sala sem recarregar.
    Tudo que vem do servidor entra no DOM como texto (nunca innerHTML). */
 
 const $ = (id) => document.getElementById(id);
 const CHAVE = 'campus-fcte-chat-v1';
 const MAX_TURNOS = 30;
+const LARGO = matchMedia('(min-width:900px)');
 
+const painel = $('assistente');
+const corpo = $('as-corpo');
 const conversa = $('conversa');
 const form = $('form');
 const caixa = $('mensagem');
 const enviar = $('enviar');
 let turnos = [];   // [{pergunta, resposta}] — resposta é o JSON de /api/chat (ou {erro})
 let ocupado = false;
+let estadoCarregado = false;
 
 /* ---------- utilidades ---------- */
 
@@ -27,7 +33,7 @@ function el(tag, attrs = {}, ...filhos) {
   return node;
 }
 
-/* Só links do próprio app ("/planta?...") ou http(s) externos. */
+/* Só links do próprio app ("/#ued/T-004", "/planta?...") ou http(s) externos. */
 function urlSegura(url) {
   if (typeof url !== 'string' || !url) return null;
   if (url.startsWith('/') && !url.startsWith('//')) return url;
@@ -65,7 +71,7 @@ function inline(texto, fontes) {
     else {
       const fonte = fontes.find((f) => Number(f.n) === Number(m[2]));
       if (fonte) {
-        const cita = link(fonte.url, m[2], 'ch-cita');
+        const cita = link(fonte.url, m[2], 'as-cita');
         cita.title = [fonte.titulo, fonte.pagina ? `p. ${fonte.pagina}` : ''].filter(Boolean).join(' · ');
         cita.setAttribute('aria-label', `Fonte ${m[2]}: ${cita.title}`);
         nos.push(cita);
@@ -84,7 +90,7 @@ function blocos(texto, fontes) {
     const item = linha.match(/^\s*[-•*]\s+(.*)$/);
     if (item) {
       if (!lista) { lista = el('ul'); frag.append(lista); }
-      lista.append(el('li', {}, inline(item[1].replace(/^##\s*/, ''), fontes)));
+      lista.append(el('li', {}, inline(item[1].replace(/^#+\s*/, ''), fontes)));
     } else if (linha.trim()) {
       lista = null;
       frag.append(el('p', {}, inline(linha.replace(/^#+\s*/, ''), fontes)));
@@ -96,42 +102,43 @@ function blocos(texto, fontes) {
 /* ---------- desenho das mensagens ---------- */
 
 function msgUsuario(texto) {
-  return el('div', {class: 'ch-msg usuario'}, el('div', {class: 'ch-bolha', text: texto}));
+  return el('div', {class: 'as-msg usuario'}, el('div', {class: 'as-bolha', text: texto}));
 }
 
 function parte(p) {
   const fontes = Array.isArray(p.fontes) ? p.fontes : [];
-  const classes = ['ch-parte', p.grupo];
+  const classes = ['as-parte', p.grupo];
   if (p.indisponivel) classes.push('fora');
   else if (!p.encontrou_base) classes.push('sem-base');
   const sub = p.grupo === 'grupo09' ? 'Grupo 09' : p.grupo === 'grupo04' ? 'Grupo 04' : '';
   const card = el('article', {class: classes.join(' ')},
-    el('div', {class: 'ch-cab'}, el('span', {class: 'ch-selo', text: p.rotulo || 'Assistente'}),
-      sub ? el('span', {class: 'ch-sub', text: sub}) : null),
-    el('div', {class: 'ch-texto'}, blocos(p.resposta, fontes)));
+    el('div', {class: 'as-cab'}, el('span', {class: 'as-selo', text: p.rotulo || 'Assistente'}),
+      sub ? el('span', {class: 'as-sub', text: sub}) : null),
+    el('div', {class: 'as-texto'}, blocos(p.resposta, fontes)));
   if (Array.isArray(p.alertas) && p.alertas.length) {
-    card.append(el('p', {class: 'ch-alerta',
+    card.append(el('p', {class: 'as-alerta',
       text: `Confira na fonte: ${p.alertas.join(', ')} não aparece${p.alertas.length > 1 ? 'm' : ''} nos trechos usados.`}));
   }
   if (Array.isArray(p.acoes) && p.acoes.length) {
-    card.append(el('div', {class: 'ch-acoes'}, p.acoes.map((a) => link(a.url, a.rotulo, 'ch-acao'))));
+    card.append(el('div', {class: 'as-acoes'},
+      p.acoes.map((a, i) => link(a.url, a.rotulo, i === 0 ? 'u-btn u-btn--principal' : 'u-btn'))));
   }
   if (fontes.length) {
-    card.append(el('details', {class: 'ch-fontes'},
+    card.append(el('details', {class: 'as-fontes'},
       el('summary', {text: `Fontes (${fontes.length})`}),
-      el('ol', {}, fontes.map((f) => el('li', {value: f.n},
-        link(f.url, f.titulo || f.doc_id || 'Fonte'),
-        [f.orgao, f.pagina ? `p. ${f.pagina}` : ''].filter(Boolean).length
-          ? ` · ${[f.orgao, f.pagina ? `p. ${f.pagina}` : ''].filter(Boolean).join(' · ')}` : '')))));
+      el('ol', {}, fontes.map((f) => {
+        const extra = [f.orgao, f.pagina ? `p. ${f.pagina}` : ''].filter(Boolean).join(' · ');
+        return el('li', {value: f.n}, link(f.url, f.titulo || f.doc_id || 'Fonte'), extra ? ` · ${extra}` : '');
+      }))));
   }
   return card;
 }
 
 function msgResposta(resposta) {
-  const caixaMsg = el('div', {class: 'ch-msg bot'});
+  const caixaMsg = el('div', {class: 'as-msg bot'});
   if (resposta.erro) {
-    const erro = el('p', {class: 'ch-erro'}, resposta.erro);
-    if (resposta.offline) erro.append(' O ', el('a', {href: '/planta', text: 'mapa interno'}), ' abre sem internet.');
+    const erro = el('p', {class: 'as-erro'}, resposta.erro);
+    if (resposta.offline) erro.append(' O mapa e a ', el('a', {href: '/coleta', text: 'coleta'}), ' continuam funcionando sem internet.');
     caixaMsg.append(erro);
   } else {
     for (const p of resposta.partes || []) caixaMsg.append(parte(p));
@@ -140,20 +147,56 @@ function msgResposta(resposta) {
 }
 
 function pensando() {
-  return el('div', {class: 'ch-msg bot', id: 'pensando'},
-    el('div', {class: 'ch-pensando'},
-      el('span', {class: 'ch-pontos', 'aria-hidden': 'true'}, el('i'), el('i'), el('i')),
+  return el('div', {class: 'as-msg bot', id: 'pensando'},
+    el('div', {class: 'as-pensando'},
+      el('span', {class: 'as-pontos', 'aria-hidden': 'true'}, el('i'), el('i'), el('i')),
       el('span', {id: 'pensando-texto', text: 'Consultando o mapa e o RUmo…'})));
 }
 
 function rolarFim() {
-  requestAnimationFrame(() => window.scrollTo({top: document.body.scrollHeight, behavior: 'smooth'}));
+  requestAnimationFrame(() => corpo.scrollTo({top: corpo.scrollHeight, behavior: 'smooth'}));
 }
 
 function atualizarTopo() {
   $('boas-vindas').hidden = turnos.length > 0;
   $('nova').hidden = turnos.length === 0;
 }
+
+/* ---------- abrir e fechar ---------- */
+
+const botoesAbrir = [$('abrir-assistente'), $('abrir-assistente-2')].filter(Boolean);
+
+function abrir({focar = true} = {}) {
+  painel.hidden = false;
+  document.body.classList.add('assistente-aberto');
+  for (const b of botoesAbrir) b.setAttribute('aria-expanded', 'true');
+  if (!estadoCarregado) estado();
+  rolarFim();
+  if (focar) caixa.focus({preventScroll: true});
+}
+
+function fechar() {
+  painel.hidden = true;
+  document.body.classList.remove('assistente-aberto');
+  for (const b of botoesAbrir) b.setAttribute('aria-expanded', 'false');
+  $('abrir-assistente')?.focus({preventScroll: true});
+}
+
+for (const b of botoesAbrir) b.addEventListener('click', () => (painel.hidden ? abrir() : fechar()));
+$('fechar-assistente').addEventListener('click', fechar);
+painel.addEventListener('keydown', (e) => { if (e.key === 'Escape') fechar(); });
+
+/* "Ver no mapa" e citações do mapa: só trocam o #, o campus.js move a câmera.
+   No celular o painel cobre o mapa, então ele fecha; no computador fica aberto ao lado. */
+painel.addEventListener('click', (e) => {
+  const a = e.target.closest('a[href^="/#"]');
+  if (!a) return;
+  e.preventDefault();
+  const alvo = a.getAttribute('href').slice(1);
+  if (location.hash === alvo) history.replaceState(null, '', location.pathname);  // força o hashchange
+  location.hash = alvo;
+  if (!LARGO.matches) fechar();
+});
 
 /* ---------- envio ---------- */
 
@@ -177,10 +220,9 @@ async function perguntar(texto) {
   conversa.append(msgUsuario(texto));
   const espera = pensando();
   conversa.append(espera);
-  atualizarTopo();
   $('boas-vindas').hidden = true;
   rolarFim();
-  // O RUmo pode levar alguns segundos (LLM gratuito); avisa para não parecer travado.
+  // Modelos gratuitos às vezes demoram: avisa para não parecer travado.
   const aviso = setTimeout(() => {
     const t = $('pensando-texto');
     if (t) t.textContent = 'Ainda consultando… modelos gratuitos às vezes demoram um pouco.';
@@ -218,7 +260,7 @@ async function perguntar(texto) {
 
 function ajustarAltura() {
   caixa.style.height = 'auto';
-  caixa.style.height = `${Math.min(caixa.scrollHeight, 160)}px`;
+  caixa.style.height = `${Math.min(caixa.scrollHeight, 150)}px`;
   enviar.disabled = ocupado || !caixa.value.trim();
 }
 
@@ -238,7 +280,7 @@ caixa.addEventListener('keydown', (e) => {
   }
 });
 
-for (const b of document.querySelectorAll('.ch-sugestoes button')) {
+for (const b of painel.querySelectorAll('.as-sugestoes button')) {
   b.addEventListener('click', () => perguntar(b.textContent));
 }
 
@@ -257,7 +299,8 @@ async function estado() {
     const r = await fetch('/api/chat/estado', {credentials: 'same-origin'});
     if (!r.ok) return;
     const e = await r.json();
-    const partes = [e.llm ? `Respostas redigidas por IA (${e.modelo})` : 'Sem IA ligada: respostas montadas direto dos dados',
+    estadoCarregado = true;
+    const partes = [e.llm ? 'Respostas redigidas por IA' : 'Sem IA ligada: respostas montadas direto dos dados',
       e.rumo ? 'RUmo conectado' : 'RUmo desligado'];
     $('estado').textContent = `${partes.join(' · ')}. Confira sempre as fontes.`;
   } catch { /* offline: o rodapé fica vazio */ }
@@ -267,9 +310,6 @@ turnos = carregar();
 for (const t of turnos) conversa.append(msgUsuario(t.pergunta), msgResposta(t.resposta || {erro: 'Resposta perdida.'}));
 atualizarTopo();
 ajustarAltura();
-estado();
-if (turnos.length) rolarFim();
-
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js', {scope: '/'}).catch(() => { /* o chat funciona sem offline */ });
-}
+// Link "/?pergunta=..." (ex.: vindo do OpenClaw ou de um QR code) já abre o assistente com a pergunta.
+const inicial = new URLSearchParams(location.search).get('pergunta');
+if (inicial) { abrir({focar: false}); perguntar(inicial.slice(0, 1000)); }

@@ -134,9 +134,9 @@ function montarCamadas() {
     paint: {'line-color': '#2f3d36', 'line-width': 1}});
   mapa.addLayer({id: 'amb-sel', type: 'line', source: 'planta', filter: ['==', ['get', 'id'], ''],
     paint: {'line-color': '#c8372d', 'line-width': 3}});
-  mapa.addLayer({id: 'desenho', type: 'fill', source: 'desenho', paint: {'fill-color': '#0a4f93', 'fill-opacity': 0.35}});
+  mapa.addLayer({id: 'desenho', type: 'fill', source: 'desenho', paint: {'fill-color': '#1767b3', 'fill-opacity': 0.35}});
   mapa.addLayer({id: 'desenho-linha', type: 'line', source: 'desenho',
-    paint: {'line-color': '#0a4f93', 'line-width': 2, 'line-dasharray': [2, 1]}});
+    paint: {'line-color': '#1767b3', 'line-width': 2, 'line-dasharray': [2, 1]}});
 }
 
 function redesenhar() {
@@ -495,7 +495,8 @@ async function salvar() {
     const resposta = await fetch(`/api/plantas/${encodeURIComponent(predioId)}`, {
       method: 'PUT', credentials: 'same-origin', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({versao, nome: p.nome, titulo: p.titulo || '', andares: p.andares,
-        fundos: p.fundos || {}, grade: p.grade || 0, features: doc.features}),
+        fundos: p.fundos || {}, grade: p.grade || 0, pe_direito: p.pe_direito || null,
+        referencia_vertical_m: p.referencia_vertical_m || 0, features: doc.features}),
     });
     const corpo = await resposta.json().catch(() => ({}));
     if (!resposta.ok) {
@@ -572,7 +573,7 @@ async function carregar() {
   mapa = new maplibregl.Map({
     container: 'mapa',
     style: {version: 8, sources: ladrilhos ? {rua: {type: 'raster', tiles: [ladrilhos], tileSize: 256, maxzoom: config.map_max_zoom || 19}} : {},
-      layers: [{id: 'fundo', type: 'background', paint: {'background-color': '#eef1f4'}},
+      layers: [{id: 'fundo', type: 'background', paint: {'background-color': '#eef2f6'}},
         ...(ladrilhos ? [{id: 'rua', type: 'raster', source: 'rua', paint: {'raster-opacity': 0.55}}] : [])]},
     center: origem, zoom: 18, maxZoom: 23, dragRotate: false, pitchWithRotate: false, attributionControl: false,
   });

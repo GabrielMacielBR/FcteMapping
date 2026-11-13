@@ -127,7 +127,8 @@ Leia o histórico e a última mensagem. Responda SOMENTE com um JSON, sem texto 
 {"grupo09": "<pergunta completa e autônoma só sobre localização, ou null>",
  "grupo04": "<pergunta completa e autônoma só sobre RU/disciplinas, ou null>",
  "conversa": "<resposta curta e simpática SÓ se for cumprimento, agradecimento ou pergunta sobre você; senão null>"}
-Reescreva cada pergunta resolvendo referências ao histórico ("e no andar de cima?"). Não responda a pergunta em si."""
+Reescreva cada pergunta resolvendo referências ao histórico ("e no andar de cima?"). Onde a pessoa ESTÁ
+("estou na UAC") é ponto de partida: não diga que o lugar procurado fica nesse prédio. Não responda a pergunta em si."""
 
 
 def _json_do_texto(texto: str) -> dict:
@@ -259,8 +260,8 @@ def buscar_no_mapa(pergunta: str, docs: list[dict], limite: int = 5) -> dict:
 
 
 def link_mapa(predio_id: str, sala_id: str | None = None) -> str:
-    base = f'/planta?predio={predio_id}'
-    return f'{base}#{sala_id}' if sala_id else base
+    """Link do mapa 3D do campus (página inicial): '/#ued/T-004' abre o prédio e a sala."""
+    return f'/#{predio_id}/{sala_id}' if sala_id else f'/#{predio_id}'
 
 
 def resposta_mapa_regras(pergunta: str, achado: dict) -> str:
@@ -283,7 +284,7 @@ def resposta_mapa_regras(pergunta: str, achado: dict) -> str:
         extra = f' Mostrando {len(ambientes)} de {achado["total"]}.' if achado['total'] > len(ambientes) else ''
         texto = f'Encontrei {achado["total"]} ambientes.{extra}\n' + '\n'.join(linhas)
     if re.search(r'\b(como chego|chegar|caminho|rota)\b', normalizar(pergunta)):
-        texto += '\n\nAinda não traçamos rotas a pé; abra o mapa interno para ver a posição no andar.'
+        texto += '\n\nToque em **Ver no mapa** e depois em **Como chegar** para a rota a pé.'
     return texto
 
 

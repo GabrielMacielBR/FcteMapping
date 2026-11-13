@@ -1,0 +1,246 @@
+{
+ "_comentario": "Caminhos de concreto traçados em linha reta sobre o satélite em zoom 19 (Esri), lidos em recortes alinhados à planta da UED (planta_ued_m: x ao longo da UED, y para o sul, em metros). linha = lon/lat; largura em metros.",
+ "referencial": "ued",
+ "caminhos": [
+  {
+   "nome": "Passeio da fachada sul da UED",
+   "planta_ued_m": [
+    [
+     -3,
+     39
+    ],
+    [
+     88,
+     39
+    ]
+   ],
+   "linha": [
+    [
+     -48.0457849,
+     -15.9900983
+    ],
+    [
+     -48.0451555,
+     -15.989545
+    ]
+   ],
+   "largura": 2.5
+  },
+  {
+   "nome": "Eixo norte-sul entre a UED e os laboratórios",
+   "planta_ued_m": [
+    [
+     86.5,
+     37.6
+    ],
+    [
+     86.5,
+     70.5
+    ]
+   ],
+   "linha": [
+    [
+     -48.0451746,
+     -15.9895447
+    ],
+    [
+     -48.0449679,
+     -15.989765
+    ]
+   ],
+   "largura": 3.0
+  },
+  {
+   "nome": "Ligação UED-UAC (borda sul do gramado)",
+   "planta_ued_m": [
+    [
+     87,
+     47
+    ],
+    [
+     125.5,
+     47
+    ]
+   ],
+   "linha": [
+    [
+     -48.0451121,
+     -15.9896046
+    ],
+    [
+     -48.0448458,
+     -15.9893705
+    ]
+   ],
+   "largura": 3.0
+  },
+  {
+   "nome": "Eixo leste-oeste dos laboratórios",
+   "planta_ued_m": [
+    [
+     86.5,
+     70.5
+    ],
+    [
+     140,
+     70.5
+    ]
+   ],
+   "linha": [
+    [
+     -48.0449679,
+     -15.989765
+    ],
+    [
+     -48.0445979,
+     -15.9894397
+    ]
+   ],
+   "largura": 2.5
+  },
+  {
+   "nome": "Passeio UAC-RU",
+   "planta_ued_m": [
+    [
+     140,
+     69.6
+    ],
+    [
+     140,
+     93
+    ]
+   ],
+   "linha": [
+    [
+     -48.0446035,
+     -15.9894336
+    ],
+    [
+     -48.0444565,
+     -15.9895903
+    ]
+   ],
+   "largura": 2.5
+  },
+  {
+   "nome": "Passeio norte do RU",
+   "planta_ued_m": [
+    [
+     140,
+     93
+    ],
+    [
+     191,
+     93
+    ]
+   ],
+   "linha": [
+    [
+     -48.0444565,
+     -15.9895903
+    ],
+    [
+     -48.0441037,
+     -15.9892802
+    ]
+   ],
+   "largura": 3.0
+  },
+  {
+   "nome": "Passeio sul do RU",
+   "planta_ued_m": [
+    [
+     140,
+     125
+    ],
+    [
+     191,
+     125
+    ]
+   ],
+   "linha": [
+    [
+     -48.0442554,
+     -15.9898045
+    ],
+    [
+     -48.0439027,
+     -15.9894944
+    ]
+   ],
+   "largura": 2.5
+  },
+  {
+   "nome": "Passeio leste da UAC e do RU, junto ao estacionamento",
+   "planta_ued_m": [
+    [
+     191,
+     -10
+    ],
+    [
+     191,
+     125
+    ]
+   ],
+   "linha": [
+    [
+     -48.0447509,
+     -15.9885906
+    ],
+    [
+     -48.0439027,
+     -15.9894944
+    ]
+   ],
+   "largura": 3.0
+  },
+  {
+   "nome": "Diagonal do RU ao estacionamento leste",
+   "planta_ued_m": [
+    [
+     191,
+     118
+    ],
+    [
+     220,
+     140
+    ]
+   ],
+   "linha": [
+    [
+     -48.0439466,
+     -15.9894475
+    ],
+    [
+     -48.0436078,
+     -15.9894185
+    ]
+   ],
+   "largura": 2.5
+  },
+  {
+   "nome": "Descida dos laboratórios ao LDTEA (ao lado do pergolado solar)",
+   "planta_ued_m": [
+    [
+     103,
+     70.5
+    ],
+    [
+     103,
+     147
+    ]
+   ],
+   "linha": [
+    [
+     -48.0448538,
+     -15.9896646
+    ],
+    [
+     -48.0443731,
+     -15.9901768
+    ]
+   ],
+   "largura": 3.0
+  }
+ ]
+}

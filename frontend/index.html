@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#003f7a">
+  <meta name="theme-color" content="#003366">
   <title>Coleta FCTE</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/assets/icons/icon-192.png" sizes="192x192">
@@ -16,11 +16,10 @@
   <script src="/assets/js/app.js" type="module"></script>
 </head>
 <body>
-  <div class="marca-faixa" aria-hidden="true"></div>
   <header class="app-header">
-    <a class="brand" href="/" title="Voltar ao assistente"><span class="brand-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="12" r="5"/><path d="M12 3v18M3 12h18"/></svg></span><div><strong>Coleta FCTE</strong><span>Mapeando o campus, juntos.</span></div></a>
+    <div class="brand"><span class="brand-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="12" r="5"/><path d="M12 3v18M3 12h18"/></svg></span><div><strong>Coleta FCTE</strong><span>Mapeando o campus, juntos.</span></div></div>
     <div class="header-tools">
-      <a class="icon-button header-link" href="/planta" aria-label="Mapa interno da UED" title="Mapa interno da UED"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg></a>
+      <a class="icon-button header-link" href="/" aria-label="Mapa do campus" title="Mapa do campus"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg></a>
       <button id="open-guide" class="icon-button" type="button" aria-label="Como coletar">?</button>
       <button id="toggle-sun" class="icon-button" type="button" aria-pressed="false" aria-label="Alto contraste para sol forte">☀</button>
       <span id="net-state" class="pilot" role="status">PILOTO</span>
@@ -246,7 +245,7 @@
       <p id="records-status" class="status" role="status"></p><div id="records-map" class="map" aria-label="Mapa das coletas desta página"></div><div id="records-list"></div>
       <nav id="records-pager" class="pager" aria-label="Páginas" hidden><button id="records-prev" class="secondary" type="button">← Anteriores</button><span id="records-page"></span><button id="records-next" class="secondary" type="button">Próximas →</button></nav>
     </section>
-    <footer><span>Protótipo de pesquisa · FCTE</span><span><a href="/">Assistente</a> · <a href="/docs">API ↗</a></span></footer>
+    <footer>Protótipo de pesquisa · FCTE <a href="/docs">API ↗</a></footer>
   </main>
 
   <dialog id="consent-dialog" aria-labelledby="consent-title">

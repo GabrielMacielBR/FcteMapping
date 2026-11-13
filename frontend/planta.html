@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#003f7a">
+  <meta name="theme-color" content="#003366">
   <title>Mapa interno</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/assets/icons/icon-192.png" sizes="192x192">
-  <link rel="stylesheet" href="/assets/css/tokens.css">
   <link rel="stylesheet" href="/assets/vendor/maplibre/maplibre-gl.css">
+  <link rel="stylesheet" href="/assets/css/tokens.css">
   <link rel="stylesheet" href="/assets/css/planta.css">
   <!-- Build "CSP" do MapLibre: o worker vem de arquivo local, sem blob: nem eval. -->
   <script src="/assets/vendor/maplibre/maplibre-gl-csp.js" defer></script>
@@ -16,7 +16,7 @@
 </head>
 <body>
   <header class="pl-top">
-    <a class="pl-back" href="/" aria-label="Voltar ao início">
+    <a class="pl-back" href="/" aria-label="Voltar para o mapa do campus">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
     </a>
     <div class="pl-title">
@@ -50,7 +50,7 @@
       <button id="copiar" class="pl-copy-link" type="button">Copiar localização</button>
     </section>
 
-    <p id="aviso" class="pl-note">Posições aproximadas, geradas da planta.</p>
+    <p id="aviso" class="pl-note">Salas nas medidas da planta do projeto.</p>
     <p id="progresso" class="pl-progress" hidden></p>
     <section id="ficha" class="pl-sheet" hidden aria-labelledby="f-nome">
       <header class="pl-sheet-top">

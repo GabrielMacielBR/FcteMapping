@@ -1,0 +1,336 @@
+"""Exterior dos prédios com mapa interno: fachadas, telhado e pátios vistos de fora.
+
+Uso:
+    python -m scripts.modelos_exterior --saida frontend/assets/data/exteriores.geojson
+
+Lê a seção "exterior" de cada config/plantas/<id>.json listado em
+config/plantas/predios.json e desenha, em metros da planta (mesma âncora do mapa
+interno), peças extrudadas para o mapa do campus. Fica num arquivo próprio para
+não pesar nos mapas internos (o editor limita cada planta a 4000 feições).
+
+Prédios sem mapa interno (RU, LDTEA) ficam em config/exteriores/<id>.json, com
+"ancora" medida no contorno do OSM e a mesma seção "exterior".
+
+Tipos de elemento (todas as medidas em metros, z a partir do chão externo):
+  volume          bloco: "retangulo" [x0,y0,x1,y1] ou "poligono", "furos", base, topo, cor
+  pele            faixa colada numa fachada: "de", "ate", "fora" (vetor para fora), base, topo
+  ripas           faixas horizontais repetidas numa fachada: "de_z", "ate_z", "passo", "altura_ripa"
+  pilares         pilares salientes numa fachada, em "posicoes" (distância desde "de")
+  faixas_vazio    faixas nas faces internas de um vazio (pátio), em "contorno"
+  paineis_solares fileiras de módulos sobre o telhado, em "regioes"
+  pergola         vigas paralelas sobre um "retangulo"
+  abobada         cobertura curva sobre um "retangulo", subindo e descendo ao longo de "eixo"
+  cilindro        "centro", "raio", base, topo
+  torre           cilindro com guarda no topo e a marca pintada (mesma regra da caixa da UAC)
+  copiar_planta   chão, jardins e peças decorativas do térreo do mapa interno
+"""
+import argparse
+import json
+import math
+from pathlib import Path
+
+if __package__:
+    from .modelos_patio import identidade_da_caixa
+else:
+    from modelos_patio import identidade_da_caixa
+
+RAIZ = Path(__file__).resolve().parents[1]
+ESPESSURA_PISO = 0.12  # mesma folga do campus.js
+# Cores de chão vistas de fora: mais sóbrias que as do mapa interno.
+CHAO = {'jardim': ('#86ad62', .45), 'patio': ('#d6cfbf', .2), 'circulacao': ('#e2ded4', .2),
+        'rampa': ('#d9d3c6', .7), 'escada': ('#cfc8ba', .2)}
+
+
+def para_lonlat(ancora):
+    """Igual a planta_para_geojson.para_lonlat, sem trazer o OpenCV junto."""
+    lat0, lon0 = ancora['lat'], ancora['lon']
+    ang = math.radians(ancora.get('rotacao_graus', 0))
+    escala = ancora.get('escala', 1.0)
+    m_lat, m_lon = 110_574.0, 111_320.0 * math.cos(math.radians(lat0))
+
+    def conv(x, y):
+        e = escala * (x * math.cos(ang) + y * math.sin(ang))
+        s = escala * (-x * math.sin(ang) + y * math.cos(ang))
+        return [round(lon0 + e / m_lon, 7), round(lat0 - s / m_lat, 7)]
+    return conv
+
+
+def retangulo(r):
+    x0, y0, x1, y1 = r
+    return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+
+
+def area_assinada(pts):
+    return sum(a[0]*b[1]-b[0]*a[1] for a, b in zip(pts, pts[1:]+pts[:1])) / 2
+
+
+class Exterior:
+    def __init__(self, predio, conv):
+        self.predio, self.conv, self.features = predio, conv, []
+
+    def peca(self, pontos, base, topo, cor, parte, furos=()):
+        base = max(0.0, base)
+        if topo - base < .005:
+            return
+        aneis = [list(pontos)] + [list(f) for f in furos]
+        coords = []
+        for anel in aneis:
+            ll = [self.conv(*p) for p in anel]
+            coords.append(ll + [ll[0]])
+        self.features.append({'type': 'Feature', 'properties': {
+            'tipo': 'exterior', 'predio': self.predio, 'parte': parte,
+            'base_m': round(base, 3), 'altura_m': round(topo, 3), 'cor_hex': cor},
+            'geometry': {'type': 'Polygon', 'coordinates': coords}})
+
+    # ------------------------------------------------------------ fachada
+
+    @staticmethod
+    def eixo(de, ate, fora):
+        """Tangente unitária do trecho e a normal apontando para o lado de fora."""
+        d = math.dist(de, ate)
+        tx, ty = (ate[0]-de[0])/d, (ate[1]-de[1])/d
+        nx, ny = -ty, tx
+        if nx*fora[0]+ny*fora[1] < 0:
+            nx, ny = -nx, -ny
+        return d, (tx, ty), (nx, ny)
+
+    def faixa_fachada(self, de, ate, fora, base, topo, cor, parte, recuo=0., espessura=.08, inicio=0., fim=None):
+        d, (tx, ty), (nx, ny) = self.eixo(de, ate, fora)
+        fim = d if fim is None else fim
+        a = (de[0]+tx*inicio, de[1]+ty*inicio)
+        b = (de[0]+tx*fim, de[1]+ty*fim)
+        r0, r1 = recuo, recuo+espessura
+        self.peca([(a[0]+nx*r0, a[1]+ny*r0), (b[0]+nx*r0, b[1]+ny*r0),
+                   (b[0]+nx*r1, b[1]+ny*r1), (a[0]+nx*r1, a[1]+ny*r1)], base, topo, cor, parte)
+
+    def pele(self, e):
+        self.faixa_fachada(e['de'], e['ate'], e['fora'], e['base'], e['topo'], e['cor'], e.get('parte', 'fachada'),
+                           e.get('recuo', 0.), e.get('espessura', .08), e.get('inicio', 0.), e.get('fim'))
+
+    def ripas(self, e):
+        z, passo, h = e['de_z'], e['passo'], e.get('altura_ripa', .05)
+        pular = e.get('pular', [])
+        while z + h <= e['ate_z'] + 1e-6:
+            if not any(p0 - h < z < p1 for p0, p1 in pular):
+                self.faixa_fachada(e['de'], e['ate'], e['fora'], z, z+h, e['cor'], e.get('parte', 'ripa'),
+                                   e.get('recuo', 0.), e.get('espessura', .06), e.get('inicio', 0.), e.get('fim'))
+            z += passo
+
+    def pilares(self, e):
+        largura = e.get('largura', .45)
+        for p in e['posicoes']:
+            self.faixa_fachada(e['de'], e['ate'], e['fora'], e.get('base', 0.), e['topo'], e['cor'],
+                               e.get('parte', 'pilar'), e.get('recuo', 0.), e.get('saliencia', .4),
+                               p-largura/2, p+largura/2)
+
+    def faixas_vazio(self, e):
+        """Faixas nas quatro (ou mais) faces de um pátio, viradas para dentro dele."""
+        pts = [tuple(p) for p in e['contorno']]
+        horario = area_assinada(pts) > 0  # y da planta cresce para baixo
+        for a, b in zip(pts, pts[1:]+pts[:1]):
+            d = math.dist(a, b)
+            if d < .3:
+                continue
+            tx, ty = (b[0]-a[0])/d, (b[1]-a[1])/d
+            dentro = (-ty, tx) if horario else (ty, -tx)
+            for f in e['faixas']:
+                self.faixa_fachada(a, b, dentro, f['base'], f['topo'], f['cor'], f.get('parte', 'patio'),
+                                   f.get('recuo', 0.), f.get('espessura', .08))
+            pil = e.get('pilares')
+            if pil:
+                n = max(1, round(d/pil['passo']))
+                for i in range(n+1):
+                    c = d*i/n
+                    lo, hi = max(0., c-pil['largura']/2), min(d, c+pil['largura']/2)
+                    self.faixa_fachada(a, b, dentro, pil.get('base', 0.), pil['topo'], pil['cor'], 'pilar',
+                                       0., pil['largura'], lo, hi)
+
+    # ------------------------------------------------------------ cobertura
+
+    def volume(self, e):
+        pts = retangulo(e['retangulo']) if 'retangulo' in e else [tuple(p) for p in e['poligono']]
+        furos = [retangulo(f) if len(f) == 4 and not isinstance(f[0], list) else [tuple(p) for p in f]
+                 for f in e.get('furos', [])]
+        self.peca(pts, e.get('base', 0.), e['topo'], e['cor'], e.get('parte', 'volume'), furos)
+
+    def paineis_solares(self, e):
+        fileira, passo, modulo, folga = e['fileira_m'], e['passo_m'], e['modulo_m'], e.get('folga_m', .5)
+        for x0, y0, x1, y1 in e['regioes']:
+            ao_longo_x = e.get('eixo', 'x') == 'x'
+            comp0, comp1 = (x0, x1) if ao_longo_x else (y0, y1)
+            larg0, larg1 = (y0, y1) if ao_longo_x else (x0, x1)
+            w = larg0
+            while w + fileira <= larg1 + 1e-6:
+                c = comp0
+                while c + 1 <= comp1:
+                    c1 = min(comp1, c+modulo)
+                    r = (c, w, c1, w+fileira) if ao_longo_x else (w, c, w+fileira, c1)
+                    self.peca(retangulo(r), e['cota'], e['cota']+.18, e.get('cor', '#2b3f5c'), 'solar')
+                    # Moldura clara na borda de cima da fileira, como o alumínio dos módulos.
+                    borda = (c, w, c1, w+.06) if ao_longo_x else (w, c, w+.06, c1)
+                    self.peca(retangulo(borda), e['cota'], e['cota']+.2, '#9aa4ad', 'solar')
+                    c = c1 + folga
+                w += passo
+
+    def pergola(self, e):
+        x0, y0, x1, y1 = e['retangulo']
+        viga, passo = e['largura_viga'], e['passo']
+        if e.get('eixo', 'x') == 'x':  # vigas correm em x, repetidas ao longo de y
+            y = y0
+            while y + viga <= y1 + 1e-6:
+                self.peca(retangulo((x0, y, x1, y+viga)), e['base'], e['topo'], e['cor'], 'pergola')
+                y += passo
+        else:
+            x = x0
+            while x + viga <= x1 + 1e-6:
+                self.peca(retangulo((x, y0, x+viga, y1)), e['base'], e['topo'], e['cor'], 'pergola')
+                x += passo
+
+    def abobada(self, e):
+        x0, y0, x1, y1 = e['retangulo']
+        n = e.get('partes', 10)
+        for i in range(n):
+            t0, t1 = i/n, (i+1)/n
+            # 'arco' sobe e desce; 'quarto' começa no alto (junto à parede) e cai para fora;
+            # 'duas_aguas' sobe reto até a cumeeira no meio e desce reto.
+            meio = (t0+t1)/2
+            if e.get('perfil', 'arco') == 'quarto':
+                z = e['base'] + e['flecha']*math.cos(math.pi/2*meio)
+            elif e.get('perfil') == 'duas_aguas':
+                z = e['base'] + e['flecha']*(1-abs(2*meio-1))
+            else:
+                z = e['base'] + e['flecha']*math.sin(math.pi*(t0+t1)/2)
+            r = (x0+(x1-x0)*t0, y0, x0+(x1-x0)*t1, y1) if e.get('eixo', 'x') == 'x' \
+                else (x0, y0+(y1-y0)*t0, x1, y0+(y1-y0)*t1)
+            self.peca(retangulo(r), z, z+e.get('espessura', .15), e['cor'], 'cobertura')
+
+    def cilindro(self, e, lados=32):
+        cx, cy = e['centro']
+        pts = [(cx+e['raio']*math.cos(i*math.tau/lados), cy+e['raio']*math.sin(i*math.tau/lados))
+               for i in range(lados)]
+        self.peca(pts, e.get('base', 0.), e['topo'], e['cor'], e.get('parte', 'cilindro'))
+
+    def torre(self, e):
+        cx, cy = e['centro']
+        raio, topo = e['raio'], e['topo']
+        self.cilindro({'centro': e['centro'], 'raio': raio, 'topo': topo, 'cor': e['cor'], 'parte': 'torre'}, 64)
+        # Faixa vertical de brise que sobe pela lateral da torre, como nas fotos.
+        if e.get('brise'):
+            b = e['brise']
+            ang = math.radians(b['face_graus'])
+            ux, uy = math.cos(ang), math.sin(ang)
+            px, py = -uy, ux
+            meia = b['largura']/2
+            pts = [(cx+ux*(raio-.2)+px*s*meia, cy+uy*(raio-.2)+py*s*meia) for s in (-1, 1)]
+            pts += [(cx+ux*(raio+.12)+px*s*meia, cy+uy*(raio+.12)+py*s*meia) for s in (1, -1)]
+            self.peca(pts, b['base'], b['topo'], b['cor'], 'torre')
+        circulo = [(cx+raio*math.cos(i*math.tau/64), cy+raio*math.sin(i*math.tau/64)) for i in range(64)]
+        for i in range(16):
+            a, b = circulo[i*4], circulo[((i+1)*4) % 64]
+            d = math.dist(a, b)
+            nx, ny = -(b[1]-a[1])/d*.02, (b[0]-a[0])/d*.02
+            self.peca([(a[0]+nx, a[1]+ny), (b[0]+nx, b[1]+ny), (b[0]-nx, b[1]-ny), (a[0]-nx, a[1]-ny)],
+                      topo+.95, topo+1.0, '#5d6469', 'torre')
+            x, y = a
+            self.peca([(x-.025, y-.025), (x+.025, y-.025), (x+.025, y+.025), (x-.025, y+.025)],
+                      topo, topo+1.0, '#5d6469', 'torre')
+        if e.get('identidade'):
+            regra = {'centro': e['centro'], 'raio_m': raio, 'codigo': 'torre', 'identidade': e['identidade']}
+
+            def detalhe(pts, base, topo_, cor, _codigo, _categoria):
+                self.peca(pts, base, topo_, cor, 'marca')
+            identidade_da_caixa(regra, detalhe)
+
+    # ------------------------------------------------------------ planta
+
+    def copiar_planta(self, e, doc, pe_direito):
+        """Traz do térreo interno o chão dos pátios e as peças decorativas (postes, árvores)."""
+        o = e.get('deslocamento_m', 0.) + ESPESSURA_PISO
+        categorias = set(e.get('categorias', []))
+        modelos = set(e.get('modelos', []))
+        ambientes = set(e.get('ambientes', []))
+        excluir = set(e.get('excluir_ambientes', []))
+        for f in doc['features']:
+            p = f['properties']
+            if p.get('andar', 0) != 0 or p.get('id') in excluir or p.get('ambiente_id') in excluir:
+                continue
+            aneis = [[tuple(c) for c in anel[:-1]] for anel in f['geometry']['coordinates']]
+            if p['tipo'] == 'ambiente' and (p.get('categoria') in categorias or p.get('id') in ambientes) \
+                    and not p.get('rampa_id'):
+                cor, padrao = CHAO.get(p.get('categoria'), ('#d9d4c8', .2))
+                if p.get('id') in ambientes:
+                    cor = p.get('cor_hex') or '#e7e6de'
+                topo = o + (p['altura_m'] if p.get('altura_m') is not None else padrao)
+                self.peca_lonlat(aneis, o + (p.get('base_m') or 0.) - ESPESSURA_PISO, topo, cor, 'chao')
+            elif p['tipo'] == 'elemento_3d' and p.get('modelo_id') in modelos:
+                self.peca_lonlat(aneis, o + p['base_m'], o + p['altura_m'], p.get('cor_hex', '#72787b'), 'detalhe')
+            elif p['tipo'] == 'rampa_trecho' and e.get('rampas'):
+                self.peca_lonlat(aneis, o + p['base_m'], o + p['altura_m'], p.get('cor_hex', '#d9d3c6'), 'rampa')
+            elif p['tipo'] == 'degrau' and e.get('degraus'):
+                # De fora a escada vira um maciço: cada degrau desce até o chão.
+                h = p.get('altura_escada') or pe_direito
+                self.peca_lonlat(aneis, o - ESPESSURA_PISO, o + .2 + p['subida']*h, '#c9c2b4', 'escada')
+
+    def peca_lonlat(self, aneis, base, topo, cor, parte):
+        base = max(0.0, base)
+        if topo - base < .005:
+            return
+        self.features.append({'type': 'Feature', 'properties': {
+            'tipo': 'exterior', 'predio': self.predio, 'parte': parte,
+            'base_m': round(base, 3), 'altura_m': round(topo, 3), 'cor_hex': cor},
+            'geometry': {'type': 'Polygon', 'coordinates': [[list(c) for c in anel] + [list(anel[0])] for anel in aneis]}})
+
+
+def gerar_predio(pid, cfg, doc):
+    ext = Exterior(pid, para_lonlat(cfg['ancora']))
+    pe_direito = cfg.get('pe_direito_m', 4.1)
+    for e in cfg['exterior']['elementos']:
+        tipo = e['tipo']
+        if tipo == 'copiar_planta':
+            ext.copiar_planta(e, doc, pe_direito)
+        else:
+            getattr(ext, tipo)(e)
+    return ext.features
+
+
+def gerar(predios_json=RAIZ / 'config/plantas/predios.json'):
+    lista = json.loads(Path(predios_json).read_text(encoding='utf-8'))['predios']
+    features = []
+    # Prédios sem planta interna (RU, LDTEA): config/exteriores/<id>.json com âncora própria.
+    for caminho in sorted((RAIZ / 'config/exteriores').glob('*.json')):
+        cfg = json.loads(caminho.read_text(encoding='utf-8'))
+        features += gerar_predio(caminho.stem, cfg, {'features': []})
+    for item in lista:
+        caminho = RAIZ / 'config/plantas' / f"{item['id']}.json"
+        if not caminho.exists():
+            continue
+        cfg = json.loads(caminho.read_text(encoding='utf-8'))
+        if not cfg.get('exterior'):
+            continue
+        doc = json.loads((RAIZ / item['geojson']).read_text(encoding='utf-8')) if item.get('geojson') else {'features': []}
+        features += gerar_predio(item['id'], cfg, doc)
+    if __package__:
+        from .geometria import sanear
+    else:
+        from geometria import sanear
+    features = sanear({'features': features}, recalcular_area=())[0]['features']
+    return {'type': 'FeatureCollection', 'properties': {
+        'fonte': 'scripts/modelos_exterior.py (config/plantas/*.json, seção "exterior")',
+        'aviso': 'Volumes aproximados a partir das plantas e de fotografias; alturas e acabamentos estimados.'},
+        'features': features}
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--saida', default=str(RAIZ / 'frontend/assets/data/exteriores.geojson'))
+    args = ap.parse_args()
+    geo = gerar()
+    Path(args.saida).write_text(json.dumps(geo, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    por = {}
+    for f in geo['features']:
+        por[f['properties']['predio']] = por.get(f['properties']['predio'], 0) + 1
+    print(f"{len(geo['features'])} peças em {args.saida}: {por}")
+
+
+if __name__ == '__main__':
+    main()

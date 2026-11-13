@@ -1,0 +1,6229 @@
+{
+  "_comentario": "Calibração e rótulos da planta da UAC (assets/UAC.pdf) para scripts/planta_para_geojson.py. Coordenadas em metros, origem no pilar do eixo 1/A (canto superior esquerdo da malha), x para a direita e y para baixo na prancha. Escala calibrada pela cota do superior (450+165+205+45 = 8,65 m medem 237,8 pt): 0,036372 m por ponto, 3,1% acima do 1:100 nominal da prancha A0; confirmada pela área dos carimbos das salas fechadas. Os dois pavimentos foram alinhados pelos eixos dos pilares (o superior está 56,8 pt mais abaixo na prancha).",
+  "pdf": "assets/UAC.pdf",
+  "predio": "UAC",
+  "ancora": {
+    "lat": -15.9887114198,
+    "lon": -48.0447667536,
+    "rotacao_graus": -47.16793584,
+    "escala": 0.9932148859
+  },
+  "_ancora": "Alinhamento por quatro cantos do bloco principal ao contorno OSM do campus, com transformacao de similaridade. Escala georreferenciada uniforme de 0,9932148859; coordenadas e areas locais da planta preservadas. Desvio maximo dos pontos de controle inferior a 0,11 m em relacao a esse contorno, sem medicao topografica.",
+  "limites_m": [
+    -8,
+    -8,
+    79,
+    68
+  ],
+  "pe_direito_m": 3.85,
+  "_pe_direito_m": "Níveis da planta: térreo +0,62 e superior +4,47.",
+  "salas_com_diagonal": true,
+  "_salas_com_diagonal": "Auditório, palco e hall da UAC têm paredes inclinadas de verdade: lados longos inclinados ficam como na planta.",
+  "angulo_min_diagonal": 3,
+  "camadas_extra": {
+    "parede": [
+      "AR-CBG-CRT"
+    ],
+    "janela": [
+      "AR-ESQ-V",
+      "AR-ESQ-VIDRO",
+      "AR-ESQ-BAGUETE",
+      "AR-ESC-VIDRO"
+    ],
+    "porta": [
+      "AR-ESQ-C"
+    ],
+    "borda": [
+      "AR-BRS-CRT"
+    ]
+  },
+  "_camadas_extra": "Na UAC: cobogó cortado (AR-CBG-CRT) separa ambientes como parede; a pele de vidro das fachadas está em AR-ESQ-V/VIDRO/BAGUETE. Os batentes das portas da UAC estão em AR-ESQ-C (na UED ficam em AR-POR-CRT). As galerias são abertas para os jardins: o limite delas é a linha de brises (AR-BRS-CRT), usada como borda.",
+  "andares": [
+    {
+      "pagina": 0,
+      "nivel": 0,
+      "nome": "Térreo",
+      "codigo": "T",
+      "origem_pt": [
+        500.0,
+        366.2
+      ],
+      "metros_por_pt": 0.036372,
+      "rotulos": [
+        {
+          "nome": "Biblioteca",
+          "em": [
+            15.98,
+            8.25
+          ],
+          "area": 278.4,
+          "_nome_na_planta": "Biblioteca / Videoteca / Mediateca",
+          "categoria": "sala",
+          "cor_hex": "#b7a4db"
+        },
+        {
+          "nome": "I2",
+          "em": [
+            25.26,
+            4.12
+          ],
+          "area": 64.99,
+          "_nome_na_planta": "Sala de Aula (60 alunos)",
+          "categoria": "sala"
+        },
+        {
+          "nome": "I3",
+          "em": [
+            35.06,
+            4.12
+          ],
+          "area": 64.99,
+          "_nome_na_planta": "Sala de Aula (60 alunos)",
+          "categoria": "sala"
+        },
+        {
+          "nome": "I6",
+          "em": [
+            45.37,
+            4.12
+          ],
+          "area": 64.99,
+          "_nome_na_planta": "Sala de Aula (60 alunos)",
+          "categoria": "sala"
+        },
+        {
+          "nome": "I7",
+          "em": [
+            55.16,
+            4.12
+          ],
+          "area": 64.99,
+          "_nome_na_planta": "Sala de Aula (60 alunos)",
+          "categoria": "sala"
+        },
+        {
+          "nome": "I9",
+          "em": [
+            66.51,
+            7.73
+          ],
+          "area": 132.91,
+          "_nome_na_planta": "Sala de Aula (120 alunos)",
+          "categoria": "sala"
+        },
+        {
+          "nome": "I1",
+          "em": [
+            25.26,
+            10.83
+          ],
+          "area": 48.28,
+          "_nome_na_planta": "Sala de Aula (45 alunos)",
+          "categoria": "sala"
+        },
+        {
+          "nome": "I4",
+          "em": [
+            35.57,
+            10.83
+          ],
+          "area": 48.28,
+          "_nome_na_planta": "Sala de Aula (45 alunos)",
+          "categoria": "sala"
+        },
+        {
+          "nome": "I5",
+          "em": [
+            45.37,
+            10.83
+          ],
+          "area": 48.28,
+          "_nome_na_planta": "Sala de Aula (45 alunos)",
+          "categoria": "sala"
+        },
+        {
+          "nome": "I8",
+          "em": [
+            55.16,
+            10.83
+          ],
+          "area": 48.28,
+          "_nome_na_planta": "Sala de Aula (45 alunos)",
+          "categoria": "sala"
+        },
+        {
+          "nome": "Circulação",
+          "em": [
+            37.64,
+            16.5
+          ],
+          "area": 205.73,
+          "contorno_visual": [
+            [
+              30.49,
+              7.3
+            ],
+            [
+              30.02,
+              7.3
+            ],
+            [
+              27.94,
+              7.3
+            ],
+            [
+              27.94,
+              14.14
+            ],
+            [
+              22.56,
+              14.15
+            ],
+            [
+              22.56,
+              13.75
+            ],
+            [
+              20.43,
+              13.75
+            ],
+            [
+              20.43,
+              17.47
+            ],
+            [
+              50.13,
+              17.48
+            ],
+            [
+              50.13,
+              14.15
+            ],
+            [
+              52.65,
+              14.15
+            ],
+            [
+              52.65,
+              7.3
+            ],
+            [
+              50.13,
+              7.3
+            ],
+            [
+              48.04,
+              7.29
+            ],
+            [
+              48.04,
+              14.15
+            ],
+            [
+              42.67,
+              14.15
+            ],
+            [
+              42.66,
+              13.75
+            ],
+            [
+              40.51,
+              13.75
+            ],
+            [
+              40.1,
+              13.75
+            ],
+            [
+              37.94,
+              13.75
+            ],
+            [
+              37.94,
+              14.15
+            ],
+            [
+              32.56,
+              14.15
+            ],
+            [
+              32.56,
+              7.3
+            ]
+          ]
+        },
+        {
+          "nome": "Jardim",
+          "em": [
+            3.61,
+            16.5
+          ],
+          "area": 52.52,
+          "categoria": "jardim"
+        },
+        {
+          "nome": "Jardim",
+          "em": [
+            19.59,
+            20.11
+          ],
+          "area": 60.82,
+          "categoria": "jardim"
+        },
+        {
+          "nome": "Jardim",
+          "em": [
+            51.55,
+            19.59
+          ],
+          "area": 58.75,
+          "categoria": "jardim"
+        },
+        {
+          "nome": "Pátio Descoberto",
+          "em": [
+            34.54,
+            21.14
+          ],
+          "area": 510.1,
+          "categoria": "patio"
+        },
+        {
+          "nome": "Teatro de Arena",
+          "em": [
+            35.06,
+            28.46
+          ],
+          "area": 99.65,
+          "categoria": "patio"
+        },
+        {
+          "nome": "Sanitário Masculino",
+          "em": [
+            6.19,
+            27.43
+          ],
+          "area": 20.09,
+          "unificar_contorno_m": 1.1,
+          "contorno_visual": [
+            [
+              0.393,
+              25.416
+            ],
+            [
+              7.07,
+              25.416
+            ],
+            [
+              7.07,
+              27.352
+            ],
+            [
+              5.673,
+              27.352
+            ],
+            [
+              5.673,
+              28.823
+            ],
+            [
+              0.393,
+              28.823
+            ]
+          ]
+        },
+        {
+          "nome": "Rack",
+          "em": [
+            6.39,
+            28.87
+          ],
+          "area": 3.7,
+          "categoria": "servico"
+        },
+        {
+          "nome": "Sanitário Feminino",
+          "em": [
+            6.19,
+            31.45
+          ],
+          "area": 20.09,
+          "unificar_contorno_m": 1.1
+        },
+        {
+          "nome": "Circulação",
+          "em": [
+            8.76,
+            31.55
+          ],
+          "area": 63.4,
+          "contorno_visual": [
+            [
+              7.22,
+              38.47
+            ],
+            [
+              7.73,
+              38.47
+            ],
+            [
+              8.76,
+              39.5
+            ],
+            [
+              10.02,
+              39.5
+            ],
+            [
+              10.03,
+              17.48
+            ],
+            [
+              20.43,
+              17.48
+            ],
+            [
+              20.43,
+              14.15
+            ],
+            [
+              7.78,
+              14.15
+            ],
+            [
+              7.78,
+              14.65
+            ],
+            [
+              7.22,
+              14.65
+            ]
+          ]
+        },
+        {
+          "nome": "Sanitário Masculino",
+          "em": [
+            65.99,
+            27.43
+          ],
+          "area": 20.09,
+          "unificar_contorno_m": 1.1,
+          "contorno_visual": [
+            [
+              63.476,
+              25.392
+            ],
+            [
+              70.203,
+              25.392
+            ],
+            [
+              70.203,
+              28.821
+            ],
+            [
+              64.903,
+              28.821
+            ],
+            [
+              64.903,
+              27.394
+            ],
+            [
+              63.476,
+              27.394
+            ]
+          ]
+        },
+        {
+          "nome": "Rack",
+          "em": [
+            63.93,
+            29.18
+          ],
+          "area": 3.7,
+          "categoria": "servico"
+        },
+        {
+          "nome": "Sanitário Feminino",
+          "em": [
+            65.99,
+            31.45
+          ],
+          "area": 20.09,
+          "unificar_contorno_m": 1.1
+        },
+        {
+          "nome": "Circulação",
+          "em": [
+            61.25,
+            28.36
+          ],
+          "area": 42.73,
+          "contorno_visual": [
+            [
+              60.55,
+              32.42
+            ],
+            [
+              63.33,
+              32.43
+            ],
+            [
+              63.33,
+              25.99
+            ],
+            [
+              63.68,
+              25.99
+            ],
+            [
+              63.67,
+              25.2
+            ],
+            [
+              63.36,
+              25.2
+            ],
+            [
+              63.37,
+              24.98
+            ],
+            [
+              63.37,
+              14.15
+            ],
+            [
+              50.13,
+              14.15
+            ],
+            [
+              50.13,
+              17.48
+            ],
+            [
+              60.55,
+              17.48
+            ]
+          ]
+        },
+        {
+          "nome": "Jardim",
+          "em": [
+            14.44,
+            31.96
+          ],
+          "area": 250.88,
+          "categoria": "jardim",
+          "contorno_visual": [
+            [
+              10.1,
+              25.18
+            ],
+            [
+              24.47,
+              25.18
+            ],
+            [
+              22.75,
+              35.09
+            ],
+            [
+              20.57,
+              34.88
+            ],
+            [
+              13.821,
+              33.692
+            ],
+            [
+              13.615,
+              33.663
+            ],
+            [
+              13.406,
+              33.653
+            ],
+            [
+              13.197,
+              33.662
+            ],
+            [
+              12.99,
+              33.691
+            ],
+            [
+              12.787,
+              33.739
+            ],
+            [
+              12.589,
+              33.805
+            ],
+            [
+              12.398,
+              33.889
+            ],
+            [
+              12.215,
+              33.991
+            ],
+            [
+              12.042,
+              34.109
+            ],
+            [
+              11.882,
+              34.242
+            ],
+            [
+              11.734,
+              34.39
+            ],
+            [
+              11.6,
+              34.551
+            ],
+            [
+              11.482,
+              34.723
+            ],
+            [
+              11.38,
+              34.906
+            ],
+            [
+              11.296,
+              35.097
+            ],
+            [
+              11.229,
+              35.295
+            ],
+            [
+              11.182,
+              35.498
+            ],
+            [
+              11.153,
+              35.705
+            ],
+            [
+              11.143,
+              35.914
+            ],
+            [
+              10.1,
+              35.914
+            ]
+          ]
+        },
+        {
+          "nome": "Secretaria",
+          "retangulo": [
+            0.31,
+            32.48,
+            7.11,
+            40.21
+          ]
+        },
+        {
+          "nome": "SAA",
+          "retangulo": [
+            0.31,
+            40.21,
+            4.07,
+            45.83
+          ]
+        },
+        {
+          "nome": "Sala do Coordenador",
+          "retangulo": [
+            0.31,
+            45.83,
+            4.07,
+            47.69
+          ]
+        },
+        {
+          "nome": "Hall Recepção",
+          "em": [
+            7.73,
+            46.4
+          ],
+          "area": 90.19
+        },
+        {
+          "nome": "Cantina",
+          "categoria": "convivencia",
+          "retangulo": [
+            0.31,
+            47.69,
+            4.07,
+            53.36
+          ]
+        },
+        {
+          "nome": "Rack",
+          "categoria": "servico",
+          "retangulo": [
+            0.31,
+            53.36,
+            4.07,
+            55.42
+          ]
+        },
+        {
+          "nome": "Hall",
+          "em": [
+            22.17,
+            48.98
+          ],
+          "area": 137.1,
+          "contorno_visual": [
+            [
+              28.1,
+              40.41
+            ],
+            [
+              28.09,
+              40.0
+            ],
+            [
+              28.09,
+              36.15
+            ],
+            [
+              22.94,
+              35.19
+            ],
+            [
+              22.75,
+              35.09
+            ],
+            [
+              20.57,
+              34.88
+            ],
+            [
+              13.821,
+              33.692
+            ],
+            [
+              13.615,
+              33.663
+            ],
+            [
+              13.406,
+              33.653
+            ],
+            [
+              13.197,
+              33.662
+            ],
+            [
+              12.99,
+              33.691
+            ],
+            [
+              12.787,
+              33.739
+            ],
+            [
+              12.589,
+              33.805
+            ],
+            [
+              12.398,
+              33.889
+            ],
+            [
+              12.215,
+              33.991
+            ],
+            [
+              12.042,
+              34.109
+            ],
+            [
+              11.882,
+              34.242
+            ],
+            [
+              11.734,
+              34.39
+            ],
+            [
+              11.6,
+              34.551
+            ],
+            [
+              11.482,
+              34.723
+            ],
+            [
+              11.38,
+              34.906
+            ],
+            [
+              11.296,
+              35.097
+            ],
+            [
+              11.229,
+              35.295
+            ],
+            [
+              11.182,
+              35.498
+            ],
+            [
+              11.153,
+              35.705
+            ],
+            [
+              11.143,
+              35.914
+            ],
+            [
+              10.03,
+              35.914
+            ],
+            [
+              10.03,
+              48.13
+            ],
+            [
+              10.85,
+              48.12
+            ],
+            [
+              10.85,
+              54.98
+            ],
+            [
+              12.03,
+              54.98
+            ],
+            [
+              12.03,
+              54.39
+            ],
+            [
+              19.45,
+              54.39
+            ],
+            [
+              19.52,
+              53.25
+            ],
+            [
+              28.1,
+              53.26
+            ],
+            [
+              28.1,
+              47.96
+            ],
+            [
+              28.1,
+              47.55
+            ]
+          ]
+        },
+        {
+          "nome": "Jardim",
+          "em": [
+            53.62,
+            38.98
+          ],
+          "area": 183.62,
+          "categoria": "jardim",
+          "contorno_visual": [
+            [
+              45.405,
+              38.971
+            ],
+            [
+              49.662,
+              39.754
+            ],
+            [
+              50.655,
+              39.999
+            ],
+            [
+              50.646,
+              47.701
+            ],
+            [
+              60.097,
+              47.701
+            ],
+            [
+              60.1,
+              32.732
+            ],
+            [
+              54.092,
+              31.652
+            ],
+            [
+              51.199,
+              31.648
+            ],
+            [
+              51.204,
+              34.153
+            ],
+            [
+              50.313,
+              34.153
+            ],
+            [
+              48.11,
+              35.955
+            ],
+            [
+              45.405,
+              35.781
+            ]
+          ],
+          "_revisao": "Jardim T-042 ampliado ate a borda do antigo deposito T-038, removido por revisao humana. Preservar caixa dagua e circulacao lateral."
+        },
+        {
+          "nome": "Jardim",
+          "em": [
+            35.06,
+            45.88
+          ],
+          "area": 183.9,
+          "categoria": "jardim"
+        },
+        {
+          "nome": "Platéia",
+          "categoria": "sala",
+          "poligono": [
+            [
+              37.12,
+              38.1
+            ],
+            [
+              43.51,
+              39.34
+            ],
+            [
+              43.51,
+              51.81
+            ],
+            [
+              37.12,
+              52.96
+            ]
+          ]
+        },
+        {
+          "nome": "Subestação / Quadros",
+          "em": [
+            45.37,
+            53.41
+          ],
+          "area": 26.85,
+          "categoria": "servico"
+        },
+        {
+          "nome": "Escada",
+          "categoria": "escada",
+          "retangulo": [
+            2.28,
+            19.05,
+            7.18,
+            23.67
+          ],
+          "escada_u": {
+            "patamar": [
+              2.33,
+              19.1,
+              4.28,
+              23.62
+            ],
+            "lances": [
+              {
+                "retangulo": [
+                  4.28,
+                  21.67,
+                  7.05,
+                  23.62
+                ],
+                "sentido": -1
+              },
+              {
+                "retangulo": [
+                  4.28,
+                  19.1,
+                  7.05,
+                  21.05
+                ],
+                "sentido": 1
+              }
+            ],
+            "espelhos_por_lance": 11
+          }
+        },
+        {
+          "nome": "Escada",
+          "categoria": "escada",
+          "retangulo": [
+            63.32,
+            19.05,
+            68.21,
+            23.67
+          ],
+          "escada_u": {
+            "patamar": [
+              66.21,
+              19.1,
+              68.16,
+              23.62
+            ],
+            "lances": [
+              {
+                "retangulo": [
+                  63.44,
+                  21.67,
+                  66.21,
+                  23.62
+                ],
+                "sentido": 1
+              },
+              {
+                "retangulo": [
+                  63.44,
+                  19.1,
+                  66.21,
+                  21.05
+                ],
+                "sentido": -1
+              }
+            ],
+            "espelhos_por_lance": 11
+          }
+        },
+        {
+          "nome": "Plataforma Elevatória",
+          "categoria": "elevador",
+          "retangulo": [
+            5.26,
+            16.09,
+            6.91,
+            17.84
+          ],
+          "volume_unico": true,
+          "codigos_anteriores": [
+            "T-013"
+          ]
+        },
+        {
+          "nome": "Palco",
+          "categoria": "sala",
+          "poligono": [
+            [
+              43.51,
+              39.34
+            ],
+            [
+              47.74,
+              40.16
+            ],
+            [
+              47.74,
+              51.09
+            ],
+            [
+              43.51,
+              51.81
+            ]
+          ]
+        },
+        {
+          "nome": "Apoio Palco",
+          "categoria": "servico",
+          "poligono": [
+            [
+              47.74,
+              40.16
+            ],
+            [
+              49.49,
+              40.52
+            ],
+            [
+              49.49,
+              50.78
+            ],
+            [
+              47.74,
+              51.09
+            ]
+          ]
+        },
+        {
+          "nome": "Rampa",
+          "categoria": "rampa",
+          "em": [
+            12.99,
+            39.7
+          ],
+          "contorno_visual": [
+            [
+              11.95,
+              34.18
+            ],
+            [
+              11.6,
+              34.55
+            ],
+            [
+              11.35,
+              34.98
+            ],
+            [
+              11.2,
+              35.41
+            ],
+            [
+              11.15,
+              35.83
+            ],
+            [
+              11.15,
+              45.61
+            ],
+            [
+              11.18,
+              45.92
+            ],
+            [
+              11.31,
+              46.38
+            ],
+            [
+              11.49,
+              46.73
+            ],
+            [
+              11.71,
+              47.03
+            ],
+            [
+              11.92,
+              47.24
+            ],
+            [
+              12.24,
+              47.47
+            ],
+            [
+              12.82,
+              47.72
+            ],
+            [
+              13.33,
+              47.79
+            ],
+            [
+              14.94,
+              47.79
+            ],
+            [
+              15.1046,
+              48.8801
+            ],
+            [
+              17.0754,
+              48.5399
+            ],
+            [
+              17.08,
+              48.33
+            ],
+            [
+              16.99,
+              47.79
+            ],
+            [
+              20.4,
+              47.79
+            ],
+            [
+              22.64,
+              47.39
+            ],
+            [
+              22.64,
+              45.79
+            ],
+            [
+              16.62,
+              45.77
+            ],
+            [
+              15.33,
+              38.45
+            ],
+            [
+              15.37,
+              38.28
+            ],
+            [
+              15.54,
+              38.16
+            ],
+            [
+              15.73,
+              38.2
+            ],
+            [
+              15.86,
+              38.39
+            ],
+            [
+              17.96,
+              44.2
+            ],
+            [
+              18.13,
+              44.58
+            ],
+            [
+              18.39,
+              44.96
+            ],
+            [
+              18.91,
+              45.42
+            ],
+            [
+              19.28,
+              45.6
+            ],
+            [
+              19.62,
+              45.71
+            ],
+            [
+              20.01,
+              45.76
+            ],
+            [
+              20.35,
+              45.75
+            ],
+            [
+              20.73,
+              45.68
+            ],
+            [
+              21.27,
+              45.44
+            ],
+            [
+              21.55,
+              45.24
+            ],
+            [
+              21.76,
+              45.05
+            ],
+            [
+              22.0,
+              44.75
+            ],
+            [
+              22.27,
+              44.17
+            ],
+            [
+              22.37,
+              43.6
+            ],
+            [
+              22.36,
+              36.94
+            ],
+            [
+              22.23,
+              36.37
+            ],
+            [
+              22.04,
+              35.99
+            ],
+            [
+              21.68,
+              35.54
+            ],
+            [
+              21.32,
+              35.26
+            ],
+            [
+              20.74,
+              35.0
+            ],
+            [
+              13.86,
+              33.7
+            ],
+            [
+              13.31,
+              33.66
+            ],
+            [
+              12.85,
+              33.72
+            ],
+            [
+              12.3,
+              33.94
+            ]
+          ],
+          "furos_visuais": [
+            [
+              [
+                13.26,
+                35.7
+              ],
+              [
+                13.35,
+                35.66
+              ],
+              [
+                13.52,
+                35.67
+              ],
+              [
+                20.22,
+                36.94
+              ],
+              [
+                20.34,
+                37.04
+              ],
+              [
+                20.37,
+                37.13
+              ],
+              [
+                20.37,
+                43.52
+              ],
+              [
+                20.35,
+                43.61
+              ],
+              [
+                20.25,
+                43.72
+              ],
+              [
+                20.06,
+                43.76
+              ],
+              [
+                19.87,
+                43.6
+              ],
+              [
+                17.74,
+                37.71
+              ],
+              [
+                17.44,
+                37.12
+              ],
+              [
+                16.95,
+                36.61
+              ],
+              [
+                16.39,
+                36.3
+              ],
+              [
+                15.98,
+                36.19
+              ],
+              [
+                15.7,
+                36.16
+              ],
+              [
+                15.3,
+                36.17
+              ],
+              [
+                15.0,
+                36.23
+              ],
+              [
+                14.58,
+                36.39
+              ],
+              [
+                14.35,
+                36.52
+              ],
+              [
+                14.02,
+                36.79
+              ],
+              [
+                13.81,
+                37.02
+              ],
+              [
+                13.58,
+                37.39
+              ],
+              [
+                13.44,
+                37.7
+              ],
+              [
+                13.33,
+                38.36
+              ],
+              [
+                13.38,
+                38.91
+              ],
+              [
+                14.6,
+                45.78
+              ],
+              [
+                13.37,
+                45.79
+              ],
+              [
+                13.2,
+                45.69
+              ],
+              [
+                13.15,
+                45.57
+              ],
+              [
+                13.15,
+                35.86
+              ]
+            ]
+          ],
+          "rampa_3d": true
+        },
+        {
+          "nome": "Jardim",
+          "categoria": "jardim",
+          "poligono": [
+            [
+              68.767,
+              24.926
+            ],
+            [
+              63.418,
+              24.924
+            ],
+            [
+              63.416,
+              24.337
+            ],
+            [
+              68.339,
+              24.336
+            ],
+            [
+              68.335,
+              18.465
+            ],
+            [
+              63.421,
+              18.459
+            ],
+            [
+              63.423,
+              14.65
+            ],
+            [
+              68.757,
+              14.651
+            ]
+          ],
+          "contorno_visual": [
+            [
+              68.767,
+              24.926
+            ],
+            [
+              63.418,
+              24.924
+            ],
+            [
+              63.416,
+              24.337
+            ],
+            [
+              68.339,
+              24.336
+            ],
+            [
+              68.335,
+              18.465
+            ],
+            [
+              63.421,
+              18.459
+            ],
+            [
+              63.423,
+              14.65
+            ],
+            [
+              68.757,
+              14.651
+            ]
+          ],
+          "_revisao": "Jardim junto a escada leste: espelhado do jardim T-011, conforme pedido do usuario. Codigo publicado T-060."
+        },
+        {
+          "nome": "Entrada",
+          "categoria": "patio",
+          "poligono": [
+            [
+              19.435,
+              53.623
+            ],
+            [
+              19.435,
+              55.474
+            ],
+            [
+              28.103,
+              55.474
+            ],
+            [
+              28.104,
+              53.623
+            ]
+          ],
+          "contorno_visual": [
+            [
+              19.435,
+              53.623
+            ],
+            [
+              19.435,
+              55.474
+            ],
+            [
+              28.103,
+              55.474
+            ],
+            [
+              28.104,
+              53.623
+            ]
+          ],
+          "codigos_anteriores": [
+            "T-058"
+          ],
+          "_revisao": "Antiga Area aberta 10, T-055. Entrada restrita ao limite do edificio; extensao externa removida pelo usuario."
+        },
+        {
+          "nome": "Sala de Informática - Apoio",
+          "area": 17.17,
+          "categoria": "laboratorio",
+          "retangulo": [
+            60.74,
+            32.54,
+            70.13,
+            34.47
+          ],
+          "contorno_visual": [
+            [
+              60.74,
+              32.54
+            ],
+            [
+              70.13,
+              32.54
+            ],
+            [
+              70.13,
+              34.47
+            ],
+            [
+              60.74,
+              34.47
+            ]
+          ],
+          "volume_unico": true,
+          "cor_hex": "#b8cfea",
+          "_revisao": "Compartimentacao restaurada conforme a planta: apoio separado da sala de informatica, com cantos regulares e tons de azul proximos."
+        },
+        {
+          "nome": "I10",
+          "area": 194.8,
+          "categoria": "laboratorio",
+          "retangulo": [
+            60.74,
+            34.47,
+            70.13,
+            55.38
+          ],
+          "contorno_visual": [
+            [
+              60.74,
+              34.47
+            ],
+            [
+              70.13,
+              34.47
+            ],
+            [
+              70.13,
+              55.38
+            ],
+            [
+              60.74,
+              55.38
+            ]
+          ],
+          "volume_unico": true,
+          "cor_hex": "#a3c4ec",
+          "_revisao": "Compartimentacao restaurada conforme a planta: apoio separado da sala de informatica, com cantos regulares e tons de azul proximos.",
+          "_nome_na_planta": "Sala de Informática (80 alunos)"
+        }
+      ],
+      "_rotulos": "Carimbos transcritos da planta: nesta prancha os textos são traços (sem texto no PDF). Ponto \"em\" dentro do ambiente, área do carimbo em m².",
+      "_circulacao_visual": "Os corredores laterais incluem a ligação em L entre a passagem em frente à biblioteca/salas, as escadas e os sanitários. Contornos em metros; mantidos os códigos dos corredores e os jardins.",
+      "_rampa_visual": "Rampa curva com subida progressiva de 3,85 m ao longo do trajeto, tabuleiro de 16 cm e faixas de até 8 cm; vinculação aos ambientes por rampa_id. A ligação dos halls é circulação.",
+      "vazios": [
+        [
+          63.394,
+          14.575,
+          68.952,
+          18.668
+        ],
+        [
+          51.123,
+          31.548,
+          60.177,
+          33.254
+        ]
+      ],
+      "_vazios": "Revisao humana: remover o falso bloco Sala sem nome 1 junto a escada; no terreo, tambem o falso deposito junto a caixa dagua. Regioes em metros, sem alterar a laje nem os detalhes da escada.",
+      "ignorar_textos": [
+        "Depósito de Material de Limpeza",
+        "Sala de Informática - Apoio",
+        "Sala de Informática (80 alunos)"
+      ]
+    },
+    {
+      "pagina": 1,
+      "nivel": 1,
+      "nome": "Superior",
+      "codigo": "S",
+      "origem_pt": [
+        500.5,
+        423.0
+      ],
+      "metros_por_pt": 0.036372,
+      "rotulos": [
+        {
+          "nome": "S1",
+          "em": [
+            5.16,
+            7.22
+          ],
+          "area": 129.24,
+          "_nome_na_planta": "Sala de Aula (120 alunos)",
+          "categoria": "sala"
+        },
+        {
+          "nome": "S2",
+          "em": [
+            14.95,
+            7.22
+          ],
+          "area": 128.36,
+          "_nome_na_planta": "Sala de Aula (120 alunos)",
+          "categoria": "sala"
+        },
+        {
+          "nome": "S3",
+          "em": [
+            24.75,
+            7.22
+          ],
+          "area": 128.36,
+          "_nome_na_planta": "Sala de Aula (120 alunos)",
+          "categoria": "sala"
+        },
+        {
+          "nome": "S4",
+          "em": [
+            35.06,
+            7.22
+          ],
+          "area": 128.36,
+          "_nome_na_planta": "Sala de Aula (120 alunos)",
+          "categoria": "sala"
+        },
+        {
+          "nome": "S6",
+          "em": [
+            45.37,
+            5.16
+          ],
+          "area": 64.99,
+          "_nome_na_planta": "Sala de Aula (60 alunos)",
+          "categoria": "sala"
+        },
+        {
+          "nome": "S5",
+          "em": [
+            45.37,
+            10.83
+          ],
+          "area": 48.28,
+          "_nome_na_planta": "Sala de Aula (45 alunos)",
+          "categoria": "sala"
+        },
+        {
+          "nome": "S7",
+          "em": [
+            55.16,
+            5.16
+          ],
+          "area": 64.99,
+          "_nome_na_planta": "Sala de Aula (60 alunos)",
+          "categoria": "sala"
+        },
+        {
+          "nome": "S8",
+          "em": [
+            55.16,
+            10.83
+          ],
+          "area": 48.28,
+          "_nome_na_planta": "Sala de Aula (45 alunos)",
+          "categoria": "sala"
+        },
+        {
+          "nome": "S9",
+          "em": [
+            65.99,
+            7.22
+          ],
+          "area": 129.24,
+          "_nome_na_planta": "Sala de Aula (120 alunos)",
+          "categoria": "sala"
+        },
+        {
+          "nome": "Circulação",
+          "em": [
+            36.09,
+            16.5
+          ],
+          "area": 229.49
+        },
+        {
+          "nome": "Circulação",
+          "em": [
+            61.45,
+            21.14
+          ],
+          "area": 40.12
+        },
+        {
+          "nome": "Sanitário Masculino",
+          "em": [
+            5.16,
+            27.43
+          ],
+          "area": 20.09,
+          "unificar_contorno_m": 1.1,
+          "contorno_visual": [
+            [
+              0.369,
+              25.395
+            ],
+            [
+              7.075,
+              25.395
+            ],
+            [
+              7.075,
+              27.359
+            ],
+            [
+              5.673,
+              27.359
+            ],
+            [
+              5.673,
+              28.82
+            ],
+            [
+              0.369,
+              28.82
+            ]
+          ]
+        },
+        {
+          "nome": "Rack",
+          "em": [
+            6.39,
+            28.87
+          ],
+          "area": 3.7,
+          "categoria": "servico"
+        },
+        {
+          "nome": "Sanitário Feminino",
+          "em": [
+            5.16,
+            31.55
+          ],
+          "area": 20.09,
+          "unificar_contorno_m": 1.1
+        },
+        {
+          "nome": "Sanitário Masculino",
+          "em": [
+            65.47,
+            27.43
+          ],
+          "area": 20.09,
+          "unificar_contorno_m": 1.1,
+          "contorno_visual": [
+            [
+              63.474,
+              25.396
+            ],
+            [
+              70.174,
+              25.396
+            ],
+            [
+              70.174,
+              28.824
+            ],
+            [
+              64.87,
+              28.824
+            ],
+            [
+              64.87,
+              27.379
+            ],
+            [
+              63.474,
+              27.379
+            ]
+          ]
+        },
+        {
+          "nome": "Rack",
+          "area": 3.7,
+          "categoria": "servico",
+          "retangulo": [
+            63.48,
+            27.43,
+            64.77,
+            30.4
+          ],
+          "contorno_visual": [
+            [
+              63.48,
+              27.43
+            ],
+            [
+              64.77,
+              27.43
+            ],
+            [
+              64.77,
+              30.4
+            ],
+            [
+              63.48,
+              30.4
+            ]
+          ],
+          "volume_unico": true,
+          "_revisao": "Rack S-024 reposicionado no recuo entre os sanitarios, como o rack T-033 no terreo. A passagem diante da informatica fica livre."
+        },
+        {
+          "nome": "Sanitário Feminino",
+          "em": [
+            65.47,
+            31.55
+          ],
+          "area": 20.09,
+          "unificar_contorno_m": 1.1
+        },
+        {
+          "nome": "Sala Multiuso 2",
+          "em": [
+            5.67,
+            34.34
+          ],
+          "area": 8.26
+        },
+        {
+          "nome": "Circulação",
+          "em": [
+            5.67,
+            36.09
+          ],
+          "area": 5.18
+        },
+        {
+          "nome": "Circulação",
+          "em": [
+            8.87,
+            34.23
+          ],
+          "area": 78.97
+        },
+        {
+          "nome": "Sala Multiuso 3",
+          "em": [
+            3.61,
+            38.77
+          ],
+          "area": 24.24
+        },
+        {
+          "nome": "SOU",
+          "em": [
+            4.12,
+            42.28
+          ],
+          "area": 15.97
+        },
+        {
+          "nome": "Cluster",
+          "em": [
+            4.12,
+            45.37
+          ],
+          "area": 32.33
+        },
+        {
+          "nome": "Hall Atendimento",
+          "em": [
+            7.73,
+            51.55
+          ],
+          "area": 46.47
+        },
+        {
+          "nome": "Hall Auditório",
+          "em": [
+            17.53,
+            52.07
+          ],
+          "area": 80.43
+        },
+        {
+          "nome": "Depósito",
+          "em": [
+            24.23,
+            38.98
+          ],
+          "area": 13.55,
+          "categoria": "servico"
+        },
+        {
+          "nome": "Cabine de Tradução",
+          "em": [
+            24.23,
+            43.31
+          ],
+          "area": 6.46,
+          "categoria": "servico"
+        },
+        {
+          "nome": "Cabine de Projeção",
+          "em": [
+            24.23,
+            46.92
+          ],
+          "area": 6.46,
+          "categoria": "servico"
+        },
+        {
+          "nome": "Antecâmara",
+          "em": [
+            24.23,
+            52.07
+          ],
+          "area": 11.57,
+          "categoria": "circulacao"
+        },
+        {
+          "nome": "Platéia",
+          "categoria": "sala",
+          "poligono": [
+            [
+              25.78,
+              35.57
+            ],
+            [
+              43.51,
+              39.08
+            ],
+            [
+              43.51,
+              51.25
+            ],
+            [
+              25.78,
+              55.06
+            ]
+          ]
+        },
+        {
+          "nome": "Barrilete",
+          "em": [
+            47.95,
+            33.61
+          ],
+          "categoria": "servico"
+        },
+        {
+          "nome": null,
+          "categoria": "circulacao",
+          "em": [
+            4.12,
+            15.78
+          ]
+        },
+        {
+          "nome": "Escada",
+          "categoria": "escada",
+          "retangulo": [
+            2.28,
+            19.05,
+            7.18,
+            23.67
+          ],
+          "escada_u": {
+            "patamar": [
+              2.33,
+              19.1,
+              4.28,
+              23.62
+            ],
+            "lances": [
+              {
+                "retangulo": [
+                  4.28,
+                  21.67,
+                  7.05,
+                  23.62
+                ],
+                "sentido": -1
+              },
+              {
+                "retangulo": [
+                  4.28,
+                  19.1,
+                  7.05,
+                  21.05
+                ],
+                "sentido": 1
+              }
+            ],
+            "espelhos_por_lance": 11
+          }
+        },
+        {
+          "nome": "Escada",
+          "categoria": "escada",
+          "retangulo": [
+            63.32,
+            19.05,
+            68.21,
+            23.67
+          ],
+          "escada_u": {
+            "patamar": [
+              66.21,
+              19.1,
+              68.16,
+              23.62
+            ],
+            "lances": [
+              {
+                "retangulo": [
+                  63.44,
+                  21.67,
+                  66.21,
+                  23.62
+                ],
+                "sentido": 1
+              },
+              {
+                "retangulo": [
+                  63.44,
+                  19.1,
+                  66.21,
+                  21.05
+                ],
+                "sentido": -1
+              }
+            ],
+            "espelhos_por_lance": 11
+          }
+        },
+        {
+          "nome": "Plataforma Elevatória",
+          "categoria": "elevador",
+          "retangulo": [
+            5.26,
+            16.09,
+            6.91,
+            17.84
+          ]
+        },
+        {
+          "nome": "Palco",
+          "categoria": "sala",
+          "poligono": [
+            [
+              43.51,
+              39.34
+            ],
+            [
+              47.74,
+              40.16
+            ],
+            [
+              47.74,
+              51.09
+            ],
+            [
+              43.51,
+              51.81
+            ]
+          ]
+        },
+        {
+          "nome": "Apoio Palco",
+          "categoria": "servico",
+          "poligono": [
+            [
+              47.74,
+              40.16
+            ],
+            [
+              49.49,
+              40.52
+            ],
+            [
+              49.49,
+              50.78
+            ],
+            [
+              47.74,
+              51.09
+            ]
+          ]
+        },
+        {
+          "nome": "Rampa",
+          "categoria": "rampa",
+          "poligono": [
+            [
+              11.08,
+              35.88
+            ],
+            [
+              12.48,
+              33.77
+            ],
+            [
+              13.82,
+              33.61
+            ],
+            [
+              20.52,
+              34.8
+            ],
+            [
+              22.27,
+              37.02
+            ],
+            [
+              22.43,
+              43.41
+            ],
+            [
+              22.58,
+              47.43
+            ],
+            [
+              17.12,
+              48.46
+            ],
+            [
+              15.05,
+              48.87
+            ],
+            [
+              13.3,
+              47.84
+            ],
+            [
+              10.93,
+              47.43
+            ],
+            [
+              11.08,
+              45.63
+            ]
+          ],
+          "rampa_3d": true,
+          "contorno_visual": [
+            [
+              11.95,
+              34.18
+            ],
+            [
+              11.6,
+              34.55
+            ],
+            [
+              11.35,
+              34.98
+            ],
+            [
+              11.2,
+              35.41
+            ],
+            [
+              11.15,
+              35.83
+            ],
+            [
+              11.15,
+              45.61
+            ],
+            [
+              11.18,
+              45.92
+            ],
+            [
+              11.31,
+              46.38
+            ],
+            [
+              11.49,
+              46.73
+            ],
+            [
+              11.71,
+              47.03
+            ],
+            [
+              11.92,
+              47.24
+            ],
+            [
+              12.24,
+              47.47
+            ],
+            [
+              12.82,
+              47.72
+            ],
+            [
+              13.33,
+              47.79
+            ],
+            [
+              14.94,
+              47.79
+            ],
+            [
+              15.1046,
+              48.8801
+            ],
+            [
+              17.0754,
+              48.5399
+            ],
+            [
+              17.08,
+              48.33
+            ],
+            [
+              16.99,
+              47.79
+            ],
+            [
+              20.4,
+              47.79
+            ],
+            [
+              22.64,
+              47.39
+            ],
+            [
+              22.64,
+              45.79
+            ],
+            [
+              16.62,
+              45.77
+            ],
+            [
+              15.33,
+              38.45
+            ],
+            [
+              15.37,
+              38.28
+            ],
+            [
+              15.54,
+              38.16
+            ],
+            [
+              15.73,
+              38.2
+            ],
+            [
+              15.86,
+              38.39
+            ],
+            [
+              17.96,
+              44.2
+            ],
+            [
+              18.13,
+              44.58
+            ],
+            [
+              18.39,
+              44.96
+            ],
+            [
+              18.91,
+              45.42
+            ],
+            [
+              19.28,
+              45.6
+            ],
+            [
+              19.62,
+              45.71
+            ],
+            [
+              20.01,
+              45.76
+            ],
+            [
+              20.35,
+              45.75
+            ],
+            [
+              20.73,
+              45.68
+            ],
+            [
+              21.27,
+              45.44
+            ],
+            [
+              21.55,
+              45.24
+            ],
+            [
+              21.76,
+              45.05
+            ],
+            [
+              22.0,
+              44.75
+            ],
+            [
+              22.27,
+              44.17
+            ],
+            [
+              22.37,
+              43.6
+            ],
+            [
+              22.36,
+              36.94
+            ],
+            [
+              22.23,
+              36.37
+            ],
+            [
+              22.04,
+              35.99
+            ],
+            [
+              21.68,
+              35.54
+            ],
+            [
+              21.32,
+              35.26
+            ],
+            [
+              20.74,
+              35.0
+            ],
+            [
+              13.86,
+              33.7
+            ],
+            [
+              13.31,
+              33.66
+            ],
+            [
+              12.85,
+              33.72
+            ],
+            [
+              12.3,
+              33.94
+            ]
+          ],
+          "furos_visuais": [
+            [
+              [
+                13.26,
+                35.7
+              ],
+              [
+                13.35,
+                35.66
+              ],
+              [
+                13.52,
+                35.67
+              ],
+              [
+                20.22,
+                36.94
+              ],
+              [
+                20.34,
+                37.04
+              ],
+              [
+                20.37,
+                37.13
+              ],
+              [
+                20.37,
+                43.52
+              ],
+              [
+                20.35,
+                43.61
+              ],
+              [
+                20.25,
+                43.72
+              ],
+              [
+                20.06,
+                43.76
+              ],
+              [
+                19.87,
+                43.6
+              ],
+              [
+                17.74,
+                37.71
+              ],
+              [
+                17.44,
+                37.12
+              ],
+              [
+                16.95,
+                36.61
+              ],
+              [
+                16.39,
+                36.3
+              ],
+              [
+                15.98,
+                36.19
+              ],
+              [
+                15.7,
+                36.16
+              ],
+              [
+                15.3,
+                36.17
+              ],
+              [
+                15.0,
+                36.23
+              ],
+              [
+                14.58,
+                36.39
+              ],
+              [
+                14.35,
+                36.52
+              ],
+              [
+                14.02,
+                36.79
+              ],
+              [
+                13.81,
+                37.02
+              ],
+              [
+                13.58,
+                37.39
+              ],
+              [
+                13.44,
+                37.7
+              ],
+              [
+                13.33,
+                38.36
+              ],
+              [
+                13.38,
+                38.91
+              ],
+              [
+                14.6,
+                45.78
+              ],
+              [
+                13.37,
+                45.79
+              ],
+              [
+                13.2,
+                45.69
+              ],
+              [
+                13.15,
+                45.57
+              ],
+              [
+                13.15,
+                35.86
+              ]
+            ]
+          ]
+        },
+        {
+          "nome": "Apoio",
+          "area": 17.16,
+          "categoria": "servico",
+          "retangulo": [
+            60.74,
+            32.54,
+            70.13,
+            34.47
+          ],
+          "contorno_visual": [
+            [
+              60.74,
+              32.54
+            ],
+            [
+              70.13,
+              32.54
+            ],
+            [
+              70.13,
+              34.47
+            ],
+            [
+              60.74,
+              34.47
+            ]
+          ],
+          "volume_unico": true,
+          "cor_hex": "#b8cfea",
+          "_revisao": "Compartimentacao restaurada conforme a planta: apoio separado da sala de informatica, com cantos regulares e tons de azul proximos."
+        },
+        {
+          "nome": "S10",
+          "area": 194.8,
+          "categoria": "laboratorio",
+          "retangulo": [
+            60.74,
+            34.47,
+            70.13,
+            55.38
+          ],
+          "contorno_visual": [
+            [
+              60.74,
+              34.47
+            ],
+            [
+              70.13,
+              34.47
+            ],
+            [
+              70.13,
+              55.38
+            ],
+            [
+              60.74,
+              55.38
+            ]
+          ],
+          "volume_unico": true,
+          "cor_hex": "#a3c4ec",
+          "_revisao": "Compartimentacao restaurada conforme a planta: apoio separado da sala de informatica, com cantos regulares e tons de azul proximos.",
+          "_nome_na_planta": "Sala de Informática"
+        }
+      ],
+      "_rotulos": "Carimbos transcritos da planta: nesta prancha os textos são traços (sem texto no PDF). Ponto \"em\" dentro do ambiente, área do carimbo em m².",
+      "_rampa": "Rampa curva do superior pelo contorno externo dos guarda-corpos (inclui os pequenos vãos entre os lances).",
+      "furos_piso": [
+        [
+          36.1,
+          26.8
+        ],
+        [
+          54.6,
+          47.4
+        ]
+      ],
+      "_furos_piso": "Pátio central e jardim leste são abertos (pé-direito até o céu): no superior não têm piso.",
+      "_rampa_visual": "Rampa curva com subida progressiva de 3,85 m ao longo do trajeto, tabuleiro de 16 cm e faixas de até 8 cm; vinculação aos ambientes por rampa_id. A ligação dos halls é circulação.",
+      "vazios": [
+        [
+          63.425,
+          14.574,
+          68.952,
+          18.668
+        ]
+      ],
+      "_vazios": "Revisao humana: remover o falso bloco Sala sem nome 1 junto a escada; no terreo, tambem o falso deposito junto a caixa dagua. Regioes em metros, sem alterar a laje nem os detalhes da escada.",
+      "ignorar_textos": [
+        "Apoio",
+        "Sala de Informática"
+      ]
+    }
+  ],
+  "_auditorio": "Palco (+1,35) vai dos 3 degraus em x 42,2 até a parede em x 46,3; Apoio Palco de 46,3 até a parede leste; norte e sul são as paredes inclinadas. A Platéia (291,18 m² no carimbo) sobe em degraus até o superior e passa por cima do hall: em cada andar fica só a parte desenhada, sem forçar a área.",
+  "_escadas": "Geometria em U conferida no PDF: 22 espelhos, dois lances opostos com 10 pisos cada e patamar intermediário. Coordenadas em metros da planta.",
+  "limpeza_visual_terreo": {
+    "preencher_furos": [
+      "Biblioteca"
+    ],
+    "biblioteca_recuos_m": 1.1,
+    "remover_recuos": {
+      "circulacao": 1.6,
+      "patio": 0.65,
+      "jardim": 0.65
+    }
+  },
+  "rampa_curva": {
+    "id": "uac-rampa-central",
+    "trajeto": [
+      [
+        22.64,
+        46.79
+      ],
+      [
+        13.404,
+        46.79
+      ],
+      [
+        13.404,
+        46.79
+      ],
+      [
+        13.331,
+        46.7879
+      ],
+      [
+        13.2582,
+        46.7815
+      ],
+      [
+        13.1859,
+        46.7709
+      ],
+      [
+        13.1143,
+        46.7561
+      ],
+      [
+        13.0438,
+        46.7372
+      ],
+      [
+        12.9744,
+        46.7143
+      ],
+      [
+        12.9065,
+        46.6873
+      ],
+      [
+        12.8403,
+        46.6564
+      ],
+      [
+        12.776,
+        46.6217
+      ],
+      [
+        12.7138,
+        46.5834
+      ],
+      [
+        12.654,
+        46.5415
+      ],
+      [
+        12.5967,
+        46.4962
+      ],
+      [
+        12.5421,
+        46.4476
+      ],
+      [
+        12.4904,
+        46.3959
+      ],
+      [
+        12.4418,
+        46.3413
+      ],
+      [
+        12.3965,
+        46.284
+      ],
+      [
+        12.3546,
+        46.2242
+      ],
+      [
+        12.3163,
+        46.162
+      ],
+      [
+        12.2816,
+        46.0977
+      ],
+      [
+        12.2507,
+        46.0315
+      ],
+      [
+        12.2237,
+        45.9636
+      ],
+      [
+        12.2008,
+        45.8942
+      ],
+      [
+        12.1819,
+        45.8237
+      ],
+      [
+        12.1671,
+        45.7521
+      ],
+      [
+        12.1565,
+        45.6798
+      ],
+      [
+        12.1501,
+        45.607
+      ],
+      [
+        12.148,
+        45.534
+      ],
+      [
+        12.148,
+        35.914
+      ],
+      [
+        12.148,
+        35.914
+      ],
+      [
+        12.1507,
+        35.8323
+      ],
+      [
+        12.1586,
+        35.751
+      ],
+      [
+        12.1718,
+        35.6704
+      ],
+      [
+        12.1903,
+        35.5908
+      ],
+      [
+        12.2139,
+        35.5126
+      ],
+      [
+        12.2425,
+        35.4361
+      ],
+      [
+        12.276,
+        35.3615
+      ],
+      [
+        12.3143,
+        35.2894
+      ],
+      [
+        12.3572,
+        35.2199
+      ],
+      [
+        12.4046,
+        35.1533
+      ],
+      [
+        12.4562,
+        35.0899
+      ],
+      [
+        12.5117,
+        35.03
+      ],
+      [
+        12.5711,
+        34.9739
+      ],
+      [
+        12.634,
+        34.9217
+      ],
+      [
+        12.7001,
+        34.8738
+      ],
+      [
+        12.7693,
+        34.8302
+      ],
+      [
+        12.8411,
+        34.7912
+      ],
+      [
+        12.9153,
+        34.757
+      ],
+      [
+        12.9915,
+        34.7277
+      ],
+      [
+        13.0695,
+        34.7034
+      ],
+      [
+        13.1489,
+        34.6842
+      ],
+      [
+        13.2294,
+        34.6702
+      ],
+      [
+        13.3107,
+        34.6615
+      ],
+      [
+        13.3923,
+        34.6581
+      ],
+      [
+        13.474,
+        34.66
+      ],
+      [
+        13.5554,
+        34.6672
+      ],
+      [
+        13.6361,
+        34.6796
+      ],
+      [
+        20.3461,
+        35.9376
+      ],
+      [
+        20.4091,
+        35.9512
+      ],
+      [
+        20.4713,
+        35.9679
+      ],
+      [
+        20.5326,
+        35.9878
+      ],
+      [
+        20.5927,
+        36.0108
+      ],
+      [
+        20.6516,
+        36.0369
+      ],
+      [
+        20.7091,
+        36.0659
+      ],
+      [
+        20.7651,
+        36.0979
+      ],
+      [
+        20.8193,
+        36.1327
+      ],
+      [
+        20.8716,
+        36.1702
+      ],
+      [
+        20.922,
+        36.2104
+      ],
+      [
+        20.9702,
+        36.2531
+      ],
+      [
+        21.0162,
+        36.2982
+      ],
+      [
+        21.0598,
+        36.3456
+      ],
+      [
+        21.101,
+        36.3952
+      ],
+      [
+        21.1395,
+        36.4468
+      ],
+      [
+        21.1753,
+        36.5003
+      ],
+      [
+        21.2084,
+        36.5556
+      ],
+      [
+        21.2385,
+        36.6126
+      ],
+      [
+        21.2657,
+        36.6709
+      ],
+      [
+        21.2899,
+        36.7307
+      ],
+      [
+        21.311,
+        36.7915
+      ],
+      [
+        21.3289,
+        36.8534
+      ],
+      [
+        21.3437,
+        36.9161
+      ],
+      [
+        21.3552,
+        36.9795
+      ],
+      [
+        21.3634,
+        37.0434
+      ],
+      [
+        21.3683,
+        37.1076
+      ],
+      [
+        21.37,
+        37.172
+      ],
+      [
+        21.37,
+        43.504
+      ],
+      [
+        21.37,
+        43.504
+      ],
+      [
+        21.3633,
+        43.6337
+      ],
+      [
+        21.3432,
+        43.762
+      ],
+      [
+        21.31,
+        43.8875
+      ],
+      [
+        21.264,
+        44.0089
+      ],
+      [
+        21.2058,
+        44.125
+      ],
+      [
+        21.1358,
+        44.2344
+      ],
+      [
+        21.055,
+        44.3359
+      ],
+      [
+        20.964,
+        44.4286
+      ],
+      [
+        20.864,
+        44.5115
+      ],
+      [
+        20.756,
+        44.5835
+      ],
+      [
+        20.6411,
+        44.644
+      ],
+      [
+        20.5206,
+        44.6924
+      ],
+      [
+        20.3957,
+        44.728
+      ],
+      [
+        20.2679,
+        44.7505
+      ],
+      [
+        20.1384,
+        44.7598
+      ],
+      [
+        20.0086,
+        44.7556
+      ],
+      [
+        19.8799,
+        44.738
+      ],
+      [
+        19.7538,
+        44.7072
+      ],
+      [
+        19.6315,
+        44.6636
+      ],
+      [
+        19.5143,
+        44.6076
+      ],
+      [
+        19.4036,
+        44.5398
+      ],
+      [
+        19.3005,
+        44.4609
+      ],
+      [
+        19.206,
+        44.3718
+      ],
+      [
+        19.1213,
+        44.2734
+      ],
+      [
+        19.0471,
+        44.1668
+      ],
+      [
+        18.9844,
+        44.0531
+      ],
+      [
+        18.9337,
+        43.9336
+      ],
+      [
+        16.7673,
+        37.9834
+      ],
+      [
+        16.713,
+        37.8566
+      ],
+      [
+        16.6452,
+        37.7364
+      ],
+      [
+        16.5646,
+        37.6245
+      ],
+      [
+        16.4723,
+        37.522
+      ],
+      [
+        16.3692,
+        37.4303
+      ],
+      [
+        16.2567,
+        37.3504
+      ],
+      [
+        16.1361,
+        37.2834
+      ],
+      [
+        16.0089,
+        37.23
+      ],
+      [
+        15.8767,
+        37.1909
+      ],
+      [
+        15.7409,
+        37.1665
+      ],
+      [
+        15.6032,
+        37.1571
+      ],
+      [
+        15.4654,
+        37.1629
+      ],
+      [
+        15.329,
+        37.1838
+      ],
+      [
+        15.1958,
+        37.2195
+      ],
+      [
+        15.0673,
+        37.2696
+      ],
+      [
+        14.945,
+        37.3335
+      ],
+      [
+        14.8305,
+        37.4104
+      ],
+      [
+        14.7251,
+        37.4994
+      ],
+      [
+        14.6301,
+        37.5995
+      ],
+      [
+        14.5466,
+        37.7093
+      ],
+      [
+        14.4757,
+        37.8276
+      ],
+      [
+        14.4182,
+        37.9531
+      ],
+      [
+        14.3749,
+        38.084
+      ],
+      [
+        14.3461,
+        38.2189
+      ],
+      [
+        14.3323,
+        38.3562
+      ],
+      [
+        14.3336,
+        38.4941
+      ],
+      [
+        14.3501,
+        38.6311
+      ],
+      [
+        16.09,
+        48.71
+      ]
+    ],
+    "largura_m": 2.0,
+    "desnivel_m": 3.85,
+    "nivel_inicial_m": 0.2,
+    "espessura_m": 0.16,
+    "andar_origem": 0,
+    "_revisao": "Trajeto e largura de 2 m conferidos na vista superior da planta. Ponta de chegada ajustada ao Hall Auditorio, encerrando a pequena folga do tabuleiro.",
+    "muretas": {
+      "altura_m": 1.05,
+      "espessura_m": 0.12,
+      "trecho_m": 0.4,
+      "observacao": "Protecao visual opaca nas duas laterais, na mesma cor do tabuleiro. Dimensoes aproximadas pela foto; extremidades abertas para passagem."
+    }
+  },
+  "modelo_patio": {
+    "referencia_vertical_m": 1.3,
+    "fontes": [
+      "assets/UAC.pdf: pátio +0,55 m; teatro −0,65 m",
+      "Fotografias do campus enviadas pelo usuário em 11/11/2026"
+    ],
+    "arena": {
+      "codigo": "T-031",
+      "externo": [
+        [
+          28.17,
+          25.1
+        ],
+        [
+          38.54,
+          21.33
+        ],
+        [
+          41.32,
+          28.9
+        ],
+        [
+          28.17,
+          33.69
+        ]
+      ],
+      "interno": [
+        [
+          30.2,
+          26.35
+        ],
+        [
+          37.44,
+          23.74
+        ],
+        [
+          39.44,
+          29.59
+        ],
+        [
+          30.2,
+          32.95
+        ]
+      ],
+      "profundidade_m": 1.2,
+      "largura_escada_m": 1.2,
+      "incorporar_codigos": [
+        "T-018",
+        "T-020",
+        "T-021",
+        "T-025"
+      ]
+    },
+    "passarela": {
+      "codigo": "T-059",
+      "trajeto": [
+        [
+          34.67387876081341,
+          32.17165844928086
+        ],
+        [
+          27.83315627077271,
+          34.66418494244176
+        ]
+      ],
+      "largura_m": 1.4,
+      "observacao": "Posição corrigida pela marcação vermelha do usuário: paralela à borda do Teatro de Arena, na divisa com o jardim. Largura visual aproximada de 1,40 m.",
+      "recorte_jardim": {
+        "codigo": "T-046",
+        "contorno": [
+          [
+            28.17,
+            47.56
+          ],
+          [
+            28.17,
+            47.97
+          ],
+          [
+            28.18,
+            52.03
+          ],
+          [
+            37.11,
+            52.02
+          ],
+          [
+            37.15,
+            37.65
+          ],
+          [
+            34.62,
+            37.13
+          ],
+          [
+            33.264615054605656,
+            33.430165419328944
+          ],
+          [
+            28.17,
+            35.28646978111944
+          ],
+          [
+            28.17,
+            40.02
+          ],
+          [
+            28.17,
+            40.43
+          ]
+        ]
+      }
+    },
+    "caixa_agua": {
+      "codigo": "T-037",
+      "centro": [
+        48.083,
+        33.673
+      ],
+      "raio_m": 2.236,
+      "altura_m": 16,
+      "observacao": "Identificação confirmada pelo usuário nas fotos. Contorno circular conforme a planta. Altura visual estimada em 16 m; não há medida de altura confirmada.",
+      "identidade": {
+        "largura_m": 2.9,
+        "faces_graus": [
+          240
+        ],
+        "azul": "#154b8b",
+        "verde": "#214a30",
+        "bandeira": {
+          "topo_m": 15.0,
+          "altura_m": 1.7
+        },
+        "linhas": [
+          {
+            "texto": "UnB",
+            "topo_m": 12.95,
+            "altura_m": 0.95
+          },
+          {
+            "texto": "Gama",
+            "topo_m": 11.7,
+            "altura_m": 0.95
+          }
+        ],
+        "observacao": "Recriacao geometrica da marca conforme a fotografia do usuario. Posicao e escala visuais aproximadas."
+      }
+    },
+    "patio_aberto": {
+      "codigo": "T-026",
+      "incorporar_codigos": [
+        "T-032",
+        "T-036"
+      ],
+      "contorno": [
+        [
+          10.098,
+          21.397
+        ],
+        [
+          10.098,
+          24.917
+        ],
+        [
+          10.458,
+          24.927
+        ],
+        [
+          10.468,
+          25.097
+        ],
+        [
+          24.588,
+          25.107
+        ],
+        [
+          24.548,
+          25.557
+        ],
+        [
+          22.968,
+          34.267
+        ],
+        [
+          22.978,
+          35.147
+        ],
+        [
+          27.388,
+          35.977
+        ],
+        [
+          28.098,
+          35.977
+        ],
+        [
+          28.108,
+          25.097
+        ],
+        [
+          28.208,
+          25.087
+        ],
+        [
+          38.338,
+          21.397
+        ],
+        [
+          38.558,
+          21.397
+        ],
+        [
+          41.238,
+          28.677
+        ],
+        [
+          41.248,
+          28.927
+        ],
+        [
+          32.848,
+          32.027
+        ],
+        [
+          34.728,
+          37.127
+        ],
+        [
+          37.148,
+          37.597
+        ],
+        [
+          37.288,
+          37.487
+        ],
+        [
+          37.558,
+          37.487
+        ],
+        [
+          39.428,
+          37.867
+        ],
+        [
+          43.198,
+          38.517
+        ],
+        [
+          43.568,
+          38.637
+        ],
+        [
+          45.328,
+          38.927
+        ],
+        [
+          45.328,
+          33.067
+        ],
+        [
+          46.138,
+          33.057
+        ],
+        [
+          47.978,
+          31.517
+        ],
+        [
+          48.198,
+          31.517
+        ],
+        [
+          49.558,
+          32.647
+        ],
+        [
+          50.378,
+          32.667
+        ],
+        [
+          50.368,
+          33.277
+        ],
+        [
+          49.588,
+          33.277
+        ],
+        [
+          49.578,
+          34.077
+        ],
+        [
+          51.158,
+          34.077
+        ],
+        [
+          51.158,
+          31.127
+        ],
+        [
+          51.518,
+          31.147
+        ],
+        [
+          60.028,
+          32.647
+        ],
+        [
+          60.098,
+          32.427
+        ],
+        [
+          60.478,
+          32.427
+        ],
+        [
+          60.478,
+          21.397
+        ],
+        [
+          45.338,
+          21.397
+        ],
+        [
+          45.328,
+          17.547
+        ],
+        [
+          25.248,
+          17.557
+        ],
+        [
+          25.238,
+          21.397
+        ]
+      ],
+      "furos": [
+        [
+          [
+            28.17,
+            25.1
+          ],
+          [
+            38.54,
+            21.33
+          ],
+          [
+            41.32,
+            28.9
+          ],
+          [
+            28.17,
+            33.69
+          ]
+        ]
+      ],
+      "observacao": "Patio unificado por revisao humana: inclui as antigas areas abertas 6 e 7. Folgas de segmentacao de ate 22 cm fechadas; o teatro permanece rebaixado."
+    }
+  },
+  "alinhamento_campus": {
+    "fonte": "frontend/assets/data/campus.geojson",
+    "id_contorno": "osm-w302367611",
+    "pontos_planta_m": [
+      [
+        -0.206,
+        -0.274
+      ],
+      [
+        70.806,
+        -0.275
+      ],
+      [
+        70.812,
+        55.522
+      ],
+      [
+        -0.211,
+        55.562
+      ]
+    ],
+    "pontos_mapa_lonlat": [
+      [
+        -48.044766,
+        -15.9887092
+      ],
+      [
+        -48.0443174,
+        -15.9891759
+      ],
+      [
+        -48.0446981,
+        -15.9895165
+      ],
+      [
+        -48.0451469,
+        -15.9890492
+      ]
+    ],
+    "erro_maximo_controles_m": 0.091
+  },
+  "recorte_externo": {
+    "andar": 0,
+    "limite_y_m": 55.56,
+    "descartar_codigos": [
+      "T-057",
+      "T-058",
+      "T-061"
+    ],
+    "observacao": "Limite na fachada, a partir da antiga Area aberta 10, agora Entrada T-055. Remover piso, jardim, totem e faixa externa, preservando o interior."
+  },
+  "circulacao_unificada": {
+    "andar": 1,
+    "codigo": "S-010",
+    "incorporar_codigos": [
+      "S-011",
+      "S-026",
+      "S-038",
+      "S-039"
+    ],
+    "contorno": [
+      [
+        63.36,
+        14.02
+      ],
+      [
+        62.83,
+        14.02
+      ],
+      [
+        62.83,
+        13.82
+      ],
+      [
+        58.11,
+        13.82
+      ],
+      [
+        58.1,
+        14.18
+      ],
+      [
+        52.64,
+        14.17
+      ],
+      [
+        52.62,
+        7.34
+      ],
+      [
+        48.08,
+        7.35
+      ],
+      [
+        48.05,
+        14.18
+      ],
+      [
+        42.68,
+        14.17
+      ],
+      [
+        42.65,
+        13.82
+      ],
+      [
+        37.99,
+        13.83
+      ],
+      [
+        37.98,
+        14.18
+      ],
+      [
+        32.62,
+        14.17
+      ],
+      [
+        32.61,
+        13.83
+      ],
+      [
+        27.94,
+        13.83
+      ],
+      [
+        27.93,
+        14.17
+      ],
+      [
+        22.5,
+        14.17
+      ],
+      [
+        22.49,
+        13.82
+      ],
+      [
+        17.88,
+        13.82
+      ],
+      [
+        17.87,
+        14.17
+      ],
+      [
+        12.46,
+        14.17
+      ],
+      [
+        12.45,
+        13.83
+      ],
+      [
+        7.86,
+        13.83
+      ],
+      [
+        7.84,
+        14.65
+      ],
+      [
+        7.21,
+        14.68
+      ],
+      [
+        7.21,
+        16.08
+      ],
+      [
+        6.96,
+        16.13
+      ],
+      [
+        6.95,
+        17.69
+      ],
+      [
+        7.19,
+        17.71
+      ],
+      [
+        7.18,
+        18.46
+      ],
+      [
+        7.18,
+        18.5
+      ],
+      [
+        7.18,
+        19.1
+      ],
+      [
+        7.18,
+        21.05
+      ],
+      [
+        7.18,
+        24.34
+      ],
+      [
+        7.18,
+        24.36
+      ],
+      [
+        7.23,
+        36.53
+      ],
+      [
+        0.51,
+        36.56
+      ],
+      [
+        0.5,
+        37.2
+      ],
+      [
+        7.23,
+        37.23
+      ],
+      [
+        7.23,
+        47.82
+      ],
+      [
+        4.19,
+        47.85
+      ],
+      [
+        4.19,
+        49.63
+      ],
+      [
+        4.1,
+        49.65
+      ],
+      [
+        4.01,
+        49.64
+      ],
+      [
+        4.0,
+        47.85
+      ],
+      [
+        0.5,
+        47.85
+      ],
+      [
+        0.5,
+        55.38
+      ],
+      [
+        4.04,
+        55.38
+      ],
+      [
+        4.06,
+        53.38
+      ],
+      [
+        4.18,
+        53.4
+      ],
+      [
+        4.16,
+        55.38
+      ],
+      [
+        9.84,
+        55.33
+      ],
+      [
+        9.86,
+        55.08
+      ],
+      [
+        10.41,
+        55.07
+      ],
+      [
+        10.41,
+        47.98
+      ],
+      [
+        9.95,
+        47.95
+      ],
+      [
+        9.97,
+        17.43
+      ],
+      [
+        60.14,
+        17.43
+      ],
+      [
+        60.16,
+        17.52
+      ],
+      [
+        60.58,
+        17.53
+      ],
+      [
+        60.6,
+        32.54
+      ],
+      [
+        63.33,
+        32.54
+      ],
+      [
+        63.32,
+        24.24
+      ],
+      [
+        63.33,
+        24.24
+      ],
+      [
+        63.33,
+        21.05
+      ],
+      [
+        63.33,
+        19.1
+      ],
+      [
+        63.33,
+        18.58
+      ],
+      [
+        63.37,
+        18.57
+      ]
+    ],
+    "furos": [
+      [
+        [
+          7.0,
+          14.84
+        ],
+        [
+          7.2,
+          14.85
+        ],
+        [
+          7.18,
+          15.98
+        ],
+        [
+          6.99,
+          15.96
+        ]
+      ]
+    ],
+    "extensao_informatica_m": [
+      60.6,
+      30.9,
+      63.33,
+      32.54
+    ],
+    "observacao": "Circulacao superior unificada, com cantos de acesso das salas preenchidos e laterais retas junto as duas escadas; Hall Auditorio e Antecamara permanecem separados. Extensao externa ao guarda-corpo junto a plataforma removida da circulacao e da laje.",
+    "preservar_codigos": [
+      "S-040",
+      "S-041"
+    ],
+    "furos_laje": [
+      [
+        [
+          5.25,
+          14.68
+        ],
+        [
+          7.21,
+          14.68
+        ],
+        [
+          7.21,
+          16.08
+        ],
+        [
+          5.25,
+          16.08
+        ]
+      ]
+    ]
+  },
+  "acessos_verticais": [
+    {
+      "codigo_terreo": "T-019",
+      "codigo_superior": "S-014",
+      "andar_origem": 0,
+      "andar_chegada": 1,
+      "abertura_m": [
+        2.31,
+        19.08,
+        7.1,
+        23.64
+      ],
+      "patamar_superior_m": [
+        7.05,
+        19.1,
+        7.18,
+        21.05
+      ],
+      "contorno_escada_m": [
+        2.28,
+        19.05,
+        7.18,
+        23.67
+      ],
+      "lado_chegada": "direita"
+    },
+    {
+      "codigo_terreo": "T-022",
+      "codigo_superior": "S-015",
+      "andar_origem": 0,
+      "andar_chegada": 1,
+      "abertura_m": [
+        63.4,
+        19.08,
+        68.18,
+        23.64
+      ],
+      "patamar_superior_m": [
+        63.33,
+        19.1,
+        63.44,
+        21.05
+      ],
+      "contorno_escada_m": [
+        63.33,
+        19.05,
+        68.21,
+        23.67
+      ],
+      "lado_chegada": "esquerda"
+    }
+  ],
+  "preencher_furos_piso": [
+    {
+      "andar": 1,
+      "regiao_m": [
+        5.5,
+        13.7,
+        65.0,
+        14.85
+      ],
+      "area_max_m2": 1.0,
+      "observacao": "Pequenos furos de pilares junto as salas, removidos da representacao visual conforme pedido do usuario."
+    }
+  ],
+  "guarda_corpo_superior": {
+    "andar": 1,
+    "ambiente_id": "S-010",
+    "base_m": 0.2,
+    "altura_m": 1.1,
+    "espacamento_m": 2.6,
+    "espessura_m": 0.07,
+    "montante_m": 0.065,
+    "observacao": "Representacao visual dos paineis opacos claros e montantes metalicos da foto. Altura e espacamento aproximados, sem levantamento dimensional. Somente bordas indicadas pela equipe; manter livres as chegadas das escadas. Saida da plataforma elevatoria livre entre y=16 e y=18 m.",
+    "trechos": [
+      {
+        "nome": "Borda interna do patio",
+        "pontos": [
+          [
+            9.9,
+            32.54
+          ],
+          [
+            9.9,
+            17.37
+          ],
+          [
+            60.66,
+            17.37
+          ],
+          [
+            60.66,
+            32.54
+          ]
+        ]
+      },
+      {
+        "nome": "Lateral esquerda antes da plataforma",
+        "pontos": [
+          [
+            7.26,
+            14.3
+          ],
+          [
+            7.26,
+            16.0
+          ]
+        ]
+      },
+      {
+        "nome": "Entre plataforma e escada",
+        "pontos": [
+          [
+            7.26,
+            18.0
+          ],
+          [
+            7.26,
+            19.1
+          ]
+        ]
+      },
+      {
+        "nome": "Lateral esquerda apos a chegada",
+        "pontos": [
+          [
+            7.26,
+            21.05
+          ],
+          [
+            7.26,
+            25.0
+          ]
+        ]
+      },
+      {
+        "nome": "Lateral direita antes da escada",
+        "pontos": [
+          [
+            63.26,
+            14.3
+          ],
+          [
+            63.26,
+            19.1
+          ]
+        ]
+      },
+      {
+        "nome": "Lateral direita apos a chegada",
+        "pontos": [
+          [
+            63.26,
+            21.05
+          ],
+          [
+            63.26,
+            25.0
+          ]
+        ]
+      },
+      {
+        "nome": "Hall Auditorio a esquerda da chegada",
+        "pontos": [
+          [
+            10.98,
+            47.81
+          ],
+          [
+            13.46,
+            48.03
+          ],
+          [
+            15.02,
+            48.95
+          ]
+        ]
+      },
+      {
+        "nome": "Hall Auditorio a direita da chegada",
+        "pontos": [
+          [
+            17.12,
+            48.58
+          ],
+          [
+            19.19,
+            48.22
+          ],
+          [
+            19.34,
+            47.9
+          ],
+          [
+            22.5,
+            47.91
+          ]
+        ]
+      }
+    ]
+  },
+  "poco_rampa_superior": {
+    "andar": 1,
+    "substituir_furos_regiao_m": [
+      10.5,
+      32.4,
+      22.7,
+      48.9
+    ],
+    "contorno_vazio": [
+      [
+        10.07,
+        17.91
+      ],
+      [
+        10.07,
+        24.93
+      ],
+      [
+        10.42,
+        24.94
+      ],
+      [
+        10.41,
+        25.33
+      ],
+      [
+        10.09,
+        25.33
+      ],
+      [
+        10.09,
+        32.48
+      ],
+      [
+        10.65,
+        32.49
+      ],
+      [
+        10.65,
+        47.72
+      ],
+      [
+        13.49,
+        47.95
+      ],
+      [
+        15.06,
+        48.88
+      ],
+      [
+        17.04,
+        48.54
+      ],
+      [
+        17.12,
+        48.48
+      ],
+      [
+        19.14,
+        48.13
+      ],
+      [
+        19.3,
+        47.82
+      ],
+      [
+        22.64,
+        47.83
+      ],
+      [
+        22.64,
+        34.94
+      ],
+      [
+        22.7,
+        34.72
+      ],
+      [
+        43.27,
+        38.48
+      ],
+      [
+        43.48,
+        38.65
+      ],
+      [
+        50.56,
+        39.96
+      ],
+      [
+        50.59,
+        39.98
+      ],
+      [
+        50.58,
+        47.71
+      ],
+      [
+        60.1,
+        47.71
+      ],
+      [
+        60.1,
+        32.46
+      ],
+      [
+        60.44,
+        32.44
+      ],
+      [
+        60.44,
+        25.32
+      ],
+      [
+        60.1,
+        25.31
+      ],
+      [
+        60.1,
+        24.95
+      ],
+      [
+        60.44,
+        24.95
+      ],
+      [
+        60.44,
+        17.9
+      ],
+      [
+        60.1,
+        17.9
+      ],
+      [
+        60.08,
+        17.55
+      ],
+      [
+        50.53,
+        17.54
+      ],
+      [
+        50.52,
+        17.89
+      ],
+      [
+        50.14,
+        17.89
+      ],
+      [
+        50.13,
+        17.55
+      ],
+      [
+        40.49,
+        17.54
+      ],
+      [
+        40.48,
+        17.9
+      ],
+      [
+        40.1,
+        17.89
+      ],
+      [
+        40.08,
+        17.55
+      ],
+      [
+        30.43,
+        17.53
+      ],
+      [
+        30.42,
+        17.9
+      ],
+      [
+        30.05,
+        17.89
+      ],
+      [
+        30.03,
+        17.54
+      ],
+      [
+        20.38,
+        17.55
+      ],
+      [
+        20.37,
+        17.9
+      ],
+      [
+        19.99,
+        17.9
+      ],
+      [
+        19.99,
+        17.54
+      ],
+      [
+        10.44,
+        17.55
+      ],
+      [
+        10.41,
+        17.91
+      ]
+    ],
+    "observacao": "Uniao do vazio do patio com o poco da rampa: remove sobras de laje na cota superior dentro da subida. Hall e chegada da rampa preservados."
+  },
+  "jardins_rebaixados": {
+    "andar": 0,
+    "desnivel_m": 0.45,
+    "nivel_passeio_m": 0.2,
+    "espessura_m": 0.15,
+    "observacao": "Todos os jardins do terreo ficam 45 cm abaixo do passeio, conforme orientacao da equipe. A laje e recortada nos canteiros, preservando ilhas como a plataforma elevatoria. Laje alinhada ao nivel dos passeios, com folga visual de 2 mm sob o revestimento, para eliminar os degraus intermediarios junto aos canteiros.",
+    "folga_revestimento_m": 0.002
+  },
+  "paisagismo": {
+    "andar": 0,
+    "observacao": "Postes posicionados conforme os sete pontos vermelhos indicados pela equipe. Modelo de duas hastes curvas com globos claros baseado nas fotos; dimensoes aproximadas. Vegetacao decorativa, sem inventario botanico ou pretensao de localizar arvores reais.",
+    "modelo_poste": {
+      "altura_m": 3.2,
+      "alcance_m": 0.8,
+      "curva_m": 0.4,
+      "raio_globo_m": 0.22
+    },
+    "postes": [
+      {
+        "jardim": "T-015",
+        "centro": [
+          24.0,
+          20.4
+        ],
+        "orientacao_graus": 0
+      },
+      {
+        "jardim": "T-016",
+        "centro": [
+          46.57,
+          20.74
+        ],
+        "orientacao_graus": 0
+      },
+      {
+        "jardim": "T-016",
+        "centro": [
+          59.56,
+          20.56
+        ],
+        "orientacao_graus": 0
+      },
+      {
+        "jardim": "T-030",
+        "centro": [
+          23.23,
+          25.93
+        ],
+        "orientacao_graus": 90
+      },
+      {
+        "jardim": "T-030",
+        "centro": [
+          22.13,
+          31.94
+        ],
+        "orientacao_graus": 90
+      },
+      {
+        "jardim": "T-046",
+        "centro": [
+          32.12,
+          34.73
+        ],
+        "orientacao_graus": -20
+      },
+      {
+        "jardim": "T-042",
+        "centro": [
+          59.14,
+          33.74
+        ],
+        "orientacao_graus": 0
+      }
+    ],
+    "plantas": [
+      {
+        "jardim": "T-011",
+        "centro": [
+          3.1,
+          16.1
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.35,
+        "altura_m": 0.65
+      },
+      {
+        "jardim": "T-011",
+        "centro": [
+          4.7,
+          24.63
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.17,
+        "altura_m": 0.35
+      },
+      {
+        "jardim": "T-015",
+        "centro": [
+          12.0,
+          19.3
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.45,
+        "altura_m": 0.65
+      },
+      {
+        "jardim": "T-015",
+        "centro": [
+          16,
+          19.5
+        ],
+        "tipo": "arvore",
+        "raio_m": 0.55,
+        "altura_m": 2.05
+      },
+      {
+        "jardim": "T-015",
+        "centro": [
+          20,
+          19.0
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.45,
+        "altura_m": 0.65
+      },
+      {
+        "jardim": "T-016",
+        "centro": [
+          49,
+          19.3
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.45,
+        "altura_m": 0.65
+      },
+      {
+        "jardim": "T-016",
+        "centro": [
+          52,
+          19.5
+        ],
+        "tipo": "arvore",
+        "raio_m": 0.55,
+        "altura_m": 2.05
+      },
+      {
+        "jardim": "T-016",
+        "centro": [
+          55,
+          19.1
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.4,
+        "altura_m": 0.65
+      },
+      {
+        "jardim": "T-016",
+        "centro": [
+          57.3,
+          19.2
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.4,
+        "altura_m": 0.65
+      },
+      {
+        "jardim": "T-030",
+        "centro": [
+          11.5,
+          26.8
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.4,
+        "altura_m": 0.65
+      },
+      {
+        "jardim": "T-030",
+        "centro": [
+          14,
+          28
+        ],
+        "tipo": "arvore",
+        "raio_m": 0.6,
+        "altura_m": 2.05
+      },
+      {
+        "jardim": "T-030",
+        "centro": [
+          18,
+          30
+        ],
+        "tipo": "arvore",
+        "raio_m": 0.55,
+        "altura_m": 2.05
+      },
+      {
+        "jardim": "T-030",
+        "centro": [
+          20.2,
+          26.8
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.45,
+        "altura_m": 0.65
+      },
+      {
+        "jardim": "T-030",
+        "centro": [
+          13,
+          31.4
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.4,
+        "altura_m": 0.65
+      },
+      {
+        "jardim": "T-030",
+        "centro": [
+          20,
+          33.1
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.45,
+        "altura_m": 0.65
+      },
+      {
+        "jardim": "T-042",
+        "centro": [
+          54,
+          37
+        ],
+        "tipo": "arvore",
+        "raio_m": 0.6,
+        "altura_m": 2.05
+      },
+      {
+        "jardim": "T-042",
+        "centro": [
+          57,
+          44.5
+        ],
+        "tipo": "arvore",
+        "raio_m": 0.55,
+        "altura_m": 2.05
+      },
+      {
+        "jardim": "T-042",
+        "centro": [
+          58.8,
+          38
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.45,
+        "altura_m": 0.65
+      },
+      {
+        "jardim": "T-042",
+        "centro": [
+          52,
+          44.4
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.45,
+        "altura_m": 0.65
+      },
+      {
+        "jardim": "T-042",
+        "centro": [
+          56,
+          46.3
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.4,
+        "altura_m": 0.65
+      },
+      {
+        "jardim": "T-046",
+        "centro": [
+          30.1,
+          40
+        ],
+        "tipo": "arvore",
+        "raio_m": 0.6,
+        "altura_m": 2.05
+      },
+      {
+        "jardim": "T-046",
+        "centro": [
+          33.8,
+          46.5
+        ],
+        "tipo": "arvore",
+        "raio_m": 0.55,
+        "altura_m": 2.05
+      },
+      {
+        "jardim": "T-046",
+        "centro": [
+          35.5,
+          39.1
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.45,
+        "altura_m": 0.65
+      },
+      {
+        "jardim": "T-046",
+        "centro": [
+          30,
+          48.5
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.4,
+        "altura_m": 0.65
+      },
+      {
+        "jardim": "T-046",
+        "centro": [
+          34.5,
+          50.5
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.4,
+        "altura_m": 0.65
+      },
+      {
+        "jardim": "T-060",
+        "centro": [
+          66.5,
+          16.3
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.4,
+        "altura_m": 0.65
+      },
+      {
+        "jardim": "T-060",
+        "centro": [
+          66.2,
+          24.63
+        ],
+        "tipo": "arbusto",
+        "raio_m": 0.17,
+        "altura_m": 0.35
+      }
+    ]
+  },
+  "exterior": {
+    "observacao": "Exterior para o mapa do campus (scripts/modelos_exterior.py). Volumes da laje do superior; fachadas pelas fotos da FCTE (2025) e do UnB Imagens (2023): brise cinza em quadro de concreto na ala norte (foto Entrada Norte), torres de escada em cobogó nas pontas, chapa branca nas pontas e no sul, auditório mais alto com rasgo de janela, balanço sobre o vidro da entrada sul, painéis solares (fotos aéreas). Pátio, arena, passarela, postes e jardins vêm do mapa interno, 0,65 m acima do chão externo (pátio +0,55 na planta). Alturas estimadas: 9,3 m nas alas e 11,2 m no auditório; sem levantamento.",
+    "elementos": [
+      {
+        "tipo": "volume",
+        "parte": "corpo",
+        "poligono": [
+          [
+            -0.21,
+            -0.27
+          ],
+          [
+            70.78,
+            -0.27
+          ],
+          [
+            70.77,
+            14.69
+          ],
+          [
+            69.01,
+            14.69
+          ],
+          [
+            68.99,
+            24.94
+          ],
+          [
+            70.78,
+            24.94
+          ],
+          [
+            70.79,
+            55.52
+          ],
+          [
+            60.1,
+            55.52
+          ],
+          [
+            60.1,
+            47.72
+          ],
+          [
+            60.44,
+            47.72
+          ],
+          [
+            60.44,
+            17.55
+          ],
+          [
+            10.07,
+            17.55
+          ],
+          [
+            10.07,
+            34.72
+          ],
+          [
+            22.7,
+            34.72
+          ],
+          [
+            28.17,
+            35.72
+          ],
+          [
+            28.17,
+            53.6
+          ],
+          [
+            10.5,
+            55.3
+          ],
+          [
+            10.07,
+            55.54
+          ],
+          [
+            -0.21,
+            55.54
+          ],
+          [
+            -0.21,
+            24.93
+          ],
+          [
+            1.57,
+            24.93
+          ],
+          [
+            1.57,
+            14.69
+          ],
+          [
+            -0.21,
+            14.69
+          ]
+        ],
+        "topo": 9.3,
+        "cor": "#ecedea"
+      },
+      {
+        "tipo": "volume",
+        "parte": "balanco",
+        "poligono": [
+          [
+            10.07,
+            55.54
+          ],
+          [
+            37.15,
+            55.54
+          ],
+          [
+            37.15,
+            52.03
+          ],
+          [
+            28.17,
+            52.03
+          ],
+          [
+            28.17,
+            53.6
+          ],
+          [
+            10.5,
+            55.3
+          ]
+        ],
+        "base": 3.9,
+        "topo": 9.3,
+        "cor": "#ecedea"
+      },
+      {
+        "tipo": "volume",
+        "parte": "auditorio",
+        "poligono": [
+          [
+            37.15,
+            37.4
+          ],
+          [
+            43.3,
+            38.5
+          ],
+          [
+            50.58,
+            39.98
+          ],
+          [
+            50.68,
+            55.54
+          ],
+          [
+            37.15,
+            55.54
+          ]
+        ],
+        "topo": 11.2,
+        "cor": "#efefeb"
+      },
+      {
+        "tipo": "volume",
+        "parte": "escada",
+        "retangulo": [
+          -0.21,
+          14.69,
+          1.57,
+          24.93
+        ],
+        "topo": 9.3,
+        "cor": "#7d5a46"
+      },
+      {
+        "tipo": "volume",
+        "parte": "escada",
+        "retangulo": [
+          69.01,
+          14.69,
+          70.78,
+          24.94
+        ],
+        "topo": 9.3,
+        "cor": "#7d5a46"
+      },
+      {
+        "tipo": "pele",
+        "parte": "brise",
+        "de": [
+          -0.21,
+          -0.27
+        ],
+        "ate": [
+          70.78,
+          -0.27
+        ],
+        "fora": [
+          0,
+          -1
+        ],
+        "inicio": 0.0,
+        "base": 0.3,
+        "topo": 8.3,
+        "recuo": 0.12,
+        "espessura": 0.1,
+        "cor": "#a9aeb0"
+      },
+      {
+        "tipo": "ripas",
+        "parte": "brise",
+        "de": [
+          -0.21,
+          -0.27
+        ],
+        "ate": [
+          70.78,
+          -0.27
+        ],
+        "fora": [
+          0,
+          -1
+        ],
+        "inicio": 0.0,
+        "de_z": 0.55,
+        "ate_z": 8.2,
+        "passo": 0.5,
+        "altura_ripa": 0.05,
+        "recuo": 0.22,
+        "espessura": 0.04,
+        "cor": "#8e9497"
+      },
+      {
+        "tipo": "pilares",
+        "de": [
+          -0.21,
+          -0.27
+        ],
+        "ate": [
+          70.78,
+          -0.27
+        ],
+        "fora": [
+          0,
+          -1
+        ],
+        "posicoes": [
+          0.25,
+          10.2,
+          20.2,
+          30.2,
+          40.2,
+          50.2,
+          60.2,
+          70.74
+        ],
+        "largura": 0.5,
+        "saliencia": 0.45,
+        "topo": 9.3,
+        "cor": "#bab6ad"
+      },
+      {
+        "tipo": "pele",
+        "parte": "viga",
+        "de": [
+          -0.21,
+          -0.27
+        ],
+        "ate": [
+          70.78,
+          -0.27
+        ],
+        "fora": [
+          0,
+          -1
+        ],
+        "inicio": 0.0,
+        "base": 8.3,
+        "topo": 9.3,
+        "espessura": 0.45,
+        "cor": "#bab6ad"
+      },
+      {
+        "tipo": "pele",
+        "parte": "base",
+        "de": [
+          -0.21,
+          -0.27
+        ],
+        "ate": [
+          70.78,
+          -0.27
+        ],
+        "fora": [
+          0,
+          -1
+        ],
+        "inicio": 0.5,
+        "fim": 20.0,
+        "base": 0,
+        "topo": 3.6,
+        "recuo": 0.27,
+        "espessura": 0.08,
+        "cor": "#efefeb"
+      },
+      {
+        "tipo": "pele",
+        "parte": "brise",
+        "de": [
+          -0.21,
+          -0.27
+        ],
+        "ate": [
+          -0.21,
+          14.69
+        ],
+        "fora": [
+          -1,
+          0
+        ],
+        "inicio": 0.0,
+        "base": 0.3,
+        "topo": 8.3,
+        "recuo": 0.12,
+        "espessura": 0.1,
+        "cor": "#a9aeb0"
+      },
+      {
+        "tipo": "ripas",
+        "parte": "brise",
+        "de": [
+          -0.21,
+          -0.27
+        ],
+        "ate": [
+          -0.21,
+          14.69
+        ],
+        "fora": [
+          -1,
+          0
+        ],
+        "inicio": 0.0,
+        "de_z": 0.55,
+        "ate_z": 8.2,
+        "passo": 0.5,
+        "altura_ripa": 0.05,
+        "recuo": 0.22,
+        "espessura": 0.04,
+        "cor": "#8e9497"
+      },
+      {
+        "tipo": "pilares",
+        "de": [
+          -0.21,
+          -0.27
+        ],
+        "ate": [
+          -0.21,
+          14.69
+        ],
+        "fora": [
+          -1,
+          0
+        ],
+        "posicoes": [
+          0.25,
+          7.5,
+          14.7
+        ],
+        "largura": 0.5,
+        "saliencia": 0.45,
+        "topo": 9.3,
+        "cor": "#bab6ad"
+      },
+      {
+        "tipo": "pele",
+        "parte": "viga",
+        "de": [
+          -0.21,
+          -0.27
+        ],
+        "ate": [
+          -0.21,
+          14.69
+        ],
+        "fora": [
+          -1,
+          0
+        ],
+        "inicio": 0.0,
+        "base": 8.3,
+        "topo": 9.3,
+        "espessura": 0.45,
+        "cor": "#bab6ad"
+      },
+      {
+        "tipo": "pele",
+        "parte": "cobogo",
+        "de": [
+          -0.21,
+          14.69
+        ],
+        "ate": [
+          -0.21,
+          24.94
+        ],
+        "fora": [
+          -1,
+          0
+        ],
+        "base": 0,
+        "topo": 9.3,
+        "espessura": 0.2,
+        "cor": "#9a6a4f"
+      },
+      {
+        "tipo": "ripas",
+        "parte": "cobogo",
+        "de": [
+          -0.21,
+          14.69
+        ],
+        "ate": [
+          -0.21,
+          24.94
+        ],
+        "fora": [
+          -1,
+          0
+        ],
+        "de_z": 0.2,
+        "ate_z": 9.100000000000001,
+        "passo": 0.45,
+        "altura_ripa": 0.08,
+        "recuo": 0.2,
+        "espessura": 0.05,
+        "cor": "#6f4a37"
+      },
+      {
+        "tipo": "pilares",
+        "de": [
+          -0.21,
+          14.69
+        ],
+        "ate": [
+          -0.21,
+          24.94
+        ],
+        "fora": [
+          -1,
+          0
+        ],
+        "posicoes": [
+          0.25,
+          0.75,
+          1.25,
+          1.75,
+          2.25,
+          2.75,
+          3.25,
+          3.75,
+          4.25,
+          4.75,
+          5.25,
+          5.75,
+          6.25,
+          6.75,
+          7.25,
+          7.75,
+          8.25,
+          8.75,
+          9.25,
+          9.75
+        ],
+        "largura": 0.08,
+        "recuo": 0.2,
+        "saliencia": 0.05,
+        "topo": 9.3,
+        "cor": "#6f4a37"
+      },
+      {
+        "tipo": "ripas",
+        "parte": "chapa",
+        "de": [
+          -0.21,
+          24.94
+        ],
+        "ate": [
+          -0.21,
+          55.54
+        ],
+        "fora": [
+          -1,
+          0
+        ],
+        "inicio": 0.0,
+        "de_z": 0.3,
+        "ate_z": 9.100000000000001,
+        "passo": 0.4,
+        "altura_ripa": 0.07,
+        "espessura": 0.05,
+        "cor": "#d4d8d9"
+      },
+      {
+        "tipo": "pele",
+        "parte": "brise",
+        "de": [
+          70.79,
+          -0.27
+        ],
+        "ate": [
+          70.79,
+          14.69
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "inicio": 0.0,
+        "base": 0.3,
+        "topo": 8.3,
+        "recuo": 0.12,
+        "espessura": 0.1,
+        "cor": "#a9aeb0"
+      },
+      {
+        "tipo": "ripas",
+        "parte": "brise",
+        "de": [
+          70.79,
+          -0.27
+        ],
+        "ate": [
+          70.79,
+          14.69
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "inicio": 0.0,
+        "de_z": 0.55,
+        "ate_z": 8.2,
+        "passo": 0.5,
+        "altura_ripa": 0.05,
+        "recuo": 0.22,
+        "espessura": 0.04,
+        "cor": "#8e9497"
+      },
+      {
+        "tipo": "pilares",
+        "de": [
+          70.79,
+          -0.27
+        ],
+        "ate": [
+          70.79,
+          14.69
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "posicoes": [
+          0.25,
+          7.5,
+          14.7
+        ],
+        "largura": 0.5,
+        "saliencia": 0.45,
+        "topo": 9.3,
+        "cor": "#bab6ad"
+      },
+      {
+        "tipo": "pele",
+        "parte": "viga",
+        "de": [
+          70.79,
+          -0.27
+        ],
+        "ate": [
+          70.79,
+          14.69
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "inicio": 0.0,
+        "base": 8.3,
+        "topo": 9.3,
+        "espessura": 0.45,
+        "cor": "#bab6ad"
+      },
+      {
+        "tipo": "pele",
+        "parte": "cobogo",
+        "de": [
+          70.79,
+          14.69
+        ],
+        "ate": [
+          70.79,
+          24.94
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "base": 0,
+        "topo": 9.3,
+        "espessura": 0.2,
+        "cor": "#9a6a4f"
+      },
+      {
+        "tipo": "ripas",
+        "parte": "cobogo",
+        "de": [
+          70.79,
+          14.69
+        ],
+        "ate": [
+          70.79,
+          24.94
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "de_z": 0.2,
+        "ate_z": 9.100000000000001,
+        "passo": 0.45,
+        "altura_ripa": 0.08,
+        "recuo": 0.2,
+        "espessura": 0.05,
+        "cor": "#6f4a37"
+      },
+      {
+        "tipo": "pilares",
+        "de": [
+          70.79,
+          14.69
+        ],
+        "ate": [
+          70.79,
+          24.94
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "posicoes": [
+          0.25,
+          0.75,
+          1.25,
+          1.75,
+          2.25,
+          2.75,
+          3.25,
+          3.75,
+          4.25,
+          4.75,
+          5.25,
+          5.75,
+          6.25,
+          6.75,
+          7.25,
+          7.75,
+          8.25,
+          8.75,
+          9.25,
+          9.75
+        ],
+        "largura": 0.08,
+        "recuo": 0.2,
+        "saliencia": 0.05,
+        "topo": 9.3,
+        "cor": "#6f4a37"
+      },
+      {
+        "tipo": "ripas",
+        "parte": "chapa",
+        "de": [
+          70.79,
+          24.94
+        ],
+        "ate": [
+          70.79,
+          55.54
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "inicio": 0.0,
+        "de_z": 0.3,
+        "ate_z": 9.100000000000001,
+        "passo": 0.4,
+        "altura_ripa": 0.07,
+        "espessura": 0.05,
+        "cor": "#d4d8d9"
+      },
+      {
+        "tipo": "ripas",
+        "parte": "chapa",
+        "de": [
+          -0.21,
+          55.54
+        ],
+        "ate": [
+          10.07,
+          55.54
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "inicio": 0.0,
+        "de_z": 0.3,
+        "ate_z": 9.100000000000001,
+        "passo": 0.4,
+        "altura_ripa": 0.07,
+        "espessura": 0.05,
+        "cor": "#d4d8d9"
+      },
+      {
+        "tipo": "ripas",
+        "parte": "chapa",
+        "de": [
+          60.1,
+          55.52
+        ],
+        "ate": [
+          70.79,
+          55.52
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "inicio": 0.0,
+        "de_z": 0.3,
+        "ate_z": 9.100000000000001,
+        "passo": 0.4,
+        "altura_ripa": 0.07,
+        "espessura": 0.05,
+        "cor": "#d4d8d9"
+      },
+      {
+        "tipo": "pele",
+        "parte": "brise",
+        "de": [
+          -0.21,
+          55.54
+        ],
+        "ate": [
+          10.07,
+          55.54
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "inicio": 0.6,
+        "fim": 7.2,
+        "base": 0.4,
+        "topo": 9.0,
+        "recuo": 0.1,
+        "espessura": 0.1,
+        "cor": "#a9aeb0"
+      },
+      {
+        "tipo": "ripas",
+        "parte": "brise",
+        "de": [
+          -0.21,
+          55.54
+        ],
+        "ate": [
+          10.07,
+          55.54
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "inicio": 0.6,
+        "fim": 7.2,
+        "de_z": 0.6,
+        "ate_z": 8.9,
+        "passo": 0.5,
+        "altura_ripa": 0.05,
+        "recuo": 0.2,
+        "espessura": 0.04,
+        "cor": "#8e9497"
+      },
+      {
+        "tipo": "pele",
+        "parte": "janela",
+        "de": [
+          10.07,
+          55.54
+        ],
+        "ate": [
+          50.68,
+          55.54
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "inicio": 1.5,
+        "fim": 38.0,
+        "base": 6.5,
+        "topo": 7.1,
+        "espessura": 0.05,
+        "cor": "#4f5b62"
+      },
+      {
+        "tipo": "pele",
+        "parte": "vidro",
+        "de": [
+          10.5,
+          55.3
+        ],
+        "ate": [
+          28.17,
+          53.6
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "base": 0,
+        "topo": 3.9,
+        "espessura": 0.08,
+        "cor": "#5b7887"
+      },
+      {
+        "tipo": "pele",
+        "parte": "vidro",
+        "de": [
+          28.17,
+          52.03
+        ],
+        "ate": [
+          37.15,
+          52.03
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "base": 0,
+        "topo": 3.9,
+        "espessura": 0.08,
+        "cor": "#5b7887"
+      },
+      {
+        "tipo": "pele",
+        "parte": "brise",
+        "de": [
+          37.15,
+          37.4
+        ],
+        "ate": [
+          50.58,
+          39.98
+        ],
+        "fora": [
+          0,
+          -1
+        ],
+        "inicio": 2.0,
+        "fim": 5.5,
+        "base": 0.5,
+        "topo": 10.9,
+        "recuo": 0.05,
+        "espessura": 0.12,
+        "cor": "#a9aeb0"
+      },
+      {
+        "tipo": "pele",
+        "parte": "janela",
+        "de": [
+          37.15,
+          37.4
+        ],
+        "ate": [
+          50.58,
+          39.98
+        ],
+        "fora": [
+          0,
+          -1
+        ],
+        "inicio": 7.0,
+        "fim": 13.2,
+        "base": 8.2,
+        "topo": 8.9,
+        "espessura": 0.05,
+        "cor": "#4f5b62"
+      },
+      {
+        "tipo": "pele",
+        "de": [
+          10.07,
+          17.55
+        ],
+        "ate": [
+          60.44,
+          17.55
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "parte": "galeria",
+        "base": 0.15,
+        "topo": 2.6,
+        "espessura": 0.04,
+        "cor": "#6c757a"
+      },
+      {
+        "tipo": "pele",
+        "de": [
+          10.07,
+          17.55
+        ],
+        "ate": [
+          60.44,
+          17.55
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "parte": "brise",
+        "base": 2.6,
+        "topo": 3.9,
+        "recuo": 0.02,
+        "espessura": 0.06,
+        "cor": "#b5babc"
+      },
+      {
+        "tipo": "pele",
+        "de": [
+          10.07,
+          17.55
+        ],
+        "ate": [
+          60.44,
+          17.55
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "parte": "guarda",
+        "base": 4.4,
+        "topo": 5.5,
+        "recuo": 0.02,
+        "espessura": 0.06,
+        "cor": "#cfd3d4"
+      },
+      {
+        "tipo": "pele",
+        "de": [
+          10.07,
+          17.55
+        ],
+        "ate": [
+          60.44,
+          17.55
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "parte": "galeria",
+        "base": 5.5,
+        "topo": 6.3,
+        "espessura": 0.04,
+        "cor": "#79828a"
+      },
+      {
+        "tipo": "pele",
+        "de": [
+          10.07,
+          17.55
+        ],
+        "ate": [
+          60.44,
+          17.55
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "parte": "brise",
+        "base": 6.3,
+        "topo": 9.0,
+        "recuo": 0.02,
+        "espessura": 0.06,
+        "cor": "#b5babc"
+      },
+      {
+        "tipo": "pilares",
+        "de": [
+          10.07,
+          17.55
+        ],
+        "ate": [
+          60.44,
+          17.55
+        ],
+        "fora": [
+          0,
+          1
+        ],
+        "posicoes": [
+          0.3,
+          5.3,
+          10.3,
+          15.3,
+          20.3,
+          25.3,
+          30.3,
+          35.3,
+          40.3,
+          45.3,
+          50.3
+        ],
+        "largura": 0.4,
+        "saliencia": 0.4,
+        "topo": 9.3,
+        "cor": "#bab6ad"
+      },
+      {
+        "tipo": "pele",
+        "de": [
+          10.07,
+          17.55
+        ],
+        "ate": [
+          10.07,
+          34.72
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "parte": "galeria",
+        "base": 0.15,
+        "topo": 2.6,
+        "espessura": 0.04,
+        "cor": "#6c757a"
+      },
+      {
+        "tipo": "pele",
+        "de": [
+          10.07,
+          17.55
+        ],
+        "ate": [
+          10.07,
+          34.72
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "parte": "brise",
+        "base": 2.6,
+        "topo": 3.9,
+        "recuo": 0.02,
+        "espessura": 0.06,
+        "cor": "#b5babc"
+      },
+      {
+        "tipo": "pele",
+        "de": [
+          10.07,
+          17.55
+        ],
+        "ate": [
+          10.07,
+          34.72
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "parte": "guarda",
+        "base": 4.4,
+        "topo": 5.5,
+        "recuo": 0.02,
+        "espessura": 0.06,
+        "cor": "#cfd3d4"
+      },
+      {
+        "tipo": "pele",
+        "de": [
+          10.07,
+          17.55
+        ],
+        "ate": [
+          10.07,
+          34.72
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "parte": "galeria",
+        "base": 5.5,
+        "topo": 6.3,
+        "espessura": 0.04,
+        "cor": "#79828a"
+      },
+      {
+        "tipo": "pele",
+        "de": [
+          10.07,
+          17.55
+        ],
+        "ate": [
+          10.07,
+          34.72
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "parte": "brise",
+        "base": 6.3,
+        "topo": 9.0,
+        "recuo": 0.02,
+        "espessura": 0.06,
+        "cor": "#b5babc"
+      },
+      {
+        "tipo": "pilares",
+        "de": [
+          10.07,
+          17.55
+        ],
+        "ate": [
+          10.07,
+          34.72
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "posicoes": [
+          0.3,
+          5.3,
+          10.3,
+          15.3
+        ],
+        "largura": 0.4,
+        "saliencia": 0.4,
+        "topo": 9.3,
+        "cor": "#bab6ad"
+      },
+      {
+        "tipo": "pele",
+        "de": [
+          60.44,
+          17.55
+        ],
+        "ate": [
+          60.44,
+          47.72
+        ],
+        "fora": [
+          -1,
+          0
+        ],
+        "parte": "galeria",
+        "base": 0.15,
+        "topo": 2.6,
+        "espessura": 0.04,
+        "cor": "#6c757a"
+      },
+      {
+        "tipo": "pele",
+        "de": [
+          60.44,
+          17.55
+        ],
+        "ate": [
+          60.44,
+          47.72
+        ],
+        "fora": [
+          -1,
+          0
+        ],
+        "parte": "brise",
+        "base": 2.6,
+        "topo": 3.9,
+        "recuo": 0.02,
+        "espessura": 0.06,
+        "cor": "#b5babc"
+      },
+      {
+        "tipo": "pele",
+        "de": [
+          60.44,
+          17.55
+        ],
+        "ate": [
+          60.44,
+          47.72
+        ],
+        "fora": [
+          -1,
+          0
+        ],
+        "parte": "guarda",
+        "base": 4.4,
+        "topo": 5.5,
+        "recuo": 0.02,
+        "espessura": 0.06,
+        "cor": "#cfd3d4"
+      },
+      {
+        "tipo": "pele",
+        "de": [
+          60.44,
+          17.55
+        ],
+        "ate": [
+          60.44,
+          47.72
+        ],
+        "fora": [
+          -1,
+          0
+        ],
+        "parte": "galeria",
+        "base": 5.5,
+        "topo": 6.3,
+        "espessura": 0.04,
+        "cor": "#79828a"
+      },
+      {
+        "tipo": "pele",
+        "de": [
+          60.44,
+          17.55
+        ],
+        "ate": [
+          60.44,
+          47.72
+        ],
+        "fora": [
+          -1,
+          0
+        ],
+        "parte": "brise",
+        "base": 6.3,
+        "topo": 9.0,
+        "recuo": 0.02,
+        "espessura": 0.06,
+        "cor": "#b5babc"
+      },
+      {
+        "tipo": "pilares",
+        "de": [
+          60.44,
+          17.55
+        ],
+        "ate": [
+          60.44,
+          47.72
+        ],
+        "fora": [
+          -1,
+          0
+        ],
+        "posicoes": [
+          0.3,
+          5.3,
+          10.3,
+          15.3,
+          20.3,
+          25.3
+        ],
+        "largura": 0.4,
+        "saliencia": 0.4,
+        "topo": 9.3,
+        "cor": "#bab6ad"
+      },
+      {
+        "tipo": "pele",
+        "parte": "galeria",
+        "de": [
+          10.07,
+          34.72
+        ],
+        "ate": [
+          22.7,
+          34.72
+        ],
+        "fora": [
+          0,
+          -1
+        ],
+        "base": 0.15,
+        "topo": 7.6,
+        "espessura": 0.04,
+        "cor": "#6c757a"
+      },
+      {
+        "tipo": "pele",
+        "parte": "galeria",
+        "de": [
+          22.7,
+          34.72
+        ],
+        "ate": [
+          28.17,
+          35.72
+        ],
+        "fora": [
+          0,
+          -1
+        ],
+        "base": 0.15,
+        "topo": 7.6,
+        "espessura": 0.04,
+        "cor": "#6c757a"
+      },
+      {
+        "tipo": "pele",
+        "parte": "galeria",
+        "de": [
+          28.17,
+          35.72
+        ],
+        "ate": [
+          28.17,
+          52.03
+        ],
+        "fora": [
+          1,
+          0
+        ],
+        "base": 0.15,
+        "topo": 7.6,
+        "espessura": 0.04,
+        "cor": "#6c757a"
+      },
+      {
+        "tipo": "torre",
+        "centro": [
+          48.083,
+          33.673
+        ],
+        "raio": 2.236,
+        "topo": 16.65,
+        "cor": "#e7e6de",
+        "identidade": {
+          "largura_m": 2.9,
+          "faces_graus": [
+            240
+          ],
+          "azul": "#154b8b",
+          "verde": "#214a30",
+          "bandeira": {
+            "topo_m": 15.65,
+            "altura_m": 1.7
+          },
+          "linhas": [
+            {
+              "texto": "UnB",
+              "topo_m": 13.6,
+              "altura_m": 0.95
+            },
+            {
+              "texto": "Gama",
+              "topo_m": 12.35,
+              "altura_m": 0.95
+            }
+          ],
+          "observacao": "Recriacao geometrica da marca conforme a fotografia do usuario. Posicao e escala visuais aproximadas."
+        },
+        "brise": {
+          "face_graus": 330,
+          "largura": 0.75,
+          "base": 0.6,
+          "topo": 16.2,
+          "cor": "#a3a9ac"
+        }
+      },
+      {
+        "tipo": "paineis_solares",
+        "cota": 9.32,
+        "fileira_m": 1.0,
+        "passo_m": 1.7,
+        "modulo_m": 6.0,
+        "folga_m": 0.5,
+        "regioes": [
+          [
+            0.6,
+            0.5,
+            70.2,
+            14.2
+          ]
+        ]
+      },
+      {
+        "tipo": "paineis_solares",
+        "cota": 9.32,
+        "eixo": "y",
+        "fileira_m": 1.0,
+        "passo_m": 1.7,
+        "modulo_m": 6.0,
+        "folga_m": 0.5,
+        "regioes": [
+          [
+            1.9,
+            25.4,
+            9.6,
+            54.9
+          ],
+          [
+            60.9,
+            25.4,
+            70.2,
+            47.2
+          ],
+          [
+            10.6,
+            37.0,
+            27.6,
+            51.0
+          ]
+        ]
+      },
+      {
+        "tipo": "copiar_planta",
+        "deslocamento_m": 0.65,
+        "categorias": [
+          "jardim",
+          "patio",
+          "circulacao"
+        ],
+        "modelos": [
+          "uac-paisagismo",
+          "uac-patio"
+        ],
+        "excluir_ambientes": [
+          "T-031",
+          "T-037"
+        ]
+      }
+    ]
+  }
+}

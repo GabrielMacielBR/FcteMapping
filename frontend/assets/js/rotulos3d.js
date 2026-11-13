@@ -1,0 +1,37 @@
+/* Rótulos HTML elevados usando a matriz pública das custom layers do MapLibre 4.
+   O deslocamento varia com a câmera; um offset fixo não acompanha o andar em 3D. */
+export function instalarRotulosElevados(mapa, {id, marcadores, altura, aoAtualizar}) {
+  let quadro = null;
+  mapa.addLayer({
+    id, type: 'custom', renderingMode: '3d',
+    render(_gl, matriz) {
+      const canvas = mapa.getCanvas();
+      const largura = canvas.clientWidth, tamanho = canvas.clientHeight;
+      let mudou = false;
+      for (const m of marcadores()) {
+        const el = m.getElement();
+        const c = maplibregl.MercatorCoordinate.fromLngLat(m.getLngLat(), altura(m));
+        const w = matriz[3]*c.x + matriz[7]*c.y + matriz[11]*c.z + matriz[15];
+        if (w <= 0) { el.style.visibility = 'hidden'; continue; }
+        const x = matriz[0]*c.x + matriz[4]*c.y + matriz[8]*c.z + matriz[12];
+        const y = matriz[1]*c.x + matriz[5]*c.y + matriz[9]*c.z + matriz[13];
+        const chao = mapa.project(m.getLngLat());
+        // CSS pixels, independentemente da densidade de pixels do celular.
+        const dx = (x/w+1)*largura/2 - chao.x;
+        const dy = (1-y/w)*tamanho/2 - chao.y - 6;
+        const anterior = m.getOffset();
+        if (Math.abs(anterior.x-dx) > .05 || Math.abs(anterior.y-dy) > .05
+            || el.style.visibility === 'hidden') {
+          m.setOffset([dx, dy]);
+          el.style.visibility = '';
+          mudou = true;
+        }
+      }
+      // O Marker aplica o transform ao final do render. Conferir colisões depois.
+      if (mudou && quadro === null && aoAtualizar) {
+        quadro = requestAnimationFrame(() => { quadro = null; aoAtualizar(); });
+      }
+    },
+    onRemove() { if (quadro !== null) cancelAnimationFrame(quadro); },
+  });
+}

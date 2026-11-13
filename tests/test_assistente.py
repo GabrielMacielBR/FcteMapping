@@ -83,8 +83,8 @@ def test_chat_sem_llm_e_sem_rumo(chat):
     assert r['roteamento'] == 'regras' and not r['llm']
     partes = {p['grupo']: p for p in r['partes']}
     assert partes['grupo09']['encontrou_base'] and 'T-004' in partes['grupo09']['resposta']
-    assert partes['grupo09']['fontes'][0]['url'] == '/planta?predio=ued#T-004'
-    assert partes['grupo09']['acoes'][0]['url'] == '/planta?predio=ued#T-004'
+    assert partes['grupo09']['fontes'][0]['url'] == '/#ued/T-004'
+    assert partes['grupo09']['acoes'][0]['url'] == '/#ued/T-004'
     assert partes['grupo04']['indisponivel'] and 'RUMO_API_URL' in partes['grupo04']['resposta']
     assert chamadas == []  # sem RUmo e sem chave, nenhuma chamada externa
 
@@ -156,7 +156,21 @@ def test_chat_valida_entrada_e_limita(chat):
 
 
 def test_paginas(client):
-    assert 'chat.js' in client.get('/').text
+    inicio = client.get('/').text
+    assert 'campus.js' in inicio and 'chat.js' in inicio and 'id="assistente"' in inicio
     assert 'app.js' in client.get('/coleta').text
-    assert client.get('/assets/css/tokens.css').status_code == 200
-    assert client.get('/assets/fonts/source-sans-3-latin-wght-normal.woff2').status_code == 200
+    # link antigo da coleta vai para /coleta; /?pergunta= fica no mapa e abre o assistente
+    antigo = client.get('/?predio=ued&sala=T-004', follow_redirects=False)
+    assert antigo.status_code == 307 and antigo.headers['location'] == '/coleta?predio=ued&sala=T-004'
+    assert 'chat.js' in client.get('/?pergunta=onde+fica+o+RU').text
+    assert client.get('/assets/css/chat.css').status_code == 200
+
+
+def test_chat_publico_junto_com_o_mapa(tmp_path):
+    senha = 'senha-bem-longa-123'
+    with TestClient(create_app(make_settings(tmp_path, app_password=senha))) as c:
+        assert c.post('/api/chat', json={'mensagem': 'oi'}).status_code == 200
+        assert c.get('/api/chat/estado').status_code == 200
+        assert c.get('/api/records').status_code == 401  # o resto continua com senha
+    with TestClient(create_app(make_settings(tmp_path, app_password=senha, public_map=False))) as c:
+        assert c.post('/api/chat', json={'mensagem': 'oi'}).status_code == 401

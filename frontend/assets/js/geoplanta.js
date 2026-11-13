@@ -3,6 +3,16 @@
 
 export const CENTRO_FGA = [-48.0444, -15.9892];
 
+// Rampas e escadas pertencem ao nível de origem, inclusive quando vistas pela chegada.
+export function andarDaLigacao() {
+  return ['coalesce', ['get', 'andar_origem'], ['max', 0, ['-', ['get', 'andar'], 1]]];
+}
+
+export function alturaNoAndar(referencia, peDireito, altura, ligacao = false) {
+  const andar = ligacao ? andarDaLigacao() : ['get', 'andar'];
+  return ['+', referencia, ['*', andar, peDireito], altura];
+}
+
 export function metrosPorGrau(lat) {
   return {x: 111320 * Math.cos((lat * Math.PI) / 180), y: 110574};
 }

@@ -40,7 +40,7 @@ class Settings(BaseSettings):
 
     # --- app offline ---
     # Mude a cada deploy para o service worker trocar o cache do app offline.
-    app_version: str = Field(default='4', pattern=r'^[A-Za-z0-9._-]{1,40}$')
+    app_version: str = Field(default='40', pattern=r'^[A-Za-z0-9._-]{1,40}$')
     offline_tile_budget: int = Field(default=400, ge=0, le=4000)
     # Mosaicos servidos pelo próprio backend, com cache em disco.
     tile_cache_enabled: bool = True
@@ -50,6 +50,14 @@ class Settings(BaseSettings):
     tile_max_zoom: int = Field(default=19, ge=0, le=19)
     # Caixa do campus: fora dela o backend não busca mosaico. oeste,sul,leste,norte
     tile_bbox: str = '-180,-90,180,90'
+    # Satélite do mapa inicial do campus, servido e guardado pelo backend (como os mosaicos).
+    # Padrão: Esri World Imagery (exige atribuição "Esri, Maxar, Earthstar Geographics").
+    satellite_upstream_url: str = ('https://server.arcgisonline.com/ArcGIS/rest/services/'
+                                   'World_Imagery/MapServer/tile/{z}/{y}/{x}')
+    satellite_attribution: str = 'Imagem © Esri, Maxar, Earthstar Geographics'
+    satellite_bbox: str = '-48.0560,-15.9990,-48.0360,-15.9820'
+    satellite_min_zoom: int = Field(default=13, ge=0, le=20)
+    satellite_max_zoom: int = Field(default=19, ge=0, le=20)
     # O OSM exige um User-Agent que identifique o aplicativo.
     tile_user_agent: str = Field(default='ColetaFCTE/1.0 (levantamento academico)', min_length=8, max_length=200)
 
@@ -71,6 +79,9 @@ class Settings(BaseSettings):
     # Quem pode aprovar ou devolver coleta de outra pessoa: "ana,bruno". Vazio: qualquer conta.
     app_reviewers: str = ''
     app_require_auth: bool = False
+    # Página inicial do mapa sem login (só leitura: mapa, plantas e mosaicos). Coleta, fotos,
+    # registros, exportação e edição continuam pedindo senha. False fecha o mapa também.
+    public_map: bool = True
     # Limites por conta (ou IP, sem senha configurada), por minuto.
     rate_limit_records: int = Field(default=60, ge=0, le=1000)
     rate_limit_analyze: int = Field(default=12, ge=0, le=1000)
@@ -88,7 +99,7 @@ class Settings(BaseSettings):
     # montadas direto dos dados (sem LLM).
     chat_llm_url: str = 'https://openrouter.ai/api/v1'
     chat_llm_key: SecretStr = SecretStr('')
-    chat_llm_model: str = Field(default='meta-llama/llama-3.3-70b-instruct:free', pattern=r'^[A-Za-z0-9._:/-]{1,120}$')
+    chat_llm_model: str = Field(default='nvidia/nemotron-3-ultra-550b-a55b:free', pattern=r'^[A-Za-z0-9._:/-]{1,120}$')
     chat_llm_timeout_seconds: int = Field(default=45, ge=5, le=180)
     # API do RUmo (Grupo 04): RU e fluxo de disciplinas. Vazio: o chat avisa que essa parte está fora.
     rumo_api_url: str = ''

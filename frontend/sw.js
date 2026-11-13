@@ -12,12 +12,18 @@ const TILE_LIMIT = 1600;
 const SHELL_FILES = [
   '/',
   '/coleta',
-  '/manifest.webmanifest',
-  '/assets/css/tokens.css',
-  '/assets/css/chat.css',
+  '/assets/css/campus.css',
+  '/assets/js/campus.js',
   '/assets/js/chat.js',
-  '/assets/fonts/source-sans-3-latin-wght-normal.woff2',
-  '/assets/fonts/source-sans-3-latin-ext-wght-normal.woff2',
+  '/assets/css/chat.css',
+  '/assets/js/ambientes.js',
+  '/assets/js/geoplanta.js',
+  '/assets/js/rotulos3d.js',
+  '/assets/data/campus.geojson',
+  '/assets/data/exteriores.geojson',
+  '/assets/data/chao.geojson',
+  '/assets/js/chao3d.js',
+  '/manifest.webmanifest',
   '/assets/css/style.css',
   '/assets/js/app.js',
   '/assets/js/db.js',
@@ -137,8 +143,11 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (request.mode === 'navigate') {
-    // Cada página tem a sua cópia; o resto cai no chat (tela inicial).
-    const page = PAGES.includes(url.pathname) ? url.pathname : '/';
+    // Cada página tem a sua cópia; o resto cai no mapa do campus (tela inicial).
+    // Link antigo da coleta (/?predio=..&sala=..): o servidor redireciona, mas com o app instalado
+    // a resposta vem daqui, então a cópia certa é a da coleta (o app.js lê a sala da própria URL).
+    const legado = url.pathname === '/' && (url.searchParams.has('predio') || url.searchParams.has('sala'));
+    const page = legado ? '/coleta' : PAGES.includes(url.pathname) ? url.pathname : '/';
     event.respondWith(shellFirst(new Request(page, {credentials: 'same-origin'})));
     return;
   }

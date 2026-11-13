@@ -1,0 +1,277 @@
+/* Página inicial: mapa do campus em tela cheia, controles flutuantes e uma folha
+   inferior (painel lateral no computador) com busca, atalhos e detalhes. Tokens em tokens.css. */
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+html, body { height:100%; margin:0; overflow:hidden; background:#53604f; -webkit-tap-highlight-color:transparent; }
+button, input, a { font:inherit; color:inherit; }
+.cp-map { position:fixed; inset:0; }
+
+/* ---------------------------------------------------------------- topo */
+.cp-top {
+  position:fixed; z-index:5; top:0; left:0; right:0; display:flex; align-items:center; gap:var(--e-2);
+  padding:calc(var(--e-3) + env(safe-area-inset-top, 0px)) max(var(--e-3), env(safe-area-inset-right, 0px)) 0 max(var(--e-3), env(safe-area-inset-left, 0px));
+  pointer-events:none;
+}
+.cp-top > * { pointer-events:auto; }
+.cp-brand {
+  display:flex; align-items:center; gap:var(--e-2); height:var(--toque); padding:0 var(--e-4) 0 6px; border-radius:var(--r-pill);
+  background:var(--vidro); box-shadow:var(--sombra-2); text-decoration:none; flex:none;
+  backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+}
+.cp-mark svg { display:block; width:32px; height:32px; }
+.cp-brand-txt { display:flex; flex-direction:column; line-height:1.05; }
+.cp-brand-txt strong { font-size:var(--t-md); font-weight:var(--peso-titulo); color:var(--azul-700); letter-spacing:-.01em; }
+.cp-brand-txt small { font-size:var(--t-xs); color:var(--suave); }
+
+/* Prédio aberto: pílula azul com voltar, nome e andares. */
+.cp-inside {
+  display:flex; align-items:center; gap:2px; height:var(--toque); padding:4px; border-radius:var(--r-pill); min-width:0;
+  background:var(--azul-700); color:#fff; box-shadow:var(--sombra-2);
+}
+.cp-inside-back {
+  display:grid; place-items:center; flex:none; width:36px; height:36px; border-radius:50%; border:0;
+  background:rgba(255,255,255,.14); color:#fff; cursor:pointer;
+}
+.cp-inside-back svg { width:20px; height:20px; }
+.cp-inside-name { padding:0 var(--e-3) 0 var(--e-2); font-size:var(--t-sm); font-weight:var(--peso-forte); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+.cp-floors { display:flex; gap:2px; padding:2px; border-radius:var(--r-pill); background:rgba(255,255,255,.12); flex:none; }
+.cp-floors button {
+  height:32px; padding:0 var(--e-3); border-radius:var(--r-pill); border:0; background:none; color:#d6e4f2;
+  font-size:var(--t-sm); font-weight:var(--peso-forte); cursor:pointer;
+}
+.cp-floors button[aria-pressed=true] { background:#fff; color:var(--azul-700); }
+/* No celular a marca dá lugar ao prédio aberto. */
+body.dentro .cp-brand { display:none; }
+
+/* ---------------------------------------------------------------- controles flutuantes */
+.cp-fabs {
+  position:fixed; z-index:4; right:max(var(--e-3), env(safe-area-inset-right, 0px));
+  bottom:calc(var(--folha, 172px) + var(--e-3)); display:flex; flex-direction:column; gap:var(--e-2);
+  transition:bottom var(--medio) var(--curva);
+}
+.cp-fabs .u-fab svg { transition:transform var(--medio); }
+.cp-fabs #localizar[aria-pressed=true] { background:var(--azul-500); }
+
+.cp-collect {
+  position:fixed; z-index:4; left:max(var(--e-3), env(safe-area-inset-left, 0px)); bottom:calc(var(--folha, 172px) + var(--e-3));
+  display:flex; align-items:center; gap:var(--e-2); height:var(--toque-lg); padding:0 var(--e-5) 0 var(--e-4);
+  border-radius:var(--r-pill); background:var(--verde-700); color:#fff; text-decoration:none;
+  font-size:var(--t-md); font-weight:var(--peso-titulo); box-shadow:var(--sombra-3);
+  transition:bottom var(--medio) var(--curva), transform var(--rapido) var(--curva);
+}
+.cp-collect:active { transform:scale(.97); }
+.cp-collect svg { width:24px; height:24px; }
+
+.cp-toast {
+  position:fixed; z-index:7; left:50%; top:calc(68px + env(safe-area-inset-top, 0px)); transform:translateX(-50%);
+  margin:0; padding:10px 16px; border-radius:var(--r-pill); background:var(--tinta); color:#fff;
+  font-size:var(--t-sm); box-shadow:var(--sombra-2); max-width:calc(100% - 24px); text-align:center;
+}
+.cp-toast a { color:#bfe0ff; }
+
+/* ---------------------------------------------------------------- folha inferior */
+.cp-sheet {
+  position:fixed; z-index:6; left:0; right:0; bottom:0; height:var(--folha, 172px);
+  display:flex; flex-direction:column; background:var(--superficie); border-radius:var(--r-xl) var(--r-xl) 0 0;
+  box-shadow:0 -6px 24px rgb(var(--sombra-cor) / .18); padding-bottom:env(safe-area-inset-bottom, 0px);
+  transition:height var(--medio) var(--curva); touch-action:none;
+}
+.cp-sheet.arrastando { transition:none; }
+.cp-grip { flex:none; display:grid; place-items:center; height:22px; cursor:grab; touch-action:none; }
+.cp-grip span { width:40px; height:5px; border-radius:3px; background:var(--linha-forte); }
+
+.cp-search { position:relative; flex:none; margin:0 var(--e-4) var(--e-3); touch-action:none; }
+.cp-search input {
+  width:100%; height:var(--toque-lg); padding:0 46px 0 46px; border-radius:var(--r-pill); border:1.5px solid transparent;
+  background:var(--superficie-2); color:var(--tinta); font-size:16px; font-weight:var(--peso-medio);
+  -webkit-appearance:none; appearance:none;
+}
+.cp-search input::placeholder { color:var(--suave); font-weight:400; }
+.cp-search input:focus { outline:none; border-color:var(--azul-500); background:var(--superficie); }
+.cp-search input::-webkit-search-cancel-button { display:none; }
+.cp-search-ico { position:absolute; left:16px; top:15px; width:22px; height:22px; color:var(--azul-700); pointer-events:none; }
+.cp-search-clear {
+  position:absolute; right:6px; top:6px; width:40px; height:40px; border-radius:50%; border:0; background:none;
+  color:var(--suave); display:grid; place-items:center; cursor:pointer;
+}
+.cp-search-clear svg { width:18px; height:18px; }
+
+.cp-sheet-body { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:0 var(--e-4) var(--e-4); touch-action:pan-y; }
+.cp-view { animation:entrar var(--medio) var(--curva); }
+@keyframes entrar { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+
+.cp-quick { display:flex; gap:var(--e-2); overflow-x:auto; margin:0 calc(var(--e-4) * -1); padding:0 var(--e-4) var(--e-1); scrollbar-width:none; }
+.cp-quick::-webkit-scrollbar { display:none; }
+
+.cp-h { margin:var(--e-5) 0 var(--e-2); font-size:var(--t-sm); font-weight:var(--peso-forte); color:var(--suave); text-transform:uppercase; letter-spacing:.04em; }
+.cp-view-head { display:flex; align-items:center; gap:var(--e-2); margin-bottom:var(--e-2); }
+.cp-view-head .cp-h { margin:0; }
+.cp-back {
+  display:grid; place-items:center; flex:none; width:36px; height:36px; border-radius:50%; border:0;
+  background:var(--superficie-2); color:var(--tinta-2); cursor:pointer;
+}
+.cp-back svg { width:20px; height:20px; }
+.cp-close { margin-left:auto; }
+
+.cp-list { list-style:none; margin:0; padding:0; }
+.cp-list li { margin:0; }
+.cp-item {
+  display:flex; align-items:center; gap:var(--e-3); width:100%; min-height:60px; padding:var(--e-2) var(--e-2);
+  border:0; border-radius:var(--r-md); background:none; text-align:left; cursor:pointer; color:var(--tinta);
+}
+.cp-item:hover, .cp-item[aria-selected=true] { background:var(--azul-50); }
+.cp-item + .cp-item, li + li > .cp-item { border-top:1px solid var(--linha); border-radius:0; }
+.cp-item .ico {
+  display:grid; place-items:center; flex:none; width:40px; height:40px; border-radius:var(--r-md); color:#fff;
+}
+.cp-item .ico svg { width:20px; height:20px; }
+.cp-item .txt { display:flex; flex-direction:column; min-width:0; flex:1; }
+.cp-item strong { font-size:var(--t-md); font-weight:var(--peso-forte); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.cp-item small { font-size:var(--t-sm); color:var(--suave); }
+.cp-item .seta { flex:none; color:var(--linha-forte); width:18px; height:18px; }
+.cp-vazio { padding:var(--e-5) var(--e-2); color:var(--suave); font-size:var(--t-md); }
+
+.cp-title { margin:var(--e-1) 0 var(--e-2); font-size:var(--t-xl); line-height:1.25; font-weight:var(--peso-titulo); letter-spacing:-.01em; }
+.cp-facts { display:flex; flex-wrap:wrap; gap:6px var(--e-4); list-style:none; margin:0 0 var(--e-4); padding:0; color:var(--tinta-2); font-size:var(--t-sm); }
+.cp-facts li { display:flex; align-items:center; gap:6px; }
+.cp-facts svg { width:16px; height:16px; color:var(--azul-500); }
+.cp-actions { display:flex; flex-direction:column; gap:var(--e-2); }
+.cp-foot { margin:var(--e-4) 0 0; color:var(--suave); font-size:var(--t-sm); line-height:1.45; }
+
+/* ---------------------------------------------------------------- rótulos sobre o mapa */
+.cp-pin {
+  display:flex; align-items:center; gap:6px; padding:4px 12px 4px 4px; border:0; border-radius:var(--r-pill);
+  background:var(--superficie); color:var(--azul-700); font-size:var(--t-sm); font-weight:var(--peso-titulo);
+  white-space:nowrap; box-shadow:0 2px 8px rgb(0 0 0 / .3); cursor:pointer;
+}
+/* Não mexa em position: o MapLibre posiciona o marcador com position:absolute. */
+.cp-pin::after {
+  content:""; position:absolute; left:50%; bottom:-5px; width:10px; height:10px; background:inherit;
+  transform:translateX(-50%) rotate(45deg); border-radius:0 0 2px 0;
+}
+.cp-pin .ico { display:grid; place-items:center; width:24px; height:24px; border-radius:50%; background:var(--azul-700); color:#fff; position:relative; z-index:1; }
+.cp-pin .ico svg { width:14px; height:14px; }
+.cp-pin span { position:relative; z-index:1; }
+.cp-pin.simples { padding:3px 10px; font-weight:var(--peso-forte); color:var(--tinta-2); font-size:var(--t-xs); }
+.cp-pin.ativo { background:var(--azul-700); color:#fff; }
+.cp-pin.ativo .ico { background:#fff; color:var(--azul-700); }
+
+.cp-room {
+  display:flex; flex-direction:column; align-items:center; gap:2px; max-width:132px; text-align:center; cursor:pointer;
+  font-size:var(--t-xs); font-weight:var(--peso-forte); color:var(--tinta); line-height:1.15;
+  text-shadow:0 0 3px #fff, 0 0 3px #fff, 0 0 4px #fff;
+}
+.cp-room .ico { display:grid; place-items:center; width:26px; height:26px; border-radius:50%; color:#fff; border:2px solid #fff; box-shadow:var(--sombra-1); }
+.cp-room .ico svg { width:15px; height:15px; }
+.cp-room.discreto { font-weight:var(--peso-medio); color:var(--suave); }
+.cp-room.ativo .nome { background:var(--azul-700); color:#fff; text-shadow:none; padding:2px 8px; border-radius:var(--r-pill); }
+.cp-room.realce .ico { box-shadow:0 0 0 4px var(--destaque), var(--sombra-2); }
+
+.cp-eu { width:18px; height:18px; border-radius:50%; background:var(--azul-500); border:3px solid #fff; box-shadow:0 0 0 8px rgb(23 103 179 / .22), var(--sombra-2); }
+
+.maplibregl-ctrl-attrib { font-size:10px; }
+.maplibregl-ctrl-bottom-right { bottom:var(--folha, 172px); transition:bottom var(--medio) var(--curva); }
+
+/* ---------------------------------------------------------------- celular estreito */
+@media (max-width:420px) {
+  .cp-brand-txt small { display:none; }
+  .cp-inside-name { max-width:34vw; }
+}
+
+/* ---------------------------------------------------------------- computador: painel à esquerda */
+@media (min-width:900px) {
+  .cp-top { left:400px; }
+  .cp-brand { display:none; }
+  .cp-sheet {
+    top:calc(var(--e-3) + env(safe-area-inset-top, 0px)); left:var(--e-3); bottom:var(--e-3); right:auto; width:376px;
+    height:auto !important; border-radius:var(--r-xl); box-shadow:var(--sombra-3); padding-top:var(--e-4); touch-action:auto;
+  }
+  .cp-grip { display:none; }
+  .cp-sheet::before {
+    content:"Campus FCTE"; display:block; padding:0 var(--e-5) var(--e-3); color:var(--azul-700);
+    font-size:var(--t-lg); font-weight:var(--peso-titulo); letter-spacing:-.01em;
+  }
+  .cp-fabs { bottom:var(--e-6); right:var(--e-4); }
+  .cp-collect { left:auto; right:76px; bottom:var(--e-6); }
+  .maplibregl-ctrl-bottom-right { bottom:0; right:132px; }
+  .cp-toast { left:calc(50% + 194px); }
+}
+
+/* ---------------------------------------------------------------- busca: microfone */
+.cp-search-mic {
+  position:absolute; right:44px; top:6px; width:40px; height:40px; border-radius:50%; border:0; background:none;
+  color:var(--azul-700); display:grid; place-items:center; cursor:pointer;
+}
+.cp-search-mic svg { width:20px; height:20px; }
+.cp-search-mic[aria-pressed=true] { background:var(--erro-100); color:var(--erro-600); animation:pulsar 1s infinite; }
+@keyframes pulsar { 50% { box-shadow:0 0 0 6px rgb(179 38 30 / .15); } }
+.cp-search:has(.cp-search-mic:not([hidden])) input { padding-right:88px; }
+
+.cp-share-me {
+  display:flex; align-items:center; gap:var(--e-3); width:100%; margin-top:var(--e-3); padding:var(--e-3); border-radius:var(--r-lg);
+  border:1px dashed var(--azul-300); background:var(--azul-50); color:var(--tinta); text-align:left; cursor:pointer;
+}
+.cp-share-me .ico { display:grid; place-items:center; flex:none; width:40px; height:40px; border-radius:50%; background:var(--azul-700); color:#fff; }
+.cp-share-me .ico svg { width:20px; height:20px; }
+.cp-share-me .txt { display:flex; flex-direction:column; }
+.cp-share-me strong { font-size:var(--t-md); font-weight:var(--peso-forte); }
+.cp-share-me small { color:var(--suave); font-size:var(--t-sm); }
+
+.cp-nota { list-style:none; padding:var(--e-2) var(--e-2) var(--e-1); margin:0; color:var(--suave); font-size:var(--t-sm); }
+.cp-erro { margin:var(--e-3) 0 0; padding:var(--e-3); border-radius:var(--r-md); background:var(--erro-100); color:var(--erro-600); font-size:var(--t-sm); }
+
+/* ---------------------------------------------------------------- detalhe: ações */
+.cp-actions-row { display:flex; gap:var(--e-2); flex-wrap:wrap; }
+.cp-actions-row .u-btn { flex:1 1 0; min-width:0; padding:0 var(--e-3); }
+#d-compartilhar { flex:0 0 auto; }
+#d-ficha { color:var(--azul-500); min-height:var(--toque); }
+
+/* ---------------------------------------------------------------- rota */
+.cp-route-ends { display:flex; align-items:center; gap:var(--e-2); margin-bottom:var(--e-3); }
+.cp-route-line { display:flex; flex-direction:column; align-items:center; gap:3px; flex:none; width:18px; padding:14px 0; }
+.cp-route-line .a { width:12px; height:12px; border-radius:50%; background:var(--verde-500); box-shadow:0 0 0 3px var(--verde-100); }
+.cp-route-line i { width:2px; height:26px; background:repeating-linear-gradient(var(--linha-forte) 0 3px, transparent 3px 6px); }
+.cp-route-line .b { width:12px; height:12px; border-radius:3px; background:var(--azul-500); box-shadow:0 0 0 3px var(--azul-100); }
+.cp-route-fields { display:flex; flex-direction:column; gap:6px; flex:1; min-width:0; }
+.cp-route-field {
+  display:flex; flex-direction:column; align-items:flex-start; gap:1px; min-height:var(--toque); padding:6px var(--e-3);
+  border:0; border-radius:var(--r-md); background:var(--superficie-2); text-align:left; cursor:pointer; min-width:0;
+}
+.cp-route-field small { font-size:11px; color:var(--suave); font-weight:var(--peso-forte); text-transform:uppercase; letter-spacing:.04em; }
+.cp-route-field .rotulo { font-size:var(--t-md); font-weight:var(--peso-forte); max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.cp-route-field.vazio .rotulo { color:var(--azul-500); font-weight:var(--peso-medio); }
+.cp-route-a11y { margin-bottom:var(--e-3); }
+.cp-route-sum { display:flex; align-items:baseline; gap:var(--e-3); margin:var(--e-1) 0 var(--e-3); }
+.cp-route-sum strong { font-size:28px; font-weight:800; color:var(--verde-700); letter-spacing:-.02em; }
+.cp-route-sum span { color:var(--tinta-2); font-size:var(--t-md); }
+
+.cp-steps { list-style:none; margin:var(--e-4) 0 0; padding:0; position:relative; }
+.cp-step { display:flex; gap:var(--e-3); align-items:flex-start; padding:var(--e-2) 0; position:relative; }
+.cp-step::before { content:""; position:absolute; left:17px; top:44px; bottom:-8px; width:2px; background:var(--linha); }
+.cp-step.fim::before { display:none; }
+.cp-step .ico {
+  display:grid; place-items:center; flex:none; width:36px; height:36px; border-radius:50%;
+  background:var(--azul-50); color:var(--azul-700); position:relative; z-index:1;
+}
+.cp-step .ico svg { width:18px; height:18px; }
+.cp-step.inicio .ico { background:var(--verde-100); color:var(--verde-700); }
+.cp-step.chegada .ico { background:var(--azul-700); color:#fff; }
+.cp-step.escada .ico, .cp-step.rampa .ico, .cp-step.elevador .ico { background:#fdebd9; color:#a3540f; cursor:pointer; }
+.cp-step.entrar .ico, .cp-step.sair .ico { background:var(--verde-100); color:var(--verde-700); }
+.cp-step .txt { display:flex; flex-direction:column; padding-top:7px; font-size:var(--t-md); font-weight:var(--peso-medio); line-height:1.3; }
+.cp-step small { color:var(--suave); font-size:var(--t-sm); font-weight:400; margin-top:2px; }
+
+/* Pontas da rota no mapa. */
+.cp-rota-a { width:18px; height:18px; border-radius:50%; background:var(--verde-500); border:3px solid #fff; box-shadow:var(--sombra-2); }
+.cp-rota-b {
+  display:grid; place-items:center; width:34px; height:34px; border-radius:50% 50% 50% 4px; transform:rotate(-45deg);
+  background:var(--azul-700); border:3px solid #fff; box-shadow:var(--sombra-2); margin-bottom:6px;
+}
+.cp-rota-b svg { width:16px; height:16px; color:#fff; transform:rotate(45deg); }
+.cp-rota-b.compartilhado { background:var(--verde-700); }
+
+/* Folha aberta no celular: some o que flutua sobre o mapa, menos o "onde estou". */
+@media (max-width:899px) {
+  body.folha-aberta .cp-collect, body.folha-aberta #bussola, body.folha-aberta #perspectiva { opacity:0; pointer-events:none; transform:scale(.8); }
+  .cp-collect, #bussola, #perspectiva { transition:opacity var(--rapido), transform var(--rapido) var(--curva), bottom var(--medio) var(--curva); }
+}
