@@ -1850,6 +1850,29 @@
     -2.43
    ],
    "fonte": "Remoção indicada pela equipe na praça central."
+  },
+  {
+   "tipo": "arvore",
+   "centro": [
+    -48.0445698,
+    -15.9898826
+   ],
+   "raio_m": 1,
+   "fonte": "Árvore indicada para remoção junto à Praça Solar pela equipe."
+  }
+ ],
+ "pergolados_solares": [
+  {
+   "osm": "osm-w900511460",
+   "nome": "Praça Solar",
+   "modelo": "intercalado",
+   "altura_m": 3.2,
+   "fileiras": 10,
+   "modulos_por_fileira": 5,
+   "fonte": "Desenho da equipe: faixas espessas continuam nas extremidades até o solo formando pórticos; módulos intercalados e cobertura inclinada. Dimensões aproximadas.",
+   "inclinacao_graus": 4,
+   "profundidade_relativa": 0.5,
+   "espessura_cobertura_m": 0.5
   }
  ]
 }

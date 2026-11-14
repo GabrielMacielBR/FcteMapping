@@ -6189,7 +6189,8 @@
         "excluir_ambientes": [
           "T-031",
           "T-037",
-          "T-053"
+          "T-053",
+          "T-055"
         ]
       },
       {
@@ -7088,15 +7089,8 @@
           23.65,
           23.95
         ],
-        "soleira_m": 0.85,
-        "nivel_passeio_m": 0.155,
-        "patamar": [
-          19,
-          55.47,
-          29.5,
-          65.4
-        ],
-        "observacao": "Fachada conforme fotografia e esboço da equipe: vidro sob o balanço e sob a borda branca diagonal. Cotas e caixilhos aproximados; patamar suaviza a diferença de nível até o passeio."
+        "soleira_m": 0.15,
+        "observacao": "Vidro sob o balanço e a borda branca diagonal, conforme fotografia da equipe. Passeio externo plano; não copiar o bloco da Entrada T-055 para fora da planta interna."
       }
     ],
     "deposito_limpeza": {

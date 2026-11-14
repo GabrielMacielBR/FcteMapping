@@ -214,10 +214,18 @@ function montarCampus() {
   if (modelado) {
     // Recorte só até o zoom 16 (depois o MapLibre amplia os mesmos blocos): aproximar não
     // refaz o recorte a cada nível, que era o que engasgava o zoom e o fim da animação inicial.
-    mapa.addSource('chao-3d', {type: 'geojson', data: pecasDoChao(chao), maxzoom: 16, tolerance: 0.1});
-    mapa.addLayer({id: 'chao-3d', type: 'fill-extrusion', source: 'chao-3d', minzoom: 15.5,
-      paint: {'fill-extrusion-color': ['get', 'cor_hex'], 'fill-extrusion-base': ['get', 'base_m'],
-        'fill-extrusion-height': ['get', 'altura_m'], 'fill-extrusion-vertical-gradient': true}});
+    const pecas=pecasDoChao(chao);
+    const solar=f=>f.properties.modelo_id==='praca-solar-intercalada';
+    // Só a estrutura solar exige precisão maior para conservar a superfície inclinada.
+    for (const [id,maxzoom,tolerance,features] of [
+      ['chao-3d',16,.1,pecas.features.filter(f=>!solar(f))],
+      ['praca-solar-3d',18,.01,pecas.features.filter(solar)],
+    ]) {
+      mapa.addSource(id,{type:'geojson',data:{type:'FeatureCollection',features},maxzoom,tolerance});
+      mapa.addLayer({id,type:'fill-extrusion',source:id,minzoom:15.5,
+        paint:{'fill-extrusion-color':['get','cor_hex'],'fill-extrusion-base':['get','base_m'],
+          'fill-extrusion-height':['get','altura_m'],'fill-extrusion-vertical-gradient':true}});
+    }
   }
   const aberto = ['boolean', ['feature-state', 'dentro'], false];
   const ativo = ['boolean', ['feature-state', 'ativo'], false];

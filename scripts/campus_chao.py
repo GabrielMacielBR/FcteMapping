@@ -561,6 +561,16 @@ def limpar_arvores(feicoes):
     return saida
 
 
+def configurar_pergolados(feicoes, regras):
+    por_id={r['osm']:r for r in regras}
+    for f in feicoes:
+        p=f['properties']
+        regra=por_id.get(p.get('id'))
+        if p['tipo']=='pergola_solar' and regra:
+            p.update({k:v for k,v in regra.items() if k in ('nome','modelo','altura_m','fileiras','modulos_por_fileira',
+                                                          'inclinacao_graus','profundidade_relativa','espessura_cobertura_m')})
+
+
 def gerar(osm, poligonal, base_satelite=None, conferencia=None):
     if __package__:
         from .campus_osm import objetos_removidos
@@ -621,7 +631,7 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
             vias.append({'pts': mpts, 'largura': largura, 'mao_dupla': t.get('oneway') != 'yes',
                          'rotatoria': t.get('junction') == 'roundabout', 'tipo': hw})
         elif t.get('power') == 'generator' and fechado:
-            geradores.append(pts)
+            geradores.append((e['id'],pts))
 
     # Prédios: o campus.geojson já junta os multipolígonos do OSM (a UED é uma relação),
     # e os exteriores modelados cobrem pórticos, rampas e pátios fora do contorno do OSM.
@@ -642,12 +652,12 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
                     cv2.fillPoly(m_predio, [q.px(f['geometry']['coordinates'][0])], 1)
     # Pergolado solar só no chão: no OSM os painéis do telhado (UAC e outros) também são
     # "generator", e virariam uma placa a 3,5 m dentro do prédio. Telhado já está no exterior.
-    for pts in geradores:
+    for id_osm,pts in geradores:
         m = q.vazio()
         cv2.fillPoly(m, [q.px(pts)], 1)
         total = int(m.sum())
         if total and (m & m_predio).sum() / total < .3:
-            feicoes.append({'type': 'Feature', 'properties': {'tipo': 'pergola_solar'},
+            feicoes.append({'type': 'Feature', 'properties': {'tipo': 'pergola_solar','id':f'osm-w{id_osm}'},
                             'geometry': {'type': 'Polygon', 'coordinates': [[[round(a, 7), round(b, 7)] for a, b in pts]]}})
     # Calçada de 2,5 m em volta dos prédios do campus (os do lote e vizinhos).
     perto = cv2.dilate(m_lote, np.ones((int(60 / RES),) * 2, np.uint8))
@@ -688,6 +698,7 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
     objetos_descartados = []
     if manual.exists():
         cfg_caminhos = json.loads(manual.read_text(encoding='utf-8'))
+        configurar_pergolados(feicoes,cfg_caminhos.get('pergolados_solares',[]))
         objetos_descartados = cfg_caminhos.get('objetos_descartados', [])
         travessias_manuais = cfg_caminhos.get('travessias', [])
         for area in cfg_caminhos.get('areas_desativadas', []):

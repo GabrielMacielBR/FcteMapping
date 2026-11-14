@@ -51,11 +51,17 @@ def ponto_no_anel(ponto, anel):
     return dentro
 
 
-def faixas_do_texto(texto):
+def faixas_do_texto(texto, fontes=()):
     """Converte letras em retângulos verticais para as extrusões existentes do mapa."""
     from PIL import Image, ImageDraw, ImageFont
 
     fonte = ImageFont.load_default(size=30)
+    for nome in fontes:
+        try:
+            fonte = ImageFont.truetype(nome, size=30)
+            break
+        except OSError:
+            continue
     esquerda, topo, direita, fundo = fonte.getbbox(texto)
     imagem = Image.new('L', (direita-esquerda+2, fundo-topo+2))
     ImageDraw.Draw(imagem).text((1-esquerda, 1-topo), texto, font=fonte, fill=255)

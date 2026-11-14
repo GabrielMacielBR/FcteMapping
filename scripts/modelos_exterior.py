@@ -215,12 +215,6 @@ class Exterior:
             frente(x,x+.04,vidro_y+.095,e['soleira_m'],alto-.07,'#d0d1c7','entrada-porta-vidro',.055)
         for x in e['puxadores_x']:
             frente(x,x+.055,vidro_y+.16,1.16,1.77,'#d0d1c7','entrada-puxador',.055)
-        # Aproximação contínua ao nível da soleira, sem degrau vertical no passeio.
-        xa,ya,xb,yb=e['patamar'];partes=math.ceil((yb-ya)/.1)
-        for i in range(partes):
-            a,b=ya+(yb-ya)*i/partes,ya+(yb-ya)*(i+1)/partes
-            z=e['soleira_m']+(e['nivel_passeio_m']-e['soleira_m'])*((a+b)/2-ya)/(yb-ya)
-            self.peca(retangulo([xa,a,xb,b]),.14,z,'#d8d4ca','entrada-acesso-inclinado')
 
     def paineis_solares(self, e):
         if 'orientacao_graus' in e:
@@ -347,8 +341,12 @@ class Exterior:
         faixa(-largura/2+.055, largura/2-.055, face, face+.035,
               .55, e['altura_m']-.45, '#064681', 'totem-entrada-painel')
         inicio, altura, texto_largura = .85, e['altura_m']-1.65, .44
-        for x0, y0, x1, y1 in faixas_do_texto(e['texto']):
-            faixa((.5-y1)*texto_largura, (.5-y0)*texto_largura,
+        fontes = ('Arial.ttf', 'arial.ttf', 'DejaVuSans.ttf',
+                  '/System/Library/Fonts/Supplemental/Arial.ttf')
+        for x0, y0, x1, y1 in faixas_do_texto(e['texto'], fontes=fontes):
+            # Na face voltada ao passeio, o eixo +s é a direita de quem lê.
+            # Girar o texto para cima leva a linha inferior dos glifos para +s.
+            faixa((y0-.5)*texto_largura, (y1-.5)*texto_largura,
                   face+.055, face+.085, inicio+x0*altura, inicio+x1*altura,
                   '#f3f1e7', 'totem-entrada-texto')
         # Pequeno símbolo institucional no cabeçalho claro.
