@@ -71,6 +71,24 @@ def main():
     lotes = [l.difference(corredores) for l in lotes if not l.is_empty]
     ruas_fora = ruas
     n_estac = 0
+    # 1a) Nas ilhas das árvores, entre as fileiras de carros (como nos estacionamentos da UnB):
+    #     um poste ao lado da árvore, a cada ~18 m.
+    arvores_lote = [Point(f['geometry']['coordinates']) for f in chao['features']
+                    if f['properties'].get('tipo') == 'arvore' and f['geometry']['type'] == 'Point'
+                    and canteiros.buffer(graus(1)).contains(Point(f['geometry']['coordinates']))]
+    for arv in arvores_lote:
+        if any(arv.distance(q) * MY < 18 for q in postes):
+            continue
+        for ox, oy in ((1.6, 0), (-1.6, 0), (0, 1.6), (0, -1.6), (1.2, 1.2), (-1.2, -1.2)):
+            p = Point(arv.x + ox / MX, arv.y + oy / MY)
+            # No canteiro (ilha da árvore) pode: é lá que fica o poste do estacionamento.
+            if predios.contains(p) or ruas.contains(p) or any(p.distance(q) * MY < 18 for q in postes):
+                continue
+            if arvore_idx is not None and any(p.distance(obstaculos[i]) * MY < 0.7 for i in arvore_idx.query(p.buffer(graus(1)))):
+                continue
+            por(p)
+            n_estac += 1
+            break
     for lote in lotes:
         dentro = lote.buffer(-graus(2))
         if dentro.is_empty:

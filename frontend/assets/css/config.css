@@ -1,0 +1,53 @@
+/* Configurações do mapa (config.js): painel sobre o mapa, no estilo dos outros cartões. */
+.cf-painel {
+  position:fixed; z-index:21; right:max(var(--e-3), env(safe-area-inset-right, 0px)); top:calc(var(--e-3) + env(safe-area-inset-top, 0px));
+  width:min(380px, calc(100vw - 2 * var(--e-3))); max-height:calc(100dvh - 2 * var(--e-3)); display:flex; flex-direction:column;
+  border-radius:var(--r-xl); background:var(--superficie); color:var(--tinta); box-shadow:var(--sombra-3); overflow:hidden;
+  animation:cf-abre .25s var(--curva);
+}
+@keyframes cf-abre { from { opacity:0; transform:translateY(-8px) scale(.98); } }
+.cf-topo { display:flex; align-items:center; justify-content:space-between; padding:var(--e-4) var(--e-4) var(--e-2) var(--e-5); }
+.cf-topo h2 { margin:0; font-size:var(--t-lg); font-weight:var(--peso-titulo); color:var(--azul-700); }
+.cf-fechar { display:grid; place-items:center; width:36px; height:36px; border:0; border-radius:50%; background:var(--superficie-2); color:var(--tinta-2); cursor:pointer; }
+.cf-fechar svg { width:18px; height:18px; }
+.cf-corpo { overflow-y:auto; overscroll-behavior:contain; padding:0 var(--e-5) var(--e-5); }
+.cf-corpo h3 { margin:var(--e-5) 0 var(--e-2); font-size:var(--t-xs); font-weight:var(--peso-forte); color:var(--suave); text-transform:uppercase; letter-spacing:.05em; }
+.cf-coletar {
+  display:flex; align-items:center; gap:var(--e-3); margin-top:var(--e-1); padding:var(--e-3); border-radius:var(--r-lg);
+  background:var(--verde-700); color:#fff; text-decoration:none;
+}
+.cf-coletar svg { width:24px; height:24px; flex:none; }
+.cf-coletar span { display:flex; flex-direction:column; gap:2px; }
+.cf-coletar small { color:#d6f0e0; font-size:var(--t-xs); }
+.cf-chave { display:flex; align-items:flex-start; gap:var(--e-3); padding:var(--e-2) 0; cursor:pointer; }
+.cf-chave input { flex:none; width:40px; height:24px; margin:2px 0 0; appearance:none; -webkit-appearance:none; border-radius:12px; background:var(--linha-forte); position:relative; cursor:pointer; transition:background var(--rapido); }
+.cf-chave input::after { content:""; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#fff; box-shadow:var(--sombra-1); transition:transform var(--rapido) var(--curva); }
+.cf-chave input:checked { background:var(--verde-500); }
+.cf-chave input:checked::after { transform:translateX(16px); }
+.cf-chave input:focus-visible { box-shadow:var(--foco); }
+.cf-chave span { display:flex; flex-direction:column; gap:2px; }
+.cf-chave strong { font-size:var(--t-sm); font-weight:var(--peso-forte); }
+.cf-chave small { font-size:var(--t-xs); color:var(--suave); line-height:1.35; }
+.cf-grupo { display:flex; flex-wrap:wrap; gap:6px; margin:var(--e-1) 0 var(--e-2); }
+.cf-grupo button {
+  height:34px; padding:0 12px; border-radius:var(--r-pill); border:1.5px solid var(--linha-forte); background:var(--superficie);
+  color:var(--tinta); font:var(--peso-forte) var(--t-xs)/1 var(--fonte); cursor:pointer;
+}
+.cf-grupo button[aria-pressed=true] { background:var(--azul-700); border-color:var(--azul-700); color:#fff; }
+.cf-teste { margin-top:var(--e-2); padding:var(--e-3); border-radius:var(--r-md); background:var(--superficie-2); }
+.cf-teste-tit { margin:0 0 var(--e-2); font-size:var(--t-sm); font-weight:var(--peso-forte); }
+.cf-hora { display:flex; flex-direction:column; gap:6px; font-size:var(--t-sm); color:var(--tinta-2); margin-bottom:var(--e-2); }
+.cf-hora strong { color:var(--azul-700); }
+.cf-hora input { width:100%; accent-color:var(--azul-500); }
+.cf-agora { border:0; background:none; color:var(--azul-500); font:var(--peso-forte) var(--t-sm)/1 var(--fonte); cursor:pointer; padding:4px 0; }
+.cf-nota { color:var(--suave); font-size:var(--t-sm); }
+
+/* Elementos da tela escondidos pelas configurações. */
+body.sem-milton .mi-fab-area { display:none !important; }
+body.sem-clima-chip .cl-chip { display:none !important; }
+body.sem-rotulos .cp-pin { display:none !important; }
+body.sem-coletar .cp-collect { display:none !important; }
+/* Sem o Coletar no painel do computador, o corpo do painel usa a altura toda. */
+@media (min-width:900px) { body.sem-coletar .cp-sheet-body { padding-bottom:var(--e-4); } }
+/* No celular, sem o Coletar o Milton desce para o lugar dele. */
+@media (max-width:899px) { body.sem-coletar .mi-fab-area { bottom:calc(var(--folha, 172px) + var(--e-3)); } }

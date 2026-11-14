@@ -332,6 +332,11 @@ function montarInterior(p) {
     addLayer({id: `${p.id}-portas`, type: 'fill-extrusion', source: `int-${p.id}`, filter: doAndar('porta'), ...base,
       paint: {'fill-extrusion-color': CATEGORIAS.circulacao.cor, 'fill-extrusion-base': piso,
         'fill-extrusion-height': ['+', piso, CATEGORIAS.circulacao.altura]}});
+    // Porta em 3D: folha de madeira de 2,05 m no vão da parede (entre dois blocos aparece só o vão;
+    // no corredor, que é baixo, ela aparece como a folha aberta).
+    addLayer({id: `${p.id}-portas-3d`, type: 'fill-extrusion', source: `int-${p.id}`, filter: doAndar('porta'), ...base,
+      paint: {'fill-extrusion-color': ['case', ['boolean', ['get', 'externa'], false], '#5b6f80', '#a0714b'],
+        'fill-extrusion-base': piso, 'fill-extrusion-height': ['+', piso, 2.05], 'fill-extrusion-vertical-gradient': true}});
     addLayer({id: `${p.id}-degraus`, type: 'fill-extrusion', source: `int-${p.id}`, filter: doAndar('degrau'), ...base,
       paint: {'fill-extrusion-color': CATEGORIAS.escada.cor,
         'fill-extrusion-base': ['+', origem, CATEGORIAS.circulacao.altura,
@@ -405,11 +410,11 @@ function imagemSeta() {
   return g.getImageData(0, 0, t, t);
 }
 
-const camadasDe = (id) => [`${id}-piso`, `${id}-salas`, `${id}-portas`, `${id}-degraus`, `${id}-rampas`, `${id}-detalhes`];
+const camadasDe = (id) => [`${id}-piso`, `${id}-salas`, `${id}-portas`, `${id}-portas-3d`, `${id}-degraus`, `${id}-rampas`, `${id}-detalhes`];
 
 function filtrarAndar(p) {
   if (!interioresMontados.has(p.id)) return;   // monta já no andar certo quando abrir
-  for (const [t, tipo] of [['piso', 'piso'], ['salas', 'ambiente'], ['portas', 'porta'], ['degraus', 'degrau'], ['rampas', 'rampa_trecho'], ['detalhes', 'elemento_3d']]) {
+  for (const [t, tipo] of [['piso', 'piso'], ['salas', 'ambiente'], ['portas', 'porta'], ['portas-3d', 'porta'], ['degraus', 'degrau'], ['rampas', 'rampa_trecho'], ['detalhes', 'elemento_3d']]) {
     const filtro = ['all', ['==', ['get', 'tipo'], tipo], ['==', ['get', 'andar'], p.andar]];
     if (tipo === 'ambiente') filtro.push(['!', ['has', 'rampa_id']]);
     if (tipo === 'ambiente') filtro.push(['!', ['has', 'modelo_id']]);
@@ -1753,9 +1758,11 @@ function vistaDosPredios() {
 
 function animacaoDeEntrada(aplicado) {
   if (aplicado) { fecharAbertura(); return; }
+  let semIntro = false;
+  try { semIntro = localStorage.getItem('sem-intro') === 'sim'; } catch { /* ok */ }
   const fim = vistaDosPredios();
   if (!fim) { fecharAbertura(); return; }
-  if (reduzMovimento) { mapa.jumpTo(fim); fecharAbertura(); return; }
+  if (reduzMovimento || semIntro) { mapa.jumpTo(fim); fecharAbertura(); return; }
   let primeira = true;
   try { primeira = !localStorage.getItem('ja-abriu'); localStorage.setItem('ja-abriu', '1'); } catch { /* ok */ }
   // Começa de cima, mais longe e girado: a descida mostra o 3D crescendo.
@@ -1827,7 +1834,7 @@ async function iniciar() {
     });
     montarRota();
     // Sol, lua, luzes noturnas e tempo real (clima.js); se falhar, o mapa segue sem.
-    import('./clima.js').then(({instalarClima}) => { window.climaFcte = instalarClima(mapa, {chao, exteriores}); })
+    import('./clima.js').then(({instalarClima}) => { window.climaFcte = instalarClima(mapa, {chao, exteriores}); dispatchEvent(new Event('clima-pronto')); })
       .catch((e) => console.warn('clima indisponível', e));
     montarRotulosPredio();
     // Link quebrado não pode derrubar o resto da carga (os eventos abaixo não seriam ligados).

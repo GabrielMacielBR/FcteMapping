@@ -243,6 +243,24 @@ O mapa abre sem login mesmo com senha configurada (`PUBLIC_MAP=true`, padrão): 
 
 Rotas a pé (`frontend/assets/js/rotas.js`): grade de 50 cm sobre o lote inteiro com o chão modelado. Calçada e caminho custam menos, brita e estacionamento um pouco mais, rua mais ainda (a rota usa a calçada e atravessa quando compensa), grama, barro e mata mais caro; canteiro, quadra e prédio sem planta bloqueiam. As instruções dizem quando atravessar a rua ou o estacionamento, seguir pela calçada, entrar e sair dos prédios, e quantos degraus tem a escada. No modo acessível só rampa e elevador.
 
+**Abertura e desempenho.** A logo aparece na hora (só CSS) e some quando o mapa desenhou; a câmera desce até a vista 3D centrada nos prédios. Os arquivos carregam em paralelo, as camadas internas de cada prédio só são montadas quando ele abre pela primeira vez, as fontes grandes (chão, exteriores) são recortadas só até o zoom 16 e o motor de rotas roda num Web Worker (`rotas_worker.js`), aquecido em segundo plano. No celular o mapa usa no máximo 1,5x de resolução e sem antialias.
+
+**Controles.** Coluna à direita: zoom, bússola, 3D/2D, interior dos prédios ao aproximar (desligável: mais leve), modo escuro (`tema.js`, segue o aparelho) e onde estou. Cada prédio tem uma badge com o ícone do tipo (`predios_icones.js`) que leva até ele. Créditos do mapa num "i".
+
+**Milton** (`chat.js`, `milton.js`): o assistente é o Milton, avatar animado do [open-bot-avatar](https://github.com/DominikScholz/open-bot-avatar) (MIT, vendorizado em `frontend/assets/vendor/open-bot-avatar`): olha para o cursor, "pensa" enquanto espera e fica feliz com a resposta. A conversa segue o estilo do Waze (balões, sugestões em pílulas). Pergunta escrita ou falada na busca ("quanto custa o RU?") vai para o Milton.
+
+**Tempo simulado.** No painel do tempo dá para escolher outra hora e outro tempo (para mostrar como o campus reage) e desligar a reação do mapa ao tempo ("O mapa reage ao tempo e à hora").
+
+**Rotas:** a linha não atravessa parede (grade fina de 5 cm com as paredes de cada andar, conferida a cada trecho esticado), corre pelo meio do corredor, escolhe a escada/rampa/elevador de menor custo total e só entra no prédio pelos acessos reais: `entradas` em `config/plantas/ued.json`/`uac.json` (`python -m scripts.marcar_entradas`; a UED só abre nos acessos marcados, `entradas_somente`) e portas de fachada. As portas de todas as salas da UED e da UAC vêm do desenho de porta do PDF (arcos e folhas das camadas AR-POR/AR-ESQ: `python -m scripts.portas_do_pdf`) e aparecem em 3D. Teste de força bruta: `node tests/rotas_forca_bruta.mjs --n 400` (e `tests/test_rotas_forca_bruta.py`).
+
+**Interiores sem PDF** (`scripts/planta_manual.py`): RU, LDTEA, quadra, empresas juniores, laboratórios anexos, garagem, subestação, grupo gerador e as praças dos containers, a partir de `config/plantas/<id>.json` (pesquisa em fotos e notícias; o que é estimado está na própria config). `python -m scripts.ligar_plantas` gera todas, liga cada uma ao contorno do campus e registra em `predios.json`.
+
+**Viaduto da DF-480** (`python -m scripts.modelos_viaduto`): alças sobre a rodovia ao lado do campus, com tabuleiro em três vãos, pilares-parede nos canteiros, encontros inclinados e rampas em aterro, pelo OSM e pela foto do Street View (`config/viaduto.json`).
+
+**Postes:** `python -m scripts.postes_extra` completa os postes das vias com os dos estacionamentos (nas ilhas das árvores) e dos caminhos do campus; todos acendem à noite.
+
+**Login.** Coleta, revisão e edição pedem login numa página própria (`/entrar`, cookie de sessão assinado; `SESSION_SECRET` opcional) em vez da janela de senha do navegador. O cabeçalho Basic continua aceito para scripts.
+
 - Dados do campus: `python -m scripts.campus_osm --saida frontend/assets/data/campus.geojson` (© colaboradores do OpenStreetMap, ODbL).
 - Satélite: servido e guardado pelo backend em `/tiles/sat/{z}/{x}/{y}.jpg`, só dentro de `SATELLITE_BBOX` (padrão: Esri World Imagery, com atribuição no mapa).
 - Perímetro: poligonal oficial do lote (CONPLAN 2023, 35,3 ha) em `config/campus_poligonal.json`, usada pelo `campus_osm`.

@@ -211,3 +211,17 @@ def test_csp_libera_o_open_meteo_e_a_pagina_carrega_o_clima(tmp_path):
     assert "import('./clima.js')" in (JS / 'campus.js').read_text(encoding='utf-8')
     fonte = (JS / 'clima.js').read_text(encoding='utf-8')
     assert 'https://api.open-meteo.com/v1/forecast?latitude=-15.989&longitude=-48.044' in fonte
+
+
+def test_estacao_seca_do_df():
+    """Seca de maio a setembro (capim amarelo no auge em julho e agosto); chuvas de novembro a março."""
+    r = subprocess.run([node, '--input-type=module', '-e', f'''
+const m = await import({json.dumps((JS / 'clima.js').as_uri())});
+const v = ['2026-01-15', '2026-05-15', '2026-07-20', '2026-08-10', '2026-10-15', '2026-12-10'].map((d) => m.secaDoMes(d + 'T12:00:00-03:00'));
+console.log(JSON.stringify(v));
+'''], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    jan, mai, jul, ago, out, dez = json.loads(r.stdout)
+    assert jan == 0 and dez == 0
+    assert jul == 1 and ago == 1
+    assert 0 < mai < 1 and 0 < out < 1

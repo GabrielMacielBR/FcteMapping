@@ -29,6 +29,8 @@ const SHELL_FILES = [
   '/assets/js/entrar.js',
   '/assets/js/tema.js',
   '/assets/js/teclado.js',
+  '/assets/js/config.js',
+  '/assets/css/config.css',
   '/assets/js/predios_icones.js',
   '/assets/js/milton.js',
   '/assets/vendor/open-bot-avatar/index.js',

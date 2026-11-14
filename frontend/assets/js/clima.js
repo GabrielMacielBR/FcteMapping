@@ -50,7 +50,12 @@ export function pontosDeLuz(chao, exteriores) {
   for (const f of chao?.features || []) {
     const t = f.properties.tipo, c = f.geometry.coordinates;
     // Poço de luz de um poste de rua: ~8 m de raio, suave (com muitos postes, halos fortes se somavam).
-    if (t === 'poste') ponto(c, 8, 0.5, '#ffcf85', true);
+    if (t === 'poste') {
+      ponto(c, 8, 0.5, '#ffcf85', true);
+      // ~5% dos postes têm lâmpada com defeito e piscam à noite (sempre os mesmos, pela posição).
+      const h = Math.abs(Math.sin(c[0] * 91731.7 + c[1] * 47123.3) * 10000) % 1;
+      if (h < 0.05) pts.at(-1).properties.pisca = true;
+    }
     else if (t === 'ponto_onibus') ponto(c, 4, 0.6, '#f4f1ff', true);
     else if (t === 'guarita') ponto(c, 9, 0.6, '#ffe2a8', true);
   }
@@ -139,6 +144,13 @@ function tempoSimulado(nome) {
 /* Tema escuro do app: mapa azul-noite, como o modo noturno do Waze, mesmo de dia.
    Escurece o chão e os blocos e acende janelas e postes de leve; à noite de verdade
    vale o que for mais escuro. */
+/* Quanto de seca (0 = chuvas, 1 = auge da seca) no DF: a seca vai de maio a setembro, com o
+   capim mais amarelo em julho-agosto; outubro ainda é transição. */
+export function secaDoMes(data) {
+  const m = Number(new Date(data).toLocaleString('en-US', {month: 'numeric', timeZone: 'America/Sao_Paulo'})) - 1;
+  return [0, 0, 0, 0.1, 0.45, 0.8, 1, 1, 0.9, 0.5, 0.15, 0][m] ?? 0;
+}
+
 export function modoEscuro(a, escuro = document.documentElement.dataset.theme === 'dark') {
   if (!escuro) return a;
   const forca = Math.max(a.tinta.forca, 0.5);
@@ -181,14 +193,33 @@ export function instalarClima(mapa, {chao = null, exteriores = null, topo = docu
   const pxm = (z) => (512 * 2 ** z) / (40075016 * Math.cos((LAT * Math.PI) / 180));
   const raio = (k, minimo) => ['interpolate', ['exponential', 2], ['zoom'],
     14, ['max', minimo, ['*', ['get', 'raio'], k * pxm(14)]], 22, ['max', minimo, ['*', ['get', 'raio'], k * pxm(22)]]];
-  mapa.addLayer({id: 'clima-luzes', type: 'circle', source: 'clima-luzes', minzoom: 15,
+  const semPisca = ['!=', ['get', 'pisca'], true];
+  mapa.addLayer({id: 'clima-luzes', type: 'circle', source: 'clima-luzes', minzoom: 15, filter: semPisca,
     paint: {'circle-color': ['get', 'cor'], 'circle-radius': raio(1, 2), 'circle-blur': 1,
       'circle-opacity': 0, 'circle-pitch-alignment': 'map', 'circle-pitch-scale': 'map',
       'circle-opacity-transition': {duration: 1500}}}, acima);
-  mapa.addLayer({id: 'clima-lampadas', type: 'circle', source: 'clima-luzes', minzoom: 16, filter: ['==', ['get', 'nucleo'], true],
+  // Postes que piscam: as mesmas luzes, em camadas próprias sem transição (o pisca é seco).
+  mapa.addLayer({id: 'clima-pisca', type: 'circle', source: 'clima-luzes', minzoom: 15, filter: ['==', ['get', 'pisca'], true],
+    paint: {'circle-color': ['get', 'cor'], 'circle-radius': raio(1, 2), 'circle-blur': 1, 'circle-opacity': 0,
+      'circle-pitch-alignment': 'map', 'circle-pitch-scale': 'map', 'circle-opacity-transition': {duration: 0}}}, acima);
+  mapa.addLayer({id: 'clima-lampadas', type: 'circle', source: 'clima-luzes', minzoom: 16, filter: ['all', ['==', ['get', 'nucleo'], true], semPisca],
     paint: {'circle-color': '#fff6dc', 'circle-radius': raio(0.06, 1.2), 'circle-blur': 0.6,
       'circle-opacity': 0, 'circle-pitch-alignment': 'map', 'circle-pitch-scale': 'map',
       'circle-opacity-transition': {duration: 1500}}}, acima);
+
+  // Estação do DF: na seca (jun-set) o capim e os gramados amarelam (cor de palha do cerrado).
+  const VERDES = {'#a4b47e': '#c9b47c', '#94ad6c': '#b7a874'};
+  const chaoOriginal = {};
+  for (const [id, prop] of [['chao', 'fill-color'], ['fundo', 'background-color'], ['chao-canteiro', 'fill-extrusion-color']]) {
+    if (existe(id)) chaoOriginal[id] = {prop, valor: mapa.getPaintProperty(id, prop)};
+  }
+  function pintarEstacao(seca) {
+    for (const [id, {prop, valor}] of Object.entries(chaoOriginal)) {
+      let json = JSON.stringify(valor);
+      for (const [verde, palha] of Object.entries(VERDES)) json = json.split(verde).join(misturar(verde, palha, q(seca, 0.05)));
+      pintar(id, prop, JSON.parse(json));
+    }
+  }
 
   const pintar = (id, prop, valor) => {
     const chave = JSON.stringify(valor);
@@ -203,6 +234,7 @@ export function instalarClima(mapa, {chao = null, exteriores = null, topo = docu
     pintar('clima-veu', 'background-opacity', q(a.tinta.forca, 0.01));
     pintar('clima-luzes', 'circle-opacity', ['*', ['get', 'forca'], q(a.luzes * 0.6, 0.05)]);
     pintar('clima-lampadas', 'circle-opacity', q(a.luzes * 0.85, 0.05));
+    luzAgora = q(a.luzes * 0.6, 0.05) * 0.5;
     for (const [id, {prop, valor}] of originais) pintar(id, prop, corDosBlocos(id, valor, a));
   }
 
@@ -237,7 +269,10 @@ export function instalarClima(mapa, {chao = null, exteriores = null, topo = docu
     }, 5000 + Math.random() * 14000);
   }
 
+  let comEfeitos = (() => { try { return localStorage.getItem('clima-efeitos') !== 'nao'; } catch { return true; } })();
+  let comPisca = (() => { try { return localStorage.getItem('clima-pisca') !== 'nao'; } catch { return true; } })();
   function efeitos(a) {
+    if (!comEfeitos) a = {...a, neblina: 0, chuva: 0, raios: false};
     const pitch = mapa.getPitch();
     const nevoa = a.neblina * (0.45 + 0.45 * Math.min(1, pitch / 60));
     veuNeblina.style.setProperty('--cl-neblina', a.ceu['fog-color']);
@@ -246,9 +281,35 @@ export function instalarClima(mapa, {chao = null, exteriores = null, topo = docu
     agendarRaio();
   }
 
+  /* ---------- postes piscando (campus vivo) ---------- */
+  let luzAgora = 0, timerPisca = null;
+  function piscar() {
+    clearTimeout(timerPisca);
+    if (!luzAgora || reduzMovimento || document.hidden || !comPisca) {
+      try { mapa.setPaintProperty('clima-pisca', 'circle-opacity', luzAgora); } catch { /* ok */ }
+      timerPisca = setTimeout(piscar, 5000);
+      return;
+    }
+    // Rajada curta e irregular (lâmpada falhando) e depois acesa por uns segundos.
+    const passos = Array.from({length: 3 + Math.floor(Math.random() * 6)}, () => [Math.random() < 0.55 ? 0.08 : 1, 60 + Math.random() * 180]);
+    let i = 0;
+    const um = () => {
+      if (i >= passos.length) {
+        try { mapa.setPaintProperty('clima-pisca', 'circle-opacity', luzAgora); } catch { /* ok */ }
+        timerPisca = setTimeout(piscar, 2500 + Math.random() * 9000);
+        return;
+      }
+      const [k, ms] = passos[i++];
+      try { mapa.setPaintProperty('clima-pisca', 'circle-opacity', luzAgora * k); } catch { /* ok */ }
+      timerPisca = setTimeout(um, ms);
+    };
+    um();
+  }
+
   /* ---------- chip e painel ---------- */
   const ui = criarPainel(topo, {
     simular: (nome, hora) => controle.simular(nome, hora),
+    estacao: (e) => { sim.estacao = e || null; atualizar(); },
     reativo: (ligado) => { reativo = ligado; try { localStorage.setItem('clima-reativo', ligado ? 'sim' : 'nao'); } catch { /* ok */ } atualizar(); },
   });
 
@@ -268,7 +329,10 @@ export function instalarClima(mapa, {chao = null, exteriores = null, topo = docu
     }
     pintarMapa(amb);
     efeitos(amb);
-    ui.mostrar({dados, amb, tempo, sol, quando, simulado: Boolean(simulado || horaBase || sim.vel > 1), reativo, sim: {clima: sim.clima, hora: horaBase}});
+    const seca = sim.estacao === 'seca' ? 1 : sim.estacao === 'chuva' ? 0 : (reativo || simulado || horaBase ? secaDoMes(quando) : 0);
+    pintarEstacao(seca);
+    ui.mostrar({dados, amb, tempo, sol, quando, simulado: Boolean(simulado || horaBase || sim.vel > 1 || sim.estacao), reativo,
+      sim: {clima: sim.clima, hora: horaBase, estacao: sim.estacao || null}, seca});
     document.documentElement.dataset.clima = `${amb.fase} ${amb.clima.tipo}`;
   }
 
@@ -293,6 +357,7 @@ export function instalarClima(mapa, {chao = null, exteriores = null, topo = docu
 
   atualizar();
   buscar();
+  piscar();
   // Tema escuro do app (tema.js): o mapa entra no modo noturno do Waze na hora.
   addEventListener('tema', () => atualizar());
   const relogio = setInterval(atualizar, sim.vel > 1 ? 1000 : 60e3);
@@ -309,10 +374,19 @@ export function instalarClima(mapa, {chao = null, exteriores = null, topo = docu
       buscar(); atualizar();
     },
     parar() {
-      clearInterval(relogio); clearInterval(renovar); clearTimeout(timerRaio); chuva.parar();
+      clearInterval(relogio); clearInterval(renovar); clearTimeout(timerRaio); clearTimeout(timerPisca); chuva.parar();
       document.removeEventListener('visibilitychange', aoVisivel);
     },
     get ambiente() { return amb; },
+    // Configurações (painel de configurações do app).
+    get reativo() { return reativo; },
+    definirReativo(ligado) { reativo = Boolean(ligado); try { localStorage.setItem('clima-reativo', reativo ? 'sim' : 'nao'); } catch { /* ok */ } atualizar(); },
+    get efeitos() { return comEfeitos; },
+    definirEfeitos(ligado) { comEfeitos = Boolean(ligado); try { localStorage.setItem('clima-efeitos', comEfeitos ? 'sim' : 'nao'); } catch { /* ok */ } atualizar(); },
+    get pisca() { return comPisca; },
+    definirPisca(ligado) { comPisca = Boolean(ligado); try { localStorage.setItem('clima-pisca', comPisca ? 'sim' : 'nao'); } catch { /* ok */ } piscar(); },
+    definirEstacao(e) { sim.estacao = e || null; atualizar(); },
+    get simulacao() { return {clima: sim.clima, hora: horaBase, estacao: sim.estacao || null}; },
   };
   return controle;
 }
@@ -546,6 +620,8 @@ function criarPainel(topo, acoes = {}) {
           <input id="cl-sim-hora" type="range" min="0" max="23.75" step="0.25" value="${horaAtual.toFixed(2)}" aria-label="Hora simulada"></label>
         <div class="cl-sim-clima" role="group" aria-label="Tempo simulado">${opcoes.map(([v, r]) =>
           `<button type="button" data-clima="${v}" aria-pressed="${String((ultimo.sim?.clima || '') === v)}">${r}</button>`).join('')}</div>
+        <div class="cl-sim-clima cl-sim-estacao" role="group" aria-label="Estação">${[['', 'Estação real'], ['chuva', 'Chuvas (verde)'], ['seca', 'Seca (capim amarelo)']].map(([v, r]) =>
+          `<button type="button" data-estacao="${v}" aria-pressed="${String((ultimo.sim?.estacao || '') === v)}">${r}</button>`).join('')}</div>
         <button type="button" class="cl-sim-voltar" ${simulado ? '' : 'hidden'}>Voltar ao agora</button>
       </div>
       <label class="cl-chave"><input id="cl-reativo" type="checkbox" ${ultimo.reativo ? 'checked' : ''}>
@@ -553,13 +629,14 @@ function criarPainel(topo, acoes = {}) {
     painel.innerHTML = partes.join('');
     painel.querySelector('.cl-fechar').addEventListener('click', () => { abrir(false); chip.focus(); });
     const faixa = painel.querySelector('#cl-sim-hora');
-    const climaSim = () => painel.querySelector('.cl-sim-clima [aria-pressed=true]')?.dataset.clima || null;
+    const climaSim = () => painel.querySelector('.cl-sim-clima:not(.cl-sim-estacao) [aria-pressed=true]')?.dataset.clima || null;
     faixa?.addEventListener('input', () => { painel.querySelector('#cl-sim-hora-txt').textContent = hhmmDe(Number(faixa.value)); });
     faixa?.addEventListener('change', () => acoes.simular?.(climaSim(), hhmmDe(Number(faixa.value))));
-    painel.querySelectorAll('.cl-sim-clima button').forEach((b) => b.addEventListener('click', () => {
+    painel.querySelectorAll('.cl-sim-estacao button').forEach((b) => b.addEventListener('click', () => acoes.estacao?.(b.dataset.estacao)));
+    painel.querySelectorAll('.cl-sim-clima:not(.cl-sim-estacao) button').forEach((b) => b.addEventListener('click', () => {
       acoes.simular?.(b.dataset.clima || null, ultimo.sim?.hora ? hhmmDe(Number(faixa.value)) : null);
     }));
-    painel.querySelector('.cl-sim-voltar')?.addEventListener('click', () => acoes.simular?.(null, null));
+    painel.querySelector('.cl-sim-voltar')?.addEventListener('click', () => { acoes.estacao?.(null); acoes.simular?.(null, null); });
     painel.querySelector('#cl-reativo')?.addEventListener('change', (e) => acoes.reativo?.(e.target.checked));
   }
 
