@@ -47,6 +47,7 @@ const SHELL_FILES = [
   '/assets/data/campus.geojson',
   '/assets/data/exteriores.geojson',
   '/assets/data/chao.geojson',
+  '/assets/data/viaduto.geojson',
   '/assets/js/chao3d.js',
   '/manifest.webmanifest',
   '/assets/css/style.css',

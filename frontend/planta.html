@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#003366">
   <title>Mapa interno</title>
   <link rel="manifest" href="/manifest.webmanifest">
@@ -13,6 +13,7 @@
   <!-- Build "CSP" do MapLibre: o worker vem de arquivo local, sem blob: nem eval. -->
   <script src="/assets/vendor/maplibre/maplibre-gl-csp.js" defer></script>
   <script src="/assets/js/planta.js" type="module"></script>
+  <script src="/assets/js/teclado.js" defer></script>
 </head>
 <body>
   <header class="pl-top">

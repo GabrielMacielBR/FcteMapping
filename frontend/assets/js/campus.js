@@ -53,6 +53,8 @@ let exteriores = {type: 'FeatureCollection', features: []};
 let comExterior = [];
 // Chão em 3D (scripts/campus_chao.py): cobertura do solo, árvores e mobiliário.
 let chao = {type: 'FeatureCollection', features: []};
+// Viaduto da DF-480 ao lado do campus (scripts/modelos_viaduto.py).
+let viaduto = {type: 'FeatureCollection', features: []};
 
 let config = {};
 const plantas = new Map();
@@ -119,13 +121,15 @@ async function carregar() {
   let feitos = 0;
   const conta = (pr) => pr.finally(() => { feitos++; progresso(0.1 + 0.45 * (feitos / 5)); });
   const opc = {credentials: 'same-origin'};
-  const [c, h, ch, ex, lista] = await Promise.allSettled([
+  const [c, h, ch, ex, lista, vi] = await Promise.allSettled([
     conta(json('/assets/data/campus.geojson')),
     conta(json('/health', opc)),
     conta(json('/assets/data/chao.geojson')),
     conta(json('/assets/data/exteriores.geojson')),
     conta(json('/api/plantas', opc)),
+    json('/assets/data/viaduto.geojson'),
   ]);
+  if (vi.status === 'fulfilled') viaduto = vi.value;
   if (c.status !== 'fulfilled') throw c.reason;
   campus = c.value;
   if (h.status === 'fulfilled') config = h.value;
@@ -173,7 +177,7 @@ function montarCampus() {
   const modelado = chao.features.length > 0;
   if (modelado) {
     // Chão do lote: base, mata, gramado, asfalto e pintura no plano; calçada sobe 15 cm (meio-fio).
-    mapa.addSource('chao', {type: 'geojson', data: chao, attribution: chao.properties?.atribuicao || ''});
+    mapa.addSource('chao', {type: 'geojson', data: chao, maxzoom: 16, tolerance: 0.1, attribution: chao.properties?.atribuicao || ''});
     const chaoTipo = (...t) => ['all', ['==', ['geometry-type'], 'Polygon'], ['in', ['get', 'tipo'], ['literal', t]]];
     mapa.addLayer({id: 'chao', type: 'fill', source: 'chao', filter: chaoTipo('lote', 'barro', 'mata', 'grama', 'brita', 'asfalto'),
       layout: {'fill-sort-key': ['match', ['get', 'tipo'], 'lote', 0, 'barro', 1, 'mata', 2, 'grama', 3, 'brita', 4, 5]},
@@ -208,7 +212,9 @@ function montarCampus() {
       paint: {'line-color': '#ffffff', 'line-opacity': 0.95, 'line-width': largura(0.9), 'line-dasharray': [2, 1.4]}});
   }
   if (modelado) {
-    mapa.addSource('chao-3d', {type: 'geojson', data: pecasDoChao(chao)});
+    // Recorte só até o zoom 16 (depois o MapLibre amplia os mesmos blocos): aproximar não
+    // refaz o recorte a cada nível, que era o que engasgava o zoom e o fim da animação inicial.
+    mapa.addSource('chao-3d', {type: 'geojson', data: pecasDoChao(chao), maxzoom: 16, tolerance: 0.1});
     mapa.addLayer({id: 'chao-3d', type: 'fill-extrusion', source: 'chao-3d', minzoom: 15.5,
       paint: {'fill-extrusion-color': ['get', 'cor_hex'], 'fill-extrusion-base': ['get', 'base_m'],
         'fill-extrusion-height': ['get', 'altura_m'], 'fill-extrusion-vertical-gradient': true}});
@@ -221,6 +227,13 @@ function montarCampus() {
   const internos = campus.features.filter((f) => f.properties.tipo === 'predio' && !f.properties.predio
     && [...plantas.values()].some((p) => dentroDe(centro(anelExterno(f)), anelExterno(p.predio))))
     .map((f) => f.properties.id);
+  // Viaduto: tabuleiro, defensas, pilares e rampas em aterro, na altura de cada trecho.
+  if (viaduto.features.length) {
+    mapa.addSource('viaduto', {type: 'geojson', data: viaduto, maxzoom: 16, tolerance: 0.1});
+    mapa.addLayer({id: 'viaduto', type: 'fill-extrusion', source: 'viaduto', minzoom: 14.5,
+      paint: {'fill-extrusion-color': ['get', 'cor_hex'], 'fill-extrusion-base': ['get', 'base_m'],
+        'fill-extrusion-height': ['get', 'altura_m'], 'fill-extrusion-vertical-gradient': true}});
+  }
   mapa.addLayer({id: 'predios', type: 'fill-extrusion', source: 'campus',
     filter: ['all', tipo('predio'), ['!', ['in', ['coalesce', ['get', 'predio'], ''], ['literal', comExterior]]],
       ['!', ['in', ['get', 'id'], ['literal', internos]]]],
@@ -243,7 +256,7 @@ function montarCampus() {
     }});
   mapa.addLayer({id: 'predio-aberto', type: 'line', source: 'campus', filter: ['==', ['get', 'id'], ''],
     paint: {'line-color': '#ffffff', 'line-width': 2, 'line-opacity': 0.9}});
-  mapa.addSource('exteriores', {type: 'geojson', data: exteriores});
+  mapa.addSource('exteriores', {type: 'geojson', data: exteriores, maxzoom: 16, tolerance: 0.1});
   mapa.addLayer({id: 'exteriores', type: 'fill-extrusion', source: 'exteriores', filter: filtroExteriores(),
     paint: {
       'fill-extrusion-color': ['get', 'cor_hex'],
@@ -1622,7 +1635,6 @@ function visaoGeral(animar = true) {
   if (!fim) return;
   mapa.stop();
   mapa.easeTo({...fim, duration: animar && !reduzMovimento ? 1200 : 0, essential: true});
-  mapa.once('moveend', zerarPadding);
 }
 
 let marcaCompartilhada = null;
@@ -1706,19 +1718,11 @@ function vistaDosPredios() {
   return alvo && {...alvo, padding: {top: 0, bottom: 0, left: 0, right: 0}};
 }
 
-// Depois de andar com padding, volta ao padding zero sem mexer na imagem: o ponto do chão no
-// meio do canvas vira o novo centro (o resto do app conta com padding zero).
-function zerarPadding() {
-  const tela = mapa.getCanvas();
-  const c = mapa.unproject([tela.clientWidth / 2, tela.clientHeight / 2]);
-  mapa.jumpTo({center: c, padding: {top: 0, bottom: 0, left: 0, right: 0}});
-}
-
 function animacaoDeEntrada(aplicado) {
   if (aplicado) { fecharAbertura(); return; }
   const fim = vistaDosPredios();
   if (!fim) { fecharAbertura(); return; }
-  if (reduzMovimento) { mapa.jumpTo(fim); zerarPadding(); fecharAbertura(); return; }
+  if (reduzMovimento) { mapa.jumpTo(fim); fecharAbertura(); return; }
   let primeira = true;
   try { primeira = !localStorage.getItem('ja-abriu'); localStorage.setItem('ja-abriu', '1'); } catch { /* ok */ }
   // Começa de cima, mais longe e girado: a descida mostra o 3D crescendo.
@@ -1729,7 +1733,8 @@ function animacaoDeEntrada(aplicado) {
     travado = vez;
     setTimeout(() => {
       mapa.easeTo({...fim, duration: primeira ? 3600 : 2000, essential: true, easing: (t) => 1 - (1 - t) ** 3});
-      mapa.once('moveend', () => { zerarPadding(); if (travado === vez) travado = 0; atualizarRotulosPredio(); });
+      // Sem jumpTo no fim (dava uma tremida): o alvo já tem padding zero.
+      mapa.once('moveend', () => { if (travado === vez) travado = 0; requestAnimationFrame(atualizarRotulosPredio); });
     }, 250);
   });
 }

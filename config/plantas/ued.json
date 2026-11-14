@@ -2624,5 +2624,7 @@
       },
       "observacao": "Rampa em L do pátio leste até a porta do Lab. de Mockup (x 74,8, y 13,4 a 14,8): sai do pátio junto à galeria sul, vira para o norte rente ao Lab. de Mockup e termina num patamar na porta. Guarda só do lado do jardim. Desnível de 0,40 m estimado (2% de inclinação); a planta não traz a cota do laboratório."
     }
-  ]
+  ],
+  "_entradas": "Acessos externos (o PDF não desenha porta na fachada). Pátio, jardim e rampa que encostam na fachada já contam como abertos; aqui só os halls por onde se entra. Aplicar com python -m scripts.marcar_entradas.",
+  "entradas": [{"id": "T-054", "nome": "Hall de Acesso Sul", "fonte": "entrada principal recuada de pé-direito duplo (planta e fotos ArchDaily/FCTE)"}]
 }

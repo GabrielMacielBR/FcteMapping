@@ -23,7 +23,7 @@ const RENOVAR_MS = 10 * 60e3;
 const VELHO_MS = 3 * 3600e3;          // previsão guardada com mais de 3 h não vira efeito no mapa
 
 // Camadas que escurecem/molham por expressão (as do chão ficam sob um véu único, sem recalcular).
-const BLOCOS = ['chao-3d', 'predios', 'predios-telhado', 'exteriores'];
+const BLOCOS = ['chao-3d', 'viaduto', 'predios', 'predios-telhado', 'exteriores'];
 const COR = {'fill-extrusion': 'fill-extrusion-color', fill: 'fill-color', line: 'line-color', background: 'background-color'};
 const LAMPADA = '#ffe9b0';
 const JANELA = '#ffcf7a';

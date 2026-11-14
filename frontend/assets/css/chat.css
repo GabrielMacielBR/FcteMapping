@@ -203,3 +203,11 @@ body.milton-no-painel .mi-fab-area { opacity:0; pointer-events:none; transform:s
 
 /* O campo já mostra o foco na borda da pílula: sem o contorno quadrado global por dentro. */
 .as-form textarea:focus, .as-form textarea:focus-visible { outline:none; box-shadow:none; }
+
+/* Tamanho fixo do Milton em cada lugar: o canvas do avatar não pode esticar nem espremer. */
+.mi-avatar { flex:none; overflow:hidden; }
+.mi-avatar canvas, .mi-avatar svg { width:100% !important; height:100% !important; display:block; object-fit:contain; }
+.mi-fab .mi-avatar { width:52px; height:52px; }
+.mi-cartao .mi-avatar { width:56px; height:56px; }
+.as-topo-av { width:48px; height:48px; }
+.as-av { width:34px; height:34px; overflow:hidden; }
