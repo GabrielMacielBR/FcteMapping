@@ -234,7 +234,37 @@ def construido(feicoes):
             [round(max(p[0] for p in pts), 6), round(max(p[1] for p in pts), 6)]]
 
 
+def objetos_removidos(caminho=IDENTIFICADOS):
+    """Contornos descartados pela equipe, mesmo que continuem no mapa público do OSM."""
+    if not caminho.exists():
+        return set()
+    dados = json.loads(caminho.read_text(encoding='utf-8'))
+    return set(dados.get('removidos', [])) if isinstance(dados, dict) else set()
+
+
+def recortar_caminhos_desativados(feicoes, caminho=RAIZ / 'config/campus_caminhos.json'):
+    """Não devolver ao mapa ou ao roteador a rede de caminhos descartada pela equipe."""
+    from shapely.geometry import Polygon, mapping, shape
+    from shapely.ops import unary_union
+    if not caminho.exists():
+        return feicoes
+    areas = json.loads(caminho.read_text(encoding='utf-8')).get('areas_desativadas', [])
+    if not areas:
+        return feicoes
+    zona = unary_union([Polygon(a['poligono']) for a in areas])
+    saida = []
+    for f in feicoes:
+        if f['properties']['tipo'] not in ('caminho', 'via'):
+            saida.append(f)
+            continue
+        restante = shape(f['geometry']).difference(zona)
+        partes = [restante] if restante.geom_type == 'LineString' else getattr(restante, 'geoms', [])
+        saida.extend({**f, 'geometry': mapping(g)} for g in partes if not g.is_empty and g.geom_type == 'LineString')
+    return saida
+
+
 def gerar(dados):
+    removidos = objetos_removidos()
     nos = {e['id']: (round(e['lon'], 7), round(e['lat'], 7)) for e in dados['elements'] if e['type'] == 'node'}
     caminhos = {e['id']: [nos[n] for n in e['nodes'] if n in nos] for e in dados['elements'] if e['type'] == 'way'}
     tags = {(e['type'], e['id']): e.get('tags', {}) for e in dados['elements']}
@@ -249,6 +279,8 @@ def gerar(dados):
                         'geometry': {'type': 'Polygon', 'coordinates': aneis}})
 
     for e in dados['elements']:
+        if f"osm-{e['type'][0]}{e['id']}" in removidos:
+            continue
         t = e.get('tags', {})
         if e['type'] == 'way':
             anel = caminhos[e['id']]
@@ -300,7 +332,7 @@ def gerar(dados):
                     feicoes.append({'type': 'Feature', 'properties': {'tipo': tipo, 'nome': nome},
                                     'geometry': {'type': 'LineString', 'coordinates': trecho}})
                 trecho = []
-    feicoes = tirar_contidos(feicoes)
+    feicoes = recortar_caminhos_desativados(tirar_contidos(feicoes))
     aplicar_identificados(feicoes, _ler_identificados())
     alturas_dos_modelos(feicoes)
     return {

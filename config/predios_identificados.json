@@ -2,51 +2,6 @@
  "_comentario": "Gerado por scripts/ligar_plantas.py: contorno do OSM -> id da planta interna. O scripts/campus_osm.py aplica de novo quando o campus é baixado do OSM.",
  "predios": [
   {
-   "osm": "osm-w1107122553",
-   "centro": [
-    -48.0452332,
-    -15.9898217
-   ],
-   "predio": "empresa-junior",
-   "nome": "Empresa junior",
-   "titulo": "Sede das empresas juniores da FCTE",
-   "fontes": [
-    "OpenStreetMap way 1107122553 (contorno do GDF, ref:GDF_CIU 199III5A0004, name=Empresa junior)",
-    "https://fcte.unb.br/wp-content/uploads/2024/07/227__Conselho_FGA.pdf (empresas juniores da FGA: Orc'estra, Zenit e Eletrojun; representante da Empresa Júnior no Conselho)",
-    "https://fga.unb.br/wp-content/uploads/2024/07/239__Conselho_FGA.pdf (pedido de espaço da empresa júnior à comissão de espaços)"
-   ],
-   "confianca": "estimada"
-  },
-  {
-   "osm": "osm-w1107122548",
-   "centro": [
-    -48.0451149,
-    -15.9896995
-   ],
-   "predio": "garagem",
-   "nome": "Garagem",
-   "titulo": "Garagem de veículos oficiais",
-   "fontes": [
-    "OpenStreetMap way 1107122548 (contorno do GDF, ref:GDF_CIU 199III5A0004, building=garage, capacity=5)"
-   ],
-   "confianca": "estimada"
-  },
-  {
-   "osm": "osm-w1509172096",
-   "centro": [
-    -48.0450792,
-    -15.9896542
-   ],
-   "predio": "grupo-gerador",
-   "nome": "Grupo gerador",
-   "titulo": "Abrigo do grupo gerador a diesel",
-   "fontes": [
-    "OpenStreetMap way 1509172096 (contorno do GDF, ref:GDF_CIU 199III5A0004)",
-    "OpenStreetMap way 900516757 (power=generator, generator:source=diesel) a ~1 m deste contorno"
-   ],
-   "confianca": "estimada"
-  },
-  {
    "osm": "osm-w1107122544",
    "centro": [
     -48.0446837,
@@ -275,5 +230,19 @@
    ],
    "confianca": "estimada"
   }
- ]
+ ],
+ "removidos": [
+  "osm-w1107122548",
+  "osm-w1107122553",
+  "osm-w1509172096",
+  "osm-w1509173848",
+  "osm-w1509174366",
+  "osm-w900516757",
+  "osm-w1509169992",
+  "osm-w1509170505",
+  "osm-w1509173265",
+  "osm-w1509177920",
+  "osm-w1509187987"
+ ],
+ "_removidos": "Contornos descartados pela revisão da equipe: construções marcadas para remoção junto ao acesso sul da UED. Não reimportar do OSM."
 }

@@ -190,7 +190,7 @@ function montarCampus() {
     // Canteiros do estacionamento: faixa verde e pontas de terra, com meio-fio.
     mapa.addLayer({id: 'chao-canteiro', type: 'fill-extrusion', source: 'chao', filter: chaoTipo('canteiro', 'canteiro_ponta'),
       paint: {'fill-extrusion-color': ['match', ['get', 'tipo'], 'canteiro_ponta', COR_CHAO.barro, COR_CHAO.canteiro],
-        'fill-extrusion-height': 0.18, 'fill-extrusion-base': 0}});
+        'fill-extrusion-height': ['coalesce', ['get', 'altura_m'], 0.18], 'fill-extrusion-base': 0}});
   }
   // Sem o chão modelado, as áreas e linhas do OSM aparecem sobre a foto de satélite.
   if (!modelado) {
@@ -256,7 +256,8 @@ function montarCampus() {
     }});
   mapa.addLayer({id: 'predio-aberto', type: 'line', source: 'campus', filter: ['==', ['get', 'id'], ''],
     paint: {'line-color': '#ffffff', 'line-width': 2, 'line-opacity': 0.9}});
-  mapa.addSource('exteriores', {type: 'geojson', data: exteriores, maxzoom: 16, tolerance: 0.1});
+  // Conserva os detalhes estreitos dos painéis inclinados e do muro vazado no zoom próximo.
+  mapa.addSource('exteriores', {type: 'geojson', data: exteriores, maxzoom: 18, tolerance: 0.01});
   mapa.addLayer({id: 'exteriores', type: 'fill-extrusion', source: 'exteriores', filter: filtroExteriores(),
     paint: {
       'fill-extrusion-color': ['get', 'cor_hex'],
@@ -332,11 +333,6 @@ function montarInterior(p) {
     addLayer({id: `${p.id}-portas`, type: 'fill-extrusion', source: `int-${p.id}`, filter: doAndar('porta'), ...base,
       paint: {'fill-extrusion-color': CATEGORIAS.circulacao.cor, 'fill-extrusion-base': piso,
         'fill-extrusion-height': ['+', piso, CATEGORIAS.circulacao.altura]}});
-    // Porta em 3D: folha de madeira de 2,05 m no vão da parede (entre dois blocos aparece só o vão;
-    // no corredor, que é baixo, ela aparece como a folha aberta).
-    addLayer({id: `${p.id}-portas-3d`, type: 'fill-extrusion', source: `int-${p.id}`, filter: doAndar('porta'), ...base,
-      paint: {'fill-extrusion-color': ['case', ['boolean', ['get', 'externa'], false], '#5b6f80', '#a0714b'],
-        'fill-extrusion-base': piso, 'fill-extrusion-height': ['+', piso, 2.05], 'fill-extrusion-vertical-gradient': true}});
     addLayer({id: `${p.id}-degraus`, type: 'fill-extrusion', source: `int-${p.id}`, filter: doAndar('degrau'), ...base,
       paint: {'fill-extrusion-color': CATEGORIAS.escada.cor,
         'fill-extrusion-base': ['+', origem, CATEGORIAS.circulacao.altura,
@@ -410,11 +406,11 @@ function imagemSeta() {
   return g.getImageData(0, 0, t, t);
 }
 
-const camadasDe = (id) => [`${id}-piso`, `${id}-salas`, `${id}-portas`, `${id}-portas-3d`, `${id}-degraus`, `${id}-rampas`, `${id}-detalhes`];
+const camadasDe = (id) => [`${id}-piso`, `${id}-salas`, `${id}-portas`, `${id}-degraus`, `${id}-rampas`, `${id}-detalhes`];
 
 function filtrarAndar(p) {
   if (!interioresMontados.has(p.id)) return;   // monta já no andar certo quando abrir
-  for (const [t, tipo] of [['piso', 'piso'], ['salas', 'ambiente'], ['portas', 'porta'], ['portas-3d', 'porta'], ['degraus', 'degrau'], ['rampas', 'rampa_trecho'], ['detalhes', 'elemento_3d']]) {
+  for (const [t, tipo] of [['piso', 'piso'], ['salas', 'ambiente'], ['portas', 'porta'], ['degraus', 'degrau'], ['rampas', 'rampa_trecho'], ['detalhes', 'elemento_3d']]) {
     const filtro = ['all', ['==', ['get', 'tipo'], tipo], ['==', ['get', 'andar'], p.andar]];
     if (tipo === 'ambiente') filtro.push(['!', ['has', 'rampa_id']]);
     if (tipo === 'ambiente') filtro.push(['!', ['has', 'modelo_id']]);

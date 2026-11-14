@@ -37,15 +37,16 @@ import math
 from pathlib import Path
 
 from shapely import set_precision
-from shapely.geometry import Polygon, shape
+from shapely.affinity import rotate
+from shapely.geometry import Polygon, box, shape
 from shapely.strtree import STRtree
 
 if __package__:
     from .modelos_anexos import gerar_anexos
-    from .modelos_patio import identidade_da_caixa
+    from .modelos_patio import identidade_da_caixa, faixas_do_texto
 else:
     from modelos_anexos import gerar_anexos
-    from modelos_patio import identidade_da_caixa
+    from modelos_patio import identidade_da_caixa, faixas_do_texto
 
 RAIZ = Path(__file__).resolve().parents[1]
 CAMPUS = RAIZ / 'frontend/assets/data/campus.geojson'
@@ -183,7 +184,48 @@ class Exterior:
                  for f in e.get('furos', [])]
         self.peca(pts, e.get('base', 0.), e['topo'], e['cor'], e.get('parte', 'volume'), furos)
 
+    def fachada_entrada(self, e):
+        """Vidros recuados sob a borda branca descendente da fachada da UAC."""
+        x0, meio, x1 = e['limites_x']
+        vidro_y, borda_y, fundo_y = e['vidro_y'], e['borda_y'], e['fundo_y']
+        baixo, alto = e['base_vidro_m'], e['altura_entrada_m']
+        def perfil(x):
+            return alto if x <= meio else alto+(e['altura_extremidade_m']-alto)*(x-meio)/(x1-meio)
+        def frente(a, b, y, base, topo, cor, parte, espessura=.045):
+            if topo > base:
+                self.peca(retangulo([a,y,b,y+espessura]),base,topo,cor,parte)
+        frente(x0,meio,vidro_y,baixo,alto-.015,'#526e75','entrada-vidro')
+        n = math.ceil((x1-meio)/.1)
+        for i in range(n):
+            a, b = meio+(x1-meio)*i/n, meio+(x1-meio)*(i+1)/n
+            z = perfil((a+b)/2)
+            self.peca(retangulo([a,fundo_y,b,borda_y]),z,e['topo_m'],'#efefeb','entrada-fachada-inclinada')
+            frente(a,b,vidro_y,baixo,z-.015,'#526e75','entrada-vidro')
+            # Faixa azul de sinalização, como nos panos de vidro da fotografia.
+            if z > 1.6:
+                frente(a,b,vidro_y+.055,1.45,1.51,'#214d78','entrada-faixa-azul',.025)
+        # Montantes metálicos; os vidros continuam livres entre eles.
+        xs = [x0+i*1.5 for i in range(math.ceil((x1-x0)/1.5))]+[x1]
+        for x in xs:
+            frente(max(x0,x-.025),min(x1,x+.025),vidro_y+.06,
+                   baixo,perfil(x)-.035,'#aeb7b3','entrada-caixilho',.055)
+        frente(x0,meio,vidro_y+.06,alto-.07,alto,'#b8beb8','entrada-caixilho',.055)
+        frente(x0,meio,vidro_y+.055,1.45,1.51,'#214d78','entrada-faixa-azul',.025)
+        for x in e['portas_x']:
+            frente(x,x+.04,vidro_y+.095,e['soleira_m'],alto-.07,'#d0d1c7','entrada-porta-vidro',.055)
+        for x in e['puxadores_x']:
+            frente(x,x+.055,vidro_y+.16,1.16,1.77,'#d0d1c7','entrada-puxador',.055)
+        # Aproximação contínua ao nível da soleira, sem degrau vertical no passeio.
+        xa,ya,xb,yb=e['patamar'];partes=math.ceil((yb-ya)/.1)
+        for i in range(partes):
+            a,b=ya+(yb-ya)*i/partes,ya+(yb-ya)*(i+1)/partes
+            z=e['soleira_m']+(e['nivel_passeio_m']-e['soleira_m'])*((a+b)/2-ya)/(yb-ya)
+            self.peca(retangulo([xa,a,xb,b]),.14,z,'#d8d4ca','entrada-acesso-inclinado')
+
     def paineis_solares(self, e):
+        if 'orientacao_graus' in e:
+            self.paineis_orientados(e)
+            return
         fileira, passo, modulo, folga = e['fileira_m'], e['passo_m'], e['modulo_m'], e.get('folga_m', .5)
         for x0, y0, x1, y1 in e['regioes']:
             ao_longo_x = e.get('eixo', 'x') == 'x'
@@ -204,6 +246,42 @@ class Exterior:
                     self.peca(retangulo(borda), z, z+.2, '#9aa4ad', 'solar')
                     c = c1 + folga
                 w += passo
+
+    def paineis_orientados(self, e):
+        """Fileiras em um referencial comum, recortadas nas alas da cobertura.
+
+        Faixas finas em cotas sucessivas representam a inclinação no renderizador
+        de extrusões existente, sem adicionar dependências de renderização.
+        """
+        angulo = e['orientacao_graus']
+        fileira, passo, modulo = e['fileira_m'], e['passo_m'], e['modulo_m']
+        espacamento = modulo+e.get('folga_m', .5)
+        declive = math.tan(math.radians(e.get('inclinacao_graus', 0)))
+        fatias = max(1, math.ceil(fileira/.085))
+        for regiao in e['regioes']:
+            limite = rotate(box(*regiao), -angulo, origin=(0, 0))
+            u0, v0, u1, v1 = limite.bounds
+            v = math.floor(v0/passo)*passo
+            while v < v1:
+                u = math.floor(u0/espacamento)*espacamento
+                while u < u1:
+                    painel = box(u, v, u+modulo, v+fileira).intersection(limite)
+                    if painel.area >= modulo*fileira*.2:
+                        apoio = rotate(painel, angulo, origin=(0, 0))
+                        z = self.assento(apoio.bounds, e['cota'])+.08
+                        for i in range(fatias):
+                            w0, w1 = fileira*i/fatias, fileira*(i+1)/fatias
+                            faixa = painel.intersection(box(u, v+w0, u+modulo, v+w1))
+                            partes = [faixa] if faixa.geom_type == 'Polygon' else getattr(faixa, 'geoms', [])
+                            for parte in partes:
+                                if parte.geom_type != 'Polygon' or parte.area < .015:
+                                    continue
+                                pts = list(rotate(parte, angulo, origin=(0, 0)).exterior.coords)[:-1]
+                                base = z+declive*(w0+w1)/2
+                                cor = '#9aa4ad' if i in (0, fatias-1) else e.get('cor', '#2b3f5c')
+                                self.peca(pts, base, base+.035, cor, 'solar')
+                    u += espacamento
+                v += passo
 
     def assento(self, r, cota):
         """Cota do módulo: a pedida, ou logo acima do telhado que passa dela embaixo do
@@ -251,6 +329,34 @@ class Exterior:
         pts = [(cx+e['raio']*math.cos(i*math.tau/lados), cy+e['raio']*math.sin(i*math.tau/lados))
                for i in range(lados)]
         self.peca(pts, e.get('base', 0.), e['topo'], e['cor'], e.get('parte', 'cilindro'))
+
+    def totem(self, e):
+        """Placa única orientada para o passeio, com inscrição de baixo para cima."""
+        cx, cy = e['centro']
+        angulo = math.radians(e['giro_graus'])
+        ux, uy = math.cos(angulo), math.sin(angulo)
+        nx, ny = -uy, ux
+        largura, espessura = e['largura_m'], e['espessura_m']
+        def faixa(s0, s1, n0, n1, base, topo, cor, parte):
+            pts = [(cx+ux*s+nx*n, cy+uy*s+ny*n)
+                   for s, n in [(s0,n0),(s1,n0),(s1,n1),(s0,n1)]]
+            self.peca(pts, base, topo, cor, parte)
+        faixa(-largura/2, largura/2, -espessura/2, espessura/2,
+              .12, e['altura_m'], '#d0cfc4', 'totem-entrada-corpo')
+        face = espessura/2+.015
+        faixa(-largura/2+.055, largura/2-.055, face, face+.035,
+              .55, e['altura_m']-.45, '#064681', 'totem-entrada-painel')
+        inicio, altura, texto_largura = .85, e['altura_m']-1.65, .44
+        for x0, y0, x1, y1 in faixas_do_texto(e['texto']):
+            faixa((.5-y1)*texto_largura, (.5-y0)*texto_largura,
+                  face+.055, face+.085, inicio+x0*altura, inicio+x1*altura,
+                  '#f3f1e7', 'totem-entrada-texto')
+        # Pequeno símbolo institucional no cabeçalho claro.
+        z = e['altura_m']-.27
+        for s0,s1,z0,z1 in [(-.18,.18,z-.08,z-.065),(-.18,.18,z+.065,z+.08),
+                             (-.18,-.165,z-.08,z+.08),(.165,.18,z-.08,z+.08),
+                             (-.008,.008,z-.08,z+.08)]:
+            faixa(s0,s1,face,face+.025,z0,z1,'#365068','totem-entrada-simbolo')
 
     def torre(self, e):
         cx, cy = e['centro']
@@ -420,7 +526,10 @@ def gerar(predios_json=RAIZ / 'config/plantas/predios.json'):
         from .geometria import sanear
     else:
         from geometria import sanear
-    features = sanear({'features': features}, recalcular_area=())[0]['features']
+    # Letras verticais têm pouca área no chão, apesar da face legível em altura.
+    features = sanear({'features': features}, recalcular_area=(),
+                     area_min_por_parte={'totem-entrada-texto': .0001,
+                                         'totem-entrada-simbolo': .0001})[0]['features']
     return {'type': 'FeatureCollection', 'properties': {
         'fonte': 'scripts/modelos_exterior.py (config/plantas/*.json, seção "exterior")',
         'aviso': 'Volumes aproximados a partir das plantas e de fotografias; alturas e acabamentos estimados.'},
@@ -430,8 +539,15 @@ def gerar(predios_json=RAIZ / 'config/plantas/predios.json'):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--saida', default=str(RAIZ / 'frontend/assets/data/exteriores.geojson'))
+    ap.add_argument('--predio', help='Regenera somente este prédio, preservando os demais modelos já publicados.')
     args = ap.parse_args()
     geo = gerar()
+    if args.predio:
+        novas = [f for f in geo['features'] if f['properties'].get('predio') == args.predio]
+        if not novas:
+            ap.error(f'Nenhum modelo gerado para {args.predio}.')
+        anterior = json.loads(Path(args.saida).read_text(encoding='utf-8')) if Path(args.saida).exists() else {'features': []}
+        geo['features'] = [f for f in anterior['features'] if f['properties'].get('predio') != args.predio] + novas
     Path(args.saida).write_text(json.dumps(geo, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     por = {}
     for f in geo['features']:

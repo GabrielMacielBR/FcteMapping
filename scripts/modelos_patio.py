@@ -16,6 +16,32 @@ def faixa(a, b, largura):
     return [(a[0]+nx, a[1]+ny), (b[0]+nx, b[1]+ny), (b[0]-nx, b[1]-ny), (a[0]-nx, a[1]-ny)]
 
 
+def muros_vazados(regras, detalhe):
+    """Grade com vãos reais, compartilhada pelas vistas interna e exterior."""
+    for muro in regras:
+        a, b = muro['de'], muro['ate']
+        comprimento = math.dist(a, b)
+        base, topo = muro['base_m'], muro['topo_m']
+        espessura, barra = muro['espessura_m'], muro['barra_m']
+        codigo, cor = muro['ambiente_id'], muro['cor_hex']
+        rodape = muro.get('rodape_m', .15)
+        detalhe(faixa(a, b, espessura), base, base+rodape, cor, codigo, 'servico')
+        colunas = max(1, math.ceil(comprimento/muro['modulo_m']))
+        # Os postes das pontas ficam dentro do vão, sem avançar sobre as paredes.
+        margem = barra/2/comprimento
+        for i in range(colunas+1):
+            t = margem+(1-2*margem)*i/colunas
+            c = interpolar(a, b, t)
+            ux, uy = (b[0]-a[0])/comprimento, (b[1]-a[1])/comprimento
+            inicio, fim = (c[0]-ux*barra/2,c[1]-uy*barra/2), (c[0]+ux*barra/2,c[1]+uy*barra/2)
+            detalhe(faixa(inicio, fim, espessura), base+rodape, topo, cor, codigo, 'servico')
+        altura = topo-base-rodape
+        linhas = max(1, math.ceil(altura/muro['modulo_m']))
+        for i in range(linhas+1):
+            z = base+rodape+(altura-barra)*i/linhas
+            detalhe(faixa(a, b, espessura+.015), z, z+barra, cor, codigo, 'servico')
+
+
 def ponto_no_anel(ponto, anel):
     dentro = False
     x, y = ponto
@@ -232,4 +258,5 @@ def aplicar_modelo_patio(geo, regra, conv):
         x, y = a
         detalhe([(x-.025,y-.025),(x+.025,y-.025),(x+.025,y+.025),(x-.025,y+.025)],
                 torre['altura_m'], torre['altura_m']+1, '#5d6469', torre['codigo'], 'servico')
+    muros_vazados(regra.get('muros_vazados', []), detalhe)
     return geo

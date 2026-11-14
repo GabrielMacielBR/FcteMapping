@@ -36,7 +36,7 @@ def _poligonos(geom):
     return []
 
 
-def sanear(geo, recalcular_area=('patio',)):
+def sanear(geo, recalcular_area=('patio',), area_min_por_parte=None):
     """Devolve (geo, relatório). `recalcular_area`: categorias cuja área segue a geometria nova."""
     feats = geo['features']
     if not feats:
@@ -74,7 +74,8 @@ def sanear(geo, recalcular_area=('patio',)):
         partes = [g] if g.is_valid else sorted(_poligonos(g.buffer(0)), key=lambda x: -x.area)
         if not g.is_valid:
             rel['consertadas'] += 1
-        partes = [x for x in partes if _m2(x, lat) >= AREA_MIN_M2]
+        minimo = (area_min_por_parte or {}).get(f['properties'].get('parte'), AREA_MIN_M2)
+        partes = [x for x in partes if _m2(x, lat) >= minimo]
         if not partes:
             rel['descartadas'] += 1
             continue

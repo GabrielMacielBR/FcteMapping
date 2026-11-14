@@ -85,8 +85,6 @@ const alturaPiso = () => nivel(['+', ESPESSURA_PISO, ['coalesce', ['get', 'altur
 // bloco ao corredor sem recorte na sala) e degraus da escada.
 const EXTRAS = [
   {id: 'portas', tipo: 'porta', cor: CATEGORIAS.circulacao.cor, alto: () => ESPESSURA_PISO + CATEGORIAS.circulacao.altura},
-  // Porta em 3D: folha de madeira de 2,05 m no vão da parede (porta de fachada em cinza-azulado).
-  {id: 'portas-3d', tipo: 'porta', cor: ['case', ['boolean', ['get', 'externa'], false], '#5b6f80', '#a0714b'], alto: () => ESPESSURA_PISO + 2.05},
   {id: 'degraus', tipo: 'degrau', cor: CATEGORIAS.escada.cor,
     alto: () => ['+', ESPESSURA_PISO, CATEGORIAS.circulacao.altura,
       ['*', ['get', 'subida'], ['coalesce', ['get', 'altura_escada'], PE_DIREITO]]]},

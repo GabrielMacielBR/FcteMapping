@@ -247,8 +247,9 @@ def arvores(q, rgb, livre, asfalto=None):
 def vagas_medidas(q, areas, rgb, feicoes):
     """Vagas de fileiras medidas no recorte alinhado (área com 'referencial' e 'fileiras').
 
-    Cada fileira é um centro v e uma extensão u no referencial girado do pátio; as vagas
-    de 2,5 × 5 m vão de ponta a ponta, e o carro 3D só entra onde a foto tem carro.
+    Cada fileira é um centro v e uma extensão u no referencial girado do pátio.
+    Vagas de carros usam 2,5 × 5 m; áreas de motos podem definir largura_vaga e
+    profundidade menores. O carro 3D só entra nas áreas de carros onde a foto tem carro.
     """
     marcas = []
     if rgb is not None:
@@ -256,6 +257,13 @@ def vagas_medidas(q, areas, rgb, feicoes):
         carro_px = (hsv[..., 2] < 80) | (hsv[..., 1] > 75) | (hsv[..., 2] > 205)
     for area in areas:
         ref = area['referencial']
+        largura_vaga = area.get('largura_vaga', VAGA_L)
+        profundidade = area.get('profundidade', VAGA_P)
+        divisoes = area.get('divisoes_gramadas', [])
+        if divisoes:
+            from shapely.geometry import Polygon, mapping
+            from shapely.ops import unary_union
+            grama = unary_union([Polygon(d['poligono']) for d in divisoes])
         (ox, oy), a = q.m(*ref['origem']), math.radians(ref['giro_graus'])
         ux, uy = math.cos(a), math.sin(a)          # ao longo da fileira
         nx, ny = -uy, ux                           # profundidade da vaga
@@ -287,13 +295,23 @@ def vagas_medidas(q, areas, rgb, feicoes):
                 fileiras.append({'v': c['v'] + lado * (meia + VAGA_P / 2), 'u': [u0, u1]})
         for f in fileiras:
             u0, u1 = f['u']
-            n = int((u1 - u0) / VAGA_L)
-            u0 += ((u1 - u0) - n * VAGA_L) / 2
+            n = int((u1 - u0) / largura_vaga)
+            u0 += ((u1 - u0) - n * largura_vaga) / 2
             for k in range(n + 1):
-                bx, by = pos(u0 + k * VAGA_L, f['v'])
-                marcas.append(('branca', retangulo_ll(q, bx, by, nx, ny, VAGA_P, .12)))
+                bx, by = pos(u0 + k * largura_vaga, f['v'])
+                aneis = retangulo_ll(q, bx, by, nx, ny, profundidade, .12)
+                if not divisoes:
+                    marcas.append(('branca', aneis))
+                else:
+                    restante = Polygon(aneis[0]).difference(grama)
+                    partes = [restante] if restante.geom_type == 'Polygon' else getattr(restante, 'geoms', [])
+                    marcas.extend(('branca', mapping(p)['coordinates']) for p in partes
+                                  if p.geom_type == 'Polygon' and not p.is_empty)
+            # O modelo 3D existente representa carros; não desenhá-los nas vagas de motos.
+            if area.get('veiculo') == 'moto':
+                continue
             for k in range(n):
-                cx, cy = pos(u0 + (k + .5) * VAGA_L, f['v'])
+                cx, cy = pos(u0 + (k + .5) * largura_vaga, f['v'])
                 ocupada = True
                 if rgb is not None:
                     i0, j0 = int(cy / RES), int(cx / RES)
@@ -308,9 +326,55 @@ def vagas_medidas(q, areas, rgb, feicoes):
     return marcas
 
 
-def vagas_em_linha(q, areas, rgb, feicoes):
+def faixas_de_pedestres(q, travessias):
+    """Barras da travessia, perpendiculares à direção de caminhada e alinhadas à entrada."""
+    feicoes = []
+    for t in travessias:
+        (ax, ay), (bx, by) = [q.m(*p) for p in t['linha']]
+        d = math.hypot(bx-ax, by-ay)
+        faixa, intervalo = t.get('faixa_m', .5), t.get('intervalo_m', .5)
+        n = int((d + intervalo) / (faixa + intervalo))
+        if n < 1:
+            continue
+        ux, uy = (bx-ax)/d, (by-ay)/d
+        inicio = (d - (n*faixa + (n-1)*intervalo))/2 + faixa/2
+        for i in range(n):
+            s = inicio + i*(faixa+intervalo)
+            aneis = retangulo_ll(q, ax+ux*s, ay+uy*s, -uy, ux, t.get('largura', 4), faixa)
+            feicoes.append({'type': 'Feature',
+                            'properties': {'tipo': 'marca', 'cor': 'branca', 'origem': 'travessia_manual', 'nome': t['nome']},
+                            'geometry': {'type': 'Polygon', 'coordinates': aneis}})
+    return feicoes
+
+
+def amostrar_faixa(pts, distancia):
+    """Posição e tangente suave por distância acumulada, inclusive em faixas curvas."""
+    trechos = [(a, b, math.dist(a, b)) for a, b in zip(pts, pts[1:]) if math.dist(a, b) > 1e-6]
+    total = sum(d for _, _, d in trechos)
+    if not trechos:
+        raise ValueError('Faixa sem comprimento.')
+    distancia = min(total, max(0., distancia))
+
+    def pos(s):
+        s = min(total, max(0., s))
+        for a, b, d in trechos:
+            if s <= d:
+                return a[0] + (b[0] - a[0]) * s / d, a[1] + (b[1] - a[1]) * s / d
+            s -= d
+        return trechos[-1][1]
+
+    cx, cy = pos(distancia)
+    ax, ay = pos(distancia - .75)
+    bx, by = pos(distancia + .75)
+    d = math.hypot(bx - ax, by - ay)
+    return cx, cy, (bx - ax) / d, (by - ay) / d
+
+
+def vagas_em_linha(q, areas, rgb, feicoes, *, carro_cabe=None):
     """Faixa de vagas ao longo de uma linha (área com 'linha'): vagas perpendiculares a ela,
-    centradas na linha, a cada 2,5 m; o carro 3D só entra onde a foto tem carro."""
+    centradas a cada 2,5 m pela distância acumulada, seguindo a tangente nas curvas.
+    O carro 3D depende da foto e, quando informado, do espaço livre para a carroceria.
+    """
     marcas = []
     carro_px = None
     if rgb is not None:
@@ -319,30 +383,32 @@ def vagas_em_linha(q, areas, rgb, feicoes):
     for area in areas:
         pts = [q.m(*p) for p in area['linha']]
         prof = area.get('profundidade', VAGA_P)
-        for (ax, ay), (bx, by) in zip(pts, pts[1:]):
-            d = math.hypot(bx - ax, by - ay)
-            n = int(d / VAGA_L)
-            if n < 1:
-                continue
-            ux, uy = (bx - ax) / d, (by - ay) / d
-            nx, ny = -uy, ux
-            ini = (d - n * VAGA_L) / 2
+        pintar_vagas = area.get('vagas_pintadas', area.get('piso') != 'brita')
+        d = sum(math.dist(a, b) for a, b in zip(pts, pts[1:]))
+        n = int(d / VAGA_L)
+        if n < 1:
+            continue
+        ini = (d - n * VAGA_L) / 2
+        if pintar_vagas:
             for k in range(n + 1):
-                s_ = ini + k * VAGA_L
-                marcas.append(('branca', retangulo_ll(q, ax + ux * s_, ay + uy * s_, nx, ny, prof, .12)))
-            for k in range(n):
-                s_ = ini + (k + .5) * VAGA_L
-                cx, cy = ax + ux * s_, ay + uy * s_
-                ocupada = True
-                if carro_px is not None:
-                    i0, j0, r = int(cy / RES), int(cx / RES), int(.9 / RES)
-                    janela = carro_px[max(0, i0 - r):i0 + r + 1, max(0, j0 - r):j0 + r + 1]
-                    ocupada = janela.size > 0 and janela.mean() > .22
-                if ocupada:
-                    lon, lat = q.ll(cx, cy)
-                    feicoes.append({'type': 'Feature', 'properties': {
-                        'tipo': 'carro', 'rumo': round(math.degrees(math.atan2(-ny, nx)), 1)},
-                        'geometry': {'type': 'Point', 'coordinates': [lon, lat]}})
+                cx, cy, ux, uy = amostrar_faixa(pts, ini + k * VAGA_L)
+                nx, ny = -uy, ux
+                marcas.append(('branca', retangulo_ll(q, cx, cy, nx, ny, prof, .12)))
+        for k in range(n):
+            cx, cy, ux, uy = amostrar_faixa(pts, ini + (k + .5) * VAGA_L)
+            nx, ny = -uy, ux
+            if carro_cabe is not None and not carro_cabe(cx, cy, ux, uy):
+                continue
+            ocupada = True
+            if carro_px is not None:
+                i0, j0, r = int(cy / RES), int(cx / RES), int(.9 / RES)
+                janela = carro_px[max(0, i0 - r):i0 + r + 1, max(0, j0 - r):j0 + r + 1]
+                ocupada = janela.size > 0 and janela.mean() > .22
+            if ocupada:
+                lon, lat = q.ll(cx, cy)
+                feicoes.append({'type': 'Feature', 'properties': {
+                    'tipo': 'carro', 'rumo': round(math.degrees(math.atan2(-ny, nx)), 1)},
+                    'geometry': {'type': 'Point', 'coordinates': [lon, lat]}})
     return marcas
 
 
@@ -496,6 +562,11 @@ def limpar_arvores(feicoes):
 
 
 def gerar(osm, poligonal, base_satelite=None, conferencia=None):
+    if __package__:
+        from .campus_osm import objetos_removidos
+    else:
+        from campus_osm import objetos_removidos
+    removidos = objetos_removidos()
     nos = {e['id']: (e['lon'], e['lat']) for e in osm['elements'] if e['type'] == 'node'}
     lote = [tuple(p) for p in poligonal['coordinates']]
     folga = .0015
@@ -517,6 +588,8 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
                         'geometry': {'type': 'Point', 'coordinates': q.ll(x, y)}})
 
     for e in osm['elements']:
+        if f"osm-{e['type'][0]}{e['id']}" in removidos:
+            continue
         t = e.get('tags', {})
         if e['type'] == 'node':
             if t.get('highway') == 'crossing':
@@ -595,6 +668,11 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
                 faixa_px(q, alvo, area['linha'], area['largura'])
         # Os pátios desenhados substituem os do OSM (contornos antigos e desalinhados com a foto).
         m_estac = m_vagas_area.copy()
+    # Recuos de embarque/desembarque ampliam a pista, sem produzir vagas ou carros.
+    for baia in cfg_estac.get('baias', []) + cfg_estac.get('faixas_viarias', []):
+        recuo = q.vazio()
+        cv2.fillPoly(recuo, [q.px(baia['poligono'])], 1)
+        m_via |= recuo & (1 - m_predio)
     m_estac &= (1 - m_predio)
     m_asfalto = (m_via | m_estac) & (1 - m_brita)
     m_brita &= (1 - m_predio)
@@ -603,15 +681,65 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
     # Caminhos de concreto: traçados em linha reta sobre o satélite (config/campus_caminhos.json).
     # A detecção automática foi descartada: dava manchas recortadas onde o caminho é reto.
     manual = RAIZ / 'config/campus_caminhos.json'
+    desativado = q.vazio()
+    grama_manual = q.vazio()
+    sob_cobertura = q.vazio()
+    travessias_manuais = []
+    objetos_descartados = []
     if manual.exists():
-        for c in json.loads(manual.read_text(encoding='utf-8'))['caminhos']:
-            faixa_px(q, m_calcada, c['linha'], c['largura'])
+        cfg_caminhos = json.loads(manual.read_text(encoding='utf-8'))
+        objetos_descartados = cfg_caminhos.get('objetos_descartados', [])
+        travessias_manuais = cfg_caminhos.get('travessias', [])
+        for area in cfg_caminhos.get('areas_desativadas', []):
+            cv2.fillPoly(desativado, [q.px(area['poligono'])], 1)
+        # Descartar a rede antiga antes de aplicar somente os passeios confirmados.
+        m_calcada &= (1 - desativado)
+        m_asfalto &= (1 - desativado)
+        jardins = list(cfg_caminhos.get('areas_gramadas', []))
+        jardins += [d for area in areas_manuais for d in area.get('divisoes_gramadas', [])]
+        for area in jardins:
+            cv2.fillPoly(grama_manual, [q.px(area['poligono'])], 1)
+            if area.get('meio_fio'):
+                aneis = [area['poligono'] + [area['poligono'][0]]]
+                feicoes.append({'type': 'Feature', 'properties': {'tipo': 'canteiro', 'nome': area['nome'],
+                                                               'altura_m': area.get('altura_m', .18)},
+                                'geometry': {'type': 'Polygon', 'coordinates': aneis}})
+        grama_manual &= (1 - m_predio)
+        m_calcada &= (1 - grama_manual)
+        m_asfalto &= (1 - grama_manual)
+        m_brita &= (1 - grama_manual)
+        concreto_manual = q.vazio()
+        for c in cfg_caminhos['caminhos']:
+            faixa_px(q, concreto_manual, c['linha'], c['largura'])
+        for area in cfg_caminhos.get('areas_cimentadas', []):
+            alvo = sob_cobertura if area.get('sob_cobertura') else concreto_manual
+            cv2.fillPoly(alvo, [q.px(area['poligono'])], 1)
+        # Os passeios e patamares de concreto recortam a brita, sem degraus sobrepostos.
+        concreto_manual &= (1 - m_predio) & (1 - m_asfalto) & (1 - grama_manual)
+        concreto_manual |= sob_cobertura & (1 - m_asfalto)
+        m_brita &= (1 - concreto_manual)
+        m_calcada |= concreto_manual
         m_calcada &= (1 - m_asfalto)
-    m_calcada &= (1 - m_predio)
+    m_calcada &= (1 - m_predio) | sob_cobertura
 
     # Vagas: pátios com fileiras medidas e faixas ao longo de linha. Nada é adivinhado.
+    piso_carros = (m_asfalto | m_brita) & (1 - m_calcada) & (1 - m_predio)
+
+    def carro_cabe(cx, cy, ux, uy):
+        # Mesma carroceria de 1,75 × 4,30 m desenhada por chao3d.js.
+        nx, ny = -uy, ux
+        pontos = np.array([[(cx + u * ux + v * nx) / RES, (cy + u * uy + v * ny) / RES]
+                           for u, v in [(-.875, -2.15), (.875, -2.15), (.875, 2.15), (-.875, 2.15)]], dtype=np.int32)
+        x0, y0 = pontos.min(axis=0)
+        x1, y1 = pontos.max(axis=0) + 1
+        if x0 < 0 or y0 < 0 or x1 > q.w or y1 > q.h:
+            return False
+        mascara = np.zeros((y1 - y0, x1 - x0), np.uint8)
+        cv2.fillPoly(mascara, [pontos - [x0, y0]], 1)
+        return bool(np.all(piso_carros[y0:y1, x0:x1][mascara != 0]))
+
     marcas = vagas_medidas(q, [ar for ar in areas_manuais if ar.get('fileiras') or ar.get('canteiros')], rgb, feicoes)
-    marcas += vagas_em_linha(q, [ar for ar in areas_manuais if 'linha' in ar], rgb, feicoes)
+    marcas += vagas_em_linha(q, [ar for ar in areas_manuais if 'linha' in ar], rgb, feicoes, carro_cabe=carro_cabe)
 
     # Faixa central tracejada nas vias de mão dupla; faixa de pedestre nos cruzamentos.
     for via in vias:
@@ -668,6 +796,9 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
     else:
         ocupado = m_asfalto | m_brita | m_calcada | cv2.dilate(m_predio, np.ones((int(4 / RES),) * 2, np.uint8))
     m_grama |= m_praca & (1 - ocupado)
+    m_grama |= grama_manual
+    m_mata &= (1 - grama_manual)
+    m_barro &= (1 - grama_manual)
 
     camadas = [('lote', m_lote, 50), ('barro', m_barro, 60), ('mata', m_mata, 300), ('grama', m_grama, 40),
                ('brita', m_brita, 4),
@@ -688,6 +819,14 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
     for cor, aneis in marcas:
         feicoes.append({'type': 'Feature', 'properties': {'tipo': 'marca', 'cor': cor},
                         'geometry': {'type': 'Polygon', 'coordinates': aneis}})
+    if travessias_manuais:
+        from shapely.geometry import shape, mapping
+        from shapely.ops import unary_union
+        pista = unary_union([shape(f['geometry']) for f in feicoes if f['properties']['tipo'] == 'asfalto'])
+        for f in faixas_de_pedestres(q, travessias_manuais):
+            pintura = shape(f['geometry']).intersection(pista)
+            partes = [pintura] if pintura.geom_type == 'Polygon' else getattr(pintura, 'geoms', [])
+            feicoes.extend({**f, 'geometry': mapping(g)} for g in partes if not g.is_empty and g.geom_type == 'Polygon')
     for x, y, raio in copas:
         ponto('arvore', x, y, raio_m=round(raio, 2))
     # Entradas do campus (config/campus_estacionamentos.json, "entradas").
@@ -748,7 +887,22 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
                 if d > 5:
                     ponto('banco', x + dx / d * 2.5, y + dy / d * 2.5, rumo=round(math.degrees(math.atan2(-dy, dx)), 1))
 
-    feicoes = limpar_arvores(feicoes)
+    def objeto_descartado(f):
+        if f['geometry']['type'] != 'Point':
+            return False
+        tipo = f['properties']['tipo']
+        posicao = q.m(*f['geometry']['coordinates'])
+        for objeto in objetos_descartados:
+            if (tipo == objeto['tipo'] and
+                    math.dist(posicao, q.m(*objeto['centro'])) <= objeto.get('raio_m', 1)):
+                return True
+        if tipo not in ('poste', 'banco'):
+            return False
+        c, r = q.px([f['geometry']['coordinates']])[0]
+        return (0 <= c < q.w and 0 <= r < q.h and desativado[r, c]
+                and not m_calcada[r, c] and not grama_manual[r, c])
+
+    feicoes = limpar_arvores([f for f in feicoes if not objeto_descartado(f)])
     return {'type': 'FeatureCollection', 'properties': {
         'fonte': 'scripts/campus_chao.py: lote oficial (CONPLAN 2023), vias e mobiliário do OpenStreetMap, '
                  'verdes e árvores da foto de satélite',

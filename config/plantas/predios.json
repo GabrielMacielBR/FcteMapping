@@ -56,24 +56,6 @@
       ]
     },
     {
-      "id": "empresa-junior",
-      "nome": "Empresas Juniores",
-      "titulo": "Sede das empresas juniores da FCTE",
-      "geojson": "frontend/assets/data/empresa-junior.geojson"
-    },
-    {
-      "id": "garagem",
-      "nome": "Garagem",
-      "titulo": "Garagem de veículos oficiais",
-      "geojson": "frontend/assets/data/garagem.geojson"
-    },
-    {
-      "id": "grupo-gerador",
-      "nome": "Grupo gerador",
-      "titulo": "Abrigo do grupo gerador a diesel",
-      "geojson": "frontend/assets/data/grupo-gerador.geojson"
-    },
-    {
       "id": "lab-anexo-1",
       "nome": "Galpão de laboratório",
       "titulo": "Galpão de laboratório (entre a UAC e a UED)",

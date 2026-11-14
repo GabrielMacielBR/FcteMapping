@@ -3608,7 +3608,30 @@
         ]
       ],
       "observacao": "Patio unificado por revisao humana: inclui as antigas areas abertas 6 e 7. Folgas de segmentacao de ate 22 cm fechadas; o teatro permanece rebaixado."
-    }
+    },
+    "muros_vazados": [
+      {
+        "nome": "Muro vazado entre o jardim e o depósito de limpeza",
+        "de": [
+          50.62,
+          47.72
+        ],
+        "ate": [
+          60.1,
+          47.72
+        ],
+        "base_m": -0.4,
+        "topo_m": 3.45,
+        "espessura_m": 0.16,
+        "barra_m": 0.065,
+        "modulo_m": 0.36,
+        "rodape_m": 0.15,
+        "cor_hex": "#626652",
+        "ambiente_id": "T-042",
+        "fonte": "Muro quadriculado conforme fotografia; implantação e altura indicadas pela equipe.",
+        "observacao": "Topo a aproximadamente 4,10 m do chão exterior; malha vazada de dimensões estimadas. A mesma geometria é copiada para a vista do campus."
+      }
+    ]
   },
   "alinhamento_campus": {
     "fonte": "frontend/assets/data/campus.geojson",
@@ -4834,11 +4857,11 @@
           ],
           [
             10.5,
-            55.3
+            54.45
           ],
           [
             10.07,
-            55.54
+            54.45
           ],
           [
             -0.21,
@@ -4873,16 +4896,8 @@
             55.54
           ],
           [
-            37.15,
-            55.54
-          ],
-          [
-            37.15,
-            52.03
-          ],
-          [
             28.17,
-            52.03
+            55.54
           ],
           [
             28.17,
@@ -4890,7 +4905,11 @@
           ],
           [
             10.5,
-            55.3
+            54.45
+          ],
+          [
+            10.07,
+            54.45
           ]
         ],
         "base": 3.9,
@@ -4915,15 +4934,41 @@
           ],
           [
             50.68,
-            55.54
+            54.6
           ],
           [
             37.15,
-            55.54
+            54.6
           ]
         ],
         "topo": 11.2,
         "cor": "#efefeb"
+      },
+      {
+        "tipo": "volume",
+        "parte": "auditorio-complemento",
+        "poligono": [
+          [
+            28.17,
+            35.72
+          ],
+          [
+            37.15,
+            37.4
+          ],
+          [
+            37.15,
+            54.6
+          ],
+          [
+            28.17,
+            54.6
+          ]
+        ],
+        "base": 3.9,
+        "topo": 11.2,
+        "cor": "#efefeb",
+        "observacao": "Continuação do volume/cobertura do auditório até a ala vizinha, conforme contorno verde e satélite da equipe. Preserva o nível térreo sob o balanço."
       },
       {
         "tipo": "volume",
@@ -5562,68 +5607,6 @@
       },
       {
         "tipo": "pele",
-        "parte": "janela",
-        "de": [
-          10.07,
-          55.54
-        ],
-        "ate": [
-          50.68,
-          55.54
-        ],
-        "fora": [
-          0,
-          1
-        ],
-        "inicio": 1.5,
-        "fim": 38.0,
-        "base": 6.5,
-        "topo": 7.1,
-        "espessura": 0.05,
-        "cor": "#4f5b62"
-      },
-      {
-        "tipo": "pele",
-        "parte": "vidro",
-        "de": [
-          10.5,
-          55.3
-        ],
-        "ate": [
-          28.17,
-          53.6
-        ],
-        "fora": [
-          0,
-          1
-        ],
-        "base": 0,
-        "topo": 3.9,
-        "espessura": 0.08,
-        "cor": "#5b7887"
-      },
-      {
-        "tipo": "pele",
-        "parte": "vidro",
-        "de": [
-          28.17,
-          52.03
-        ],
-        "ate": [
-          37.15,
-          52.03
-        ],
-        "fora": [
-          0,
-          1
-        ],
-        "base": 0,
-        "topo": 3.9,
-        "espessura": 0.08,
-        "cor": "#5b7887"
-      },
-      {
-        "tipo": "pele",
         "parte": "brise",
         "de": [
           37.15,
@@ -5644,28 +5627,6 @@
         "recuo": 0.05,
         "espessura": 0.12,
         "cor": "#a9aeb0"
-      },
-      {
-        "tipo": "pele",
-        "parte": "janela",
-        "de": [
-          37.15,
-          37.4
-        ],
-        "ate": [
-          50.58,
-          39.98
-        ],
-        "fora": [
-          0,
-          -1
-        ],
-        "inicio": 7.0,
-        "fim": 13.2,
-        "base": 8.2,
-        "topo": 8.9,
-        "espessura": 0.05,
-        "cor": "#4f5b62"
       },
       {
         "tipo": "pele",
@@ -6176,7 +6137,10 @@
             70.2,
             14.2
           ]
-        ]
+        ],
+        "orientacao_graus": -47.16793584,
+        "inclinacao_graus": 10,
+        "observacao": "Fileiras paralelas entre as alas, em direção aproximadamente leste-oeste, conforme satélite fornecido pela equipe. Inclinação visual estimada de 10 graus."
       },
       {
         "tipo": "paineis_solares",
@@ -6205,7 +6169,10 @@
             27.6,
             51.0
           ]
-        ]
+        ],
+        "orientacao_graus": -47.16793584,
+        "inclinacao_graus": 10,
+        "observacao": "Fileiras paralelas entre as alas, em direção aproximadamente leste-oeste, conforme satélite fornecido pela equipe. Inclinação visual estimada de 10 graus."
       },
       {
         "tipo": "copiar_planta",
@@ -6221,11 +6188,943 @@
         ],
         "excluir_ambientes": [
           "T-031",
-          "T-037"
+          "T-037",
+          "T-053"
         ]
+      },
+      {
+        "tipo": "volume",
+        "parte": "deposito-limpeza-base",
+        "retangulo": [
+          55.6,
+          47.8,
+          60.05,
+          55.3
+        ],
+        "base": 0,
+        "topo": 0.12,
+        "cor": "#9c998d"
+      },
+      {
+        "tipo": "volume",
+        "parte": "deposito-limpeza-corpo",
+        "retangulo": [
+          55.65,
+          47.85,
+          60,
+          55.25
+        ],
+        "base": 0.12,
+        "topo": 2.62,
+        "cor": "#b7ac94"
+      },
+      {
+        "tipo": "volume",
+        "parte": "deposito-limpeza-telhado",
+        "retangulo": [
+          55.57,
+          47.77,
+          60.08,
+          55.33
+        ],
+        "base": 2.62,
+        "topo": 2.72,
+        "cor": "#c3bcaa"
+      },
+      {
+        "tipo": "volume",
+        "parte": "deposito-limpeza-porta",
+        "retangulo": [
+          56.05,
+          55.25,
+          56.84,
+          55.29
+        ],
+        "base": 0.15,
+        "topo": 2.23,
+        "cor": "#827968"
+      },
+      {
+        "tipo": "volume",
+        "parte": "deposito-limpeza-porta",
+        "retangulo": [
+          56.87,
+          55.25,
+          57.66,
+          55.29
+        ],
+        "base": 0.15,
+        "topo": 2.23,
+        "cor": "#827968"
+      },
+      {
+        "tipo": "volume",
+        "parte": "deposito-limpeza-nervura",
+        "retangulo": [
+          55.75,
+          47.79,
+          55.785,
+          55.31
+        ],
+        "base": 2.72,
+        "topo": 2.76,
+        "cor": "#aaa38f"
+      },
+      {
+        "tipo": "volume",
+        "parte": "deposito-limpeza-nervura",
+        "retangulo": [
+          56.25,
+          47.79,
+          56.285,
+          55.31
+        ],
+        "base": 2.72,
+        "topo": 2.76,
+        "cor": "#aaa38f"
+      },
+      {
+        "tipo": "volume",
+        "parte": "deposito-limpeza-nervura",
+        "retangulo": [
+          56.75,
+          47.79,
+          56.785,
+          55.31
+        ],
+        "base": 2.72,
+        "topo": 2.76,
+        "cor": "#aaa38f"
+      },
+      {
+        "tipo": "volume",
+        "parte": "deposito-limpeza-nervura",
+        "retangulo": [
+          57.25,
+          47.79,
+          57.285,
+          55.31
+        ],
+        "base": 2.72,
+        "topo": 2.76,
+        "cor": "#aaa38f"
+      },
+      {
+        "tipo": "volume",
+        "parte": "deposito-limpeza-nervura",
+        "retangulo": [
+          57.75,
+          47.79,
+          57.785,
+          55.31
+        ],
+        "base": 2.72,
+        "topo": 2.76,
+        "cor": "#aaa38f"
+      },
+      {
+        "tipo": "volume",
+        "parte": "deposito-limpeza-nervura",
+        "retangulo": [
+          58.25,
+          47.79,
+          58.285,
+          55.31
+        ],
+        "base": 2.72,
+        "topo": 2.76,
+        "cor": "#aaa38f"
+      },
+      {
+        "tipo": "volume",
+        "parte": "deposito-limpeza-nervura",
+        "retangulo": [
+          58.75,
+          47.79,
+          58.785,
+          55.31
+        ],
+        "base": 2.72,
+        "topo": 2.76,
+        "cor": "#aaa38f"
+      },
+      {
+        "tipo": "volume",
+        "parte": "deposito-limpeza-nervura",
+        "retangulo": [
+          59.25,
+          47.79,
+          59.285,
+          55.31
+        ],
+        "base": 2.72,
+        "topo": 2.76,
+        "cor": "#aaa38f"
+      },
+      {
+        "tipo": "volume",
+        "parte": "deposito-limpeza-nervura",
+        "retangulo": [
+          59.75,
+          47.79,
+          59.785,
+          55.31
+        ],
+        "base": 2.72,
+        "topo": 2.76,
+        "cor": "#aaa38f"
+      },
+      {
+        "tipo": "volume",
+        "parte": "jardins-entrada-sebe",
+        "retangulo": [
+          1.25,
+          60.9,
+          18.75,
+          61.25
+        ],
+        "base": 0.12,
+        "topo": 0.38,
+        "cor": "#627c37"
+      },
+      {
+        "tipo": "volume",
+        "parte": "jardins-entrada-sebe",
+        "retangulo": [
+          1.295,
+          60.945,
+          18.705,
+          61.205
+        ],
+        "base": 0.38,
+        "topo": 0.55,
+        "cor": "#809645"
+      },
+      {
+        "tipo": "volume",
+        "parte": "jardins-entrada-sebe",
+        "retangulo": [
+          1.15,
+          56.1,
+          1.5,
+          61.1
+        ],
+        "base": 0.12,
+        "topo": 0.38,
+        "cor": "#627c37"
+      },
+      {
+        "tipo": "volume",
+        "parte": "jardins-entrada-sebe",
+        "retangulo": [
+          1.1949999999999998,
+          56.145,
+          1.455,
+          61.055
+        ],
+        "base": 0.38,
+        "topo": 0.55,
+        "cor": "#809645"
+      },
+      {
+        "tipo": "volume",
+        "parte": "jardins-entrada-sebe",
+        "retangulo": [
+          18.5,
+          56.1,
+          18.85,
+          61.1
+        ],
+        "base": 0.12,
+        "topo": 0.38,
+        "cor": "#627c37"
+      },
+      {
+        "tipo": "volume",
+        "parte": "jardins-entrada-sebe",
+        "retangulo": [
+          18.545,
+          56.145,
+          18.805,
+          61.055
+        ],
+        "base": 0.38,
+        "topo": 0.55,
+        "cor": "#809645"
+      },
+      {
+        "tipo": "volume",
+        "parte": "jardins-entrada-sebe",
+        "retangulo": [
+          29.75,
+          60.9,
+          50.25,
+          61.25
+        ],
+        "base": 0.12,
+        "topo": 0.38,
+        "cor": "#627c37"
+      },
+      {
+        "tipo": "volume",
+        "parte": "jardins-entrada-sebe",
+        "retangulo": [
+          29.795,
+          60.945,
+          50.205,
+          61.205
+        ],
+        "base": 0.38,
+        "topo": 0.55,
+        "cor": "#809645"
+      },
+      {
+        "tipo": "volume",
+        "parte": "jardins-entrada-sebe",
+        "retangulo": [
+          29.65,
+          56.1,
+          30.0,
+          61.1
+        ],
+        "base": 0.12,
+        "topo": 0.38,
+        "cor": "#627c37"
+      },
+      {
+        "tipo": "volume",
+        "parte": "jardins-entrada-sebe",
+        "retangulo": [
+          29.695,
+          56.145,
+          29.955,
+          61.055
+        ],
+        "base": 0.38,
+        "topo": 0.55,
+        "cor": "#809645"
+      },
+      {
+        "tipo": "volume",
+        "parte": "jardins-entrada-sebe",
+        "retangulo": [
+          50.0,
+          56.1,
+          50.35,
+          61.1
+        ],
+        "base": 0.12,
+        "topo": 0.38,
+        "cor": "#627c37"
+      },
+      {
+        "tipo": "volume",
+        "parte": "jardins-entrada-sebe",
+        "retangulo": [
+          50.045,
+          56.145,
+          50.305,
+          61.055
+        ],
+        "base": 0.38,
+        "topo": 0.55,
+        "cor": "#809645"
+      },
+      {
+        "tipo": "cilindro",
+        "parte": "jardins-entrada-arbusto",
+        "centro": [
+          7,
+          58
+        ],
+        "raio": 0.65,
+        "base": 0.12,
+        "topo": 0.55,
+        "cor": "#3f6238"
+      },
+      {
+        "tipo": "cilindro",
+        "parte": "jardins-entrada-arbusto",
+        "centro": [
+          7,
+          58
+        ],
+        "raio": 0.55,
+        "base": 0.55,
+        "topo": 0.9,
+        "cor": "#3f6238"
+      },
+      {
+        "tipo": "cilindro",
+        "parte": "jardins-entrada-arbusto",
+        "centro": [
+          7,
+          58
+        ],
+        "raio": 0.35,
+        "base": 0.9,
+        "topo": 1.03,
+        "cor": "#3f6238"
+      },
+      {
+        "tipo": "cilindro",
+        "parte": "jardins-entrada-arbusto",
+        "centro": [
+          13.8,
+          58.2
+        ],
+        "raio": 0.65,
+        "base": 0.12,
+        "topo": 0.55,
+        "cor": "#3f6238"
+      },
+      {
+        "tipo": "cilindro",
+        "parte": "jardins-entrada-arbusto",
+        "centro": [
+          13.8,
+          58.2
+        ],
+        "raio": 0.55,
+        "base": 0.55,
+        "topo": 0.9,
+        "cor": "#3f6238"
+      },
+      {
+        "tipo": "cilindro",
+        "parte": "jardins-entrada-arbusto",
+        "centro": [
+          13.8,
+          58.2
+        ],
+        "raio": 0.35,
+        "base": 0.9,
+        "topo": 1.03,
+        "cor": "#3f6238"
+      },
+      {
+        "tipo": "cilindro",
+        "parte": "jardins-entrada-arbusto",
+        "centro": [
+          35.5,
+          58
+        ],
+        "raio": 0.65,
+        "base": 0.12,
+        "topo": 0.55,
+        "cor": "#3f6238"
+      },
+      {
+        "tipo": "cilindro",
+        "parte": "jardins-entrada-arbusto",
+        "centro": [
+          35.5,
+          58
+        ],
+        "raio": 0.55,
+        "base": 0.55,
+        "topo": 0.9,
+        "cor": "#3f6238"
+      },
+      {
+        "tipo": "cilindro",
+        "parte": "jardins-entrada-arbusto",
+        "centro": [
+          35.5,
+          58
+        ],
+        "raio": 0.35,
+        "base": 0.9,
+        "topo": 1.03,
+        "cor": "#3f6238"
+      },
+      {
+        "tipo": "cilindro",
+        "parte": "jardins-entrada-arbusto",
+        "centro": [
+          43,
+          58.2
+        ],
+        "raio": 0.65,
+        "base": 0.12,
+        "topo": 0.55,
+        "cor": "#3f6238"
+      },
+      {
+        "tipo": "cilindro",
+        "parte": "jardins-entrada-arbusto",
+        "centro": [
+          43,
+          58.2
+        ],
+        "raio": 0.55,
+        "base": 0.55,
+        "topo": 0.9,
+        "cor": "#3f6238"
+      },
+      {
+        "tipo": "cilindro",
+        "parte": "jardins-entrada-arbusto",
+        "centro": [
+          43,
+          58.2
+        ],
+        "raio": 0.35,
+        "base": 0.9,
+        "topo": 1.03,
+        "cor": "#3f6238"
+      },
+      {
+        "tipo": "volume",
+        "parte": "jardins-entrada-folhagem",
+        "poligono": [
+          [
+            3.3,
+            59.12
+          ],
+          [
+            4.1499999999999995,
+            59.0
+          ],
+          [
+            3.3,
+            58.88
+          ]
+        ],
+        "base": 0.12,
+        "topo": 0.48,
+        "cor": "#62843b"
+      },
+      {
+        "tipo": "volume",
+        "parte": "jardins-entrada-folhagem",
+        "poligono": [
+          [
+            3.222865486837615,
+            59.09192533317428
+          ],
+          [
+            3.951137776651131,
+            59.54636946823356
+          ],
+          [
+            3.3771345131623844,
+            58.90807466682572
+          ]
+        ],
+        "base": 0.12,
+        "topo": 0.57,
+        "cor": "#759447"
+      },
+      {
+        "tipo": "volume",
+        "parte": "jardins-entrada-folhagem",
+        "poligono": [
+          [
+            3.181823069638535,
+            59.02083778132003
+          ],
+          [
+            3.4476009510168906,
+            59.83708659006038
+          ],
+          [
+            3.4181769303614646,
+            58.97916221867997
+          ]
+        ],
+        "base": 0.12,
+        "topo": 0.6599999999999999,
+        "cor": "#486d34"
+      },
+      {
+        "tipo": "volume",
+        "parte": "jardins-entrada-folhagem",
+        "poligono": [
+          [
+            3.196076951545867,
+            58.94
+          ],
+          [
+            2.875,
+            59.73612159321677
+          ],
+          [
+            3.4039230484541325,
+            59.06
+          ]
+        ],
+        "base": 0.12,
+        "topo": 0.48,
+        "cor": "#62843b"
+      },
+      {
+        "tipo": "volume",
+        "parte": "jardins-entrada-folhagem",
+        "poligono": [
+          [
+            3.2589575828009196,
+            58.88723688550569
+          ],
+          [
+            2.501261272331978,
+            59.290717121826816
+          ],
+          [
+            3.34104241719908,
+            59.11276311449431
+          ]
+        ],
+        "base": 0.12,
+        "topo": 0.57,
+        "cor": "#759447"
+      },
+      {
+        "tipo": "volume",
+        "parte": "jardins-entrada-folhagem",
+        "poligono": [
+          [
+            3.34104241719908,
+            58.88723688550569
+          ],
+          [
+            2.501261272331978,
+            58.709282878173184
+          ],
+          [
+            3.2589575828009196,
+            59.11276311449431
+          ]
+        ],
+        "base": 0.12,
+        "topo": 0.6599999999999999,
+        "cor": "#486d34"
+      },
+      {
+        "tipo": "volume",
+        "parte": "jardins-entrada-folhagem",
+        "poligono": [
+          [
+            3.4039230484541325,
+            58.94
+          ],
+          [
+            2.8749999999999996,
+            58.26387840678323
+          ],
+          [
+            3.196076951545867,
+            59.06
+          ]
+        ],
+        "base": 0.12,
+        "topo": 0.48,
+        "cor": "#62843b"
+      },
+      {
+        "tipo": "volume",
+        "parte": "jardins-entrada-folhagem",
+        "poligono": [
+          [
+            3.4181769303614646,
+            59.02083778132003
+          ],
+          [
+            3.44760095101689,
+            58.16291340993962
+          ],
+          [
+            3.181823069638535,
+            58.97916221867997
+          ]
+        ],
+        "base": 0.12,
+        "topo": 0.57,
+        "cor": "#759447"
+      },
+      {
+        "tipo": "volume",
+        "parte": "jardins-entrada-folhagem",
+        "poligono": [
+          [
+            3.3771345131623844,
+            59.09192533317428
+          ],
+          [
+            3.951137776651131,
+            58.45363053176644
+          ],
+          [
+            3.222865486837615,
+            58.90807466682572
+          ]
+        ],
+        "base": 0.12,
+        "topo": 0.6599999999999999,
+        "cor": "#486d34"
+      },
+      {
+        "tipo": "volume",
+        "parte": "jardins-entrada-folhagem",
+        "poligono": [
+          [
+            47.5,
+            59.12
+          ],
+          [
+            48.35,
+            59.0
+          ],
+          [
+            47.5,
+            58.88
+          ]
+        ],
+        "base": 0.12,
+        "topo": 0.48,
+        "cor": "#62843b"
+      },
+      {
+        "tipo": "volume",
+        "parte": "jardins-entrada-folhagem",
+        "poligono": [
+          [
+            47.422865486837615,
+            59.09192533317428
+          ],
+          [
+            48.15113777665113,
+            59.54636946823356
+          ],
+          [
+            47.577134513162385,
+            58.90807466682572
+          ]
+        ],
+        "base": 0.12,
+        "topo": 0.57,
+        "cor": "#759447"
+      },
+      {
+        "tipo": "volume",
+        "parte": "jardins-entrada-folhagem",
+        "poligono": [
+          [
+            47.381823069638536,
+            59.02083778132003
+          ],
+          [
+            47.64760095101689,
+            59.83708659006038
+          ],
+          [
+            47.618176930361464,
+            58.97916221867997
+          ]
+        ],
+        "base": 0.12,
+        "topo": 0.6599999999999999,
+        "cor": "#486d34"
+      },
+      {
+        "tipo": "volume",
+        "parte": "jardins-entrada-folhagem",
+        "poligono": [
+          [
+            47.396076951545865,
+            58.94
+          ],
+          [
+            47.075,
+            59.73612159321677
+          ],
+          [
+            47.603923048454135,
+            59.06
+          ]
+        ],
+        "base": 0.12,
+        "topo": 0.48,
+        "cor": "#62843b"
+      },
+      {
+        "tipo": "volume",
+        "parte": "jardins-entrada-folhagem",
+        "poligono": [
+          [
+            47.45895758280092,
+            58.88723688550569
+          ],
+          [
+            46.701261272331976,
+            59.290717121826816
+          ],
+          [
+            47.54104241719908,
+            59.11276311449431
+          ]
+        ],
+        "base": 0.12,
+        "topo": 0.57,
+        "cor": "#759447"
+      },
+      {
+        "tipo": "volume",
+        "parte": "jardins-entrada-folhagem",
+        "poligono": [
+          [
+            47.54104241719908,
+            58.88723688550569
+          ],
+          [
+            46.701261272331976,
+            58.709282878173184
+          ],
+          [
+            47.45895758280092,
+            59.11276311449431
+          ]
+        ],
+        "base": 0.12,
+        "topo": 0.6599999999999999,
+        "cor": "#486d34"
+      },
+      {
+        "tipo": "volume",
+        "parte": "jardins-entrada-folhagem",
+        "poligono": [
+          [
+            47.603923048454135,
+            58.94
+          ],
+          [
+            47.075,
+            58.26387840678323
+          ],
+          [
+            47.396076951545865,
+            59.06
+          ]
+        ],
+        "base": 0.12,
+        "topo": 0.48,
+        "cor": "#62843b"
+      },
+      {
+        "tipo": "volume",
+        "parte": "jardins-entrada-folhagem",
+        "poligono": [
+          [
+            47.618176930361464,
+            59.02083778132003
+          ],
+          [
+            47.64760095101689,
+            58.16291340993962
+          ],
+          [
+            47.381823069638536,
+            58.97916221867997
+          ]
+        ],
+        "base": 0.12,
+        "topo": 0.57,
+        "cor": "#759447"
+      },
+      {
+        "tipo": "volume",
+        "parte": "jardins-entrada-folhagem",
+        "poligono": [
+          [
+            47.577134513162385,
+            59.09192533317428
+          ],
+          [
+            48.15113777665113,
+            58.45363053176644
+          ],
+          [
+            47.422865486837615,
+            58.90807466682572
+          ]
+        ],
+        "base": 0.12,
+        "topo": 0.6599999999999999,
+        "cor": "#486d34"
+      },
+      {
+        "tipo": "totem",
+        "centro": [
+          31.7,
+          59.5
+        ],
+        "giro_graus": 65,
+        "largura_m": 0.85,
+        "espessura_m": 0.22,
+        "altura_m": 5.9,
+        "texto": "Unidade Acadêmica - UAC",
+        "observacao": "Única placa no jardim leste, perto do patamar de entrada, com a face voltada para quem chega pelo passeio. Posição, giro e altura estimados conforme fotografia da equipe."
+      },
+      {
+        "tipo": "fachada_entrada",
+        "limites_x": [
+          10.5,
+          28.17,
+          50.68
+        ],
+        "vidro_y": 55.02,
+        "borda_y": 55.54,
+        "fundo_y": 54.6,
+        "base_vidro_m": 0.12,
+        "altura_entrada_m": 3.9,
+        "altura_extremidade_m": 0.38,
+        "topo_m": 11.2,
+        "portas_x": [
+          21.8,
+          23.8,
+          25.8
+        ],
+        "puxadores_x": [
+          23.65,
+          23.95
+        ],
+        "soleira_m": 0.85,
+        "nivel_passeio_m": 0.155,
+        "patamar": [
+          19,
+          55.47,
+          29.5,
+          65.4
+        ],
+        "observacao": "Fachada conforme fotografia e esboço da equipe: vidro sob o balanço e sob a borda branca diagonal. Cotas e caixilhos aproximados; patamar suaviza a diferença de nível até o passeio."
       }
-    ]
+    ],
+    "deposito_limpeza": {
+      "nome": "Depósito de materiais de limpeza",
+      "fonte": "Local e implantação indicados pela equipe em fotografia de satélite e marcação na vista superior.",
+      "observacao": "Volume externo aproximado, alinhado à ala de informática; dimensões e altura visuais estimadas, sem levantamento."
+    },
+    "jardins_entrada": {
+      "fonte": "Fotografias da entrada da UAC fornecidas pela equipe; disposição auxiliada pela marcação sobre o mapa.",
+      "observacao": "Dois canteiros com grama, sebe baixa e plantas; passeio principal de 4 m e patamar alinhado à Entrada T-055. Dimensões aproximadas."
+    }
   },
   "_entradas": "Acessos externos (o PDF não desenha porta na fachada). Com esta lista, o motor de rotas fecha toda a borda externa do térreo e só abre nestes ambientes (pátio, jardim e as \"portas de fachada\" lidas do PDF não abrem sozinhos: no PDF elas são basculantes de sanitário). Aplicar com python -m scripts.marcar_entradas.",
-  "entradas": [{"id": "T-052", "nome": "Hall Recepção", "fonte": "recepção na fachada (planta UAC)"}, {"id": "T-045", "nome": "Hall", "fonte": "hall de entrada voltado ao pátio de acesso (planta UAC)"}, {"id": "T-055", "nome": "Entrada", "fonte": "pátio de entrada (planta UAC)"}]
+  "entradas": [
+    {
+      "id": "T-052",
+      "nome": "Hall Recepção",
+      "fonte": "recepção na fachada (planta UAC)"
+    },
+    {
+      "id": "T-045",
+      "nome": "Hall",
+      "fonte": "hall de entrada voltado ao pátio de acesso (planta UAC)"
+    },
+    {
+      "id": "T-055",
+      "nome": "Entrada",
+      "fonte": "pátio de entrada (planta UAC)"
+    }
+  ]
 }

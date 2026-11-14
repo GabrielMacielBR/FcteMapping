@@ -1814,6 +1814,21 @@ def recortar_area_externa(geo, cfg):
             f['geometry']['coordinates'] = [externo, *furos]
             mantidas.append(f)
     geo['features'] = mantidas
+    if regra.get('remover_piso'):
+        from shapely.geometry import Polygon, mapping, shape
+        from shapely.ops import transform, unary_union
+        recortes = unary_union([Polygon(anel) for anel in regra['remover_piso']])
+        finais = []
+        for f in geo['features']:
+            p = f['properties']
+            if p.get('tipo') != 'piso' or p.get('andar') != regra['andar']:
+                finais.append(f)
+                continue
+            restante = transform(inv, shape(f['geometry'])).difference(recortes)
+            partes = [restante] if restante.geom_type == 'Polygon' else getattr(restante, 'geoms', [])
+            finais.extend({**f, 'geometry': mapping(transform(conv, g))}
+                          for g in partes if not g.is_empty and g.geom_type == 'Polygon')
+        geo['features'] = finais
     return geo
 
 

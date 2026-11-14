@@ -68,6 +68,9 @@ export function pecasDoChao(chao) {
       add(retangulo(c, 1.55, 2.3, r - 90, 0, -0.2), 0.85, 1.4, cor, 'carro');
       add(retangulo(c, 1.6, 2.0, r - 90, 0, -0.2), 0.9, 1.32, '#2e3a44', 'carro');
     } else if (p.tipo === 'poste') {
+      // Nos pátios, a planta já desenha a luminária própria (cuia ou dois globos).
+      // O ponto fica no chão apenas para a iluminação, sem outro poste sobreposto.
+      if (p.desenhado === false) continue;
       add(circulo(c, 0.07, 6), 0, 6.5, '#5a6166', 'poste');
       add(retangulo(c, 0.35, 0.7, 0, 0, 0.3), 6.3, 6.5, '#e9e6d8', 'poste');
     } else if (p.tipo === 'banco') {

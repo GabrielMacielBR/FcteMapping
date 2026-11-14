@@ -2626,6 +2626,16 @@
     }
   ],
   "_entradas": "Acessos externos (o PDF não desenha porta na fachada). Com esta lista, o motor de rotas fecha toda a borda externa do térreo e só abre nestes ambientes (pátio, jardim e as \"portas de fachada\" lidas do PDF não abrem sozinhos: no PDF elas são basculantes de sanitário). Aplicar com python -m scripts.marcar_entradas.",
-  "entradas": [{"id": "T-054", "nome": "Hall de Acesso Sul", "fonte": "porta principal sul: entrada recuada de pé-direito duplo (planta e fotos ArchDaily/FCTE)"}, {"id": "T-017", "nome": "Hall de Acesso Norte", "fonte": "porta principal norte (planta)"}, {"id": "T-057", "nome": "Área aberta 1", "fonte": "área coberta em frente ao Hall de Acesso Norte (planta)"}, {"id": "T-064", "nome": "Rampa", "fonte": "rampa externa do pórtico oeste, que sobe ao superior (planta e fotos)"}],
-  "entradas_somente": true
+  "entradas": [{"id": "T-054", "nome": "Hall de Acesso Sul", "fonte": "porta principal sul: entrada recuada de pé-direito duplo (planta e fotos ArchDaily/FCTE)"}, {"id": "T-017", "nome": "Hall de Acesso Norte", "fonte": "porta principal norte (planta)"}, {"id": "T-064", "nome": "Rampa", "fonte": "rampa externa do pórtico oeste, que sobe ao superior (planta e fotos)"}],
+  "entradas_somente": true,
+  "recorte_externo": {
+    "andar": 0,
+    "limite_y_m": 38.0,
+    "descartar_codigos": ["T-057"],
+    "remover_piso": [
+      [[60.8, -8.5], [88.0, -8.5], [88.0, -0.5], [60.8, -0.5]],
+      [[52.0, -8.5], [60.8, -8.5], [60.8, -0.3], [52.0, -0.3]]
+    ],
+    "observacao": "Retirar a faixa isolada de laje fora da fachada sul, riscada pela equipe. Ambientes internos e cobertura da entrada preservados."
+  }
 }
