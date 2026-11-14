@@ -1731,8 +1731,9 @@ async function iniciar() {
     let aplicado = false;
     try { aplicado = aplicarHash(); } catch (e) { console.error(e); }
     animacaoDeEntrada(aplicado);
-    // Créditos fechados num "i" (o MapLibre abre o compacto na primeira carga).
-    mapa.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
+    // Créditos num "i": o texto só aparece quando a pessoa toca (OSM e Esri pedem o crédito acessível).
+    const creditos = mapa.getContainer().querySelector('.maplibregl-ctrl-attrib');
+    creditos?.querySelector('.maplibregl-ctrl-attrib-button')?.addEventListener('click', () => creditos.classList.toggle('cp-aberto'));
     // Links internos (ex.: "Ver no mapa" do assistente) trocam só o #: abre a sala sem recarregar.
     addEventListener('hashchange', () => { try { aplicarHash(); } catch (e) { console.error(e); } });
     // Navegação: gesto da pessoa no mapa para de puxar a câmera para o GPS.

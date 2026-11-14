@@ -4,6 +4,8 @@
    "Ver no mapa" troca só o # da URL: o campus.js abre o prédio e a sala sem recarregar.
    Tudo que vem do servidor entra no DOM como texto (nunca innerHTML). */
 
+import {miltonSvg, montarMilton} from './milton.js';
+
 const $ = (id) => document.getElementById(id);
 const CHAVE = 'campus-fcte-chat-v1';
 const MAX_TURNOS = 30;
@@ -101,6 +103,15 @@ function blocos(texto, fontes) {
 
 /* ---------- desenho das mensagens ---------- */
 
+// Rostinho do Milton nos balões: um SVG parado, desenhado uma vez e copiado.
+let rostinho = null;
+function avatarBalao() {
+  const s = el('span', {class: 'as-av', 'aria-hidden': 'true'});
+  if (rostinho === null) rostinho = miltonSvg(64);
+  s.innerHTML = rostinho;   // SVG gerado aqui mesmo (open-bot-avatar), nunca dado do servidor
+  return s;
+}
+
 function msgUsuario(texto) {
   return el('div', {class: 'as-msg usuario'}, el('div', {class: 'as-bolha', text: texto}));
 }
@@ -144,22 +155,22 @@ function parte(p) {
 }
 
 function msgResposta(resposta) {
-  const caixaMsg = el('div', {class: 'as-msg bot'});
+  const respostas = el('div', {class: 'as-respostas'});
   if (resposta.erro) {
     const erro = el('p', {class: 'as-erro'}, resposta.erro);
     if (resposta.offline) erro.append(' O mapa e a ', el('a', {href: '/coleta', text: 'coleta'}), ' continuam funcionando sem internet.');
-    caixaMsg.append(erro);
+    respostas.append(erro);
   } else {
-    for (const p of resposta.partes || []) caixaMsg.append(parte(p));
+    for (const p of resposta.partes || []) respostas.append(parte(p));
   }
-  return caixaMsg;
+  return el('div', {class: 'as-msg bot'}, avatarBalao(), respostas);
 }
 
 function pensando() {
-  return el('div', {class: 'as-msg bot', id: 'pensando'},
+  return el('div', {class: 'as-msg bot', id: 'pensando'}, avatarBalao(),
     el('div', {class: 'as-pensando'},
       el('span', {class: 'as-pontos', 'aria-hidden': 'true'}, el('i'), el('i'), el('i')),
-      el('span', {id: 'pensando-texto', text: 'Consultando os serviços do campus…'})));
+      el('span', {id: 'pensando-texto', text: 'Deixa eu ver…'})));
 }
 
 function rolarFim() {
@@ -175,8 +186,38 @@ function atualizarTopo() {
 
 const botoesAbrir = [$('abrir-assistente'), $('abrir-assistente-2')].filter(Boolean);
 
+/* ---------- Milton animado (botão, cartão e topo da conversa) ---------- */
+const miltons = {};
+async function animar(id, opcoes) {
+  if (miltons[id] || !$(id)) return miltons[id];
+  miltons[id] = montarMilton($(id), opcoes);
+  return miltons[id];
+}
+function humor(h, ms) {
+  for (const m of Object.values(miltons)) m?.then?.((x) => x.humor(h, ms));
+  const st = $('as-status');
+  if (st) st.textContent = h === 'thinking' ? 'pensando…' : 'Seu guia no campus';
+}
+// O botão aparece com a página; o cartão do painel quando houver tempo livre.
+animar('milton-fab', {profundidade: 8});
+(window.requestIdleCallback || ((f) => setTimeout(f, 1200)))(() => animar('milton-cartao', {profundidade: 6}));
+
+// Balão de boas-vindas só nas primeiras visitas; some sozinho.
+(() => {
+  const balao = $('milton-balao');
+  if (!balao) return;
+  let vezes = 0;
+  try { vezes = Number(localStorage.getItem('milton-oi') || 0); localStorage.setItem('milton-oi', String(vezes + 1)); } catch { /* ok */ }
+  if (vezes >= 3 || new URLSearchParams(location.search).get('pergunta')) return;
+  balao.hidden = false;
+  balao.addEventListener('click', () => { balao.hidden = true; abrir(); });
+  setTimeout(() => { balao.hidden = true; }, 10000);
+})();
+
 function abrir({focar = true} = {}) {
   painel.hidden = false;
+  animar('milton-topo', {profundidade: 6});
+  if ($('milton-balao')) $('milton-balao').hidden = true;
   document.body.classList.add('assistente-aberto');
   for (const b of botoesAbrir) b.setAttribute('aria-expanded', 'true');
   if (!estadoCarregado) estado();
@@ -230,11 +271,12 @@ async function perguntar(texto) {
   const espera = pensando();
   conversa.append(espera);
   $('boas-vindas').hidden = true;
+  humor('thinking');
   rolarFim();
   // Modelos gratuitos às vezes demoram: avisa para não parecer travado.
   const aviso = setTimeout(() => {
     const t = $('pensando-texto');
-    if (t) t.textContent = 'Ainda consultando… modelos gratuitos às vezes demoram um pouco.';
+    if (t) t.textContent = 'Só mais um pouquinho… tô procurando aqui.';
   }, 8000);
 
   let resposta;
@@ -264,6 +306,7 @@ async function perguntar(texto) {
   }
 
   espera.remove();
+  humor(resposta.erro ? 'idle' : 'happy', 2600);
   conversa.append(msgResposta(resposta));
   turnos.push({pergunta: texto, resposta});
   salvar();
@@ -317,12 +360,13 @@ async function estado() {
     if (!r.ok) return;
     const e = await r.json();
     estadoCarregado = true;
-    const partes = [e.llm ? 'Roteamento por IA' : 'Roteamento por regras',
-      e.grupo09 ? 'RAG do Grupo 09 configurado' : 'RAG do Grupo 09 não configurado',
-      e.rumo ? 'RUmo configurado' : 'RUmo não configurado'];
-    $('estado').textContent = `${partes.join(' · ')}. Confira sempre as fontes.`;
+    // Só avisa quando falta algo (RU e disciplinas vêm do RUmo); sem jargão técnico.
+    $('estado').textContent = e.rumo ? '' : 'Cardápio do RU e disciplinas fora do ar agora; o mapa responde normalmente.';
   } catch { /* offline: o rodapé fica vazio */ }
 }
+
+// Rostinho no balão de boas-vindas (escrito no HTML sem o SVG).
+for (const av of document.querySelectorAll('.as-boas-vindas .as-av')) av.replaceWith(avatarBalao());
 
 turnos = carregar();
 for (const t of turnos) conversa.append(msgUsuario(t.pergunta), msgResposta(t.resposta || {erro: 'Resposta perdida.'}));

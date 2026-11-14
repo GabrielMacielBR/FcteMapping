@@ -209,7 +209,9 @@ body.dentro .cp-brand { display:none; }
 /* Créditos do mapa: um "i" discreto que abre ao tocar (OSM e Esri pedem o crédito visível). */
 .maplibregl-ctrl-attrib { font-size:10px; }
 .maplibregl-ctrl-attrib.maplibregl-compact { background:var(--vidro); color:var(--tinta-2); box-shadow:var(--sombra-1); border-radius:12px; min-height:24px; margin:0 0 6px 6px; }
-.maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show) { padding:0; width:24px; }
+.maplibregl-ctrl-attrib:not(.cp-aberto) .maplibregl-ctrl-attrib-inner { display:none; }
+.maplibregl-ctrl-attrib:not(.cp-aberto) { padding:0 !important; width:24px; min-height:24px; }
+.maplibregl-ctrl-attrib.cp-aberto { padding:2px 28px 2px 8px; }
 .maplibregl-ctrl-attrib a { color:inherit; }
 :root[data-theme=dark] .maplibregl-ctrl-attrib-button { filter:invert(1); }
 

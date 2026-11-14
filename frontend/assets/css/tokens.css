@@ -157,3 +157,12 @@
 }
 
 :focus-visible { outline:none; box-shadow:var(--foco); }
+
+/* ---------- barra de rolagem do app (todas as páginas, claro e escuro) ----------
+   Fina, arredondada e na cor dos neutros; engrossa um pouco ao passar o mouse. */
+* { scrollbar-width:thin; scrollbar-color:var(--linha-forte) transparent; }
+::-webkit-scrollbar { width:10px; height:10px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { border-radius:10px; border:3px solid transparent; background:var(--linha-forte); background-clip:padding-box; }
+::-webkit-scrollbar-thumb:hover { border-width:2px; background-color:var(--suave); }
+::-webkit-scrollbar-corner, ::-webkit-scrollbar-button { display:none; background:transparent; }
