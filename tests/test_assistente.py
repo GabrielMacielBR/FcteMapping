@@ -96,7 +96,7 @@ def test_chat_chama_rumo_no_contrato(chat):
     [parte] = r['partes']
     assert parte['grupo'] == 'grupo04' and parte['encontrou_base']
     assert parte['fontes'] == [{'n': 1, 'doc_id': 'F01', 'titulo': 'Resolução CAD', 'orgao': 'UnB', 'pagina': 2,
-                                'url': 'https://ru.unb.br/x.pdf'}]
+                                'url': 'https://ru.unb.br/x.pdf', 'chunk_id': 'F01-0001'}]
     caminho, corpo, _ = chamadas[0]
     assert caminho == '/perguntar' and corpo['contexto']['campus'] == 'gama' and corpo['contexto']['data']
 
@@ -149,7 +149,80 @@ def test_contrato_perguntar_do_grupo09(chat):
         r = c.post('/perguntar', json={'pergunta': 'onde fica o lab de hardware', 'contexto': {'campus': 'gama'}}).json()
         estado = c.get('/api/chat/estado').json()
     assert r['grupo'] == 'grupo09' and r['encontrou_base'] and r['fontes'][0]['doc_id'] == 'planta-ued'
-    assert estado == {'llm': False, 'modelo': None, 'rumo': False}
+    assert estado == {'llm': False, 'modelo': None, 'rumo': False, 'grupo09': False}
+
+
+def test_servicos_vao_ao_rag_grupo09_com_token_contexto_e_proveniencia(chat):
+    chamadas = []
+    def responder(req):
+        chamadas.append(req)
+        return httpx.Response(200, json={'grupo': 'grupo09', 'status': 'answered', 'resposta': 'Há cabines individuais. [1]',
+            'encontrou_base': True, 'fontes': [{'n': 1, 'doc_id': 'DOC-012', 'titulo': 'Biblioteca',
+                'url': 'https://bce.unb.br/', 'chunk_id': 'chunk-1', 'versao': '2026-11-11', 'trecho': 'Há cabines individuais.'}],
+            'dominio': 'servicos_infraestrutura', 'request_id': '87d58dee-d3d0-4e6a-8b69-acbc3a223585',
+            'base_version': 'base', 'afirmacoes': [{'texto': 'Há cabines individuais.', 'chunk_ids': ['chunk-1']}]})
+    with chat(httpx.MockTransport(responder), g09_api_url='https://g09.local', g09_api_token='token-interno') as client:
+        r = client.post('/api/chat', json={'mensagem': 'A biblioteca oferece cabines individuais?',
+            'contexto': {'previous_request_id': '87d58dee-d3d0-4e6a-8b69-acbc3a223585', 'data': '2026-11-16'}})
+    assert r.status_code == 200
+    [parte] = r.json()['partes']
+    assert parte['base_version'] == 'base' and parte['fontes'][0]['trecho'] == 'Há cabines individuais.'
+    assert parte['afirmacoes'][0]['chunk_ids'] == ['chunk-1']
+    assert len(chamadas) == 1 and chamadas[0].headers['authorization'] == 'Bearer token-interno'
+    body = json.loads(chamadas[0].content)
+    assert body['contexto']['previous_request_id'] == '87d58dee-d3d0-4e6a-8b69-acbc3a223585'
+    assert body['contexto']['campus'] == 'gama' and body['max_trechos'] == 5
+    assert body['contexto']['data'] == '2026-11-16' and body['contexto']['dia_semana'] == 'segunda-feira'
+
+
+def test_divisao_de_dominios_e_falha_de_um_rag_nao_apaga_o_outro(chat):
+    assert set(rotear_por_regras('Como doar livros para a biblioteca?')) == {'grupo09'}
+    assert set(rotear_por_regras('Como solicitar atendimento de saúde?')) == {'grupo09'}
+    assert set(rotear_por_regras('Quais os pré-requisitos da disciplina?')) == {'grupo04'}
+    def responder(req):
+        if req.url.host == 'g09.local':
+            return httpx.Response(401)
+        return httpx.Response(200, json={'grupo': 'grupo04', 'resposta': 'Cardápio conforme a fonte. [1]',
+            'encontrou_base': True, 'fontes': [{'n': 1, 'doc_id': 'F01', 'titulo': 'Cardápio', 'url': 'https://ru.unb.br/'}]})
+    with chat(httpx.MockTransport(responder), g09_api_url='https://g09.local', rumo_api_url='https://rumo.local') as client:
+        data = client.post('/api/chat', json={'mensagem': 'A biblioteca tem cabines individuais e qual o cardápio de amanhã?'}).json()
+    partes = {p['grupo']: p for p in data['partes']}
+    assert partes['grupo09']['status'] == 'unavailable' and partes['grupo09']['status_http'] == 401
+    assert partes['grupo04']['status'] == 'answered' and partes['grupo04']['encontrou_base']
+
+
+def test_servico_sem_url_e_diferente_de_nao_encontrar_e_mapa_nao_chama_rag(chat):
+    transport, chamadas = rumo_e_llm()
+    with chat(transport) as client:
+        data = client.post('/api/chat', json={'mensagem': 'Como doar livros para a biblioteca?'}).json()
+        assert data['partes'][0]['status'] == 'unavailable'
+        assert 'G09_API_URL' in data['partes'][0]['resposta']
+        data = client.post('/api/chat', json={'mensagem': 'Onde fica o lab de hardware?'}).json()
+        assert data['partes'][0]['dominio'] == 'mapa'
+        assert data['partes'][0]['acoes'][0]['url'] == '/#ued/T-004'
+    assert not chamadas
+
+
+def test_rejeita_grupo_errado_e_bloqueia_loop_de_configuracao(chat):
+    transport, chamadas = rumo_e_llm()
+    with chat(transport, g09_api_url='http://g09.local') as client:
+        data = client.post('/api/chat', json={'mensagem': 'Como doar livros?'}).json()
+        assert data['partes'][0]['status'] == 'unavailable'  # mock respondeu grupo04 no lugar de grupo09
+    with chat(transport, g09_api_url='http://testserver') as client:
+        data = client.post('/api/chat', json={'mensagem': 'Como doar livros?'}).json()
+        assert 'próprio orquestrador' in data['partes'][0]['resposta']
+        assert client.post('/perguntar', json={'pergunta': 'Onde fica?'},
+                           headers={'X-Campus-RAG-Client': 'portal'}).status_code == 503
+
+
+def test_falha_do_rag_preserva_identificador_da_origem(chat):
+    identificador = '87d58dee-d3d0-4e6a-8b69-acbc3a223585'
+    def responder(_req):
+        return httpx.Response(504, json={'grupo': 'grupo09', 'status': 'unavailable', 'resposta': 'Gemini demorou.',
+            'encontrou_base': False, 'fontes': [], 'request_id': identificador})
+    with chat(httpx.MockTransport(responder), g09_api_url='http://g09.local') as client:
+        parte = client.post('/api/chat', json={'mensagem': 'Como doar livros?'}).json()['partes'][0]
+    assert parte['status'] == 'unavailable' and parte['request_id'] == identificador and parte['status_http'] == 504
 
 
 def test_chat_valida_entrada_e_limita(chat):

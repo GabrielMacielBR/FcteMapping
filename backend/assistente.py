@@ -1,7 +1,7 @@
 """Assistente do campus: o chat que é a porta de entrada do app.
 
 Cada pergunta é dividida e roteada entre os dois sistemas combinados com o mentor:
-- grupo09 (este projeto): onde fica sala, laboratório, banheiro, prédio. Responde com os mapas internos.
+- grupo09: serviços/infraestrutura pela API FCTE-Campus; localização pela ferramenta dos mapas internos.
 - grupo04 (RUmo): Restaurante Universitário e fluxo de disciplinas, pela API POST /perguntar do RUmo.
 
 As partes voltam separadas, cada uma com as próprias fontes: nenhum sistema responde pelo outro.
@@ -9,25 +9,30 @@ Com um LLM configurado (OpenRouter, modelos ":free"), ele divide a pergunta, ent
 redige a parte do mapa. Sem LLM, tudo funciona por regras, só com respostas mais secas.
 """
 import asyncio
-from datetime import datetime
+from datetime import datetime, date
 import json
 import logging
 import math
 import re
 import time
 import unicodedata
+from urllib.parse import urlsplit
+from uuid import uuid4, UUID
+from typing import Literal
 from zoneinfo import ZoneInfo
 
 import httpx
 from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from .config import Settings
+from .consultas_rag import perguntar_grupo09, perguntar_rumo, indisponivel
 
 log = logging.getLogger('coleta.assistente')
 FUSO = ZoneInfo('America/Sao_Paulo')
 DIAS = ('segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado', 'domingo')
-ROTULOS = {'grupo09': 'Mapa da FCTE', 'grupo04': 'RUmo · RU e disciplinas', 'assistente': 'Assistente'}
+ROTULOS = {'grupo09': 'Serviços e infraestrutura · FCTE', 'grupo04': 'RUmo · RU e disciplinas', 'assistente': 'Assistente'}
 NAO_ENCONTREI = 'Não encontrei esse ambiente nos mapas internos.'
 
 
@@ -48,7 +53,13 @@ FLUXO = (r'\b(disciplinas?|materias?|pre.?requisitos?|prerequisitos?|co.?requisi
          r'cursar|reprova\w*|[a-z]{3}\d{4})\b')
 MAPA = (r'\b(salas?|onde fica|onde e|onde tem|onde ficam|como chego|chegar|predios?|andar|terreo|superior|banheiros?|'
         r'sanitarios?|laboratorios?|lab|labs|escadas?|elevador\w*|rampas?|ued|uac|ldtea|quadra|containers?|auditorio|'
-        r'secretaria|coordenacao|bebedouro|mapa|almoxarifado|copa|[a-z]{1,2}-\d{1,3})\b')
+        r'secretaria|coordenacao|bebedouro|mapa|almoxarifado|copa|[a-z]{1,2}-?\d{1,3})\b')
+SERVICOS = (r'\b(biblioteca\w*|cabines?|estudar|estudo|doa\w*|emprest\w*|livros?|acervo|'
+            r'assistencia|estudantil|dds|saude|dasu|sou|psicolog\w*|acessibilidade|daces|'
+            r'infraestrutura|servicos?|atendimento|computadores?)\b')
+CONTEUDO_SERVICO = (r'\b(cabines?|estudar|estudo|doa\w*|emprest\w*|livros?|acervo|funcionamento|horarios?|'
+                    r'assistencia|estudantil|saude|psicolog\w*|acessibilidade|servicos?|atendimento|'
+                    r'computadores?|externos?|visitantes?|regras?|permit\w*|pode|podem|posso)\b')
 GATILHOS = r'(?:como|onde|qual|quais|quanto|quanta|quando|que horas|o que|posso|preciso|tem)'
 CUMPRIMENTO = re.compile(r'^(oi|ola|bom dia|boa tarde|boa noite|e ai|opa|hey|obrigad[oa]|valeu|ajuda|help|o que voce faz)\b')
 
@@ -56,7 +67,7 @@ CUMPRIMENTO = re.compile(r'^(oi|ola|bom dia|boa tarde|boa noite|e ai|opa|hey|obr
 def grupos_do_texto(texto: str) -> list[str]:
     t = normalizar(texto)
     grupos = []
-    if re.search(MAPA, t):
+    if re.search(MAPA, t) or re.search(SERVICOS, t):
         grupos.append('grupo09')
     if re.search(RU, t) or re.search(FLUXO, t):
         grupos.append('grupo04')
@@ -121,10 +132,11 @@ class LLM:
 
 
 ROTEADOR = """Você é o roteador do assistente do campus FCTE/UnB (Gama). Há dois sistemas:
-- "grupo09": localização dentro do campus: salas, laboratórios, banheiros, escadas, prédios (UED, UAC, LDTEA...), andares.
+- "grupo09": biblioteca (cabines, estudo, doações, empréstimos), serviços estudantis gerais, saúde,
+  acessibilidade, infraestrutura e localização de salas, laboratórios e prédios. O mapa é uma ferramenta desse domínio.
 - "grupo04": Restaurante Universitário (preços, cardápio, horários, gratuidade) e disciplinas (pré-requisitos, fluxo, matrícula, calendário).
 Leia o histórico e a última mensagem. Responda SOMENTE com um JSON, sem texto em volta:
-{"grupo09": "<pergunta completa e autônoma só sobre localização, ou null>",
+{"grupo09": "<pergunta completa e autônoma sobre serviços/infraestrutura/localização, ou null>",
  "grupo04": "<pergunta completa e autônoma só sobre RU/disciplinas, ou null>",
  "conversa": "<resposta curta e simpática SÓ se for cumprimento, agradecimento ou pergunta sobre você; senão null>"}
 Reescreva cada pergunta resolvendo referências ao histórico ("e no andar de cima?"). Onde a pessoa ESTÁ
@@ -150,10 +162,12 @@ async def rotear_com_llm(llm: LLM, pergunta: str, historico: list[dict]) -> tupl
     usuario = (f'Histórico:\n{conversa}\n\n' if conversa else '') + f'Última mensagem: {pergunta}'
     dados = _json_do_texto(await llm.completar([{'role': 'system', 'content': ROTEADOR},
                                                 {'role': 'user', 'content': usuario}], 300))
-    rotas = {g: str(dados[g]).strip()[:500] for g in ('grupo09', 'grupo04')
+    rotas = {g: str(dados[g]).strip()[:1000] for g in ('grupo09', 'grupo04')
              if isinstance(dados.get(g), str) and dados[g].strip() and dados[g].strip().lower() != 'null'}
     conversa_txt = dados.get('conversa')
     conversa_txt = conversa_txt.strip()[:600] if isinstance(conversa_txt, str) and conversa_txt.strip().lower() not in ('', 'null') else None
+    if not CUMPRIMENTO.match(normalizar(pergunta)) or grupos_do_texto(pergunta):
+        conversa_txt = None  # Conteúdo factual sempre precisa passar por um dos serviços.
     return rotas, conversa_txt
 
 
@@ -329,32 +343,6 @@ def contexto_padrao(agora: datetime | None = None) -> dict:
     return {'campus': 'gama', 'data': agora.date().isoformat(), 'dia_semana': DIAS[agora.weekday()]}
 
 
-async def perguntar_rumo(settings: Settings, pergunta: str, contexto: dict, transport=None) -> dict:
-    base = {'grupo': 'grupo04', 'encontrou_base': False, 'fontes': []}
-    if not settings.rumo_api_url.strip():
-        return base | {'indisponivel': True,
-                       'resposta': 'A parte de RU e disciplinas é do RUmo (Grupo 04), que não está ligado neste servidor. '
-                                   'Configure RUMO_API_URL para ativá-la.'}
-    try:
-        token = settings.rumo_api_token.get_secret_value().strip()
-        cabecalhos = {'Authorization': f'Bearer {token}'} if token else {}
-        async with httpx.AsyncClient(transport=transport, timeout=settings.rumo_timeout_seconds) as cliente:
-            r = await cliente.post(f"{settings.rumo_api_url.rstrip('/')}/perguntar", headers=cabecalhos,
-                                   json={'pergunta': pergunta, 'contexto': contexto, 'max_trechos': 5})
-        r.raise_for_status()
-        dados = r.json()
-        fontes = [f for f in dados.get('fontes') or [] if isinstance(f, dict)][:10]
-        return {'grupo': 'grupo04', 'resposta': str(dados.get('resposta') or '').strip()[:4000],
-                'encontrou_base': bool(dados.get('encontrou_base')),
-                'fontes': [{k: f.get(k) for k in ('n', 'doc_id', 'titulo', 'orgao', 'pagina', 'url')} for f in fontes],
-                'alertas': [str(v) for v in (dados.get('valores_sem_fonte') or [])][:10]}
-    except (httpx.HTTPError, ValueError, AttributeError) as exc:
-        log.warning('RUmo indisponível: %s', type(exc).__name__)
-        return base | {'indisponivel': True,
-                       'resposta': 'O RUmo (Grupo 04) não respondeu agora. Tente de novo em instantes; '
-                                   'a parte do mapa continua funcionando.'}
-
-
 # ---------------------------------------------------------------- rotas
 
 class Mensagem(BaseModel):
@@ -363,22 +351,39 @@ class Mensagem(BaseModel):
     texto: str = Field(max_length=4000)
 
 
+class ContextoChat(BaseModel):
+    model_config = ConfigDict(extra='ignore')
+    campus: Literal['gama'] = 'gama'
+    data: date | None = None
+    curso: str | None = Field(default=None, max_length=60)
+    previous_request_id: UUID | None = None
+
+
 class ChatInput(BaseModel):
     model_config = ConfigDict(extra='forbid')
     mensagem: str = Field(min_length=1, max_length=1000)
     historico: list[Mensagem] = Field(default_factory=list, max_length=20)
+    contexto: ContextoChat = Field(default_factory=ContextoChat)
 
 
 class PerguntaInput(BaseModel):
     """Contrato comum entre os grupos (docs/visao/escopo-grupos.md do Grupo 04)."""
     model_config = ConfigDict(extra='ignore')
     pergunta: str = Field(min_length=1, max_length=1000)
-    contexto: dict = Field(default_factory=dict)
+    contexto: ContextoChat = Field(default_factory=ContextoChat)
     max_trechos: int = Field(default=5, ge=1, le=20)
 
 
+def contexto_da_entrada(entrada):
+    contexto = contexto_padrao() | entrada.model_dump(mode='json', exclude_none=True)
+    if entrada.data:
+        contexto['dia_semana'] = DIAS[entrada.data.weekday()]
+    return contexto
+
+
 APRESENTACAO = ('Oi! Sou o assistente do campus FCTE. Posso dizer **onde fica** uma sala, laboratório ou banheiro '
-                '(mapa da FCTE, Grupo 09) e responder sobre o **RU** e as **disciplinas** (RUmo, Grupo 04). '
+                'e consultar documentos sobre **biblioteca, serviços e infraestrutura** (Grupo 09), '
+                'além do **RU** e das **disciplinas** (RUmo, Grupo 04). '
                 'Pergunte, por exemplo: “Onde fica o Lab. de Hardware?” ou “Quanto custa o almoço no RU?”.')
 
 
@@ -396,20 +401,37 @@ def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=Non
                  or ([{'rotulo': f"Abrir o mapa da {achado['predio']['properties']['nome']}",
                        'url': link_mapa(achado['predio']['properties']['id'])}] if achado['predio'] else []))
         return {'grupo': 'grupo09', 'resposta': texto, 'encontrou_base': bool(achado['ambientes'] or achado['predio']),
-                'fontes': fontes_mapa(achado), 'acoes': acoes}
+                'status': 'answered' if achado['ambientes'] or achado['predio'] else 'insufficient',
+                'dominio': 'mapa', 'rotulo': 'Mapa da FCTE', 'fontes': fontes_mapa(achado), 'acoes': acoes}
+
+    async def parte_grupo09(pergunta, contexto, origem, max_trechos=5):
+        # Mapa fornece ambientes e ações. Conteúdo documental sempre vai ao RAG.
+        if re.search(MAPA, normalizar(pergunta)) and not re.search(CONTEUDO_SERVICO, normalizar(pergunta)):
+            mapa = await parte_mapa(pergunta, max_trechos)
+            if mapa['encontrou_base']:
+                return mapa
+        destino, atual = urlsplit(settings.g09_api_url), urlsplit(origem)
+        if destino.hostname and destino.hostname == atual.hostname:
+            local = destino.hostname in {'127.0.0.1', 'localhost', '::1'}
+            if not local or destino.port == atual.port:
+                return indisponivel('grupo09', 'G09_API_URL aponta para o próprio orquestrador. Configure o endereço do FCTE-Campus.')
+        return await perguntar_grupo09(settings, pergunta, contexto, max_trechos, transport)
 
     @app.get('/api/chat/estado')
     def estado_chat():
         return {'llm': llm.ativo, 'modelo': settings.chat_llm_model if llm.ativo else None,
-                'rumo': bool(settings.rumo_api_url.strip())}
+                'rumo': bool(settings.rumo_api_url.strip()), 'grupo09': bool(settings.g09_api_url.strip())}
 
     @app.post('/api/chat')
     async def chat(request: Request, entrada: ChatInput):
         throttle(request, 'chat')
         inicio = time.monotonic()
+        request_id = str(uuid4())
         historico = [h.model_dump() for h in entrada.historico]
         roteamento, conversa = 'regras', None
         rotas = rotear_por_regras(entrada.mensagem)
+        if entrada.contexto.previous_request_id and not grupos_do_texto(entrada.mensagem) and not CUMPRIMENTO.match(normalizar(entrada.mensagem)):
+            rotas = {'grupo09': entrada.mensagem}  # complemento da última resposta documental
         if llm.ativo:
             try:
                 rotas_llm, conversa = await rotear_com_llm(llm, entrada.mensagem, historico)
@@ -420,34 +442,40 @@ def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=Non
         if not rotas:
             return {'partes': [{'grupo': 'assistente', 'rotulo': ROTULOS['assistente'],
                                 'resposta': conversa or APRESENTACAO, 'encontrou_base': True, 'fontes': [], 'acoes': []}],
-                    'roteamento': roteamento, 'llm': llm.ativo, 'tempo_ms': int((time.monotonic() - inicio) * 1000)}
+                    'roteamento': roteamento, 'llm': llm.ativo, 'request_id': request_id,
+                    'tempo_ms': int((time.monotonic() - inicio) * 1000)}
 
-        contexto = contexto_padrao()
+        contexto = contexto_da_entrada(entrada.contexto)
         tarefas = {}
         if 'grupo09' in rotas:
-            tarefas['grupo09'] = parte_mapa(rotas['grupo09'])
+            tarefas['grupo09'] = parte_grupo09(rotas['grupo09'], contexto, str(request.base_url))
         if 'grupo04' in rotas:
             tarefas['grupo04'] = perguntar_rumo(settings, rotas['grupo04'], contexto, transport)
-        resultados = await asyncio.gather(*tarefas.values())
+        resultados = await asyncio.gather(*tarefas.values(), return_exceptions=True)
         partes = []
         for grupo, parte in zip(tarefas, resultados):
+            if isinstance(parte, BaseException):
+                log.warning('Consulta %s: %s falhou (%s)', request_id, grupo, type(parte).__name__)
+                parte = indisponivel(grupo, 'Não foi possível consultar este serviço. As outras partes continuam disponíveis.', 503)
             parte = {'acoes': [], 'alertas': []} | parte
-            partes.append(parte | {'rotulo': ROTULOS[grupo], 'pergunta': rotas[grupo]})
+            partes.append(parte | {'rotulo': parte.get('rotulo') or ROTULOS[grupo], 'pergunta': rotas[grupo]})
         if len(partes) > 1 and any(p['encontrou_base'] for p in partes):
             if roteamento == 'regras':
                 # Pergunta sem pista foi aos dois só como palpite: some a parte que não achou nada.
-                partes = [p for p in partes if p['encontrou_base'] or p['grupo'] in grupos_do_texto(p['pergunta'])]
+                partes = [p for p in partes if p['encontrou_base'] or p.get('indisponivel') or p['grupo'] in grupos_do_texto(p['pergunta'])]
             partes.sort(key=lambda p: not p['encontrou_base'])
-        return {'partes': partes, 'roteamento': roteamento, 'llm': llm.ativo,
+        return {'partes': partes, 'roteamento': roteamento, 'llm': llm.ativo, 'request_id': request_id,
                 'tempo_ms': int((time.monotonic() - inicio) * 1000)}
 
     @app.post('/perguntar')
     async def perguntar(request: Request, entrada: PerguntaInput):
         """Contrato do Grupo 09 para orquestradores externos (OpenClaw, portal comum)."""
         throttle(request, 'chat')
+        if request.headers.get('x-campus-rag-client') == 'portal':
+            return JSONResponse(indisponivel('grupo09', 'A URL da integração deve apontar ao FCTE-Campus, não a outro portal.', 503), status_code=503)
         inicio = time.monotonic()
-        parte = await parte_mapa(entrada.pergunta, min(entrada.max_trechos, 10))
-        return {'grupo': 'grupo09', 'resposta': parte['resposta'], 'encontrou_base': parte['encontrou_base'],
-                'fontes': parte['fontes'], 'tempo_ms': int((time.monotonic() - inicio) * 1000)}
+        contexto = contexto_da_entrada(entrada.contexto)
+        parte = await parte_grupo09(entrada.pergunta, contexto, str(request.base_url), min(entrada.max_trechos, 5))
+        return parte | {'contrato_versao': '1.0', 'tempo_ms': int((time.monotonic() - inicio) * 1000)}
 
     return llm
