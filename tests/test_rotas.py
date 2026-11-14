@@ -26,7 +26,7 @@ CASOS = [
 @pytest.fixture(scope='module')
 def rotas():
     r = subprocess.run([node, str(RAIZ / 'tests/rotas_node.mjs'), json.dumps(CASOS)],
-                       capture_output=True, text=True, timeout=240)
+                       capture_output=True, text=True, encoding='utf-8', timeout=240)
     assert r.returncode == 0, r.stderr
     return json.loads(r.stdout)
 

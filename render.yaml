@@ -64,3 +64,10 @@ services:
       # Copie do serviço rumo-api (variável RUMO_API_TOKEN, gerada pelo Render).
       - key: RUMO_API_TOKEN
         sync: false
+      # RAG documental de serviços e infraestrutura do Grupo 09, hospedado separadamente.
+      - key: G09_API_URL
+        sync: false
+      - key: G09_API_TOKEN
+        sync: false
+      - key: G09_TIMEOUT_SECONDS
+        value: "120"

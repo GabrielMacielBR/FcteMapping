@@ -1,6 +1,6 @@
 # Campus FCTE — assistente, mapa interno e coleta
 
-A tela inicial (`/`) é o **mapa 3D do campus**, com rotas a pé e, por cima dele, o **assistente**: o botão **Perguntar** abre um chat onde a pessoa pergunta onde fica uma sala, um laboratório ou o banheiro, e também sobre o RU e as disciplinas. O chat junta dois sistemas, cada um com as próprias fontes: o **mapa da FCTE** (este projeto, Grupo 09) e o **RUmo** (Grupo 04, RAG com documentos oficiais da UnB). Veja [Assistente](#assistente).
+A tela inicial (`/`) é o **mapa 3D do campus**, com rotas a pé e, por cima dele, o **assistente**. O chat consulta o **RAG de serviços e infraestrutura do FCTE-Campus** (Grupo 09), o **RUmo** (Grupo 04, RU e disciplinas) e a ferramenta de **mapas internos** para ambientes e ações. Cada parte conserva suas fontes. Veja [Assistente](#assistente).
 
 A coleta de fotos fica em `/coleta`: protótipo de pesquisa com interface mobile por etapas, GPS, mapa, análise Gemini/mock e registros em SQLite local ou Supabase. Não usa planta oficial nem inventa dados reais da UnB.
 
@@ -28,6 +28,7 @@ O botão **Perguntar**, no topo do mapa (e o atalho na folha de busca), abre o c
 | Parte | Quem responde | Com o quê |
 |---|---|---|
 | **Mapa da FCTE** (Grupo 09) | este servidor | salas, laboratórios, banheiros e prédios dos mapas internos, com **Ver no mapa** (`/#ued/T-004`), que leva a câmera até a sala; de lá, **Como chegar** traça a rota a pé |
+| **Serviços e infraestrutura** (Grupo 09) | API do FCTE-Campus (`G09_API_URL`) | biblioteca, serviços estudantis gerais, saúde, acessibilidade e infraestrutura, com trechos, versão e fontes documentais |
 | **RUmo** (Grupo 04) | API do RUmo (`RUMO_API_URL`) | preços, cardápio e horários do RU; pré-requisitos e fluxo das disciplinas |
 
 As respostas voltam **separadas**, cada uma com o selo do grupo e as fontes citadas `[n]`. Foi o combinado com o mentor: nenhum sistema responde pelo outro. Pergunta composta ("onde fica o Lab. de Software e o que tem no almoço hoje?") vira duas subperguntas, consultadas em paralelo. Se o RUmo estiver fora do ar, a parte do mapa sai normalmente, com um aviso.
@@ -36,7 +37,15 @@ As respostas voltam **separadas**, cada uma com o selo do grupo e as fontes cita
 
 **RUmo.** No repositório do Grupo 04: `pip install -r requirements-api.txt` e, dentro de `rag/`, `uvicorn rumo_rag.api:app --port 8001`. Para a geração usar o OpenRouter: `RUMO_LLM_BACKEND=openai RUMO_OPENAI_URL=https://openrouter.ai/api/v1 RUMO_OPENAI_MODEL=<modelo>:free RUMO_OPENAI_KEY=<chave>`. Aqui: `RUMO_API_URL=http://127.0.0.1:8001`. Publicado (o `render.yaml` do RUmo cria o serviço `rumo-api` no Render), a API exige um token: copie o `RUMO_API_TOKEN` gerado lá para o `RUMO_API_TOKEN` deste serviço, junto com `RUMO_API_URL=https://rumo-api.onrender.com` (ou o endereço que o Render der).
 
-**Contrato comum.** `POST /perguntar` responde só a parte do Grupo 09 no formato combinado entre os grupos (`grupo`, `resposta`, `encontrou_base`, `fontes`), para qualquer orquestrador externo. `GET /api/chat/estado` informa se o LLM e o RUmo estão ligados.
+**Grupo 09 documental.** Inicie o projeto [FCTE-Campus](https://github.com/Muniz2811/FCTE-Campus), localmente na porta 8001 ou em uma hospedagem separada. Aqui, configure `G09_API_URL=http://127.0.0.1:8001` para uso local. No Render, use a URL HTTPS pública da API do FCTE-Campus e `G09_API_TOKEN` com o mesmo valor de `RAG_API_TOKEN` daquele serviço. O token é separado da chave Gemini e da senha de login do chat independente. O cliente acrescenta `/perguntar` automaticamente; não inclua essa rota na URL base. Nunca aponte para o próprio `coleta-fcte`.
+
+**Contrato comum v1.0.** `POST /perguntar` continua disponível neste portal como compatibilidade: consultas de localização resolvidas no mapa usam essa ferramenta; consultas documentais vão à API do Grupo 09. A integração direta recomendada usa `/perguntar` no próprio FCTE-Campus. O corpo contém `pergunta`, `contexto` (campus, data, curso e UUID anterior quando aplicáveis) e `max_trechos`. O retorno mantém `grupo`, `resposta`, `encontrou_base`, `fontes` e `tempo_ms`. As respostas documentais do Grupo 09 acrescentam `status`, `contrato_versao`, `request_id`, `base_version`, `afirmacoes` e `trechos`. O contrato completo está no [README do FCTE-Campus](https://github.com/Muniz2811/FCTE-Campus#integração-com-o-orquestrador-e-acesso-online).
+
+Os estados são `answered` (respondido), `insufficient` (faltam evidências) e `unavailable` (falha técnica). O cliente também aceita o contrato legado do RUmo e deriva o status a partir de `encontrou_base`. Preserva versões, chunks e trechos quando o serviço os fornece. Cada bloco mantém seus próprios índices de fonte; não há uma nova geração de texto misturando as respostas. Uma falha de um serviço mantém as demais partes disponíveis. Não há retentativa automática de chamadas que possam consumir cota.
+
+`GET /api/chat/estado` informa **configuração**, não saúde remota: `llm`, `rumo` e `grupo09`. O chat mostra fontes com trechos e versões e preserva o UUID da última resposta documental para complementos de pergunta. O cliente tem espera máxima de três minutos; encerrar a espera não garante cancelamento de uma chamada já iniciada no provedor.
+
+**Render.** As variáveis adicionais já estão em `render.yaml`: `G09_API_URL`, `G09_API_TOKEN` e `G09_TIMEOUT_SECONDS` (120). Os modelos e o Chroma do Grupo 09 continuam no outro serviço; este backend faz somente chamadas HTTP. Para executar os três serviços localmente, reserve 8000 para este portal, 8001 para o FCTE-Campus e, por exemplo, 8002 para o RUmo. No comando do RUmo acima, troque `--port 8001` por `--port 8002` e configure `RUMO_API_URL=http://127.0.0.1:8002`.
 
 **OpenClaw.** A skill em `integracoes/openclaw/skills/campus-fcte` leva o mesmo assistente para a interface do OpenClaw (e para Telegram ou WhatsApp). O passo a passo, com o OpenRouter gratuito, está em [integracoes/openclaw/README.md](integracoes/openclaw/README.md).
 

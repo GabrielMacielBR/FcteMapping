@@ -1,6 +1,6 @@
 /* Assistente do campus, em painel sobre o mapa 3D (página inicial).
    Manda a pergunta ao orquestrador (/api/chat) e mostra cada parte da resposta com o selo
-   do sistema que respondeu (Grupo 09: mapa; Grupo 04: RUmo) e as fontes dele.
+   do sistema que respondeu (Grupo 09: serviços/infraestrutura e mapa; Grupo 04: RUmo).
    "Ver no mapa" troca só o # da URL: o campus.js abre o prédio e a sala sem recarregar.
    Tudo que vem do servidor entra no DOM como texto (nunca innerHTML). */
 
@@ -127,10 +127,19 @@ function parte(p) {
     card.append(el('details', {class: 'as-fontes'},
       el('summary', {text: `Fontes (${fontes.length})`}),
       el('ol', {}, fontes.map((f) => {
-        const extra = [f.orgao, f.pagina ? `p. ${f.pagina}` : ''].filter(Boolean).join(' · ');
-        return el('li', {value: f.n}, link(f.url, f.titulo || f.doc_id || 'Fonte'), extra ? ` · ${extra}` : '');
+        const extra = [f.orgao, f.pagina ? `p. ${f.pagina}` : '', f.secao,
+          f.versao ? `versão ${f.versao}` : '', f.chunk_id].filter(Boolean).join(' · ');
+        const item = el('li', {value: f.n}, link(f.url, f.titulo || f.doc_id || 'Fonte'), extra ? ` · ${extra}` : '');
+        if (typeof f.trecho === 'string' && f.trecho) item.append(el('details', {},
+          el('summary', {text: 'Trecho utilizado'}), el('p', {text: f.trecho})));
+        return item;
       }))));
   }
+  if (p.request_id || p.base_version) card.append(el('details', {class: 'as-fontes'},
+    el('summary', {text: 'Registro da consulta'}), el('p', {text: [
+      p.request_id ? `Execução: ${p.request_id}` : '', p.base_version ? `Base: ${p.base_version}` : '',
+      p.modelo ? `Modelo: ${p.modelo}` : '', p.backend ? `Modo: ${p.backend}` : '',
+    ].filter(Boolean).join(' · ')})));
   return card;
 }
 
@@ -150,7 +159,7 @@ function pensando() {
   return el('div', {class: 'as-msg bot', id: 'pensando'},
     el('div', {class: 'as-pensando'},
       el('span', {class: 'as-pontos', 'aria-hidden': 'true'}, el('i'), el('i'), el('i')),
-      el('span', {id: 'pensando-texto', text: 'Consultando o mapa e o RUmo…'})));
+      el('span', {id: 'pensando-texto', text: 'Consultando os serviços do campus…'})));
 }
 
 function rolarFim() {
@@ -229,11 +238,17 @@ async function perguntar(texto) {
   }, 8000);
 
   let resposta;
+  const controller = new AbortController();
+  const limite = setTimeout(() => controller.abort(), 180000);
   try {
+    const anterior = (turnos.at(-1)?.resposta?.partes || [])
+      .find(p => p.grupo === 'grupo09' && p.dominio === 'servicos_infraestrutura' && p.encontrou_base &&
+        typeof p.request_id === 'string' && /^[a-f0-9-]{36}$/i.test(p.request_id));
     const r = await fetch('/api/chat', {
-      method: 'POST', credentials: 'same-origin',
+      method: 'POST', credentials: 'same-origin', signal: controller.signal,
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({mensagem: texto, historico: hist}),
+      body: JSON.stringify({mensagem: texto, historico: hist,
+        contexto: anterior ? {previous_request_id: anterior.request_id} : {}}),
     });
     const dados = await r.json().catch(() => ({}));
     if (r.ok && Array.isArray(dados.partes)) resposta = dados;
@@ -241,9 +256,11 @@ async function perguntar(texto) {
     else if (dados.offline) resposta = {erro: 'Sem conexão com o servidor.', offline: true};
     else resposta = {erro: typeof dados.detail === 'string' ? dados.detail : 'Não consegui responder agora. Tente de novo.'};
   } catch {
-    resposta = {erro: 'Sem conexão com o servidor.', offline: true};
+    resposta = controller.signal.aborted ? {erro: 'A consulta demorou demais. Uma chamada iniciada pode ainda consumir cota; aguarde antes de repetir.'}
+      : {erro: 'Sem conexão com o servidor.', offline: true};
   } finally {
     clearTimeout(aviso);
+    clearTimeout(limite);
   }
 
   espera.remove();
@@ -300,8 +317,9 @@ async function estado() {
     if (!r.ok) return;
     const e = await r.json();
     estadoCarregado = true;
-    const partes = [e.llm ? 'Respostas redigidas por IA' : 'Sem IA ligada: respostas montadas direto dos dados',
-      e.rumo ? 'RUmo conectado' : 'RUmo desligado'];
+    const partes = [e.llm ? 'Roteamento por IA' : 'Roteamento por regras',
+      e.grupo09 ? 'RAG do Grupo 09 configurado' : 'RAG do Grupo 09 não configurado',
+      e.rumo ? 'RUmo configurado' : 'RUmo não configurado'];
     $('estado').textContent = `${partes.join(' · ')}. Confira sempre as fontes.`;
   } catch { /* offline: o rodapé fica vazio */ }
 }

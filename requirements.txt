@@ -5,6 +5,8 @@ pydantic-settings>=2.7,<3
 python-multipart>=0.0.20,<1
 Pillow>=11.1,<13
 httpx>=0.28,<1
+# Base de fusos para o roteamento e contexto temporal, inclusive no Windows.
+tzdata>=2025.2
 # Exportação XLSX.
 openpyxl>=3.1,<4
 # Censura automática de rostos. Sem ele o app sobe, mas não borra nada.

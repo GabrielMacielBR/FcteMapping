@@ -2,12 +2,12 @@
 // pintada pelo rasterizador próprio do motor. Lê os mesmos arquivos que o servidor entrega.
 // Uso: node tests/rotas_node.mjs '<casos JSON>'  -> imprime o resultado de cada caso em JSON.
 import {readFileSync} from 'node:fs';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import path from 'node:path';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ler = (p) => JSON.parse(readFileSync(path.join(RAIZ, p), 'utf8'));
-const {criarMotor} = await import(path.join(RAIZ, 'frontend/assets/js/rotas.js'));
+const {criarMotor} = await import(pathToFileURL(path.join(RAIZ, 'frontend/assets/js/rotas.js')).href);
 
 const campus = ler('frontend/assets/data/campus.geojson');
 const chao = ler('frontend/assets/data/chao.geojson');
