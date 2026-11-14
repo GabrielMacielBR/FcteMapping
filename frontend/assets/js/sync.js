@@ -148,9 +148,9 @@ async function run(force) {
       } else if (response.status === 401 || response.status === 403) {
         failed++;
         await db.put({...item, state: db.STATES.failed, attempts: (item.attempts || 0) + 1, nextAttempt: Date.now() + 60000,
-                      lastError: motivo(data) || 'Sessão expirada ou acesso negado. Recarregue a página e entre novamente.'});
+                      lastError: motivo(data) || 'Sessão expirada ou acesso negado. Entre de novo em /entrar; a fila continua salva.'});
         await announce({state: 'blocked', sent, failed,
-                        message: 'Acesso negado pelo servidor. Recarregue a página e entre de novo; a fila continua salva.'});
+                        message: 'Sessão expirada. Entre de novo em /entrar; a fila continua salva.'});
         return;
       } else if (response.status >= 400 && response.status < 500 && response.status !== 429 && response.status !== 408) {
         failed++;

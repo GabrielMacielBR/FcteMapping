@@ -1,6 +1,8 @@
-# Coleta FCTE — fotos e mapeamento
+# Campus FCTE — assistente, mapa interno e coleta
 
-Protótipo de pesquisa com interface mobile por etapas, GPS, mapa, análise Gemini/mock e registros em SQLite local ou Supabase. Não usa planta oficial nem inventa dados reais da UnB.
+A tela inicial (`/`) é o **mapa 3D do campus**, com rotas a pé e, por cima dele, o **assistente**: o botão **Perguntar** abre um chat onde a pessoa pergunta onde fica uma sala, um laboratório ou o banheiro, e também sobre o RU e as disciplinas. O chat junta dois sistemas, cada um com as próprias fontes: o **mapa da FCTE** (este projeto, Grupo 09) e o **RUmo** (Grupo 04, RAG com documentos oficiais da UnB). Veja [Assistente](#assistente).
+
+A coleta de fotos fica em `/coleta`: protótipo de pesquisa com interface mobile por etapas, GPS, mapa, análise Gemini/mock e registros em SQLite local ou Supabase. Não usa planta oficial nem inventa dados reais da UnB.
 
 O app funciona **offline**: instalado no celular, ele abre sem rede, guarda cada coleta numa fila local e envia tudo quando houver internet. Ao chegar no servidor, a foto passa por **censura automática de rostos e placas** antes de ser salva ou analisada. Outra pessoa da equipe revisa, aprova ou devolve cada coleta.
 
@@ -15,9 +17,34 @@ Copy-Item .env.example .env
 .\.venv\Scripts\python.exe -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
-Não sobrescreva seu `.env` existente. Abra http://127.0.0.1:8000. Documentação da API em `/docs`.
+Não sobrescreva seu `.env` existente. Abra http://127.0.0.1:8000 (mapa e assistente) ou http://127.0.0.1:8000/coleta (coleta). Documentação da API em `/docs`.
 
 Testes: `python -m pip install pytest` e `python -m pytest`. Cobrem gravação, idempotência, várias fotos, contas, revisão, edição com histórico, censura obrigatória e manual, limite de envios, filtros, exportação, expurgo, mosaicos, Supabase (simulado), mapas internos, integridade dos mapas gerados e, com Node instalado, a leitura de GPS da foto, a sugestão de prédio offline, as rotas, o sol e o tempo e o service worker (rede e cache simulados). `tests/test_fuzz_api.py` manda entradas estranhas para a API (JSON quebrado, NaN, ids com `..`, imagens em modos de cor raros, envio sem tamanho) e confere que nada vira erro 500 nem estraga o que está salvo.
+
+## Assistente
+
+O botão **Perguntar**, no topo do mapa (e o atalho na folha de busca), abre o chat: tela cheia no celular, coluna à direita no computador, com o mapa visível ao lado. `/?pergunta=...` já abre o assistente perguntando. Cada pergunta passa pelo orquestrador (`POST /api/chat`, em `backend/assistente.py`), que a divide entre os dois sistemas:
+
+| Parte | Quem responde | Com o quê |
+|---|---|---|
+| **Mapa da FCTE** (Grupo 09) | este servidor | salas, laboratórios, banheiros e prédios dos mapas internos, com **Ver no mapa** (`/#ued/T-004`), que leva a câmera até a sala; de lá, **Como chegar** traça a rota a pé |
+| **RUmo** (Grupo 04) | API do RUmo (`RUMO_API_URL`) | preços, cardápio e horários do RU; pré-requisitos e fluxo das disciplinas |
+
+As respostas voltam **separadas**, cada uma com o selo do grupo e as fontes citadas `[n]`. Foi o combinado com o mentor: nenhum sistema responde pelo outro. Pergunta composta ("onde fica o Lab. de Software e o que tem no almoço hoje?") vira duas subperguntas, consultadas em paralelo. Se o RUmo estiver fora do ar, a parte do mapa sai normalmente, com um aviso.
+
+**IA gratuita (OpenRouter).** Com `CHAT_LLM_KEY` (chave de https://openrouter.ai/keys) e um modelo `:free` em `CHAT_LLM_MODEL`, um LLM divide a pergunta, entende o histórico ("e no andar de cima?") e redige a parte do mapa. A redação só é aceita se citar os ambientes encontrados; senão, fica a resposta montada pelos dados. Sem chave, tudo funciona por regras (palavras-chave e busca por nome, código, tipo, prédio e andar), com respostas mais secas. Modelos gratuitos têm limite diário e podem demorar: o chat avisa enquanto espera.
+
+**RUmo.** No repositório do Grupo 04: `pip install -r requirements-api.txt` e, dentro de `rag/`, `uvicorn rumo_rag.api:app --port 8001`. Para a geração usar o OpenRouter: `RUMO_LLM_BACKEND=openai RUMO_OPENAI_URL=https://openrouter.ai/api/v1 RUMO_OPENAI_MODEL=<modelo>:free RUMO_OPENAI_KEY=<chave>`. Aqui: `RUMO_API_URL=http://127.0.0.1:8001`. Publicado (o `render.yaml` do RUmo cria o serviço `rumo-api` no Render), a API exige um token: copie o `RUMO_API_TOKEN` gerado lá para o `RUMO_API_TOKEN` deste serviço, junto com `RUMO_API_URL=https://rumo-api.onrender.com` (ou o endereço que o Render der).
+
+**Contrato comum.** `POST /perguntar` responde só a parte do Grupo 09 no formato combinado entre os grupos (`grupo`, `resposta`, `encontrou_base`, `fontes`), para qualquer orquestrador externo. `GET /api/chat/estado` informa se o LLM e o RUmo estão ligados.
+
+**OpenClaw.** A skill em `integracoes/openclaw/skills/campus-fcte` leva o mesmo assistente para a interface do OpenClaw (e para Telegram ou WhatsApp). O passo a passo, com o OpenRouter gratuito, está em [integracoes/openclaw/README.md](integracoes/openclaw/README.md).
+
+Com `PUBLIC_MAP=true` (padrão), o assistente abre sem login, como o mapa: ele só lê o que já é público (salas e documentos oficiais). `RATE_LIMIT_CHAT` (padrão 30) limita perguntas por minuto por conta ou IP. O chat precisa de rede; o mapa e a coleta continuam funcionando offline.
+
+## Identidade visual
+
+Todas as telas usam o design system de `frontend/assets/css/tokens.css`: azul UnB `#003366`, verde UnB `#006633`, neutros levemente azulados e componentes `u-btn`, `u-fab`, `u-chip` e `u-tag`. O assistente (`chat.css`, prefixo `as-`) usa só esses tokens. O alto contraste (☀) da coleta continua valendo por cima de tudo.
 
 ## Contas, revisão e prazo de guarda
 
@@ -164,9 +191,12 @@ Um prédio só é sugerido se o ponto estiver inequivocamente dentro da área e 
 - `backend/exports.py`, `backend/limits.py`: planilhas e limite de envios.
 - `backend/providers.py`, `backend/schemas.py`: Gemini/mock.
 - `backend/web.py`: entrega do frontend na mesma origem da API.
+- `backend/assistente.py`: chat (`/api/chat`), roteamento entre Grupo 09 e RUmo, busca nos mapas internos, LLM opcional e contrato `/perguntar`.
 - `scripts/export_dataset.py`: exportação ZIP com registros, fotos e hashes.
 - `scripts/medir_censura.py`: medição do acerto da censura.
-- `frontend/index.html`, `frontend/assets/css/style.css`: telas e estilos.
+- `frontend/assets/js/chat.js`, `frontend/assets/css/chat.css`: assistente (painel sobre o mapa do campus).
+- `frontend/index.html`, `frontend/assets/css/style.css`: telas e estilos da coleta (`/coleta`).
+- `integracoes/openclaw/`: skill e guia para usar o assistente no OpenClaw.
 - `frontend/assets/js/app.js`: coleta, fila e navegação.
 - `frontend/assets/js/records.js`: coletas salvas, revisão, edição, cobertura e censura manual.
 - `frontend/assets/js/db.js`, `sync.js`: fila no IndexedDB, cópia de segurança e envio.

@@ -11,8 +11,10 @@ import {instalarRotulosElevados} from './rotulos3d.js';
 import {criarMotor, dentroDe} from './rotas.js';
 import {alturaNoAndar} from './geoplanta.js';
 import {COR_CHAO, pecasDoChao} from './chao3d.js';
+import {tipoDoPredio} from './predios_icones.js';
 import {enquadrar, margemDaTela, estadosDasPernas, andaresDasPernas, pernaEm3D, pontosComAltura, faixasDaRota,
-  pernaDosPassos, distanciaAteRota, lerHashRota, montarHashRota} from './rotavista.js';
+  pernaDosPassos, distanciaAteRota, lerHashRota, montarHashRota,
+  percursoDaRota, pontoNoPercurso, projecaoNaRota, suavizarRumo} from './rotavista.js';
 
 const $ = (id) => document.getElementById(id);
 const semAcento = (t) => (t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -64,6 +66,7 @@ let meuPonto = null;          // [lng, lat]
 let marcaEu = null, vigia = null, navegando = false;
 let marcasRota = [];
 let indice = [];
+let interioresAuto = (() => { try { return localStorage.getItem('interiores') !== 'nao'; } catch { return true; } })();
 let travado = 0;              // animação de câmera que decide sozinha o prédio/andar aberto
 let contaCamera = 0, contaRota = 0;
 let seguindo = true;          // navegação: o mapa acompanha o GPS até a pessoa arrastar
@@ -95,26 +98,55 @@ const caixaInicial = () => campus.properties.construido || caixaCampus();
 
 /* ================================================================ dados */
 
+// Progresso da abertura (barra e texto sob a logo).
+function progresso(frac, texto) {
+  const ab = $('abertura');
+  if (ab) ab.style.setProperty('--ab-progresso', `${Math.round(frac * 100)}%`);
+  if (texto && $('abertura-texto')) $('abertura-texto').textContent = texto;
+}
+
+const json = (url, opcoes) => fetch(url, opcoes).then((r) => { if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.json(); });
+
+// Tudo em paralelo: o tempo de abrir é o do arquivo mais lento, não a soma de todos.
 async function carregar() {
-  campus = await (await fetch('/assets/data/campus.geojson')).json();
-  try { config = await (await fetch('/health', {credentials: 'same-origin'})).json(); } catch { /* offline */ }
-  try { chao = await (await fetch('/assets/data/chao.geojson')).json(); } catch { /* sem o modelo: volta a foto */ }
-  try {
-    exteriores = await (await fetch('/assets/data/exteriores.geojson')).json();
+  let feitos = 0;
+  const conta = (pr) => pr.finally(() => { feitos++; progresso(0.1 + 0.45 * (feitos / 5)); });
+  const opc = {credentials: 'same-origin'};
+  const [c, h, ch, ex, lista] = await Promise.allSettled([
+    conta(json('/assets/data/campus.geojson')),
+    conta(json('/health', opc)),
+    conta(json('/assets/data/chao.geojson')),
+    conta(json('/assets/data/exteriores.geojson')),
+    conta(json('/api/plantas', opc)),
+  ]);
+  if (c.status !== 'fulfilled') throw c.reason;
+  campus = c.value;
+  if (h.status === 'fulfilled') config = h.value;
+  if (ch.status === 'fulfilled') chao = ch.value;           // sem o modelo: volta a foto
+  if (ex.status === 'fulfilled') {                          // sem o modelo: os prédios ficam como blocos
+    exteriores = ex.value;
     comExterior = [...new Set(exteriores.features.map((f) => f.properties.predio))];
-  } catch { /* sem o modelo: os prédios ficam como blocos */ }
-  try {
-    const lista = await (await fetch('/api/plantas', {credentials: 'same-origin'})).json();
-    await Promise.all(lista.filter((p) => p.ambientes > 0).map(async (p) => {
-      const doc = await (await fetch(`/api/plantas/${encodeURIComponent(p.id)}`, {credentials: 'same-origin'})).json();
-      const predio = campus.features.find((f) => f.properties.tipo === 'predio' && f.properties.predio === p.id);
-      if (!predio) return;
-      doc.features = doc.features.filter((f) => ['ambiente', 'piso', 'porta', 'degrau', 'rampa_trecho', 'elemento_3d'].includes(f.properties.tipo));
-      plantas.set(p.id, {id: p.id, nome: p.nome, titulo: p.titulo, doc, andares: doc.properties.andares,
-        andar: doc.properties.andares[0].nivel, predio});
+  }
+  progresso(0.6, 'Montando os prédios…');
+  if (lista.status === 'fulfilled') {
+    await Promise.all(lista.value.filter((p) => p.ambientes > 0).map(async (p) => {
+      try {
+        const doc = await json(`/api/plantas/${encodeURIComponent(p.id)}`, opc);
+        const predio = campus.features.find((f) => f.properties.tipo === 'predio' && f.properties.predio === p.id);
+        if (!predio) return;
+        doc.features = doc.features.filter((f) => ['ambiente', 'piso', 'porta', 'degrau', 'rampa_trecho', 'elemento_3d'].includes(f.properties.tipo));
+        plantas.set(p.id, {id: p.id, nome: p.nome, titulo: p.titulo, doc, andares: doc.properties.andares,
+          andar: doc.properties.andares[0].nivel, predio});
+      } catch { /* planta que falha não impede as outras */ }
     }));
-  } catch { /* sem a API: o campus abre sem as salas */ }
+    // Ordem estável (a de predios.json), não a de chegada das respostas.
+    const ordem = lista.value.map((p) => p.id);
+    const ordenadas = [...plantas.entries()].sort((x, y) => ordem.indexOf(x[0]) - ordem.indexOf(y[0]));
+    plantas.clear();
+    for (const [k, v] of ordenadas) plantas.set(k, v);
+  }
   motor = criarMotor(campus, plantas, chao);
+  progresso(0.7, 'Abrindo o mapa 3D…');
 }
 
 /* ================================================================ camadas */
@@ -225,30 +257,46 @@ function atualizarExteriores() {
 
 const alturaSala = () => ['+', ESPESSURA_PISO, ['coalesce', ['get', 'altura_m'], porCategoria('altura', 1.6)], elevacaoSelecao()];
 
-function montarInteriores() {
-  for (const p of plantas.values()) {
+// Camadas internas só quando o prédio abre pela primeira vez: abrir o app não paga por
+// dezenas de camadas e plantas inteiras que ninguém está olhando.
+const interioresMontados = new Set();
+function garantirInterior(id) {
+  if (interioresMontados.has(id) || !plantas.has(id) || !mapa?.getStyle()) return;
+  interioresMontados.add(id);
+  montarInterior(plantas.get(id));
+}
+function mostrarInterior(id, visivel) {
+  if (visivel) garantirInterior(id);
+  if (!interioresMontados.has(id)) return;
+  for (const c of camadasDe(id)) if (mapa.getLayer(c)) mapa.setLayoutProperty(c, 'visibility', visivel ? 'visible' : 'none');
+}
+
+function montarInterior(p) {
+  {
     const referencia = p.doc.properties.referencia_vertical_m || 0;
     const peDireito = p.doc.properties.pe_direito || 4.1;
     const nivel = (altura, ligacao = false) => alturaNoAndar(referencia, peDireito, altura, ligacao);
     const piso = nivel(ESPESSURA_PISO);
     const origem = nivel(ESPESSURA_PISO, true);
+    const antes = mapa.getLayer('rota-outro') ? 'rota-outro' : undefined;
+    const addLayer = (camada) => mapa.addLayer(camada, antes);
     mapa.addSource(`int-${p.id}`, {type: 'geojson', data: p.doc, promoteId: 'id'});
     const doAndar = (t) => ['all', ['==', ['get', 'tipo'], t], ['==', ['get', 'andar'], p.andar]];
     const base = {layout: {visibility: 'none'}};
-    mapa.addLayer({id: `${p.id}-piso`, type: 'fill-extrusion', source: `int-${p.id}`, filter: doAndar('piso'), ...base,
+    addLayer({id: `${p.id}-piso`, type: 'fill-extrusion', source: `int-${p.id}`, filter: doAndar('piso'), ...base,
       paint: {'fill-extrusion-color': '#d9dde3',
         'fill-extrusion-height': nivel(['+', ESPESSURA_PISO, ['coalesce', ['get', 'altura_m'], 0]]),
         'fill-extrusion-base': ['case', ['==', ['get', 'andar'], 0], 0, nivel(0)]}});
-    mapa.addLayer({id: `${p.id}-salas`, type: 'fill-extrusion', source: `int-${p.id}`, filter: ['all', doAndar('ambiente'), ['!', ['has', 'rampa_id']], ['!', ['has', 'modelo_id']]], ...base,
+    addLayer({id: `${p.id}-salas`, type: 'fill-extrusion', source: `int-${p.id}`, filter: ['all', doAndar('ambiente'), ['!', ['has', 'rampa_id']], ['!', ['has', 'modelo_id']]], ...base,
       paint: {
         'fill-extrusion-color': ['case', ['boolean', ['feature-state', 'sel'], false], '#1767b3', ['coalesce', ['get', 'cor_hex'], porCategoria('cor', '#dad6cd')]],
         'fill-extrusion-height': nivel(alturaSala()), 'fill-extrusion-base': ['+', piso, ['coalesce', ['get', 'base_m'], 0]],
         'fill-extrusion-opacity': 0.97, 'fill-extrusion-vertical-gradient': true,
       }});
-    mapa.addLayer({id: `${p.id}-portas`, type: 'fill-extrusion', source: `int-${p.id}`, filter: doAndar('porta'), ...base,
+    addLayer({id: `${p.id}-portas`, type: 'fill-extrusion', source: `int-${p.id}`, filter: doAndar('porta'), ...base,
       paint: {'fill-extrusion-color': CATEGORIAS.circulacao.cor, 'fill-extrusion-base': piso,
         'fill-extrusion-height': ['+', piso, CATEGORIAS.circulacao.altura]}});
-    mapa.addLayer({id: `${p.id}-degraus`, type: 'fill-extrusion', source: `int-${p.id}`, filter: doAndar('degrau'), ...base,
+    addLayer({id: `${p.id}-degraus`, type: 'fill-extrusion', source: `int-${p.id}`, filter: doAndar('degrau'), ...base,
       paint: {'fill-extrusion-color': CATEGORIAS.escada.cor,
         'fill-extrusion-base': ['+', origem, CATEGORIAS.circulacao.altura,
           ['*', ['coalesce', ['get', 'base_subida'], 0], ['coalesce', ['get', 'altura_escada'], peDireito]]],
@@ -256,12 +304,12 @@ function montarInteriores() {
           ['*', ['get', 'subida'], ['coalesce', ['get', 'altura_escada'], peDireito]]],
         'fill-extrusion-vertical-gradient': true}});
 
-    mapa.addLayer({id: `${p.id}-rampas`, type: 'fill-extrusion', source: `int-${p.id}`, filter: doAndar('rampa_trecho'), ...base,
+    addLayer({id: `${p.id}-rampas`, type: 'fill-extrusion', source: `int-${p.id}`, filter: doAndar('rampa_trecho'), ...base,
       paint: {'fill-extrusion-color': ['coalesce', ['get', 'cor_hex'], CATEGORIAS.rampa.cor],
         'fill-extrusion-base': ['+', origem, ['get', 'base_m']],
         'fill-extrusion-height': ['+', origem, ['get', 'altura_m']],
         'fill-extrusion-vertical-gradient': true}});
-    mapa.addLayer({id: `${p.id}-detalhes`, type: 'fill-extrusion', source: `int-${p.id}`, filter: doAndar('elemento_3d'), ...base,
+    addLayer({id: `${p.id}-detalhes`, type: 'fill-extrusion', source: `int-${p.id}`, filter: doAndar('elemento_3d'), ...base,
       paint: {'fill-extrusion-color': ['coalesce', ['get', 'cor_hex'], '#72787b'],
         'fill-extrusion-base': ['+', piso, ['get', 'base_m']],
         'fill-extrusion-height': ['+', piso, ['get', 'altura_m']],
@@ -324,6 +372,7 @@ function imagemSeta() {
 const camadasDe = (id) => [`${id}-piso`, `${id}-salas`, `${id}-portas`, `${id}-degraus`, `${id}-rampas`, `${id}-detalhes`];
 
 function filtrarAndar(p) {
+  if (!interioresMontados.has(p.id)) return;   // monta já no andar certo quando abrir
   for (const [t, tipo] of [['piso', 'piso'], ['salas', 'ambiente'], ['portas', 'porta'], ['degraus', 'degrau'], ['rampas', 'rampa_trecho'], ['detalhes', 'elemento_3d']]) {
     const filtro = ['all', ['==', ['get', 'tipo'], tipo], ['==', ['get', 'andar'], p.andar]];
     if (tipo === 'ambiente') filtro.push(['!', ['has', 'rampa_id']]);
@@ -341,7 +390,7 @@ function abrirPelaRota(ids) {
     if (ids.includes(id) || id === dentro) continue;
     const p = plantas.get(id);
     mapa.setFeatureState({source: 'campus', id: p.predio.properties.id}, {dentro: false});
-    for (const c of camadasDe(id)) mapa.setLayoutProperty(c, 'visibility', 'none');
+    mostrarInterior(id, false);
     abertosPelaRota.delete(id);
   }
   for (const id of ids) {
@@ -349,7 +398,7 @@ function abrirPelaRota(ids) {
     if (!p || id === dentro) continue;
     abertosPelaRota.add(id);
     mapa.setFeatureState({source: 'campus', id: p.predio.properties.id}, {dentro: true});
-    for (const c of camadasDe(id)) mapa.setLayoutProperty(c, 'visibility', 'visible');
+    mostrarInterior(id, true);
   }
   atualizarExteriores();
 }
@@ -363,7 +412,7 @@ function entrar(id) {
   dentro = id;
   mapa.setFeatureState({source: 'campus', id: p.predio.properties.id}, {dentro: true});
   mapa.setFilter('predio-aberto', ['==', ['get', 'id'], p.predio.properties.id]);
-  for (const c of camadasDe(id)) mapa.setLayoutProperty(c, 'visibility', 'visible');
+  mostrarInterior(id, true);
   atualizarExteriores();
   $('dentro-nome').textContent = p.nome;
   $('dentro').hidden = false;
@@ -384,7 +433,7 @@ function sair(comCamera = true) {
   const manter = rotaAtual?.resultado?.predios?.includes(dentro);
   if (manter && p.andar !== 0) { p.andar = 0; filtrarAndar(p); }
   if (!manter) {
-    for (const c of camadasDe(dentro)) mapa.setLayoutProperty(c, 'visibility', 'none');
+    mostrarInterior(dentro, false);
   } else {
     abertosPelaRota.add(dentro);
     mapa.setFeatureState({source: 'campus', id: p.predio.properties.id}, {dentro: true});
@@ -452,7 +501,7 @@ function conferirDentro() {
     if (saiDe(dentro, c, z)) sair(false);
     return;
   }
-  if (z < ZOOM_ENTRA) return;
+  if (z < ZOOM_ENTRA || !interioresAuto) return;
   const id = predioEm(c);
   if (id) entrar(id);
 }
@@ -481,17 +530,22 @@ function moverCamera(alvo, {duracao = 850, travar = true} = {}) {
 
 /* ================================================================ rótulos no mapa */
 
+// Badge do prédio no mapa: ícone do tipo (ensino, RU, laboratório...) e nome. Tocar leva até ele.
 function marcaPredio(f) {
   const p = f.properties;
   const planta = p.predio && plantas.get(p.predio);
+  const tipo = tipoDoPredio({...p, nome: `${p.nome || ''} ${planta?.titulo || ''}`});
   const el = document.createElement('button');
   el.type = 'button';
-  el.className = 'cp-pin' + (planta ? '' : ' simples');
-  el.innerHTML = planta ? `<span class="ico">${SVG.predio}</span>` : '';
+  el.className = `cp-pin cp-pin--${tipo.tipo}${planta ? ' com-planta' : ' simples'}`;
+  el.style.setProperty('--pin-cor', tipo.cor);
+  el.innerHTML = `<span class="ico">${tipo.icone}</span>`;
   const txt = document.createElement('span');
-  txt.textContent = planta ? planta.nome : nomeCurto(p.nome);
+  txt.className = 'nome';
+  txt.textContent = planta ? planta.nome : nomeCurto(p.nome) || tipo.rotulo;
   el.append(txt);
-  el.setAttribute('aria-label', `${p.nome}${planta ? ', com mapa por dentro' : ''}`);
+  el.title = planta ? `${planta.nome} · ${planta.titulo || tipo.rotulo}` : (p.nome || tipo.rotulo);
+  el.setAttribute('aria-label', `${p.nome || tipo.rotulo}${planta ? ', com mapa por dentro' : ''}. Ir até o prédio`);
   el.addEventListener('click', (ev) => { ev.stopPropagation(); selecionarPredio(f, true); });
   const m = new maplibregl.Marker({element: el, anchor: 'bottom', offset: [0, -6]}).setLngLat(centro(anelExterno(f)));
   m.feicao = f;
@@ -708,8 +762,10 @@ function montarListaPredios() {
   $('lista-predios').replaceChildren(...[...plantas.values()].map((p) => {
     const n = p.doc.features.filter((f) => f.properties.tipo === 'ambiente' && f.properties.nomeado).length;
     const li = document.createElement('li');
-    li.append(botaoItem({rotulo: `${p.nome} · ${p.titulo}`, extra: `${p.andares.length} andares · ${n} ambientes`,
-      cor: 'var(--azul-700)', icone: SVG.predio, ir: () => selecionarPredio(p.predio, true)}));
+    const tipo = tipoDoPredio({...p.predio.properties, nome: `${p.nome} ${p.titulo || ''}`});
+    const andares = p.andares.length === 1 ? '1 andar' : `${p.andares.length} andares`;
+    li.append(botaoItem({rotulo: p.titulo ? `${p.nome} · ${p.titulo}` : p.nome, extra: `${andares} · ${n} ${n === 1 ? 'ambiente' : 'ambientes'}`,
+      cor: tipo.cor, icone: tipo.icone, ir: () => selecionarPredio(p.predio, true)}));
     return li;
   }));
 }
@@ -1245,22 +1301,44 @@ function decodificar(s) {
 
 /* ---------- navegação: segue o GPS pela rota ---------- */
 
+/* Navegação como app de mapa: câmera inclinada, girada no sentido da caminhada, com a
+   pessoa no terço de baixo da parte livre da tela.
+   - GPS dentro do campus: acompanha a posição real (seguirEu).
+   - Sem GPS, ou fora do campus (testando de casa): nunca voa para fora; um "bonequinho"
+     percorre a rota no ritmo de caminhada acelerado (prévia), entrando nos prédios e
+     trocando de andar na hora certa. */
+const NAV_ZOOM = 19.3, NAV_INCLINACAO = 62, PREVIA_VEZES = 6;
+let previa = null;            // {percurso, s, t0, quadro, marca}
+let rumoNav = null;
+
 function iniciarNavegacao() {
-  if (!navigator.geolocation) { aviso('Este aparelho não informa a localização.'); return; }
+  const r = rotaAtual?.resultado;
+  if (!r) return;
   navegando = true;
   seguindo = true;
   foraDaRota = 0;
+  rumoNav = null;
   $('r-iniciar').hidden = true;
   $('r-parar').hidden = false;
   $('r-seguir').hidden = true;
   altura('baixo');
-  vigiar();
-  aviso('Siga a linha azul. O mapa acompanha você.');
-  seguirEu(true);
+  const origemGps = rotaAtual.origem?.tipo === 'ponto' && rotaAtual.origem?.nome === 'Sua localização';
+  const gpsNoCampus = meuPonto && motor.dentroDoCampus(meuPonto);
+  if (navigator.geolocation && (origemGps || gpsNoCampus)) {
+    vigiar();
+    aviso('Siga a linha azul. O mapa acompanha você.');
+    if (gpsNoCampus) seguirEu(true);
+    else iniciarPrevia(true);   // GPS ainda procurando: mostra o começo da rota enquanto isso
+    return;
+  }
+  iniciarPrevia(false);
+  aviso(meuPonto && !gpsNoCampus ? 'Você está fora do campus: mostrando o trajeto a pé.' : 'Mostrando o trajeto a pé, passo a passo.');
 }
 
 function pararNavegacao() {
   navegando = false;
+  pararPrevia();
+  travado = 0;
   $('r-iniciar').hidden = false;
   $('r-parar').hidden = true;
   $('r-seguir').hidden = true;
@@ -1270,16 +1348,100 @@ function pararNavegacao() {
 function pararDeSeguir() {
   if (!navegando || !seguindo) return;
   seguindo = false;
+  travado = 0;
   $('r-seguir').hidden = false;
 }
 
-// Câmera atrás da pessoa, no meio da parte livre da tela; mantém o zoom de quem ajustou.
+// Câmera de navegação centrada num ponto da rota, girada para o rumo da caminhada.
+function cameraNav(lngLat, rumo, {altura: h = 0, duracao = 0} = {}) {
+  const tela = mapa.getCanvas();
+  const m = margem();
+  // A pessoa fica no terço de baixo da parte livre: mais caminho à frente.
+  const livre = tela.clientHeight - m.top - m.bottom;
+  const margemNav = {...m, top: m.top + livre * 0.38};
+  const inclinacao = tresD ? NAV_INCLINACAO : 0;
+  const zoom = Math.max(mapa.getZoom() > NAV_ZOOM + 1.2 ? mapa.getZoom() : NAV_ZOOM, 17.5);
+  const r = enquadrar([[lngLat[0], lngLat[1], h]], {largura: tela.clientWidth, altura: tela.clientHeight, margem: margemNav,
+    rumo, inclinacao, zoom});
+  if (!r) return;
+  const alvo = {center: r.centro, zoom: r.zoom, bearing: rumo, pitch: inclinacao, padding: {top: 0, bottom: 0, left: 0, right: 0}};
+  if (duracao && !reduzMovimento) mapa.easeTo({...alvo, duration: duracao, essential: true});
+  else mapa.jumpTo(alvo);
+}
+
+// Abre o prédio/andar onde o ponto da rota está (só ao trocar: sem piscar a cada quadro).
+function andarDaNav(pt) {
+  const predio = pt.predio && plantas.has(pt.predio) && (pt.andar > 0 || pt.ligacao || motor.predioEm(pt.lngLat)?.id === pt.predio)
+    ? pt.predio : null;
+  if (predio) {
+    if (dentro !== predio) entrar(predio);
+    if (plantas.get(predio).andar !== pt.andar) trocarAndar(pt.andar);
+  } else if (dentro) sair(false);
+}
+
 function seguirEu(inicio = false) {
   if (!navegando || !seguindo || !meuPonto) return;
-  const zoom = inicio ? Math.max(mapa.getZoom(), 19) : Math.max(mapa.getZoom(), 17.5);
-  const alvo = alvoCamera([meuPonto], {zoom, inclinacao: tresD ? INCLINACAO : 0});
-  // Sem travar: andando pelo campus o prédio onde a pessoa está abre sozinho.
-  if (alvo) moverCamera(alvo, {duracao: inicio ? 800 : 900, travar: false});
+  if (!motor.dentroDoCampus(meuPonto)) return;   // nunca leva a câmera para fora do campus
+  const r = rotaAtual?.resultado;
+  if (!r) return;
+  pararPrevia();
+  const perc = percursoDaRota(r.linhas);
+  const na = projecaoNaRota(meuPonto, perc);
+  const alvoRumo = na && na.dist < 25 ? na.rumo : (rumoNav ?? mapa.getBearing());
+  rumoNav = rumoNav == null ? alvoRumo : suavizarRumo(rumoNav, alvoRumo, 0.6);
+  travado = -1;   // a navegação decide o prédio e o andar
+  if (na && na.dist < 25) andarDaNav({...na, lngLat: meuPonto});
+  cameraNav(meuPonto, rumoNav, {altura: na && na.dist < 25 ? alturaDe(na.predio, na.andar) : 0, duracao: inicio ? 900 : 800});
+}
+
+function iniciarPrevia(esperandoGps) {
+  pararPrevia();
+  const r = rotaAtual?.resultado;
+  if (!r) return;
+  const percurso = percursoDaRota(r.linhas);
+  if (!percurso.total) return;
+  const el = document.createElement('div');
+  el.className = 'cp-eu cp-eu-previa';
+  el.setAttribute('aria-label', 'Posição na prévia do trajeto');
+  const marca = new maplibregl.Marker({element: el}).setLngLat(percurso.trechos[0].de).addTo(mapa);
+  previa = {percurso, s: 0, ultimo: null, quadro: 0, marca, esperandoGps};
+  travado = -1;
+  const p0 = pontoNoPercurso(percurso, 0);
+  rumoNav = p0.rumo;
+  andarDaNav(p0);
+  cameraNav(p0.lngLat, rumoNav, {altura: alturaDe(p0.predio, p0.andar), duracao: 1100});
+  // Começa a andar quando a câmera chega.
+  setTimeout(() => { if (previa?.marca === marca) previa.quadro = requestAnimationFrame(passoPrevia); }, reduzMovimento ? 0 : 1150);
+}
+
+function passoPrevia(t) {
+  if (!previa || !navegando) return;
+  // Com GPS dentro do campus, a posição real assume.
+  if (previa.esperandoGps && meuPonto && motor.dentroDoCampus(meuPonto)) { seguirEu(true); return; }
+  const dt = previa.ultimo == null ? 0 : Math.min(0.1, (t - previa.ultimo) / 1000);
+  previa.ultimo = t;
+  if (seguindo && !document.hidden) previa.s += dt * 1.25 * PREVIA_VEZES;
+  const pt = pontoNoPercurso(previa.percurso, previa.s);
+  previa.marca.setLngLat(pt.lngLat);
+  // Olha um pouco à frente: a curva começa a girar a câmera antes da esquina.
+  const frente = pontoNoPercurso(previa.percurso, previa.s + 6);
+  rumoNav = suavizarRumo(rumoNav ?? pt.rumo, frente.rumo, dt * 2.2);
+  andarDaNav(pt);
+  if (seguindo) cameraNav(pt.lngLat, rumoNav, {altura: alturaDe(pt.predio, pt.andar)});
+  if (pt.fim) {
+    const fimDe = rotaAtual?.destino ? textoPonta(rotaAtual.destino) : 'destino';
+    pararNavegacao();
+    aviso(`Chegada: ${fimDe}`);
+    return;
+  }
+  previa.quadro = requestAnimationFrame(passoPrevia);
+}
+
+function pararPrevia() {
+  if (!previa) return;
+  cancelAnimationFrame(previa.quadro);
+  previa.marca.remove();
+  previa = null;
 }
 
 // Saiu da linha (> 15 m em duas leituras boas seguidas): refaz a rota a partir daqui.
@@ -1475,10 +1637,46 @@ function aplicarHash() {
 
 /* ================================================================ início */
 
+/* Abertura: some quando o mapa desenhou a primeira vez; então a câmera desce de cima,
+   girando até a vista 3D do campus. Na primeira visita a volta é mais longa. Enquanto anda,
+   nada de entrar em prédio nem recalcular rótulos (travado), para não engasgar. */
+let abertura = 'carregando';
+function fecharAbertura() {
+  if (abertura !== 'carregando') return;
+  abertura = 'saindo';
+  progresso(1, 'Pronto');
+  const ab = $('abertura');
+  if (!ab) return;
+  ab.classList.add('saindo');
+  setTimeout(() => ab.remove(), 700);
+}
+
+function animacaoDeEntrada(aplicado) {
+  if (aplicado || reduzMovimento) { fecharAbertura(); return; }
+  let primeira = true;
+  try { primeira = !localStorage.getItem('ja-abriu'); localStorage.setItem('ja-abriu', '1'); } catch { /* ok */ }
+  const [[o, s], [l, n]] = caixaInicial();
+  const fim = alvoCamera([[o, s], [l, s], [l, n], [o, n]], {rumo: RUMO, zoomMin: 14, zoomMax: ZOOM_SAI - 0.2});
+  if (!fim) { fecharAbertura(); return; }
+  // Começa de cima, mais longe e girado: a descida mostra o 3D crescendo.
+  mapa.jumpTo({center: fim.center, zoom: fim.zoom - (primeira ? 1.6 : 0.9), bearing: RUMO + (primeira ? 70 : 30), pitch: 0});
+  mapa.once('idle', () => {
+    fecharAbertura();
+    const vez = ++contaCamera;
+    travado = vez;
+    setTimeout(() => {
+      mapa.easeTo({...fim, padding: {top: 0, bottom: 0, left: 0, right: 0}, duration: primeira ? 3600 : 2000, essential: true,
+        easing: (t) => 1 - (1 - t) ** 3});
+      mapa.once('moveend', () => { if (travado === vez) travado = 0; atualizarRotulosPredio(); });
+    }, 250);
+  });
+}
+
 async function iniciar() {
   await carregar();
   maplibregl.setWorkerUrl('/assets/vendor/maplibre/maplibre-gl-csp-worker.js');
   altura('baixo');
+  progresso(0.75, 'Desenhando o campus em 3D…');
   const satAttr = config.satellite_attribution || 'Imagem © Esri, Maxar, Earthstar Geographics';
   const [[o, s], [l, n]] = caixaCampus();
   const opcoes = {
@@ -1507,6 +1705,7 @@ async function iniciar() {
   };
   try { mapa = new maplibregl.Map(opcoes); } catch { $('mapa').replaceChildren(); mapa = new maplibregl.Map({...opcoes, antialias: false}); }
   mapa.on('error', () => { /* mosaico que falha (offline) não derruba o mapa */ });
+  setTimeout(fecharAbertura, 12000);
 
   montarAtalhos();
   montarListaPredios();
@@ -1516,7 +1715,6 @@ async function iniciar() {
 
   mapa.on('load', () => {
     montarCampus();
-    montarInteriores();
     instalarRotulosElevados(mapa, {
       id: 'rotulos-elevados', marcadores: () => marcasSala,
       altura: (m) => alturaDoRotulo(m.feicao.properties, m.meta,
@@ -1532,7 +1730,10 @@ async function iniciar() {
     // Link quebrado não pode derrubar o resto da carga (os eventos abaixo não seriam ligados).
     let aplicado = false;
     try { aplicado = aplicarHash(); } catch (e) { console.error(e); }
-    if (!aplicado) visaoGeral(true);
+    animacaoDeEntrada(aplicado);
+    // Créditos fechados num "i" (o MapLibre abre o compacto na primeira carga).
+    mapa.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
+    // Links internos (ex.: "Ver no mapa" do assistente) trocam só o #: abre a sala sem recarregar.
     addEventListener('hashchange', () => { try { aplicarHash(); } catch (e) { console.error(e); } });
     // Navegação: gesto da pessoa no mapa para de puxar a câmera para o GPS.
     mapa.on('movestart', (ev) => { if (ev.originalEvent) pararDeSeguir(); });
@@ -1601,7 +1802,10 @@ async function iniciar() {
   $('r-acessivel').addEventListener('click', () => { rotaAtual.acessivel = !rotaAtual.acessivel; atualizarCamposRota(); calcularRota(); });
   $('r-iniciar').addEventListener('click', iniciarNavegacao);
   $('r-parar').addEventListener('click', pararNavegacao);
-  $('r-seguir').addEventListener('click', () => { seguindo = true; $('r-seguir').hidden = true; seguirEu(true); });
+  $('r-seguir').addEventListener('click', () => {
+    seguindo = true; $('r-seguir').hidden = true;
+    if (previa) { if (previa.ultimo != null) previa.ultimo = null; } else seguirEu(true);
+  });
   $('r-ver').addEventListener('click', () => {
     $('r-passos').querySelectorAll('.cp-step.atual').forEach((x) => { x.classList.remove('atual'); x.removeAttribute('aria-current'); });
     enquadrarRota();
@@ -1616,6 +1820,32 @@ async function iniciar() {
     else visaoGeral(true);
   });
   $('localizar').addEventListener('click', localizar);
+  $('zoom-mais').addEventListener('click', () => mapa.zoomIn({duration: reduzMovimento ? 0 : 300}));
+  $('zoom-menos').addEventListener('click', () => mapa.zoomOut({duration: reduzMovimento ? 0 : 300}));
+  // Interior dos prédios ao aproximar: desligado, aproximar só mostra o prédio por fora
+  // (mais leve); "Ver por dentro" e as rotas continuam abrindo o prédio.
+  const marcarInteriores = () => {
+    $('interiores').setAttribute('aria-pressed', String(interioresAuto));
+    $('interiores').title = interioresAuto ? 'Interior dos prédios ao aproximar: ligado' : 'Interior dos prédios ao aproximar: desligado';
+  };
+  marcarInteriores();
+  $('interiores').addEventListener('click', () => {
+    interioresAuto = !interioresAuto;
+    try { localStorage.setItem('interiores', interioresAuto ? 'sim' : 'nao'); } catch { /* ok */ }
+    marcarInteriores();
+    if (!interioresAuto && dentro && !rotaAtual?.resultado) sair(false);
+    else conferirDentro();
+    aviso(interioresAuto ? 'Interior dos prédios ligado: aproxime para ver as salas.' : 'Interior dos prédios desligado: aproximar mostra só o prédio por fora.', 2600);
+  });
+  const marcarTema = () => {
+    const escuro = window.temaFcte?.atual() === 'escuro';
+    $('tema').setAttribute('aria-pressed', String(escuro));
+    $('tema').setAttribute('aria-label', escuro ? 'Modo claro' : 'Modo escuro');
+    $('tema').title = escuro ? 'Modo claro' : 'Modo escuro';
+  };
+  marcarTema();
+  addEventListener('tema', marcarTema);
+  $('tema').addEventListener('click', () => window.temaFcte?.trocar());
   $('perspectiva').addEventListener('click', () => {
     tresD = !tresD;
     $('perspectiva').setAttribute('aria-pressed', String(tresD));
@@ -1627,5 +1857,6 @@ async function iniciar() {
 
 iniciar().catch((e) => {
   console.error(e);
+  fecharAbertura();
   aviso('Não foi possível abrir o mapa do campus. A coleta continua em /coleta.', 0);
 });

@@ -12,7 +12,7 @@ from .config import Settings
 
 FRONTEND = Path(__file__).resolve().parents[1] / 'frontend'
 # Páginas do app: o navegador pode guardar, mas confere com o servidor antes de usar.
-PAGINAS = frozenset({'/', '/coleta', '/planta', '/planta/editar', '/manifest.webmanifest'})
+PAGINAS = frozenset({'/', '/entrar', '/coleta', '/planta', '/planta/editar', '/manifest.webmanifest'})
 # Já comprimidos (foto, mosaico, planilha) ou binários: gzip só gastaria CPU.
 SEM_GZIP = re.compile(r'^/tiles/|/photo$|/fundos/|\.(png|jpe?g|webp|gif|ico|woff2?|xlsx|pdf)$')
 
@@ -58,11 +58,16 @@ def mount_frontend(app: FastAPI, settings: Settings | None = None):
 
     @app.get('/', include_in_schema=False)
     def home(request: Request):
-        """Mapa do campus. Link antigo da coleta (/?predio=..&sala=..) segue para /coleta."""
-        # Só o link antigo da coleta: /?clima=chuva (prévia do tempo) e outros parâmetros do mapa ficam aqui.
+        """Mapa do campus com o assistente. Link antigo da coleta (/?predio=..&sala=..) segue para /coleta;
+        /?pergunta=... abre o assistente já perguntando e /?clima=chuva (prévia do tempo) fica no mapa."""
         if 'predio' in request.query_params or 'sala' in request.query_params:
             return RedirectResponse(f'/coleta?{request.url.query}', status_code=307)
         return FileResponse(FRONTEND / 'campus.html')
+
+    @app.get('/entrar', include_in_schema=False)
+    def entrar():
+        """Tela de login do app (logo animada e formulário), no lugar da janela de senha do navegador."""
+        return FileResponse(FRONTEND / 'entrar.html')
 
     @app.get('/coleta', include_in_schema=False)
     def coleta():

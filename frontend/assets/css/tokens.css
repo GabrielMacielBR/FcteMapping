@@ -78,6 +78,41 @@
   :root { --rapido:0s; --medio:0s; }
 }
 
+/* ---------- tema escuro (tema.js põe data-theme="dark" no <html>) ----------
+   Como o modo noturno do Waze: superfícies azul-noite, texto claro, azul e verde mais vivos
+   para continuar legíveis sobre o escuro. Os mesmos nomes de token: as páginas não mudam. */
+:root[data-theme=dark] {
+  color-scheme:dark;
+  --azul-900:#e8f1fb;
+  --azul-800:#cfe2f7;
+  --azul-700:#2f80d4;
+  --azul-600:#4a93e0;
+  --azul-500:#62acf2;
+  --azul-300:#36618f;
+  --azul-100:#1b3150;
+  --azul-50:#15243a;
+  --verde-800:#9fe3bd;
+  --verde-700:#23a064;
+  --verde-500:#3cc07c;
+  --verde-100:#173a2a;
+  --verde-50:#12261c;
+  --alerta-600:#ffb27a;
+  --alerta-100:#3a2a1a;
+  --erro-600:#ff8a80;
+  --erro-100:#3d1d1d;
+  --tinta:#e7eef6;
+  --tinta-2:#b9c6d4;
+  --suave:#8b9bb0;
+  --linha:#22324a;
+  --linha-forte:#33465f;
+  --superficie:#121c2b;
+  --superficie-2:#1a2739;
+  --fundo:#0b1420;
+  --vidro:rgba(18,28,43,.92);
+  --sombra-cor:0 0 0;
+  --foco:0 0 0 3px #121c2b, 0 0 0 5px var(--azul-500);
+}
+
 /* ---------- componentes base (usados em todas as páginas) ---------- */
 
 /* Botão redondo flutuante sobre o mapa (bússola, 3D, localização). */

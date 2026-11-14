@@ -135,6 +135,16 @@ function tempoSimulado(nome) {
  * Liga luz, céu, luzes noturnas e tempo no mapa. Chame depois de montar as camadas do campus.
  * Devolve {atualizar, simular(nome, hora), parar}.
  */
+/* Tema escuro do app: mapa azul-noite, como o modo noturno do Waze, mesmo de dia.
+   Escurece o chão e os blocos e acende janelas e postes de leve; à noite de verdade
+   vale o que for mais escuro. */
+export function modoEscuro(a, escuro = document.documentElement.dataset.theme === 'dark') {
+  if (!escuro) return a;
+  const forca = Math.max(a.tinta.forca, 0.5);
+  return {...a, tinta: {cor: a.tinta.forca >= 0.5 ? a.tinta.cor : '#0b1830', forca},
+    luzes: Math.max(a.luzes, 0.55), janelas: Math.max(a.janelas, 0.6)};
+}
+
 export function instalarClima(mapa, {chao = null, exteriores = null, topo = document.querySelector('.cp-top')} = {}) {
   const busca = new URLSearchParams(location.search);
   const sim = {clima: busca.get('clima'), hora: busca.get('hora'), vel: Math.max(1, Number(busca.get('vel')) || 1)};
@@ -244,7 +254,7 @@ export function instalarClima(mapa, {chao = null, exteriores = null, topo = docu
     const fresco = dados && Date.now() - dados.quando < VELHO_MS;
     const simulado = sim.clima && sim.clima !== 'noite' ? tempoSimulado(sim.clima) : null;
     const tempo = simulado || (fresco ? tempoDosDados(dados.json) : null);
-    amb = ambiente({sol, lua, tempo});
+    amb = modoEscuro(ambiente({sol, lua, tempo}));
     pintarMapa(amb);
     efeitos(amb);
     ui.mostrar({dados, amb, tempo, sol, quando, simulado: Boolean(simulado || horaBase || sim.vel > 1)});
@@ -272,6 +282,8 @@ export function instalarClima(mapa, {chao = null, exteriores = null, topo = docu
 
   atualizar();
   buscar();
+  // Tema escuro do app (tema.js): o mapa entra no modo noturno do Waze na hora.
+  addEventListener('tema', () => atualizar());
   const relogio = setInterval(atualizar, sim.vel > 1 ? 1000 : 60e3);
   const renovar = setInterval(buscar, RENOVAR_MS);
   const aoVisivel = () => { if (!document.hidden) { buscar(); atualizar(); } else clearTimeout(timerRaio); };

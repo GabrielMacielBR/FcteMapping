@@ -8,12 +8,12 @@ import logging
 import secrets
 import threading
 import time
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 from uuid import UUID
 
 from fastapi import Body, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.concurrency import run_in_threadpool
 
@@ -31,8 +31,10 @@ from .records import (STATUSES, RecordEdit, RecordInput, ReviewInput, add_histor
 from .schemas import AnalysisResponse, Privacy
 from .tiles import SatelliteCache, TileCache, TileError
 from .plantas import carregar_iniciais, get_planta_store, registrar as registrar_plantas
+from .assistente import registrar as registrar_assistente
 from .propostas import get_proposta_store, registrar as registrar_propostas
 from .web import cache_control, mount_frontend
+from . import sessao
 
 log = logging.getLogger('coleta')
 STATUS_PATTERN = '^(|' + '|'.join(STATUSES) + ')$'
@@ -109,6 +111,7 @@ def content_security_policy(settings: Settings) -> str:
 
 # Documentação da API (/docs, link "API ↗" da coleta): o FastAPI carrega o Swagger de um CDN
 # com script inline. Só essas páginas, sem dado de usuário, ganham essa exceção.
+LOGIN_PATHS = frozenset({'/entrar', '/api/login', '/api/logout', '/api/sessao'})
 DOCS_PATHS = frozenset({'/docs', '/docs/oauth2-redirect', '/redoc'})
 DOCS_POLICY = '; '.join([
     "default-src 'self'", "base-uri 'none'", "object-src 'none'", "frame-ancestors 'none'",
@@ -120,7 +123,7 @@ DOCS_POLICY = '; '.join([
 ])
 
 
-def create_app(settings: Settings | None = None, *, tile_transport=None) -> FastAPI:
+def create_app(settings: Settings | None = None, *, tile_transport=None, chat_transport=None) -> FastAPI:
     settings = settings or Settings()
     store = get_store(settings)
     form = load_form(settings.form_config_path)
@@ -162,7 +165,11 @@ def create_app(settings: Settings | None = None, *, tile_transport=None) -> Fast
               'analyze': RateLimiter(settings.rate_limit_analyze),
               # Fotos enviadas uma a uma depois da coleta: muitas por minuto é normal.
               'photos': RateLimiter(max(240, settings.rate_limit_records * 4)),
-              'errors': RateLimiter(30)}
+              'errors': RateLimiter(30),
+              'chat': RateLimiter(settings.rate_limit_chat),
+              # Tentativas de login por IP: segura adivinhação de senha.
+              'login': RateLimiter(10)}
+    chave_sessao = sessao.chave(accounts, settings.session_secret.get_secret_value())
     client_errors: deque = deque(maxlen=200)
     try:
         consent = json.loads(settings.consent_path.read_text(encoding='utf-8-sig'))
@@ -240,9 +247,16 @@ def create_app(settings: Settings | None = None, *, tile_transport=None) -> Fast
     # deixava qualquer pessoa usar o servidor como intermediário de mosaicos do OSM.
     mapa_publico = re.compile(r'^(/|/sw\.js|/manifest\.webmanifest|/health|/assets/.*|/tiles/sat/.*|/api/plantas(/[^/]+)?)$')
 
+    # O assistente fica na mesma página e só lê o que já é público (mapas e documentos da UnB).
+    # O limite por IP (RATE_LIMIT_CHAT) segura abuso.
+    assistente_publico = {('POST', '/api/chat'), ('GET', '/api/chat/estado'), ('POST', '/perguntar')}
+
     def publico(request: Request) -> bool:
-        return (settings.public_map and request.method in {'GET', 'HEAD'}
-                and bool(mapa_publico.match(request.url.path)))
+        if not settings.public_map:
+            return False
+        if (request.method, request.url.path) in assistente_publico:
+            return True
+        return request.method in {'GET', 'HEAD'} and bool(mapa_publico.match(request.url.path))
 
     @app.middleware('http')
     async def protect(request: Request, call_next):
@@ -250,9 +264,17 @@ def create_app(settings: Settings | None = None, *, tile_transport=None) -> Fast
             return JSONResponse({'status': 'ok'})
         request.state.user = None
         if accounts:
-            request.state.user = authenticate(request.headers.get('authorization', ''), accounts)
-            if not request.state.user and not publico(request):
-                return Response(status_code=401, headers={'WWW-Authenticate': 'Basic realm="Coleta FCTE", charset="UTF-8"'})
+            cabecalho = request.headers.get('authorization', '')
+            request.state.user = authenticate(cabecalho, accounts) or sessao.conta_do_cookie(
+                request.cookies.get(sessao.COOKIE, ''), chave_sessao, accounts)
+            if not request.state.user and not publico(request) and request.url.path not in LOGIN_PATHS:
+                # Página aberta no navegador: vai para a tela de login do app (sem a janela de senha).
+                if request.method == 'GET' and 'text/html' in request.headers.get('accept', ''):
+                    volta = request.url.path + (f'?{request.url.query}' if request.url.query else '')
+                    return RedirectResponse(f'/entrar?volta={quote(volta, safe="")}', status_code=303)
+                # Só quem já mandou Basic (scripts) recebe o desafio Basic; o app recebe 401 simples.
+                headers = {'WWW-Authenticate': 'Basic realm="Coleta FCTE", charset="UTF-8"'} if cabecalho.lower().startswith('basic') else None
+                return JSONResponse({'detail': 'Entre com sua conta.', 'entrar': '/entrar'}, status_code=401, headers=headers)
         if request.method not in {'GET', 'HEAD', 'OPTIONS'}:
             origin = request.headers.get('origin')
             if (origin and urlsplit(origin).netloc != request.headers.get('host')) or request.headers.get('sec-fetch-site') == 'cross-site':
@@ -270,6 +292,38 @@ def create_app(settings: Settings | None = None, *, tile_transport=None) -> Fast
         response.headers['Permissions-Policy'] = 'geolocation=(self), camera=(self), microphone=(self)'
         return response
     mount_frontend(app, settings)
+
+    # ---------- login ----------
+
+    class Login(BaseModel):
+        model_config = ConfigDict(extra='forbid')
+        usuario: str = Field(min_length=1, max_length=80)
+        senha: str = Field(min_length=1, max_length=200)
+        volta: str = Field(default='/coleta', max_length=500)
+
+    @app.post('/api/login')
+    def login(request: Request, dados: Login):
+        throttle(request, 'login')
+        if not accounts:
+            return {'ok': True, 'usuario': None, 'volta': sessao.volta_segura(dados.volta)}
+        cabecalho = 'Basic ' + base64.b64encode(f'{dados.usuario.strip()}:{dados.senha}'.encode()).decode()
+        conta = authenticate(cabecalho, accounts)
+        if not conta:
+            raise HTTPException(401, 'Usuário ou senha incorretos.')
+        resposta = JSONResponse({'ok': True, 'usuario': conta, 'volta': sessao.volta_segura(dados.volta)})
+        resposta.set_cookie(sessao.COOKIE, sessao.criar(conta, chave_sessao), max_age=sessao.DURACAO_S, httponly=True,
+                            samesite='lax', secure=request.url.scheme == 'https', path='/')
+        return resposta
+
+    @app.post('/api/logout')
+    def logout():
+        resposta = JSONResponse({'ok': True})
+        resposta.delete_cookie(sessao.COOKIE, path='/')
+        return resposta
+
+    @app.get('/api/sessao')
+    def estado_sessao(request: Request):
+        return {'usuario': request.state.user, 'login_exigido': bool(accounts)}
 
     # ---------- configuração ----------
 
@@ -310,8 +364,21 @@ def create_app(settings: Settings | None = None, *, tile_transport=None) -> Fast
     def pode_editar_mapas(request: Request) -> bool:
         return request.state.user in reviewers if reviewers else True
 
-    registrar_plantas(app, get_planta_store(settings, store), carregar_iniciais(settings.plantas_config_path),
+    planta_store = get_planta_store(settings, store)
+    plantas_iniciais = carregar_iniciais(settings.plantas_config_path)
+    registrar_plantas(app, planta_store, plantas_iniciais,
                       pode_editar=pode_editar_mapas, autor=lambda request: author(request) or request.state.user)
+
+    def todas_plantas() -> list[dict]:
+        """Prédios iniciais com as edições salvas por cima (o mesmo que o mapa interno mostra)."""
+        try:
+            salvos = {d['properties']['id']: d for d in planta_store.listar()}
+        except StoreError:
+            salvos = {}
+        return list({**plantas_iniciais, **salvos}.values())
+
+    # ---------- assistente (chat: porta de entrada do app) ----------
+    registrar_assistente(app, settings, todas_plantas, throttle, chat_transport)
     registrar_propostas(app, get_proposta_store(settings, store), pode_moderar=pode_editar_mapas,
                         autor=author, individual=individual, throttle=throttle)
 

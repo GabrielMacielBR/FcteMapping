@@ -179,3 +179,24 @@ def test_campus_importa_so_o_que_existe():
     nomes = [n.strip() for n in bloco.group(1).split(',') if n.strip()]
     r = run(f'console.log(JSON.stringify({json.dumps(nomes)}.filter((n) => !(n in m))));')
     assert r == []
+
+
+def test_percurso_anda_pela_rota_na_ordem_e_troca_de_andar():
+    """Prévia da navegação: posição e rumo ao longo das pernas, com o andar da escada."""
+    linhas = [linha([[-48.0450, -15.9900], [-48.0450, -15.9895]], 0, 'ued'),
+              linha([[-48.0450, -15.9895], [-48.0449, -15.9895], [-48.0448, -15.9895]], 0, 'ued', True),
+              linha([[-48.0448, -15.9895], [-48.0448, -15.9890]], 1, 'ued')]
+    r = run(f'''
+const L = {json.dumps(linhas)};
+const p = m.percursoDaRota(L);
+const amostras = [0, 30, 60, 70, 1e9].map((s) => m.pontoNoPercurso(p, s));
+const proj = m.projecaoNaRota([-48.04502, -15.9898], p);
+console.log(JSON.stringify({{total: p.total, amostras, proj, giro: m.suavizarRumo(350, 10, 0.5), giro2: m.suavizarRumo(10, 350, 1)}}));
+''')
+    assert 130 < r['total'] < 150
+    a = r['amostras']
+    assert a[0]['perna'] == 0 and a[0]['andar'] == 0 and abs(a[0]['rumo']) < 1      # indo para o norte
+    assert a[2]['perna'] == 1 and 80 < a[2]['rumo'] < 100                            # escada para o leste
+    assert a[-1]['perna'] == 2 and a[-1]['andar'] == 1 and a[-1]['fim']
+    assert r['proj']['perna'] == 0 and r['proj']['dist'] < 5
+    assert r['giro'] == 0 and r['giro2'] == 350

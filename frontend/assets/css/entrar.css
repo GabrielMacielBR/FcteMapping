@@ -1,0 +1,50 @@
+/* Tela de login: fundo da marca com a logo animada e um cartão simples, no estilo do app. */
+* { box-sizing:border-box; }
+html, body { min-height:100%; margin:0; }
+body {
+  background:radial-gradient(120% 90% at 50% 20%, #0a4a85 0%, #003366 55%, #001a33 100%);
+  display:grid; place-items:center; padding:max(24px, env(safe-area-inset-top)) 16px 24px;
+}
+.en { width:100%; max-width:400px; display:flex; flex-direction:column; align-items:center; gap:28px; }
+.en-marca { display:flex; flex-direction:column; align-items:center; gap:14px; color:#fff; }
+.en-marca .ab-marca { width:84px; height:84px; }
+.en-cartao {
+  width:100%; display:flex; flex-direction:column; gap:var(--e-4); padding:var(--e-6); border-radius:var(--r-xl);
+  background:var(--superficie); color:var(--tinta); box-shadow:0 24px 60px rgb(0 0 0 / .35);
+  animation:ab-sobe .6s 1s cubic-bezier(.2,.8,.2,1) both;
+}
+.en-cartao h1 { margin:0; font-size:var(--t-2xl); font-weight:var(--peso-titulo); letter-spacing:-.02em; }
+.en-sub { margin:-8px 0 0; color:var(--suave); font-size:var(--t-sm); line-height:1.45; }
+.en-campo { display:flex; flex-direction:column; gap:6px; font-size:var(--t-sm); font-weight:var(--peso-forte); color:var(--tinta-2); }
+.en-campo input {
+  width:100%; height:var(--toque-lg); padding:0 var(--e-4); border-radius:var(--r-md); border:1.5px solid var(--linha-forte);
+  background:var(--superficie-2); color:var(--tinta); font:var(--peso-medio) 16px/1 var(--fonte);
+}
+.en-campo input:focus { outline:none; border-color:var(--azul-500); background:var(--superficie); }
+.en-senha { position:relative; display:block; }
+.en-senha input { padding-right:52px; }
+.en-olho {
+  position:absolute; right:4px; top:4px; width:44px; height:44px; border:0; border-radius:50%; background:none;
+  color:var(--suave); display:grid; place-items:center; cursor:pointer;
+}
+.en-olho svg { width:20px; height:20px; }
+.en-olho[aria-pressed=true] { color:var(--azul-500); }
+.en-erro { margin:0; padding:var(--e-3); border-radius:var(--r-md); background:var(--erro-100); color:var(--erro-600); font-size:var(--t-sm); }
+.en-cartao.tremendo { animation:en-treme .4s; }
+@keyframes en-treme { 20%, 60% { transform:translateX(-6px); } 40%, 80% { transform:translateX(6px); } }
+.en-botao {
+  position:relative; display:flex; align-items:center; justify-content:center; height:var(--toque-lg); border:0; border-radius:var(--r-pill);
+  background:var(--azul-700); color:#fff; font:var(--peso-titulo) var(--t-md)/1 var(--fonte); cursor:pointer;
+  transition:background var(--rapido), transform var(--rapido) var(--curva);
+}
+.en-botao:hover { background:var(--azul-600); }
+.en-botao:active { transform:scale(.98); }
+.en-gira { display:none; width:20px; height:20px; border-radius:50%; border:2.5px solid rgb(255 255 255 / .35); border-top-color:#fff; animation:en-gira .8s linear infinite; }
+.en-botao.carregando span { display:none; }
+.en-botao.carregando .en-gira { display:block; }
+@keyframes en-gira { to { transform:rotate(1turn); } }
+.en-mapa { align-self:center; color:var(--azul-500); font-size:var(--t-sm); font-weight:var(--peso-forte); text-decoration:none; padding:6px; }
+.en-mapa:hover { text-decoration:underline; }
+/* Saída: o cartão desce e a tela escurece antes de abrir o app. */
+body.saindo .en { opacity:0; transform:scale(.97); transition:opacity .35s, transform .35s; }
+@media (prefers-reduced-motion: reduce) { .en-cartao, .en-cartao.tremendo { animation:none; } }

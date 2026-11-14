@@ -43,14 +43,37 @@ button, input, a { font:inherit; color:inherit; }
 /* No celular a marca dá lugar ao prédio aberto. */
 body.dentro .cp-brand { display:none; }
 
-/* ---------------------------------------------------------------- controles flutuantes */
+/* ---------------------------------------------------------------- controles flutuantes
+   Uma coluna à direita com grupos (zoom · vista · localização), todos do mesmo tamanho,
+   mesma cor e mesmo traço de ícone, como os controles do Waze. */
 .cp-fabs {
   position:fixed; z-index:4; right:max(var(--e-3), env(safe-area-inset-right, 0px));
-  bottom:calc(var(--folha, 172px) + var(--e-3)); display:flex; flex-direction:column; gap:var(--e-2);
-  transition:bottom var(--medio) var(--curva);
+  bottom:calc(var(--folha, 172px) + var(--e-3)); display:flex; flex-direction:column; align-items:flex-end; gap:var(--e-2);
+  transition:bottom var(--medio) var(--curva), opacity var(--rapido);
 }
-.cp-fabs .u-fab svg { transition:transform var(--medio); }
-.cp-fabs #localizar[aria-pressed=true] { background:var(--azul-500); }
+.cp-ferramentas {
+  display:flex; flex-direction:column; border-radius:14px; overflow:hidden;
+  background:var(--vidro); box-shadow:var(--sombra-2); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+}
+.cp-ferr {
+  position:relative; display:grid; place-items:center; width:var(--toque); height:var(--toque); border:0; padding:0;
+  background:transparent; color:var(--azul-700); cursor:pointer; font:var(--peso-titulo) var(--t-sm)/1 var(--fonte);
+  transition:background var(--rapido), color var(--rapido);
+}
+.cp-ferr + .cp-ferr::before { content:""; position:absolute; top:0; left:10px; right:10px; height:1px; background:var(--linha); }
+.cp-ferr:hover { background:var(--azul-50); }
+.cp-ferr:active { background:var(--azul-100); }
+.cp-ferr svg { width:22px; height:22px; transition:transform var(--medio) var(--curva); }
+.cp-ferr-txt { letter-spacing:.02em; }
+#localizar[aria-pressed=true] { color:var(--azul-500); }
+#interiores .risco { opacity:0; transition:opacity var(--rapido); }
+#interiores[aria-pressed=false] { color:var(--suave); }
+#interiores[aria-pressed=false] .risco { opacity:1; }
+#tema .sol { display:none; }
+#tema[aria-pressed=true] .sol { display:block; }
+#tema[aria-pressed=true] .lua { display:none; }
+/* No celular o zoom é de pinça: o grupo de zoom só aparece no computador. */
+.cp-zoom { display:none; }
 
 .cp-collect {
   position:fixed; z-index:4; left:max(var(--e-3), env(safe-area-inset-left, 0px)); bottom:calc(var(--folha, 172px) + var(--e-3));
@@ -139,22 +162,33 @@ body.dentro .cp-brand { display:none; }
 .cp-foot { margin:var(--e-4) 0 0; color:var(--suave); font-size:var(--t-sm); line-height:1.45; }
 
 /* ---------------------------------------------------------------- rótulos sobre o mapa */
+/* Badge de prédio: ícone do tipo num círculo da cor do tipo + nome, como um POI de app de mapa.
+   Os que têm planta são maiores; passar o mouse levanta a badge. */
 .cp-pin {
-  display:flex; align-items:center; gap:6px; padding:4px 12px 4px 4px; border:0; border-radius:var(--r-pill);
-  background:var(--superficie); color:var(--azul-700); font-size:var(--t-sm); font-weight:var(--peso-titulo);
-  white-space:nowrap; box-shadow:0 2px 8px rgb(0 0 0 / .3); cursor:pointer;
+  --pin-cor:var(--azul-700);
+  display:flex; align-items:center; gap:6px; padding:3px 12px 3px 3px; border:0; border-radius:var(--r-pill);
+  background:var(--superficie); color:var(--tinta); font:var(--peso-titulo) var(--t-sm)/1 var(--fonte);
+  white-space:nowrap; box-shadow:0 3px 10px rgb(0 0 0 / .28); cursor:pointer;
+  transition:transform var(--rapido) var(--curva), box-shadow var(--rapido), opacity var(--medio);
+  animation:pin-entra .35s var(--curva) both;
 }
+@keyframes pin-entra { from { opacity:0; translate:0 6px; scale:.85; } }
 /* Não mexa em position: o MapLibre posiciona o marcador com position:absolute. */
 .cp-pin::after {
   content:""; position:absolute; left:50%; bottom:-5px; width:10px; height:10px; background:inherit;
   transform:translateX(-50%) rotate(45deg); border-radius:0 0 2px 0;
 }
-.cp-pin .ico { display:grid; place-items:center; width:24px; height:24px; border-radius:50%; background:var(--azul-700); color:#fff; position:relative; z-index:1; }
-.cp-pin .ico svg { width:14px; height:14px; }
-.cp-pin span { position:relative; z-index:1; }
-.cp-pin.simples { padding:3px 10px; font-weight:var(--peso-forte); color:var(--tinta-2); font-size:var(--t-xs); }
-.cp-pin.ativo { background:var(--azul-700); color:#fff; }
-.cp-pin.ativo .ico { background:#fff; color:var(--azul-700); }
+.cp-pin .ico { display:grid; place-items:center; width:28px; height:28px; border-radius:50%; background:var(--pin-cor); color:#fff; position:relative; z-index:1; flex:none; }
+.cp-pin .ico svg { width:16px; height:16px; }
+.cp-pin .nome { position:relative; z-index:1; }
+.cp-pin:hover { translate:0 -3px; box-shadow:0 8px 18px rgb(0 0 0 / .32); z-index:3; }
+.cp-pin:focus-visible { box-shadow:var(--foco); }
+.cp-pin.simples { padding:2px 10px 2px 2px; font-weight:var(--peso-forte); color:var(--tinta-2); font-size:var(--t-xs); }
+.cp-pin.simples .ico { width:22px; height:22px; }
+.cp-pin.simples .ico svg { width:13px; height:13px; }
+.cp-pin.ativo { background:var(--pin-cor); color:#fff; transform:scale(1.08); }
+.cp-pin.ativo .ico { background:#fff; color:var(--pin-cor); }
+@media (prefers-reduced-motion: reduce) { .cp-pin { animation:none; transition:none; } }
 
 .cp-room {
   display:flex; flex-direction:column; align-items:center; gap:2px; max-width:132px; text-align:center; cursor:pointer;
@@ -168,8 +202,26 @@ body.dentro .cp-brand { display:none; }
 .cp-room.realce .ico { box-shadow:0 0 0 4px var(--destaque), var(--sombra-2); }
 
 .cp-eu { width:18px; height:18px; border-radius:50%; background:var(--azul-500); border:3px solid #fff; box-shadow:0 0 0 8px rgb(23 103 179 / .22), var(--sombra-2); }
+.cp-eu-previa { background:var(--verde-500, #0a7d4f); animation:cp-pulso 1.4s ease-in-out infinite; }
+@keyframes cp-pulso { 50% { box-shadow:0 0 0 14px rgb(10 125 79 / .12), var(--sombra-2); } }
+@media (prefers-reduced-motion: reduce) { .cp-eu-previa { animation:none; } }
 
+/* Créditos do mapa: um "i" discreto que abre ao tocar (OSM e Esri pedem o crédito visível). */
 .maplibregl-ctrl-attrib { font-size:10px; }
+.maplibregl-ctrl-attrib.maplibregl-compact { background:var(--vidro); color:var(--tinta-2); box-shadow:var(--sombra-1); border-radius:12px; min-height:24px; margin:0 0 6px 6px; }
+.maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show) { padding:0; width:24px; }
+.maplibregl-ctrl-attrib a { color:inherit; }
+:root[data-theme=dark] .maplibregl-ctrl-attrib-button { filter:invert(1); }
+
+/* ---------------------------------------------------------------- tema escuro: ajustes do mapa */
+:root[data-theme=dark] body { background:#0b1420; }
+:root[data-theme=dark] .cp-toast { background:#e7eef6; color:#0e1e30; }
+:root[data-theme=dark] .cp-toast a { color:var(--azul-700); }
+:root[data-theme=dark] .cp-room { text-shadow:0 0 3px #0b1420, 0 0 3px #0b1420, 0 0 5px #0b1420; }
+:root[data-theme=dark] .cp-room .ico, :root[data-theme=dark] .cp-eu, :root[data-theme=dark] .cp-rota-a, :root[data-theme=dark] .cp-rota-b { border-color:#e7eef6; }
+:root[data-theme=dark] .cp-pin { box-shadow:0 2px 10px rgb(0 0 0 / .55); }
+:root[data-theme=dark] .cp-inside { background:#1b3150; }
+
 .maplibregl-ctrl-bottom-right { bottom:var(--folha, 172px); transition:bottom var(--medio) var(--curva); }
 
 /* ---------------------------------------------------------------- celular estreito */
@@ -178,22 +230,37 @@ body.dentro .cp-brand { display:none; }
   .cp-inside-name { max-width:34vw; }
 }
 
-/* ---------------------------------------------------------------- computador: painel à esquerda */
+/* ---------------------------------------------------------------- computador
+   Painel à esquerda com cabeçalho (marca + assistente), corpo rolável e "Coletar" no
+   rodapé; à direita, o tempo e a coluna de controles; créditos do mapa num "i" discreto. */
 @media (min-width:900px) {
-  .cp-top { left:400px; }
-  .cp-brand { display:none; }
+  .cp-top { left:0; z-index:7; padding:0; }
+  .cp-brand {
+    position:fixed; top:calc(var(--e-3) + 14px); left:calc(var(--e-3) + 14px); height:44px; padding:0;
+    background:none; box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none;
+  }
+  .cp-brand .cp-mark svg { width:38px; height:38px; }
+  .cp-brand-txt strong { font-size:var(--t-lg); }
+  body.dentro .cp-brand { display:flex; }
+  .cp-inside { position:fixed; top:var(--e-4); left:calc(376px + var(--e-3) * 2 + var(--e-2)); max-width:calc(100vw - 376px - 260px); }
+  .cl-chip { position:fixed; top:var(--e-4); right:var(--e-4); margin:0; }
   .cp-sheet {
     top:calc(var(--e-3) + env(safe-area-inset-top, 0px)); left:var(--e-3); bottom:var(--e-3); right:auto; width:376px;
-    height:auto !important; border-radius:var(--r-xl); box-shadow:var(--sombra-3); padding-top:var(--e-4); touch-action:auto;
+    height:auto !important; border-radius:var(--r-xl); box-shadow:var(--sombra-3); padding-top:76px; touch-action:auto;
+  }
+  .cp-sheet::after {
+    content:""; position:absolute; left:0; right:0; top:68px; height:1px; background:var(--linha);
   }
   .cp-grip { display:none; }
-  .cp-sheet::before {
-    content:"Campus FCTE"; display:block; padding:0 var(--e-5) var(--e-3); color:var(--azul-700);
-    font-size:var(--t-lg); font-weight:var(--peso-titulo); letter-spacing:-.01em;
+  .cp-sheet-body { padding-bottom:84px; }
+  .cp-quick { flex-wrap:wrap; overflow:visible; margin:0 0 var(--e-1); padding:0; }
+  .cp-fabs { top:calc(var(--e-4) + var(--toque) + var(--e-3)); bottom:auto; right:var(--e-4); }
+  .cp-zoom { display:flex; }
+  .cp-collect {
+    left:calc(var(--e-3) + var(--e-4)); right:auto; bottom:calc(var(--e-3) + var(--e-4)); width:calc(376px - 2 * var(--e-4));
+    height:var(--toque-lg); justify-content:center; z-index:7; box-shadow:var(--sombra-2);
   }
-  .cp-fabs { bottom:var(--e-6); right:var(--e-4); }
-  .cp-collect { left:auto; right:76px; bottom:var(--e-6); }
-  .maplibregl-ctrl-bottom-right { bottom:0; right:132px; }
+  .maplibregl-ctrl-bottom-right { bottom:var(--e-2); right:var(--e-2); }
   .cp-toast { left:calc(50% + 194px); }
 }
 
@@ -282,6 +349,6 @@ body.dentro .cp-brand { display:none; }
 
 /* Folha aberta no celular: some o que flutua sobre o mapa, menos o "onde estou". */
 @media (max-width:899px) {
-  body.folha-aberta .cp-collect, body.folha-aberta #bussola, body.folha-aberta #perspectiva { opacity:0; pointer-events:none; transform:scale(.8); }
-  .cp-collect, #bussola, #perspectiva { transition:opacity var(--rapido), transform var(--rapido) var(--curva), bottom var(--medio) var(--curva); }
+  body.folha-aberta .cp-collect, body.folha-aberta .cp-fabs .cp-ferramentas:not(:last-child) { opacity:0; pointer-events:none; transform:scale(.8); }
+  .cp-collect, .cp-fabs .cp-ferramentas { transition:opacity var(--rapido), transform var(--rapido) var(--curva), bottom var(--medio) var(--curva); }
 }

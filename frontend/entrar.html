@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#003366">
+  <title>Entrar · Campus FCTE</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/assets/icons/icon-192.png" sizes="192x192">
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/abertura.css">
+  <link rel="stylesheet" href="/assets/css/entrar.css">
+  <script src="/assets/js/tema.js"></script>
+  <script src="/assets/js/entrar.js" type="module"></script>
+</head>
+<body>
+  <main class="en">
+    <div class="en-marca" aria-hidden="true">
+      <svg class="ab-marca" viewBox="0 0 32 32"><rect class="fundo" width="32" height="32" rx="9"/><rect class="borda" x=".6" y=".6" width="30.8" height="30.8" rx="8.4"/><path class="predio" d="M9 21.5V12l7-3.8 7 3.8v9.5"/><path class="porta" d="M13.2 21.5v-5h5.6v5"/></svg>
+      <div class="ab-nome"><strong>Campus FCTE</strong><small>UnB · Gama</small></div>
+    </div>
+
+    <form id="form" class="en-cartao" novalidate>
+      <h1>Entrar</h1>
+      <p class="en-sub">Coleta, revisão e edição dos mapas. O mapa do campus é aberto a todos.</p>
+      <label class="en-campo">
+        <span>Usuário</span>
+        <input id="usuario" name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+      </label>
+      <label class="en-campo">
+        <span>Senha</span>
+        <span class="en-senha">
+          <input id="senha" name="senha" type="password" autocomplete="current-password" required>
+          <button id="ver-senha" type="button" class="en-olho" aria-label="Mostrar senha" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </span>
+      </label>
+      <p id="erro" class="en-erro" role="alert" hidden></p>
+      <button id="botao" class="en-botao" type="submit"><span>Entrar</span><i class="en-gira" aria-hidden="true"></i></button>
+      <a class="en-mapa" href="/">Ver o mapa do campus sem entrar</a>
+    </form>
+  </main>

@@ -1,18 +1,22 @@
 {
-  "name": "Coleta FCTE — mapeamento do campus",
-  "short_name": "Coleta FCTE",
-  "description": "Coleta de fotos e pontos do campus, com fila offline e censura de rostos.",
+  "name": "Campus FCTE — assistente, mapa e coleta",
+  "short_name": "Campus FCTE",
+  "description": "Mapa 3D do campus com rotas a pé e um assistente que responde onde fica cada sala, sobre o RU e as disciplinas. Inclui a coleta de fotos com fila offline.",
   "lang": "pt-BR",
   "dir": "ltr",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f4f1ea",
-  "theme_color": "#174c3c",
+  "background_color": "#eef2f6",
+  "theme_color": "#003366",
   "icons": [
     {"src": "/assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
     {"src": "/assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
     {"src": "/assets/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "shortcuts": [
+    {"name": "Mapa interno", "url": "/planta", "icons": [{"src": "/assets/icons/icon-192.png", "sizes": "192x192"}]},
+    {"name": "Nova coleta", "url": "/coleta", "icons": [{"src": "/assets/icons/icon-192.png", "sizes": "192x192"}]}
   ]
 }

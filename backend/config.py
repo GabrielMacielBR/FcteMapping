@@ -74,6 +74,8 @@ class Settings(BaseSettings):
     # --- acesso ---
     app_username: str = 'equipe'
     app_password: SecretStr = SecretStr('')
+    # Chave do cookie de sessão do login (/entrar). Vazia: deriva das senhas (trocar senha derruba as sessões).
+    session_secret: SecretStr = SecretStr('')
     # Contas individuais: "ana:senha-da-ana,bruno:senha-do-bruno". Vence APP_USERNAME/APP_PASSWORD.
     app_users: SecretStr = SecretStr('')
     # Quem pode aprovar ou devolver coleta de outra pessoa: "ana,bruno". Vazio: qualquer conta.
@@ -92,6 +94,21 @@ class Settings(BaseSettings):
 
     map_tile_url: str = ''
     map_attribution: str = '© OpenStreetMap contributors'
+
+    # --- assistente (chat) ---
+    # LLM em API compatível com OpenAI. Padrão: OpenRouter, modelos com sufixo ":free".
+    # Sem chave, o chat continua funcionando com roteamento por palavras-chave e respostas
+    # montadas direto dos dados (sem LLM).
+    chat_llm_url: str = 'https://openrouter.ai/api/v1'
+    chat_llm_key: SecretStr = SecretStr('')
+    chat_llm_model: str = Field(default='nvidia/nemotron-3-ultra-550b-a55b:free', pattern=r'^[A-Za-z0-9._:/-]{1,120}$')
+    chat_llm_timeout_seconds: int = Field(default=45, ge=5, le=180)
+    # API do RUmo (Grupo 04): RU e fluxo de disciplinas. Vazio: o chat avisa que essa parte está fora.
+    rumo_api_url: str = ''
+    # Mesmo valor de RUMO_API_TOKEN no serviço do RUmo: vai em "Authorization: Bearer".
+    rumo_api_token: SecretStr = SecretStr('')
+    rumo_timeout_seconds: int = Field(default=90, ge=5, le=300)
+    rate_limit_chat: int = Field(default=30, ge=0, le=1000)
 
     def users(self) -> dict[str, str]:
         """Contas válidas. Sem APP_USERS, cai para a conta única compartilhada."""

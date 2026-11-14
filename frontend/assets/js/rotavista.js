@@ -259,3 +259,65 @@ export function lerHashRota(hash) {
 }
 
 export const montarHashRota = (origem, destino, acessivel) => `rota=${origem || ''}|${destino}${acessivel ? '|a' : ''}`;
+
+/* ---------------------------------------------------------------- navegação ao longo da rota
+
+   Percurso: as pernas da rota em ordem, com o comprimento acumulado (m). Serve para andar
+   pela rota (prévia sem GPS) e para achar onde a pessoa está nela (com GPS). */
+export function percursoDaRota(linhas) {
+  const andares = andaresDasPernas(linhas);
+  const trechos = [];
+  let total = 0;
+  linhas.forEach((l, perna) => {
+    const cs = l.geometry.coordinates;
+    const [a, b] = andares[perna];
+    for (let i = 1; i < cs.length; i++) {
+      const p = cs[i - 1], q = cs[i];
+      const KX = kx((p[1] + q[1]) / 2);
+      const dx = (q[0] - p[0]) * KX, dy = (q[1] - p[1]) * KY;
+      const m = Math.hypot(dx, dy);
+      if (m < 1e-6) continue;
+      const k = (i - 0.5) / Math.max(1, cs.length - 1);
+      trechos.push({de: p, para: q, s0: total, m, perna, rumo: rumoDe(dx, dy),
+        andar: a === b ? a : (k < 0.5 ? a : b), predio: l.properties?.predio || '', ligacao: Boolean(l.properties?.ligacao)});
+      total += m;
+    }
+  });
+  return {trechos, total};
+}
+
+// Rumo (graus, 0 = norte, horário) de um deslocamento em metros (leste, norte).
+export const rumoDe = (dx, dy) => ((Math.atan2(dx, dy) * 180) / Math.PI + 360) % 360;
+
+// Posição a `s` metros do início do percurso.
+export function pontoNoPercurso(percurso, s) {
+  const {trechos, total} = percurso;
+  if (!trechos.length) return null;
+  const alvo = Math.max(0, Math.min(total, s));
+  let lo = 0, hi = trechos.length - 1;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (trechos[mid].s0 <= alvo) lo = mid; else hi = mid - 1; }
+  const t = trechos[lo], k = Math.min(1, (alvo - t.s0) / t.m);
+  return {lngLat: [t.de[0] + (t.para[0] - t.de[0]) * k, t.de[1] + (t.para[1] - t.de[1]) * k], rumo: t.rumo,
+    perna: t.perna, andar: t.andar, predio: t.predio, ligacao: t.ligacao, s: alvo, fim: alvo >= total};
+}
+
+// Onde a pessoa está na rota: trecho mais perto (s, distância em m e rumo do trecho).
+export function projecaoNaRota(ponto, percurso) {
+  let melhor = null;
+  for (const t of percurso.trechos) {
+    const KX = kx(ponto[1]);
+    const ax = (t.de[0] - ponto[0]) * KX, ay = (t.de[1] - ponto[1]) * KY;
+    const bx = (t.para[0] - ponto[0]) * KX, by = (t.para[1] - ponto[1]) * KY;
+    const dx = bx - ax, dy = by - ay;
+    const k = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
+    const d = Math.hypot(ax + dx * k, ay + dy * k);
+    if (!melhor || d < melhor.dist) melhor = {dist: d, s: t.s0 + k * t.m, rumo: t.rumo, perna: t.perna, andar: t.andar, predio: t.predio};
+  }
+  return melhor;
+}
+
+// Gira o rumo da câmera devagar, pelo menor ângulo (evita a tela rodopiar nas curvas).
+export function suavizarRumo(atual, alvo, fator) {
+  const d = ((alvo - atual + 540) % 360) - 180;
+  return (atual + d * Math.max(0, Math.min(1, fator)) + 360) % 360;
+}

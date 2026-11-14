@@ -11,12 +11,26 @@
   <link rel="apple-touch-icon" href="/assets/icons/icon-192.png">
   <link rel="stylesheet" href="/assets/vendor/maplibre/maplibre-gl.css">
   <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/abertura.css">
   <link rel="stylesheet" href="/assets/css/campus.css">
   <link rel="stylesheet" href="/assets/css/clima.css">
+  <link rel="stylesheet" href="/assets/css/chat.css">
+  <script src="/assets/js/tema.js"></script>
   <script src="/assets/vendor/maplibre/maplibre-gl-csp.js" defer></script>
   <script src="/assets/js/campus.js" type="module"></script>
+  <script src="/assets/js/chat.js" type="module"></script>
 </head>
 <body>
+  <!-- Abertura: a logo aparece na hora (só CSS) e some quando o mapa está pronto. -->
+  <div id="abertura" class="ab" role="status" aria-live="polite">
+    <div class="ab-centro">
+      <svg class="ab-marca" viewBox="0 0 32 32" aria-hidden="true"><rect class="fundo" width="32" height="32" rx="9"/><rect class="borda" x=".6" y=".6" width="30.8" height="30.8" rx="8.4"/><path class="predio" d="M9 21.5V12l7-3.8 7 3.8v9.5"/><path class="porta" d="M13.2 21.5v-5h5.6v5"/></svg>
+      <div class="ab-nome"><strong>Campus FCTE</strong><small>UnB · Gama</small></div>
+      <div class="ab-barra" aria-hidden="true"><i id="abertura-barra"></i></div>
+      <p id="abertura-texto" class="ab-texto">Carregando o campus…</p>
+    </div>
+  </div>
+
   <div id="mapa" class="cp-map" aria-label="Mapa 3D do campus"></div>
 
   <!-- Marca e, dentro de um prédio, o prédio aberto com os andares. -->
@@ -34,17 +48,40 @@
       <strong id="dentro-nome" class="cp-inside-name"></strong>
       <div id="andares" class="cp-floors" role="group" aria-label="Andar"></div>
     </nav>
+    <!-- Assistente (AI first): pergunta em linguagem natural, responde com o mapa (Grupo 09) e o RUmo (Grupo 04). -->
+    <button id="abrir-assistente" class="as-abrir" type="button" aria-controls="assistente" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 01-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1121 12z"/><path d="M9 11h.01M12 11h.01M15 11h.01" stroke-width="2.6"/></svg><span>Perguntar</span>
+    </button>
   </header>
 
-  <!-- Controles do mapa, à direita. -->
+  <!-- Controles do mapa, à direita: um grupo só, mesmos tamanhos e ícones. -->
   <div class="cp-fabs" aria-label="Controles do mapa">
-    <button id="bussola" class="u-fab" type="button" aria-label="Norte e vista do campus inteiro" title="Ver o campus inteiro">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l4.2 9.5H7.8z" fill="#c8402e"/><path d="M12 21.5L7.8 12h8.4z" fill="currentColor"/></svg>
-    </button>
-    <button id="perspectiva" class="u-fab" type="button" aria-pressed="true" aria-label="Alternar 3D e vista de cima" title="3D ou vista de cima">3D</button>
-    <button id="localizar" class="u-fab" type="button" aria-pressed="false" aria-label="Mostrar onde estou" title="Onde estou">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="7.5"/><path d="M12 1.8v2.7M12 19.5v2.7M1.8 12h2.7M19.5 12h2.7"/></svg>
-    </button>
+    <div class="cp-ferramentas cp-zoom" role="group" aria-label="Zoom">
+      <button id="zoom-mais" class="cp-ferr" type="button" aria-label="Aproximar" title="Aproximar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <button id="zoom-menos" class="cp-ferr" type="button" aria-label="Afastar" title="Afastar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
+      </button>
+    </div>
+    <div class="cp-ferramentas" role="group" aria-label="Vista">
+      <button id="bussola" class="cp-ferr" type="button" aria-label="Norte e vista do campus inteiro" title="Ver o campus inteiro">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l4.2 9.5H7.8z" fill="#e0533f"/><path d="M12 21.5L7.8 12h8.4z" fill="currentColor"/></svg>
+      </button>
+      <button id="perspectiva" class="cp-ferr cp-ferr-txt" type="button" aria-pressed="true" aria-label="Alternar 3D e vista de cima" title="3D ou vista de cima">3D</button>
+      <button id="interiores" class="cp-ferr" type="button" aria-pressed="true" aria-label="Mostrar o interior dos prédios ao aproximar" title="Interior dos prédios ao aproximar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 10.5L12 4l9 6.5V20H3z"/><path d="M8 20v-5h3v5M14 13h3v3h-3z"/><path class="risco" d="M3.5 3.5l17 17"/></svg>
+      </button>
+      <button id="tema" class="cp-ferr" type="button" aria-pressed="false" aria-label="Modo escuro" title="Modo escuro">
+        <svg class="lua" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></svg>
+        <svg class="sol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+    </div>
+    <div class="cp-ferramentas" role="group" aria-label="Localização">
+      <button id="localizar" class="cp-ferr" type="button" aria-pressed="false" aria-label="Mostrar onde estou" title="Onde estou">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="7.5"/><path d="M12 1.8v2.7M12 19.5v2.7M1.8 12h2.7M19.5 12h2.7"/></svg>
+      </button>
+    </div>
   </div>
 
   <!-- Ação principal do projeto: coletar. Fica sempre à mão, como o "reportar" do Waze. -->
@@ -74,6 +111,10 @@
     <div class="cp-sheet-body">
       <!-- Início: atalhos e prédios -->
       <div id="v-inicio" class="cp-view">
+        <button id="abrir-assistente-2" class="as-atalho" type="button" aria-controls="assistente">
+          <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 01-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1121 12z"/><path d="M9 11h.01M12 11h.01M15 11h.01" stroke-width="2.6"/></svg></span>
+          <span class="txt"><strong>Pergunte ao assistente</strong><small>Onde fica uma sala, o que tem no RU hoje, pré-requisitos…</small></span>
+        </button>
         <div id="atalhos" class="cp-quick" role="group" aria-label="Encontrar no campus"></div>
         <button id="compartilhar-local" class="cp-share-me" type="button">
           <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1"/></svg></span>
@@ -186,6 +227,50 @@
         <ol id="r-passos" class="cp-steps" aria-label="Passo a passo"></ol>
       </div>
     </div>
+  </section>
+
+  <!-- Painel do assistente: tela cheia no celular, coluna à direita no computador (o mapa continua visível). -->
+  <section id="assistente" class="as-painel" role="dialog" aria-modal="false" aria-labelledby="as-titulo" hidden>
+    <header class="as-topo">
+      <span class="as-logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 01-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1121 12z"/><path d="M9 11h.01M12 11h.01M15 11h.01" stroke-width="2.6"/></svg></span>
+      <div class="as-titulo"><h2 id="as-titulo">Assistente do campus</h2><small>Mapa da FCTE · RUmo</small></div>
+      <button id="nova" class="as-icone" type="button" aria-label="Nova conversa" title="Nova conversa" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <button id="fechar-assistente" class="as-icone" type="button" aria-label="Fechar o assistente">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+
+    <div id="as-corpo" class="as-corpo">
+      <section id="boas-vindas" class="as-boas-vindas" aria-label="Como usar">
+        <p class="as-lead">Pergunte do seu jeito. Cada resposta diz <strong>quem</strong> respondeu e <strong>de onde</strong> veio.</p>
+        <div class="as-sistemas">
+          <div class="as-sistema g09"><span class="as-selo">Mapa da FCTE</span><span>Salas, laboratórios, banheiros e prédios. Grupo 09.</span></div>
+          <div class="as-sistema g04"><span class="as-selo">RUmo</span><span>RU e disciplinas, com documentos oficiais da UnB. Grupo 04.</span></div>
+        </div>
+        <p class="as-label" id="sugestoes-titulo">Experimente</p>
+        <div class="as-sugestoes" role="list" aria-labelledby="sugestoes-titulo">
+          <button type="button" role="listitem">Onde fica o Lab. de Hardware?</button>
+          <button type="button" role="listitem">Onde tem banheiro no térreo da UED?</button>
+          <button type="button" role="listitem">Quanto um estudante de graduação paga no almoço do RU?</button>
+          <button type="button" role="listitem">O que tem no almoço hoje?</button>
+          <button type="button" role="listitem">Quais os pré-requisitos de Testes de Software?</button>
+        </div>
+      </section>
+      <div id="conversa" class="as-log" role="log" aria-live="polite" aria-label="Conversa"></div>
+    </div>
+
+    <footer class="as-rodape">
+      <form id="form" class="as-form" autocomplete="off">
+        <label for="mensagem" class="as-sr">Sua pergunta</label>
+        <textarea id="mensagem" rows="1" maxlength="1000" placeholder="Pergunte sobre o campus…" enterkeyhint="send" required></textarea>
+        <button id="enviar" class="as-enviar" type="submit" aria-label="Enviar pergunta">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
+      </form>
+      <p id="estado" class="as-estado" role="status"></p>
+    </footer>
   </section>
 
   <noscript><p class="cp-toast">O mapa precisa de JavaScript. A coleta continua em <a href="/coleta">/coleta</a>.</p></noscript>

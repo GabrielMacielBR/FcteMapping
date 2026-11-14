@@ -22,10 +22,17 @@ const NETWORK_TIMEOUT = 6000;
 const SHELL_FILES = [
   '/',
   '/coleta',
+  '/entrar',
   '/assets/css/tokens.css',
+  '/assets/css/abertura.css',
+  '/assets/css/entrar.css',
+  '/assets/js/entrar.js',
+  '/assets/js/tema.js',
   '/assets/css/campus.css',
   '/assets/css/clima.css',
   '/assets/js/campus.js',
+  '/assets/js/chat.js',
+  '/assets/css/chat.css',
   '/assets/js/ambientes.js',
   '/assets/js/geoplanta.js',
   '/assets/js/rotulos3d.js',
@@ -68,10 +75,10 @@ const SHELL_FILES = [
 ];
 
 // Páginas do app. Outras navegações (/docs, downloads de /api/export.*) vão direto à rede.
-const PAGES = ['/', '/coleta', '/planta', '/planta/editar'];
+const PAGES = ['/', '/entrar', '/coleta', '/planta', '/planta/editar'];
 
 // Respostas pequenas que valem guardar para o app abrir configurado offline.
-const DATA_PATHS = ['/health', '/api/buildings', '/api/buildings/catalog', '/api/suggestions', '/api/form', '/api/consent'];
+const DATA_PATHS = ['/health', '/api/chat/estado', '/api/buildings', '/api/buildings/catalog', '/api/suggestions', '/api/form', '/api/consent'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
