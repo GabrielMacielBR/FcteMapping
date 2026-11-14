@@ -49,7 +49,8 @@ export function pontosDeLuz(chao, exteriores) {
     properties: {raio, forca, cor, nucleo}, geometry: {type: 'Point', coordinates: c}});
   for (const f of chao?.features || []) {
     const t = f.properties.tipo, c = f.geometry.coordinates;
-    if (t === 'poste') ponto(c, 13, 0.85, '#ffc56e', true);
+    // Poço de luz de um poste de rua: ~8 m de raio, suave (com muitos postes, halos fortes se somavam).
+    if (t === 'poste') ponto(c, 8, 0.5, '#ffcf85', true);
     else if (t === 'ponto_onibus') ponto(c, 4, 0.6, '#f4f1ff', true);
     else if (t === 'guarita') ponto(c, 9, 0.6, '#ffe2a8', true);
   }
@@ -142,7 +143,7 @@ export function modoEscuro(a, escuro = document.documentElement.dataset.theme ==
   if (!escuro) return a;
   const forca = Math.max(a.tinta.forca, 0.5);
   return {...a, tinta: {cor: a.tinta.forca >= 0.5 ? a.tinta.cor : '#0b1830', forca},
-    luzes: Math.max(a.luzes, 0.55), janelas: Math.max(a.janelas, 0.6)};
+    luzes: Math.max(a.luzes, 0.3), janelas: Math.max(a.janelas, 0.45)};
 }
 
 export function instalarClima(mapa, {chao = null, exteriores = null, topo = document.querySelector('.cp-top')} = {}) {
@@ -200,8 +201,8 @@ export function instalarClima(mapa, {chao = null, exteriores = null, topo = docu
     try { mapa.setSky(a.ceu); } catch { /* versão sem céu */ }
     pintar('clima-veu', 'background-color', a.tinta.cor);
     pintar('clima-veu', 'background-opacity', q(a.tinta.forca, 0.01));
-    pintar('clima-luzes', 'circle-opacity', ['*', ['get', 'forca'], q(a.luzes * 0.9, 0.05)]);
-    pintar('clima-lampadas', 'circle-opacity', q(a.luzes, 0.05));
+    pintar('clima-luzes', 'circle-opacity', ['*', ['get', 'forca'], q(a.luzes * 0.6, 0.05)]);
+    pintar('clima-lampadas', 'circle-opacity', q(a.luzes * 0.85, 0.05));
     for (const [id, {prop, valor}] of originais) pintar(id, prop, corDosBlocos(id, valor, a));
   }
 
