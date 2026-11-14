@@ -1692,15 +1692,18 @@ function fecharAbertura() {
   setTimeout(() => ab.remove(), 700);
 }
 
-// Vista do campus centrada nos prédios: o MapLibre enquadra a caixa dos prédios na parte
-// livre da tela (padding = painel e folha), já com o rumo; a inclinação gira em volta do centro.
+// Vista do campus centrada nos prédios: enquadra os vértices reais dos prédios (com a altura
+// de cada um) na parte livre da tela, com a perspectiva da câmera inclinada (rotavista.enquadrar).
+// A caixa retangular tinha cantos vazios e deixava os prédios fora do centro.
 function vistaDosPredios() {
-  const [[o, s], [l, n]] = caixaInicial();
-  const m = margem();
-  const cam = mapa.cameraForBounds([[o, s], [l, n]], {padding: {top: m.top + 30, bottom: m.bottom + 30, left: m.left + 30, right: m.right + 30}, bearing: RUMO});
-  if (!cam) return null;
-  // Inclinado, o lado de lá encolhe e o de cá cresce: um pouco mais perto fica do tamanho certo.
-  return {center: cam.center, zoom: Math.min(ZOOM_SAI - 0.15, cam.zoom + (tresD ? 0.25 : 0)), bearing: RUMO, pitch: tresD ? INCLINACAO : 0, padding: m};
+  const pts = campus.features.filter((f) => ['predio', 'quadra'].includes(f.properties.tipo) && (f.properties.predio || f.properties.nome)
+    && !f.properties.ao_ar_livre && ['Polygon', 'MultiPolygon'].includes(f.geometry.type))
+    .flatMap((f) => anelExterno(f).map(([x, y]) => [x, y, f.properties.altura || 0]));
+  if (pts.length < 3) return null;
+  const inclinacao = tresD ? INCLINACAO : 0;
+  // Até logo antes do zoom em que o app entra sozinho num prédio.
+  const alvo = alvoCamera(pts, {rumo: RUMO, inclinacao, zoomMin: 15, zoomMax: ZOOM_ENTRA - 0.1});
+  return alvo && {...alvo, padding: {top: 0, bottom: 0, left: 0, right: 0}};
 }
 
 // Depois de andar com padding, volta ao padding zero sem mexer na imagem: o ponto do chão no

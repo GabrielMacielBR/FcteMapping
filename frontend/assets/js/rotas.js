@@ -188,7 +188,8 @@ export function criarMotor(campus, plantas, chao = null) {
   function naParede(finasG, x, y, rente = false) {
     for (const f of finasG) {
       const fx = Math.floor((x + meiaL) / FINO) - f.c0 * SUB, fy = Math.floor((meiaA - y) / FINO) - f.r0 * SUB;
-      if (fx >= 0 && fy >= 0 && fx < f.fw && fy < f.fh) { const v = f.m[fy * f.fw + fx]; return v === 1 || (rente && v > 1); }
+      // Prédios vizinhos têm caixas que se sobrepõem: confere todas (antes parava na primeira).
+      if (fx >= 0 && fy >= 0 && fx < f.fw && fy < f.fh) { const v = f.m[fy * f.fw + fx]; if (v === 1 || (rente && v > 1)) return true; }
     }
     return false;
   }

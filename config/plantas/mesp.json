@@ -1,56 +1,482 @@
 {
-  "_comentario": "Planta estimada do RU (Restaurante Universitário) no prédio do MESP, sem PDF. Gerar com: python -m scripts.planta_manual config/plantas/mesp.json",
-  "predio": "RU",
-  "id": "mesp",
-  "titulo": "Restaurante Universitário (MESP)",
-  "ancora": {"lat": -15.9894754, "lon": -48.0439183, "rotacao_graus": 222.896},
-  "pe_direito_m": 4.6,
-  "parede_m": 0.15,
-  "contorno": [[0, 0], [48.3, 0], [48.3, 24.4], [8.9, 24.4], [8.9, 16.1], [0, 16.1]],
-  "saida": "frontend/assets/data/mesp.geojson",
-  "fontes": [
-    "Contorno e âncora: OSM way 302367610 (campus.geojson, predio 'mesp') e config/exteriores/mesp.json (x ao longo da fachada maior, y para o gramado da UAC)",
-    "Fotos aéreas UnB Imagens (2023), já usadas no exterior: nave central mais alta com faixa de janelas, varanda coberta de refeições voltada ao gramado (x 14-36 m, y 19,6-24,4 m)",
-    "querobolsa.com.br/revista/o-que-voce-precisa-saber-sobre-o-restaurante-universitario-da-unb: RU da FGA inaugurado em 2014 no Módulo Esportivo e Serviços (MESP/FGA)",
-    "DRU/DAC UnB, Plano de contingência dos RUs 2021 (ru.unb.br/dac.unb.br): RUs de FUP, FGA e FCE com cerca de 200 m² cada e ~25 colaboradores; RU do Gama servia em média 895 refeições/dia antes da pandemia",
-    "Resolução DAC 002/2024 (ru.unb.br): RU funciona em 5 unidades, cozinha operada por empresa terceirizada (bandejão self-service com catraca)",
-    "jornaldebrasilia.com.br/brasilia/unb-tera-rus-em-ceilandia-gama-e-agua-limpa (2013): previsão dos RUs da FCE, FGA e Água Limpa"
+ "_comentario": "Planta estimada do RU (Restaurante Universitário) no prédio do MESP, sem PDF. Gerar com: python -m scripts.planta_manual config/plantas/mesp.json",
+ "predio": "RU",
+ "id": "mesp",
+ "titulo": "Restaurante Universitário (MESP)",
+ "ancora": {
+  "lat": -15.9894754,
+  "lon": -48.0439183,
+  "rotacao_graus": 222.896
+ },
+ "pe_direito_m": 4.6,
+ "parede_m": 0.15,
+ "contorno": [
+  [
+   0,
+   0
   ],
-  "observacao": "Não há planta publicada do RU do Gama. Medido: contorno do prédio, nave central (refeitório, sob a faixa de janelas x 10-46 m, y 5,5-18,5 m) e varanda de refeições. Inferido pelo programa típico dos RUs da UnB (catraca, fila, balcão self-service, refeitório, devolução de bandejas, cozinha terceirizada): a divisão interna, o lado da cozinha (oeste, junto à rua de serviço, com recepção de mercadorias e doca), a entrada do público (fachada leste, vinda do estacionamento) e todas as áreas das salas. Um andar só: o volume mais alto é a nave do refeitório, não um segundo pavimento.",
-  "andares": [
-    {"nivel": 0, "nome": "Térreo", "codigo": "T", "ambientes": [
-      {"nome": "Hall de entrada e catracas", "retangulo": [40, 0, 48.3, 6],
-       "observacao": "Entrada do público vinda do estacionamento leste; catracas do bandejão (inferido).",
-       "portas": [{"em": [48.3, 3], "largura": 2.4}, {"em": [44.15, 0], "largura": 2.0}, {"em": [40, 4.5], "largura": 1.6}]},
-      {"nome": "Fila do self-service", "retangulo": [16, 0, 40, 3],
-       "observacao": "Fila junto à fachada norte, da catraca até o balcão (inferido)."},
-      {"nome": "Área de distribuição", "categoria": "circulacao", "retangulo": [19, 3, 23, 16.1],
-       "portas": [{"em": [23, 9.5], "largura": 3.0}]},
-      {"nome": "Balcão de distribuição (self-service)", "categoria": "servico", "retangulo": [16, 3, 19, 16.1],
-       "portas": [{"em": [16, 11], "largura": 0.9}]},
-      {"nome": "Refeitório", "poligono": [[23, 3], [40, 3], [40, 11], [48.3, 11], [48.3, 24.4], [36, 24.4], [36, 19.6], [23, 19.6]],
-       "observacao": "Salão sob a nave alta com faixa de janelas (fotos aéreas); área e lugares estimados.",
-       "portas": [{"em": [29, 19.6], "largura": 2.0}, {"em": [34, 19.6], "largura": 2.0}, {"em": [48.3, 17.5], "largura": 2.0}]},
-      {"nome": "Varanda de refeições", "retangulo": [16, 19.6, 36, 24.4],
-       "observacao": "Varanda coberta voltada ao gramado (fotos aéreas).",
-       "portas": [{"em": [26, 24.4], "largura": 18}]},
-      {"nome": "Sanitário Feminino", "retangulo": [40, 6, 44.15, 11], "portas": [{"em": [42, 6], "largura": 0.9}]},
-      {"nome": "Sanitário Masculino", "retangulo": [44.15, 6, 48.3, 11], "portas": [{"em": [46.3, 6], "largura": 0.9}]},
-      {"nome": "Devolução e lavagem de bandejas", "retangulo": [16, 16.1, 23, 19.6],
-       "portas": [{"em": [16, 17.8], "largura": 0.9}, {"em": [23, 17.8], "largura": 1.2}]},
-      {"nome": "Recepção de mercadorias", "retangulo": [0, 0, 4.5, 5],
-       "observacao": "Doca voltada à rua de serviço a oeste (inferido).",
-       "portas": [{"em": [0, 2.5], "largura": 1.8}, {"em": [2.25, 5], "largura": 1.2}]},
-      {"nome": "Depósito de gêneros", "retangulo": [4.5, 0, 8.5, 5], "portas": [{"em": [6.5, 5], "largura": 0.9}]},
-      {"nome": "Câmaras frias", "retangulo": [8.5, 0, 13, 5], "portas": [{"em": [10.75, 5], "largura": 0.9}]},
-      {"nome": "Administração e nutrição", "retangulo": [13, 0, 16, 5], "portas": [{"em": [15, 5], "largura": 0.9}]},
-      {"nome": "Corredor de serviço", "retangulo": [0, 5, 14, 7.5], "portas": [{"em": [0, 6.25], "largura": 1.6}]},
-      {"nome": "Corredor da cozinha", "categoria": "circulacao", "retangulo": [14, 5, 16, 19.6]},
-      {"nome": "Pré-preparo", "retangulo": [0, 7.5, 5.5, 16.1], "portas": [{"em": [2.75, 7.5], "largura": 0.9}]},
-      {"nome": "Cozinha", "retangulo": [5.5, 7.5, 14, 16.1],
-       "portas": [{"em": [14, 11.8], "largura": 1.2}, {"em": [9.5, 7.5], "largura": 1.2}, {"em": [5.5, 11.8], "largura": 1.0}]},
-      {"nome": "Vestiário Feminino (funcionários)", "retangulo": [8.9, 16.1, 14, 19.6], "portas": [{"em": [14, 17.85], "largura": 0.9}]},
-      {"nome": "Vestiário Masculino (funcionários)", "retangulo": [8.9, 19.6, 16, 24.4], "portas": [{"em": [15, 19.6], "largura": 0.9}]}
-    ]}
+  [
+   48.3,
+   0
+  ],
+  [
+   48.3,
+   24.4
+  ],
+  [
+   8.9,
+   24.4
+  ],
+  [
+   8.9,
+   16.1
+  ],
+  [
+   0,
+   16.1
   ]
+ ],
+ "saida": "frontend/assets/data/mesp.geojson",
+ "fontes": [
+  "Contorno e âncora: OSM way 302367610 (campus.geojson, predio 'mesp') e config/exteriores/mesp.json (x ao longo da fachada maior, y para o gramado da UAC)",
+  "Fotos aéreas UnB Imagens (2023), já usadas no exterior: nave central mais alta com faixa de janelas, varanda coberta de refeições voltada ao gramado (x 14-36 m, y 19,6-24,4 m)",
+  "querobolsa.com.br/revista/o-que-voce-precisa-saber-sobre-o-restaurante-universitario-da-unb: RU da FGA inaugurado em 2014 no Módulo Esportivo e Serviços (MESP/FGA)",
+  "DRU/DAC UnB, Plano de contingência dos RUs 2021 (ru.unb.br/dac.unb.br): RUs de FUP, FGA e FCE com cerca de 200 m² cada e ~25 colaboradores; RU do Gama servia em média 895 refeições/dia antes da pandemia",
+  "Resolução DAC 002/2024 (ru.unb.br): RU funciona em 5 unidades, cozinha operada por empresa terceirizada (bandejão self-service com catraca)",
+  "jornaldebrasilia.com.br/brasilia/unb-tera-rus-em-ceilandia-gama-e-agua-limpa (2013): previsão dos RUs da FCE, FGA e Água Limpa"
+ ],
+ "observacao": "Não há planta publicada do RU do Gama. Medido: contorno do prédio, nave central (refeitório, sob a faixa de janelas x 10-46 m, y 5,5-18,5 m) e varanda de refeições. Inferido pelo programa típico dos RUs da UnB (catraca, fila, balcão self-service, refeitório, devolução de bandejas, cozinha terceirizada): a divisão interna, o lado da cozinha (oeste, junto à rua de serviço, com recepção de mercadorias e doca), a entrada do público (fachada leste, vinda do estacionamento) e todas as áreas das salas. Um andar só: o volume mais alto é a nave do refeitório, não um segundo pavimento.",
+ "andares": [
+  {
+   "nivel": 0,
+   "nome": "Térreo",
+   "codigo": "T",
+   "ambientes": [
+    {
+     "nome": "Hall de entrada e catracas",
+     "retangulo": [
+      40,
+      0,
+      48.3,
+      6
+     ],
+     "observacao": "Entrada do público vinda do estacionamento leste; catracas do bandejão (inferido).",
+     "portas": [
+      {
+       "em": [
+        48.3,
+        3
+       ],
+       "largura": 2.4
+      },
+      {
+       "em": [
+        44.15,
+        0
+       ],
+       "largura": 2.0
+      },
+      {
+       "em": [
+        40,
+        4.5
+       ],
+       "largura": 1.6
+      }
+     ]
+    },
+    {
+     "nome": "Fila do self-service",
+     "retangulo": [
+      16,
+      0,
+      40,
+      3
+     ],
+     "observacao": "Fila junto à fachada norte, da catraca até o balcão (inferido)."
+    },
+    {
+     "nome": "Área de distribuição",
+     "categoria": "circulacao",
+     "retangulo": [
+      19,
+      3,
+      23,
+      16.1
+     ],
+     "portas": [
+      {
+       "em": [
+        23,
+        9.5
+       ],
+       "largura": 3.0
+      }
+     ]
+    },
+    {
+     "nome": "Balcão de distribuição (self-service)",
+     "categoria": "servico",
+     "retangulo": [
+      16,
+      3,
+      19,
+      16.1
+     ],
+     "portas": [
+      {
+       "em": [
+        16,
+        11
+       ],
+       "largura": 0.9
+      },
+      {
+       "em": [
+        19,
+        9.5
+       ],
+       "largura": 2.4
+      }
+     ],
+     "observacao": "Aberto para a área de distribuição (self-service); a porta de trás dá na cozinha."
+    },
+    {
+     "nome": "Refeitório",
+     "poligono": [
+      [
+       23,
+       3
+      ],
+      [
+       40,
+       3
+      ],
+      [
+       40,
+       11
+      ],
+      [
+       48.3,
+       11
+      ],
+      [
+       48.3,
+       24.4
+      ],
+      [
+       36,
+       24.4
+      ],
+      [
+       36,
+       19.6
+      ],
+      [
+       23,
+       19.6
+      ]
+     ],
+     "observacao": "Salão sob a nave alta com faixa de janelas (fotos aéreas); área e lugares estimados.",
+     "portas": [
+      {
+       "em": [
+        29,
+        19.6
+       ],
+       "largura": 2.0
+      },
+      {
+       "em": [
+        34,
+        19.6
+       ],
+       "largura": 2.0
+      },
+      {
+       "em": [
+        48.3,
+        17.5
+       ],
+       "largura": 2.0
+      }
+     ]
+    },
+    {
+     "nome": "Varanda de refeições",
+     "retangulo": [
+      16,
+      19.6,
+      36,
+      24.4
+     ],
+     "observacao": "Varanda coberta voltada ao gramado (fotos aéreas).",
+     "portas": [
+      {
+       "em": [
+        26,
+        24.4
+       ],
+       "largura": 18
+      }
+     ]
+    },
+    {
+     "nome": "Sanitário Feminino",
+     "retangulo": [
+      40,
+      6,
+      44.15,
+      11
+     ],
+     "portas": [
+      {
+       "em": [
+        42,
+        6
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Sanitário Masculino",
+     "retangulo": [
+      44.15,
+      6,
+      48.3,
+      11
+     ],
+     "portas": [
+      {
+       "em": [
+        46.3,
+        6
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Devolução e lavagem de bandejas",
+     "retangulo": [
+      16,
+      16.1,
+      23,
+      19.6
+     ],
+     "portas": [
+      {
+       "em": [
+        16,
+        17.8
+       ],
+       "largura": 0.9
+      },
+      {
+       "em": [
+        23,
+        17.8
+       ],
+       "largura": 1.2
+      }
+     ]
+    },
+    {
+     "nome": "Recepção de mercadorias",
+     "retangulo": [
+      0,
+      0,
+      4.5,
+      5
+     ],
+     "observacao": "Doca voltada à rua de serviço a oeste (inferido).",
+     "portas": [
+      {
+       "em": [
+        0,
+        2.5
+       ],
+       "largura": 1.8
+      },
+      {
+       "em": [
+        2.25,
+        5
+       ],
+       "largura": 1.2
+      }
+     ]
+    },
+    {
+     "nome": "Depósito de gêneros",
+     "retangulo": [
+      4.5,
+      0,
+      8.5,
+      5
+     ],
+     "portas": [
+      {
+       "em": [
+        6.5,
+        5
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Câmaras frias",
+     "retangulo": [
+      8.5,
+      0,
+      13,
+      5
+     ],
+     "portas": [
+      {
+       "em": [
+        10.75,
+        5
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Administração e nutrição",
+     "retangulo": [
+      13,
+      0,
+      16,
+      5
+     ],
+     "portas": [
+      {
+       "em": [
+        15,
+        5
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Corredor de serviço",
+     "retangulo": [
+      0,
+      5,
+      14,
+      7.5
+     ],
+     "portas": [
+      {
+       "em": [
+        0,
+        6.25
+       ],
+       "largura": 1.6
+      }
+     ]
+    },
+    {
+     "nome": "Corredor da cozinha",
+     "categoria": "circulacao",
+     "retangulo": [
+      14,
+      5,
+      16,
+      19.6
+     ]
+    },
+    {
+     "nome": "Pré-preparo",
+     "retangulo": [
+      0,
+      7.5,
+      5.5,
+      16.1
+     ],
+     "portas": [
+      {
+       "em": [
+        2.75,
+        7.5
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Cozinha",
+     "retangulo": [
+      5.5,
+      7.5,
+      14,
+      16.1
+     ],
+     "portas": [
+      {
+       "em": [
+        14,
+        11.8
+       ],
+       "largura": 1.2
+      },
+      {
+       "em": [
+        9.5,
+        7.5
+       ],
+       "largura": 1.2
+      },
+      {
+       "em": [
+        5.5,
+        11.8
+       ],
+       "largura": 1.0
+      }
+     ]
+    },
+    {
+     "nome": "Vestiário Feminino (funcionários)",
+     "retangulo": [
+      8.9,
+      16.1,
+      14,
+      19.6
+     ],
+     "portas": [
+      {
+       "em": [
+        14,
+        17.85
+       ],
+       "largura": 0.9
+      }
+     ]
+    },
+    {
+     "nome": "Vestiário Masculino (funcionários)",
+     "retangulo": [
+      8.9,
+      19.6,
+      16,
+      24.4
+     ],
+     "portas": [
+      {
+       "em": [
+        15,
+        19.6
+       ],
+       "largura": 0.9
+      }
+     ]
+    }
+   ]
+  }
+ ]
 }
