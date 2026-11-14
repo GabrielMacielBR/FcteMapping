@@ -15,7 +15,7 @@ const plantas = new Map();
 for (const item of ler('config/plantas/predios.json').predios) {
   if (!item.geojson) continue;
   const doc = ler(item.geojson);
-  const predio = campus.features.find((f) => f.properties.tipo === 'predio' && f.properties.predio === item.id);
+  const predio = campus.features.find((f) => ['predio', 'quadra'].includes(f.properties.tipo) && f.properties.predio === item.id);
   if (!predio) continue;
   doc.features = doc.features.filter((f) => ['ambiente', 'piso', 'porta', 'degrau', 'rampa_trecho', 'elemento_3d'].includes(f.properties.tipo));
   plantas.set(item.id, {id: item.id, nome: item.nome, doc, andares: doc.properties.andares, andar: 0, predio});

@@ -472,7 +472,7 @@ def conferir_campus(geo, cfg):
         campus = json.loads((RAIZ / 'frontend/assets/data/campus.geojson').read_text(encoding='utf-8'))
     except OSError:
         return []
-    predio = next((f for f in campus['features'] if f['properties'].get('tipo') == 'predio'
+    predio = next((f for f in campus['features'] if f['properties'].get('tipo') in ('predio', 'quadra')
                    and f['properties'].get('predio') == cfg['id']), None)
     if not predio:
         print(f"  aviso: prédio '{cfg['id']}' não está no campus.geojson; o mapa do campus não vai mostrar o interior")

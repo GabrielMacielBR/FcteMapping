@@ -1,13 +1,143 @@
 {
   "_comentario": "Prédios e espaços que aparecem no mapa interno antes de qualquer edição. O que for editado no app fica salvo no servidor e passa a valer no lugar daqui. 'geojson' aponta um mapa já gerado (ex.: pelo scripts/planta_para_geojson.py).",
   "predios": [
-    {"id": "ued", "nome": "UED", "titulo": "Unidade de Ensino e Docência", "geojson": "frontend/assets/data/ued.geojson"},
-    {"id": "uac", "nome": "UAC", "titulo": "Unidade Acadêmica", "geojson": "frontend/assets/data/uac.geojson"},
-    {"id": "ldtea", "nome": "LDTEA", "titulo": "", "andares": [{"nivel": 0, "nome": "Térreo", "codigo": "T"}]},
-    {"id": "mesp", "nome": "RU", "titulo": "Restaurante Universitário (MESP)", "geojson": "frontend/assets/data/mesp.geojson"},
-    {"id": "quadra", "nome": "Quadra", "titulo": "Quadra poliesportiva", "andares": [{"nivel": 0, "nome": "Térreo", "codigo": "Q"}]},
-    {"id": "praca-containers-norte", "nome": "Praça dos Containers Norte", "titulo": "", "andares": [{"nivel": 0, "nome": "Térreo", "codigo": "CN"}]},
-    {"id": "praca-containers-sul", "nome": "Praça dos Containers Sul", "titulo": "", "andares": [{"nivel": 0, "nome": "Térreo", "codigo": "CS"}]},
-    {"id": "praca-salar", "nome": "Praça Salar", "titulo": "", "andares": [{"nivel": 0, "nome": "Térreo", "codigo": "PS"}]}
+    {
+      "id": "ued",
+      "nome": "UED",
+      "titulo": "Unidade de Ensino e Docência",
+      "geojson": "frontend/assets/data/ued.geojson"
+    },
+    {
+      "id": "uac",
+      "nome": "UAC",
+      "titulo": "Unidade Acadêmica",
+      "geojson": "frontend/assets/data/uac.geojson"
+    },
+    {
+      "id": "ldtea",
+      "nome": "LDTEA",
+      "titulo": "",
+      "geojson": "frontend/assets/data/ldtea.geojson"
+    },
+    {
+      "id": "mesp",
+      "nome": "RU",
+      "titulo": "Restaurante Universitário (MESP)",
+      "geojson": "frontend/assets/data/mesp.geojson"
+    },
+    {
+      "id": "quadra",
+      "nome": "Quadra",
+      "titulo": "Quadra poliesportiva",
+      "geojson": "frontend/assets/data/quadra.geojson"
+    },
+    {
+      "id": "praca-containers-norte",
+      "nome": "Praça dos Containers Norte",
+      "titulo": "",
+      "andares": [
+        {
+          "nivel": 0,
+          "nome": "Térreo",
+          "codigo": "CN"
+        }
+      ]
+    },
+    {
+      "id": "praca-containers-sul",
+      "nome": "Praça dos Containers Sul",
+      "titulo": "",
+      "andares": [
+        {
+          "nivel": 0,
+          "nome": "Térreo",
+          "codigo": "CS"
+        }
+      ]
+    },
+    {
+      "id": "praca-salar",
+      "nome": "Praça Salar",
+      "titulo": "",
+      "andares": [
+        {
+          "nivel": 0,
+          "nome": "Térreo",
+          "codigo": "PS"
+        }
+      ]
+    },
+    {
+      "id": "empresa-junior",
+      "nome": "Empresas Juniores",
+      "titulo": "Sede das empresas juniores da FCTE",
+      "geojson": "frontend/assets/data/empresa-junior.geojson"
+    },
+    {
+      "id": "garagem",
+      "nome": "Garagem",
+      "titulo": "Garagem de veículos oficiais",
+      "geojson": "frontend/assets/data/garagem.geojson"
+    },
+    {
+      "id": "grupo-gerador",
+      "nome": "Grupo gerador",
+      "titulo": "Abrigo do grupo gerador a diesel",
+      "geojson": "frontend/assets/data/grupo-gerador.geojson"
+    },
+    {
+      "id": "lab-anexo-1",
+      "nome": "Galpão de laboratório",
+      "titulo": "Galpão de laboratório (entre a UAC e a UED)",
+      "geojson": "frontend/assets/data/lab-anexo-1.geojson"
+    },
+    {
+      "id": "lab-anexo-2",
+      "nome": "Laboratório anexo",
+      "titulo": "Laboratório com pergolado (entre a UAC e a UED)",
+      "geojson": "frontend/assets/data/lab-anexo-2.geojson"
+    },
+    {
+      "id": "lab-anexo-3",
+      "nome": "Laboratório anexo",
+      "titulo": "Laboratório anexo (perto da UED)",
+      "geojson": "frontend/assets/data/lab-anexo-3.geojson"
+    },
+    {
+      "id": "lab-anexo-4",
+      "nome": "Laboratório anexo",
+      "titulo": "Laboratório anexo pequeno (perto da UED)",
+      "geojson": "frontend/assets/data/lab-anexo-4.geojson"
+    },
+    {
+      "id": "lab-biogas-hidrogenio",
+      "nome": "Lab. de Biogás e Hidrogênio",
+      "titulo": "Laboratório de Biogás e Hidrogênio (galpão ao lado do LDTEA)",
+      "geojson": "frontend/assets/data/lab-biogas-hidrogenio.geojson"
+    },
+    {
+      "id": "lab-foguetes",
+      "nome": "Lab. de Foguetes",
+      "titulo": "Laboratório de Foguetes (equipes de competição)",
+      "geojson": "frontend/assets/data/lab-foguetes.geojson"
+    },
+    {
+      "id": "lab-fundicao",
+      "nome": "Lab. de Fundição",
+      "titulo": "Laboratório de Fundição (galpão ao lado do LDTEA)",
+      "geojson": "frontend/assets/data/lab-fundicao.geojson"
+    },
+    {
+      "id": "lab-soldagem",
+      "nome": "Lab. de Soldagem",
+      "titulo": "Laboratório de Soldagem (galpão ao lado do LDTEA)",
+      "geojson": "frontend/assets/data/lab-soldagem.geojson"
+    },
+    {
+      "id": "subestacao",
+      "nome": "Subestação",
+      "titulo": "Subestação de energia (junto à UAC)",
+      "geojson": "frontend/assets/data/subestacao.geojson"
+    }
   ]
 }

@@ -66,7 +66,7 @@ def test_planta_manual_gerada_esta_em_dia(pid):
 def test_ambientes_dentro_do_predio_no_campus(planta):
     pid, doc = planta
     campus = carregar('campus.geojson')
-    predio = next((f for f in campus['features'] if f['properties'].get('tipo') == 'predio'
+    predio = next((f for f in campus['features'] if f['properties'].get('tipo') in ('predio', 'quadra')
                    and f['properties'].get('predio') == pid), None)
     assert predio, f'{pid}: sem prédio com predio={pid!r} no campus.geojson (o interior não aparece)'
     contorno = shape(predio['geometry']).buffer(0)

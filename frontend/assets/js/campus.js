@@ -139,7 +139,7 @@ async function carregar() {
     await Promise.all(lista.value.filter((p) => p.ambientes > 0).map(async (p) => {
       try {
         const doc = await json(`/api/plantas/${encodeURIComponent(p.id)}`, opc);
-        const predio = campus.features.find((f) => f.properties.tipo === 'predio' && f.properties.predio === p.id);
+        const predio = campus.features.find((f) => ['predio', 'quadra'].includes(f.properties.tipo) && f.properties.predio === p.id);
         if (!predio) return;
         doc.features = doc.features.filter((f) => ['ambiente', 'piso', 'porta', 'degrau', 'rampa_trecho', 'elemento_3d'].includes(f.properties.tipo));
         plantas.set(p.id, {id: p.id, nome: p.nome, titulo: p.titulo, doc, andares: doc.properties.andares,
@@ -1618,9 +1618,11 @@ function aviso(texto, ms = 4500) {
 function visaoGeral(animar = true) {
   if (dentro) sair(false);
   inicio();
-  const [[o, s], [l, n]] = caixaInicial();
-  moverCamera(alvoCamera([[o, s], [l, s], [l, n], [o, n]], {rumo: RUMO, zoomMin: 14, zoomMax: ZOOM_SAI - 0.2}),
-    {duracao: animar ? 1200 : 0, travar: false});
+  const fim = vistaDosPredios();
+  if (!fim) return;
+  mapa.stop();
+  mapa.easeTo({...fim, duration: animar && !reduzMovimento ? 1200 : 0, essential: true});
+  mapa.once('moveend', zerarPadding);
 }
 
 let marcaCompartilhada = null;
@@ -1690,23 +1692,41 @@ function fecharAbertura() {
   setTimeout(() => ab.remove(), 700);
 }
 
+// Vista do campus centrada nos prédios: o MapLibre enquadra a caixa dos prédios na parte
+// livre da tela (padding = painel e folha), já com o rumo; a inclinação gira em volta do centro.
+function vistaDosPredios() {
+  const [[o, s], [l, n]] = caixaInicial();
+  const m = margem();
+  const cam = mapa.cameraForBounds([[o, s], [l, n]], {padding: {top: m.top + 30, bottom: m.bottom + 30, left: m.left + 30, right: m.right + 30}, bearing: RUMO});
+  if (!cam) return null;
+  // Inclinado, o lado de lá encolhe e o de cá cresce: um pouco mais perto fica do tamanho certo.
+  return {center: cam.center, zoom: Math.min(ZOOM_SAI - 0.15, cam.zoom + (tresD ? 0.25 : 0)), bearing: RUMO, pitch: tresD ? INCLINACAO : 0, padding: m};
+}
+
+// Depois de andar com padding, volta ao padding zero sem mexer na imagem: o ponto do chão no
+// meio do canvas vira o novo centro (o resto do app conta com padding zero).
+function zerarPadding() {
+  const tela = mapa.getCanvas();
+  const c = mapa.unproject([tela.clientWidth / 2, tela.clientHeight / 2]);
+  mapa.jumpTo({center: c, padding: {top: 0, bottom: 0, left: 0, right: 0}});
+}
+
 function animacaoDeEntrada(aplicado) {
-  if (aplicado || reduzMovimento) { fecharAbertura(); return; }
+  if (aplicado) { fecharAbertura(); return; }
+  const fim = vistaDosPredios();
+  if (!fim) { fecharAbertura(); return; }
+  if (reduzMovimento) { mapa.jumpTo(fim); zerarPadding(); fecharAbertura(); return; }
   let primeira = true;
   try { primeira = !localStorage.getItem('ja-abriu'); localStorage.setItem('ja-abriu', '1'); } catch { /* ok */ }
-  const [[o, s], [l, n]] = caixaInicial();
-  const fim = alvoCamera([[o, s], [l, s], [l, n], [o, n]], {rumo: RUMO, zoomMin: 14, zoomMax: ZOOM_SAI - 0.2});
-  if (!fim) { fecharAbertura(); return; }
   // Começa de cima, mais longe e girado: a descida mostra o 3D crescendo.
-  mapa.jumpTo({center: fim.center, zoom: fim.zoom - (primeira ? 1.6 : 0.9), bearing: RUMO + (primeira ? 70 : 30), pitch: 0});
+  mapa.jumpTo({...fim, zoom: fim.zoom - (primeira ? 1.5 : 0.8), bearing: RUMO + (primeira ? 70 : 30), pitch: 0});
   mapa.once('idle', () => {
     fecharAbertura();
     const vez = ++contaCamera;
     travado = vez;
     setTimeout(() => {
-      mapa.easeTo({...fim, padding: {top: 0, bottom: 0, left: 0, right: 0}, duration: primeira ? 3600 : 2000, essential: true,
-        easing: (t) => 1 - (1 - t) ** 3});
-      mapa.once('moveend', () => { if (travado === vez) travado = 0; atualizarRotulosPredio(); });
+      mapa.easeTo({...fim, duration: primeira ? 3600 : 2000, essential: true, easing: (t) => 1 - (1 - t) ** 3});
+      mapa.once('moveend', () => { zerarPadding(); if (travado === vez) travado = 0; atualizarRotulosPredio(); });
     }, 250);
   });
 }

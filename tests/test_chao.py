@@ -55,7 +55,9 @@ def test_nada_do_chao_dentro_dos_predios(chao):
     do telhado da UAC virando placa azul dentro do prédio)."""
     from shapely.geometry import Point, shape
     campus = json.loads((RAIZ / 'frontend/assets/data/campus.geojson').read_text(encoding='utf-8'))
-    predios = [shape(f['geometry']).buffer(0) for f in campus['features'] if f['properties']['tipo'] == 'predio']
+    # Praça aberta com planta (containers): área rente ao chão, os bancos dela ficam lá dentro.
+    predios = [shape(f['geometry']).buffer(0) for f in campus['features'] if f['properties']['tipo'] == 'predio'
+               and not f['properties'].get('ao_ar_livre')]
     dentro_predio = []
     for f in chao['features']:
         t = f['properties']['tipo']

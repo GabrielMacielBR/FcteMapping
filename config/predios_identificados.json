@@ -1,0 +1,245 @@
+{
+ "_comentario": "Gerado por scripts/ligar_plantas.py: contorno do OSM -> id da planta interna. O scripts/campus_osm.py aplica de novo quando o campus é baixado do OSM.",
+ "predios": [
+  {
+   "osm": "osm-w1107122553",
+   "centro": [
+    -48.0452332,
+    -15.9898217
+   ],
+   "predio": "empresa-junior",
+   "nome": "Empresa junior",
+   "titulo": "Sede das empresas juniores da FCTE",
+   "fontes": [
+    "OpenStreetMap way 1107122553 (contorno do GDF, ref:GDF_CIU 199III5A0004, name=Empresa junior)",
+    "https://fcte.unb.br/wp-content/uploads/2024/07/227__Conselho_FGA.pdf (empresas juniores da FGA: Orc'estra, Zenit e Eletrojun; representante da Empresa Júnior no Conselho)",
+    "https://fga.unb.br/wp-content/uploads/2024/07/239__Conselho_FGA.pdf (pedido de espaço da empresa júnior à comissão de espaços)"
+   ],
+   "confianca": "estimada"
+  },
+  {
+   "osm": "osm-w1107122548",
+   "centro": [
+    -48.0451149,
+    -15.9896995
+   ],
+   "predio": "garagem",
+   "nome": "Garagem",
+   "titulo": "Garagem de veículos oficiais",
+   "fontes": [
+    "OpenStreetMap way 1107122548 (contorno do GDF, ref:GDF_CIU 199III5A0004, building=garage, capacity=5)"
+   ],
+   "confianca": "estimada"
+  },
+  {
+   "osm": "osm-w1509172096",
+   "centro": [
+    -48.0450792,
+    -15.9896542
+   ],
+   "predio": "grupo-gerador",
+   "nome": "Grupo gerador",
+   "titulo": "Abrigo do grupo gerador a diesel",
+   "fontes": [
+    "OpenStreetMap way 1509172096 (contorno do GDF, ref:GDF_CIU 199III5A0004)",
+    "OpenStreetMap way 900516757 (power=generator, generator:source=diesel) a ~1 m deste contorno"
+   ],
+   "confianca": "estimada"
+  },
+  {
+   "osm": "osm-w1107122544",
+   "centro": [
+    -48.0446837,
+    -15.989706
+   ],
+   "predio": "lab-anexo-1",
+   "nome": "Galpão de laboratório",
+   "titulo": "Galpão de laboratório (entre a UAC e a UED)",
+   "fontes": [
+    "OpenStreetMap way 1107122544 (contorno do GDF, ref:GDF_CIU 199III5A0004, name=laboratório)",
+    "Satélite Google 2025/26 (forma do telhado e lado de acesso)"
+   ],
+   "confianca": "estimada"
+  },
+  {
+   "osm": "osm-w1107122545",
+   "centro": [
+    -48.0448197,
+    -15.98963
+   ],
+   "predio": "lab-anexo-2",
+   "nome": "Laboratório anexo",
+   "titulo": "Laboratório com pergolado (entre a UAC e a UED)",
+   "fontes": [
+    "OpenStreetMap way 1107122545 (contorno do GDF, ref:GDF_CIU 199III5A0004, name=laboratório)",
+    "Satélite Google 2025/26 (forma do telhado e lado de acesso)"
+   ],
+   "confianca": "estimada"
+  },
+  {
+   "osm": "osm-w1107122546",
+   "centro": [
+    -48.0447546,
+    -15.9898798
+   ],
+   "predio": "lab-anexo-3",
+   "nome": "Laboratório anexo",
+   "titulo": "Laboratório anexo (perto da UED)",
+   "fontes": [
+    "OpenStreetMap way 1107122546 (contorno do GDF, ref:GDF_CIU 199III5A0004, name=laboratório)"
+   ],
+   "confianca": "estimada"
+  },
+  {
+   "osm": "osm-w1107122547",
+   "centro": [
+    -48.0448575,
+    -15.9899962
+   ],
+   "predio": "lab-anexo-4",
+   "nome": "Laboratório anexo",
+   "titulo": "Laboratório anexo pequeno (perto da UED)",
+   "fontes": [
+    "OpenStreetMap way 1107122547 (contorno do GDF, ref:GDF_CIU 199III5A0004, name=laboratório)"
+   ],
+   "confianca": "estimada"
+  },
+  {
+   "osm": "osm-w1107122543",
+   "centro": [
+    -48.0441555,
+    -15.9908523
+   ],
+   "predio": "lab-biogas-hidrogenio",
+   "nome": "Lab. de Biogás e Hidrogênio",
+   "titulo": "Laboratório de Biogás e Hidrogênio (galpão ao lado do LDTEA)",
+   "fontes": [
+    "https://fcte.unb.br/wp-content/uploads/2024/07/235__Conselho_FGA.pdf (ata da 235ª reunião do Conselho: \"três galpões situados na lateral esquerda ao prédio UEP - LDTEA\", onde funcionam os laboratórios de Biogás e Hidrogênio, Soldagem e Fundição; pedido de ampliação e de um galpão de 6 x 6 m para as equipes de competição)",
+    "OpenStreetMap way 1107122543 (contorno do GDF, ref:GDF_CIU 199III5A0004, name=oficina)",
+    "Satélite Google 2025/26 (forma do telhado e lado de acesso)"
+   ],
+   "confianca": "estimada"
+  },
+  {
+   "osm": "osm-w1426458286",
+   "centro": [
+    -48.0445554,
+    -15.9908541
+   ],
+   "predio": "lab-foguetes",
+   "nome": "Lab foguetes",
+   "titulo": "Laboratório de Foguetes (equipes de competição)",
+   "fontes": [
+    "OpenStreetMap way 1426458286 (name=Lab foguetes)",
+    "https://fcte.unb.br/wp-content/uploads/2024/07/235__Conselho_FGA.pdf (ata da 235ª reunião do Conselho: \"três galpões situados na lateral esquerda ao prédio UEP - LDTEA\", onde funcionam os laboratórios de Biogás e Hidrogênio, Soldagem e Fundição; pedido de ampliação e de um galpão de 6 x 6 m para as equipes de competição)",
+    "https://fga.unb.br/cpl/development-and-testing-of-a-hybrid-propellant-rocket-engine-fabricated-by-additive-manufacturing-2023-2026 (CPL e Capital Rocket Team, foguetes da FGA)",
+    "Satélite Google 2025/26 (forma do telhado e lado de acesso)"
+   ],
+   "confianca": "estimada"
+  },
+  {
+   "osm": "osm-w1107122541",
+   "centro": [
+    -48.0443522,
+    -15.9908476
+   ],
+   "predio": "lab-fundicao",
+   "nome": "Lab. de Fundição",
+   "titulo": "Laboratório de Fundição (galpão ao lado do LDTEA)",
+   "fontes": [
+    "https://fcte.unb.br/wp-content/uploads/2024/07/235__Conselho_FGA.pdf (ata da 235ª reunião do Conselho: \"três galpões situados na lateral esquerda ao prédio UEP - LDTEA\", onde funcionam os laboratórios de Biogás e Hidrogênio, Soldagem e Fundição; pedido de ampliação e de um galpão de 6 x 6 m para as equipes de competição)",
+    "https://fcte.unb.br/homologa_laboratorios/ (Laboratório de Fundição: área externa ao LDTEA)",
+    "OpenStreetMap way 1107122541 (contorno do GDF, ref:GDF_CIU 199III5A0004, name=oficina)",
+    "Satélite Google 2025/26 (forma do telhado e lado de acesso)"
+   ],
+   "confianca": "estimada"
+  },
+  {
+   "osm": "osm-w1107122542",
+   "centro": [
+    -48.0442343,
+    -15.990855
+   ],
+   "predio": "lab-soldagem",
+   "nome": "Lab. de Soldagem",
+   "titulo": "Laboratório de Soldagem (galpão ao lado do LDTEA)",
+   "fontes": [
+    "https://fcte.unb.br/wp-content/uploads/2024/07/235__Conselho_FGA.pdf (ata da 235ª reunião do Conselho: \"três galpões situados na lateral esquerda ao prédio UEP - LDTEA\", onde funcionam os laboratórios de Biogás e Hidrogênio, Soldagem e Fundição; pedido de ampliação e de um galpão de 6 x 6 m para as equipes de competição)",
+    "https://fcte.unb.br/homologa_laboratorios/ (Laboratório de Soldagem: área externa ao LDTEA)",
+    "OpenStreetMap way 1107122542 (contorno do GDF, ref:GDF_CIU 199III5A0004, name=oficina)",
+    "Satélite Google 2025/26 (forma do telhado e lado de acesso)"
+   ],
+   "confianca": "estimada"
+  },
+  {
+   "osm": "osm-w850330735",
+   "centro": [
+    -48.0442424,
+    -15.9904815
+   ],
+   "predio": "ldtea",
+   "nome": "LDTEA",
+   "titulo": "Laboratório de Desenvolvimento de Transportes e Energias Alternativas",
+   "fontes": [
+    "https://fcte.unb.br/homologa_laboratorios/ (FCTE, lista de laboratórios: prédio, andar e sala de cada laboratório; LDTEA com salas 101-111 no térreo, 202-208 no 1º andar e 304-313 no 2º andar)",
+    "https://labnvh.unb.br/espaco-fisico/ (LabNVH: Prédio LDTEA, sala 109, térreo)",
+    "https://noticias.unb.br/images/Noticias/2024/Documentos/GAMA.pdf (Semana Universitária 2024: LDTEA sala 304, sala 312, Lab LATAME)",
+    "https://fcte.unb.br/wp-content/uploads/2024/07/227__Conselho_FGA.pdf (salas de aula e reuniões do LDTEA administradas pela pós-graduação)",
+    "https://noticias.unb.br/images/Artigos/FGA_15_anos_de_historia_e_uma_imensido_no_porvir.pdf (LDTEA = UEP, prédio de laboratórios de pesquisa)",
+    "config/exteriores/ldtea.json (âncora, contorno OSM way 850330735, torre de escada em x 55-60, portas de vidro na fachada leste em x 30-35 e 46-48,5, três pavimentos com ~13,6 m)"
+   ],
+   "confianca": "estimada"
+  },
+  {
+   "osm": "osm-w302367610",
+   "centro": [
+    -48.0441672,
+    -15.9895549
+   ],
+   "predio": "mesp",
+   "nome": "RU - Restaurante Universitário (MESP)",
+   "titulo": "Restaurante Universitário (MESP)",
+   "fontes": [
+    "Contorno e âncora: OSM way 302367610 (campus.geojson, predio 'mesp') e config/exteriores/mesp.json (x ao longo da fachada maior, y para o gramado da UAC)",
+    "Fotos aéreas UnB Imagens (2023), já usadas no exterior: nave central mais alta com faixa de janelas, varanda coberta de refeições voltada ao gramado (x 14-36 m, y 19,6-24,4 m)",
+    "querobolsa.com.br/revista/o-que-voce-precisa-saber-sobre-o-restaurante-universitario-da-unb: RU da FGA inaugurado em 2014 no Módulo Esportivo e Serviços (MESP/FGA)",
+    "DRU/DAC UnB, Plano de contingência dos RUs 2021 (ru.unb.br/dac.unb.br): RUs de FUP, FGA e FCE com cerca de 200 m² cada e ~25 colaboradores; RU do Gama servia em média 895 refeições/dia antes da pandemia",
+    "Resolução DAC 002/2024 (ru.unb.br): RU funciona em 5 unidades, cozinha operada por empresa terceirizada (bandejão self-service com catraca)",
+    "jornaldebrasilia.com.br/brasilia/unb-tera-rus-em-ceilandia-gama-e-agua-limpa (2013): previsão dos RUs da FCE, FGA e Água Limpa"
+   ],
+   "confianca": "media"
+  },
+  {
+   "osm": "osm-w201928238",
+   "centro": [
+    -48.0440428,
+    -15.9899574
+   ],
+   "predio": "quadra",
+   "nome": "Quadra Poliesportiva",
+   "titulo": "Quadra poliesportiva",
+   "fontes": [
+    "OpenStreetMap way 201928238 (leisure=pitch, sport=multi, name=Quadra Poliesportiva)",
+    "Satélite Google 2025/26: quadra descoberta com alambrado, piso pintado (área de jogo ~19 x 28,7 m)",
+    "https://fcte.unb.br/wp-content/uploads/2024/07/225__Conselho_FGA.pdf (festa junina dos estudantes na quadra poliesportiva)",
+    "OSM way 302367610: o prédio vizinho ao norte é o MESP (Módulo de Serviços e Equipamentos Esportivos), onde ficariam vestiários"
+   ],
+   "confianca": "estimada"
+  },
+  {
+   "osm": "osm-w1509170951",
+   "centro": [
+    -48.0446679,
+    -15.9886411
+   ],
+   "predio": "subestacao",
+   "nome": "Subestação",
+   "titulo": "Subestação de energia (junto à UAC)",
+   "fontes": [
+    "OpenStreetMap way 1509170951 (contorno do GDF, ref:GDF_CIU 199III5A0004)",
+    "OpenStreetMap node power=transformer (500 kVA, trifásico) e way 900511458 (power=generator) no mesmo lugar"
+   ],
+   "confianca": "estimada"
+  }
+ ]
+}
