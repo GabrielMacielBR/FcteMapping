@@ -19,7 +19,8 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
 
-COR = {'tabuleiro': '#6b7078', 'defensa': '#c9c6bf', 'pilar': '#a9a59c', 'encontro': '#b3aea4', 'faixa': '#e9e4d8'}
+COR = {'tabuleiro': '#6b7078', 'viga': '#cfccc4', 'defensa': '#d7d4cc', 'pilar': '#c4c0b6', 'encontro': '#bdb8ad', 'faixa': '#f0e6c8',
+       'letreiro': '#1e7a3e', 'aterro': '#93a56b', 'talude': '#a8735a'}
 
 
 def conversor(lat0, lon0):
@@ -42,7 +43,7 @@ def perfil(vias, cfg, paraM):
     # sentidos de cada via ligada: a alça pode encostar no meio de uma via longa, não só na ponta.
     for _ in range(4):
         for v in vias:
-            if v['tags'].get('bridge') or v['tags'].get('highway') == 'primary':
+            if v['tags'].get('bridge') or v['tags'].get('highway') in ('primary', 'busway'):
                 continue
             cs = v['coords']
             m = [paraM(*c) for c in cs]
@@ -90,7 +91,7 @@ def gerar(cfg):
                       'geometry': {'type': 'Polygon', 'coordinates': aneis}})
 
     for v in vias:
-        if v['tags'].get('highway') == 'primary':
+        if v['tags'].get('highway') in ('primary', 'busway'):
             continue
         hs = alt[v['osm']]
         if max(hs) <= 0.05:
@@ -108,38 +109,88 @@ def gerar(cfg):
                 if h <= 0.05:
                     continue
                 ponte = bool(v['tags'].get('bridge'))
-                # Na ponte, laje com espessura; na rampa, aterro cheio até o chão.
-                base = max(0.0, h - esp) if ponte else 0.0
-                peca('tabuleiro', faixa(p, q, larg, deM), base, h, osm=v['osm'])
+                if ponte:
+                    # Tabuleiro: pavimento escuro em cima, viga de concreto clara embaixo (a face que se vê da rodovia).
+                    peca('viga', faixa(p, q, larg + 0.3, deM), h - esp, h - 0.12, osm=v['osm'])
+                    peca('tabuleiro', faixa(p, q, larg, deM), h - 0.12, h, osm=v['osm'])
+                else:
+                    # Rampa em aterro: pavimento por cima e encosta de grama em degraus (talude ~1:1,5).
+                    peca('tabuleiro', faixa(p, q, larg, deM), max(0.0, h - 0.25), h, osm=v['osm'])
+                    camadas = max(1, min(4, math.ceil(h / 1.2)))
+                    for c_ in range(camadas):
+                        topo = h - 0.25 - c_ * (h - 0.25) / camadas
+                        base_c = max(0.0, topo - (h - 0.25) / camadas)
+                        aba = 1.5 * (h - topo) + 0.6
+                        if topo > 0.05:
+                            peca('aterro', faixa(p, q, larg + 2 * aba, deM), base_c, topo)
                 for lado in (-1, 1):
                     peca('defensa', faixa(p, q, 0.4, deM, lado * (larg / 2 - 0.2)), h, h + 0.9)
                 # Faixa pintada no meio (tracejada): só um pedaço sim, outro não.
                 if k % 2 == 0:
                     peca('faixa', faixa(p, q, 0.15, deM), h, h + 0.02)
         if v['tags'].get('bridge'):
-            # Pilares (dois por apoio) e encontros nas pontas.
-            acum, total = [0.0], 0.0
-            for i in range(1, len(m)):
-                total += math.dist(m[i - 1], m[i])
-                acum.append(total)
-            s = vao / 2
-            while s < total - vao / 3:
-                i = next(j for j in range(1, len(m)) if acum[j] >= s)
-                t = (s - acum[i - 1]) / ((acum[i] - acum[i - 1]) or 1)
-                c = (m[i - 1][0] + (m[i][0] - m[i - 1][0]) * t, m[i - 1][1] + (m[i][1] - m[i - 1][1]) * t)
-                dx, dy = m[i][0] - m[i - 1][0], m[i][1] - m[i - 1][1]
-                L = math.hypot(dx, dy) or 1
-                for lado in (-1, 1):
-                    cx, cy = c[0] - dy / L * lado * larg * 0.28, c[1] + dx / L * lado * larg * 0.28
-                    q = [deM(cx - 0.6, cy - 0.6), deM(cx + 0.6, cy - 0.6), deM(cx + 0.6, cy + 0.6), deM(cx - 0.6, cy + 0.6)]
-                    peca('pilar', [q + [q[0]]], 0, cfg['altura_tabuleiro_m'] - esp)
-                s += vao
+            from shapely.geometry import LineString
+            linha = LineString(m)
+            # Pilares-parede onde a ponte passa sobre os canteiros: entre as pistas e o corredor do BRT.
+            eixos = [LineString([paraM(*c) for c in w['coords']]) for w in vias if w['tags'].get('highway') in ('primary', 'busway')]
+            cruz = sorted({round(linha.project(x), 1) for e_ in eixos for x in [linha.intersection(e_)]
+                           if not x.is_empty and x.geom_type == 'Point'})
+            apoios = [(cruz[i] + cruz[i + 1]) / 2 for i in range(len(cruz) - 1) if cruz[i + 1] - cruz[i] > 4]
+            if not apoios:
+                apoios = [linha.length / 3, 2 * linha.length / 3]
+            for s_ in apoios:
+                c = linha.interpolate(s_)
+                a_, b_ = linha.interpolate(max(0, s_ - 0.75)), linha.interpolate(min(linha.length, s_ + 0.75))
+                peca('pilar', faixa((a_.x, a_.y), (b_.x, b_.y), larg - 1.0, deM), 0, cfg['altura_tabuleiro_m'] - esp)
+            # Encontros: muro de concreto inclinado nas pontas, em degraus (largo embaixo, estreito em cima).
+            H0 = cfg['altura_tabuleiro_m'] - esp
             for a, b in ((m[0], m[1]), (m[-1], m[-2])):
                 dx, dy = b[0] - a[0], b[1] - a[1]
                 L = math.hypot(dx, dy) or 1
-                p2 = (a[0] + dx / L * 0.8, a[1] + dy / L * 0.8)
-                peca('encontro', faixa(a, p2, larg + 0.6, deM), 0, cfg['altura_tabuleiro_m'] - esp)
-    return {'type': 'FeatureCollection', 'properties': {'fonte': '© colaboradores do OpenStreetMap (ODbL); alturas estimadas'}, 'features': feats}
+                for k in range(4):
+                    topo = H0 * (4 - k) / 4
+                    recuo = 0.6 + k * 1.2
+                    p2 = (a[0] - dx / L * recuo, a[1] - dy / L * recuo)
+                    peca('encontro', faixa(a, p2, larg + 1.2 + k * 0.8, deM), 0, topo)
+    # Letreiro de boas-vindas: na face externa de cada alça, centrado onde ela cruza a rodovia.
+    letreiros = []
+    cfg_l = cfg.get('letreiro')
+    if cfg_l:
+        from shapely.geometry import LineString
+        rodovias = [LineString([paraM(*c) for c in v['coords']]) for v in vias if v['tags'].get('highway') == 'primary']
+        pontes = [v for v in vias if v['tags'].get('bridge')]
+        centro_par = None
+        if len(pontes) >= 2:
+            ms = [[paraM(*c) for c in v['coords']] for v in pontes]
+            centro_par = (sum(p[0] for m in ms for p in m) / sum(len(m) for m in ms), sum(p[1] for m in ms for p in m) / sum(len(m) for m in ms))
+        for v in pontes:
+            m = [paraM(*c) for c in v['coords']]
+            linha = LineString(m)
+            cruz = [linha.intersection(r) for r in rodovias]
+            cruz = [c for c in cruz if not c.is_empty and c.geom_type == 'Point']
+            ponto = cruz[0] if cruz else linha.interpolate(0.5, normalized=True)
+            s0 = linha.project(ponto)
+            a_, b_ = linha.interpolate(max(0, s0 - 1)), linha.interpolate(min(linha.length, s0 + 1))
+            dx, dy = b_.x - a_.x, b_.y - a_.y
+            L = math.hypot(dx, dy) or 1
+            nx, ny = -dy / L, dx / L
+            # Lado de fora: longe da outra alça (o par fica lado a lado).
+            if centro_par and (nx * (centro_par[0] - ponto.x) + ny * (centro_par[1] - ponto.y)) > 0:
+                nx, ny = -nx, -ny
+            # Só a face sudoeste (a nordeste, na foto do Street View, não tem letreiro).
+            if cfg_l.get('faces') == 'sudoeste' and (nx + ny) > 0:
+                continue
+            off = larg / 2 + 0.25
+            meio = (ponto.x + nx * off, ponto.y + ny * off)
+            h = cfg['altura_tabuleiro_m']
+            comp = cfg_l['comprimento_m']
+            a2 = (meio[0] - dx / L * comp / 2, meio[1] - dy / L * comp / 2)
+            b2 = (meio[0] + dx / L * comp / 2, meio[1] + dy / L * comp / 2)
+            peca('letreiro', faixa(a2, b2, 0.3, deM), h - esp - 0.2, h - esp - 0.2 + cfg_l['altura_m'] + 0.9)
+            letreiros.append({'lngLat': deM(*meio), 'altura_m': round(h + 0.2, 2), 'texto': cfg_l['texto'],
+                              'cor_fundo': cfg_l['cor_fundo'], 'cor_texto': cfg_l['cor_texto']})
+    return {'type': 'FeatureCollection', 'properties': {'fonte': '© colaboradores do OpenStreetMap (ODbL); alturas estimadas', 'letreiros': letreiros},
+            'features': feats}
 
 
 def main():

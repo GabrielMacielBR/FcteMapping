@@ -41,6 +41,7 @@ const SHELL_FILES = [
   '/assets/js/geoplanta.js',
   '/assets/js/rotulos3d.js',
   '/assets/js/rotas.js',
+  '/assets/js/rotas_worker.js',
   '/assets/js/rotavista.js',
   '/assets/js/sol.js',
   '/assets/js/clima.js',

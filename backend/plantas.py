@@ -134,6 +134,13 @@ class Propriedades(BaseModel):
     ambiente_id: str | None = Field(default=None, pattern=r'^[A-Za-z0-9-]{1,24}$')
     altura_estimada: bool | None = None
     observacao_modelo: str | None = Field(default=None, max_length=500)
+    # Rotas: acesso externo do prédio (ambiente) e porta tirada do desenho do PDF (scripts/portas_do_pdf.py).
+    entrada: bool | None = None
+    entrada_unica: bool | None = None
+    externa: bool | None = None
+    origem: str | None = Field(default=None, max_length=20)
+    largura_m: float | None = Field(default=None, gt=0, le=10)
+    ambientes: list[str] | None = Field(default=None, max_length=4)
 
     @field_validator('categoria')
     @classmethod

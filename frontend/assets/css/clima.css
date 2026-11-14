@@ -103,3 +103,24 @@
 @media (min-width:900px) {
   .cl-painel { top:calc(68px + env(safe-area-inset-top, 0px)); right:var(--e-4); }
 }
+
+/* ---------------------------------------------------------------- simulação e reação ao tempo */
+.cl-sim { display:flex; flex-direction:column; gap:var(--e-3); padding:var(--e-3); border-radius:var(--r-md); background:var(--superficie-2); }
+.cl-sim-hora { display:flex; flex-direction:column; gap:6px; font-size:var(--t-sm); color:var(--tinta-2); }
+.cl-sim-hora strong { color:var(--azul-700); }
+.cl-sim-hora input { width:100%; accent-color:var(--azul-500); }
+.cl-sim-clima { display:flex; flex-wrap:wrap; gap:6px; }
+.cl-sim-clima button {
+  height:32px; padding:0 12px; border-radius:var(--r-pill); border:1.5px solid var(--linha-forte); background:var(--superficie);
+  color:var(--tinta); font:var(--peso-forte) var(--t-xs)/1 var(--fonte); cursor:pointer;
+}
+.cl-sim-clima button[aria-pressed=true] { background:var(--azul-700); border-color:var(--azul-700); color:#fff; }
+.cl-sim-voltar { align-self:flex-start; border:0; background:none; color:var(--azul-500); font:var(--peso-forte) var(--t-sm)/1 var(--fonte); cursor:pointer; padding:4px 0; }
+.cl-chave { display:flex; align-items:flex-start; gap:var(--e-3); margin:var(--e-3) 0 var(--e-2); cursor:pointer; }
+.cl-chave input { flex:none; width:40px; height:24px; margin:0; appearance:none; -webkit-appearance:none; border-radius:12px; background:var(--linha-forte); position:relative; cursor:pointer; transition:background var(--rapido); }
+.cl-chave input::after { content:""; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#fff; box-shadow:var(--sombra-1); transition:transform var(--rapido) var(--curva); }
+.cl-chave input:checked { background:var(--verde-500); }
+.cl-chave input:checked::after { transform:translateX(16px); }
+.cl-chave span { display:flex; flex-direction:column; gap:2px; }
+.cl-chave strong { font-size:var(--t-sm); }
+.cl-chave small { font-size:var(--t-xs); color:var(--suave); }

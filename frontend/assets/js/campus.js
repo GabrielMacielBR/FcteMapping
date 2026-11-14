@@ -1187,16 +1187,49 @@ function calcularRota({mover = true} = {}) {
   $('r-calculando').hidden = false;
   // Deixa o "Calculando" aparecer antes do trabalho pesado. A linha anterior fica até a
   // nova chegar (trocar "sem escadas" não pisca o mapa).
-  setTimeout(() => {
+  const terminar = (r) => {
     if (vez !== contaRota || !rotaAtual) return;   // fechou a rota ou trocou as pontas
-    let r;
-    try { r = motor.rota(origem, destino, {acessivel}); } catch (e) { console.error(e); r = null; }
     $('r-calculando').hidden = true;
     if (!r || r.erro || !r.linhas?.length) { erroDaRota(r?.erro || 'Não foi possível calcular a rota.'); return; }
     rotaAtual.resultado = r;
     mostrarResultado(r, mover);
     history.replaceState(null, '', `#${montarHashRota(origem.nome === 'Sua localização' ? '' : codificar(origem), codificar(destino), acessivel)}`);
+  };
+  // No Worker (sem travar o mapa); sem ele, no fio principal depois de o "Calculando" aparecer.
+  if (rotasWorker.pronto) { pedirRota({origem, destino, acessivel}).then(terminar); return; }
+  setTimeout(() => {
+    if (vez !== contaRota || !rotaAtual) return;
+    let r;
+    try { r = motor.rota(origem, destino, {acessivel}); } catch (e) { console.error(e); r = null; }
+    terminar(r);
   }, 40);
+}
+
+/* ---------- motor de rotas no Web Worker ---------- */
+const rotasWorker = {w: null, pronto: false, pedidos: new Map(), seq: 0};
+function iniciarWorkerRotas() {
+  if (rotasWorker.w || typeof Worker === 'undefined') return;
+  try {
+    const w = new Worker('/assets/js/rotas_worker.js', {type: 'module'});
+    w.onmessage = ({data}) => {
+      if (data.tipo === 'pronto') rotasWorker.pronto = true;
+      if (data.tipo === 'rota') { rotasWorker.pedidos.get(data.id)?.(data.r); rotasWorker.pedidos.delete(data.id); }
+    };
+    w.onerror = () => { rotasWorker.pronto = false; for (const f of rotasWorker.pedidos.values()) f(null); rotasWorker.pedidos.clear(); };
+    const [[o, sul], [l, n]] = caixaInicial();
+    w.postMessage({tipo: 'iniciar', campus, chao, plantas: [...plantas.values()].map(({id, nome, titulo, doc, andares, predio}) => ({id, nome, titulo, doc, andares, andar: 0, predio})),
+      aquecer: [[o, sul], [l, n]]});
+    rotasWorker.w = w;
+  } catch (e) { console.warn('rotas no fio principal:', e); }
+}
+function pedirRota(pedido) {
+  return new Promise((ok) => {
+    const id = ++rotasWorker.seq;
+    rotasWorker.pedidos.set(id, ok);
+    rotasWorker.w.postMessage({tipo: 'rota', id, ...pedido});
+    // Worker travado: não deixa a pessoa esperando para sempre.
+    setTimeout(() => { if (rotasWorker.pedidos.has(id)) { rotasWorker.pedidos.delete(id); ok({erro: 'A rota demorou demais. Tente de novo.'}); } }, 20000);
+  });
 }
 
 function erroDaRota(texto) {
@@ -1801,6 +1834,8 @@ async function iniciar() {
     let aplicado = false;
     try { aplicado = aplicarHash(); } catch (e) { console.error(e); }
     animacaoDeEntrada(aplicado);
+    // Motor de rotas no Worker, quando o mapa já está de pé (não disputa a abertura).
+    (window.requestIdleCallback || ((f) => setTimeout(f, 2500)))(iniciarWorkerRotas, {timeout: 6000});
     // Créditos num "i": o texto só aparece quando a pessoa toca (OSM e Esri pedem o crédito acessível).
     const creditos = mapa.getContainer().querySelector('.maplibregl-ctrl-attrib');
     creditos?.querySelector('.maplibregl-ctrl-attrib-button')?.addEventListener('click', () => creditos.classList.toggle('cp-aberto'));

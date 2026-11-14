@@ -24,6 +24,7 @@ def test_nenhuma_rota_atravessa_parede_nem_falha(semente):
     assert falhas.get('erro', 0) == 0, r.stdout
     assert falhas.get('obstaculo', 0) == 0, r.stdout
     assert falhas.get('instrucao', 0) == 0 and falhas.get('acessivel', 0) == 0, r.stdout
-    # Rota absurda (mais de 3x a reta + 60 m) só em casos raros (rampa do outro lado do prédio).
-    assert falhas.get('longa', 0) <= resumo['rotas'] * 0.04, r.stdout
+    # Rota bem mais longa que a reta (3x + 60 m) só em casos raros: rampa ou acesso do outro lado
+    # do prédio (a fachada é fechada fora dos acessos e portas de verdade).
+    assert falhas.get('longa', 0) <= resumo['rotas'] * 0.08, r.stdout
     assert resumo['msMediana'] < 400, resumo

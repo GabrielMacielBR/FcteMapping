@@ -106,7 +106,13 @@ function verdade(p, andar) {
       }
     }
   });
-  const v = {pecas, baldes, chaveB, andar, predio: andar === 0 ? aneisDe(p.predio.geometry).map((a) => a.map(paraM)) : null};
+  // Praça a céu aberto (containers): "prédio" são só os containers, não o chão da praça.
+  const abertos = new Set(['patio', 'jardim', 'rampa', 'circulacao']);
+  const contornoTerreo = p.predio.properties.ao_ar_livre
+    ? p.doc.features.filter((f) => f.properties.tipo === 'ambiente' && f.properties.andar === 0 && !abertos.has(f.properties.categoria))
+      .flatMap((f) => aneisDe(f.geometry).slice(0, 1).map((a) => a.map(paraM)))
+    : aneisDe(p.predio.geometry).map((a) => a.map(paraM));
+  const v = {pecas, baldes, chaveB, andar, predio: andar === 0 ? contornoTerreo : null};
   verdades.set(chave, v);
   return v;
 }
@@ -129,7 +135,7 @@ function estadoPonto(v, q) {
 }
 
 // Obstáculos de fora: prédio sem planta, piscina, quadra (do campus).
-const obstaculos = campus.features.filter((f) => ['predio', 'piscina', 'quadra'].includes(f.properties.tipo)
+const obstaculos = campus.features.filter((f) => ['predio', 'piscina', 'quadra'].includes(f.properties.tipo) && !f.properties.ao_ar_livre
   && !(f.properties.tipo === 'predio' && plantas.has(f.properties.predio)) && ['Polygon', 'MultiPolygon'].includes(f.geometry.type))
   .map((f) => ({f, aneis: aneisDe(f.geometry).map((a) => a.map(paraM))}));
 function obstaculoEm(q, ignorar) {

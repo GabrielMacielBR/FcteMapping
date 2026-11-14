@@ -155,6 +155,8 @@ export function instalarClima(mapa, {chao = null, exteriores = null, topo = docu
     : new Date(Date.now() + (sim.vel > 1 ? (Date.now() - inicioSim) * (sim.vel - 1) : 0)));
 
   let dados = lerCache();                    // {quando, json}
+  // Configuração: o mapa reage ao tempo e à hora? Desligado, fica num dia claro fixo (a previsão segue no painel).
+  let reativo = (() => { try { return localStorage.getItem('clima-reativo') !== 'nao'; } catch { return true; } })();
   let amb = null;
   const aplicado = new Map();                // camada -> JSON da última pintura (evita recalcular à toa)
   const originais = new Map();
@@ -244,7 +246,10 @@ export function instalarClima(mapa, {chao = null, exteriores = null, topo = docu
   }
 
   /* ---------- chip e painel ---------- */
-  const ui = criarPainel(topo);
+  const ui = criarPainel(topo, {
+    simular: (nome, hora) => controle.simular(nome, hora),
+    reativo: (ligado) => { reativo = ligado; try { localStorage.setItem('clima-reativo', ligado ? 'sim' : 'nao'); } catch { /* ok */ } atualizar(); },
+  });
 
   /* ---------- ciclo ---------- */
   function atualizar() {
@@ -254,10 +259,15 @@ export function instalarClima(mapa, {chao = null, exteriores = null, topo = docu
     const fresco = dados && Date.now() - dados.quando < VELHO_MS;
     const simulado = sim.clima && sim.clima !== 'noite' ? tempoSimulado(sim.clima) : null;
     const tempo = simulado || (fresco ? tempoDosDados(dados.json) : null);
-    amb = modoEscuro(ambiente({sol, lua, tempo}));
+    if (reativo || simulado || horaBase) amb = modoEscuro(ambiente({sol, lua, tempo}));
+    else {
+      // Sem reação: meio-dia de céu limpo (a hora e o tempo reais ficam só no painel).
+      const meioDia = new Date(quando); meioDia.setUTCHours(15, 0, 0, 0);
+      amb = modoEscuro(ambiente({sol: posicaoSol(meioDia, LAT, LON), lua, tempo: null}));
+    }
     pintarMapa(amb);
     efeitos(amb);
-    ui.mostrar({dados, amb, tempo, sol, quando, simulado: Boolean(simulado || horaBase || sim.vel > 1)});
+    ui.mostrar({dados, amb, tempo, sol, quando, simulado: Boolean(simulado || horaBase || sim.vel > 1), reativo, sim: {clima: sim.clima, hora: horaBase}});
     document.documentElement.dataset.clima = `${amb.fase} ${amb.clima.tipo}`;
   }
 
@@ -294,7 +304,8 @@ export function instalarClima(mapa, {chao = null, exteriores = null, topo = docu
   const controle = {
     atualizar,
     simular(nome = null, hora = null) {
-      sim.clima = nome; horaBase = horaHoje(hora) || (nome === 'noite' ? horaHoje('22:00') : null); atualizar();
+      sim.clima = nome || null; horaBase = horaHoje(hora) || (nome === 'noite' ? horaHoje('22:00') : null);
+      buscar(); atualizar();
     },
     parar() {
       clearInterval(relogio); clearInterval(renovar); clearTimeout(timerRaio); chuva.parar();
@@ -437,7 +448,9 @@ function el(tag, cls, html) {
 }
 const escapar = (t) => String(t).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 
-function criarPainel(topo) {
+const hhmmDe = (h) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
+
+function criarPainel(topo, acoes = {}) {
   const chip = el('button', 'cl-chip');
   chip.type = 'button';
   chip.id = 'clima-chip';
@@ -484,7 +497,7 @@ function criarPainel(topo) {
       ${temp ? `<span class="cl-agora-txt">${escapar(clima.rotulo)}</span>` : ''}
       ${real ? `<small>Sensação de ${graus(c.apparent_temperature)}</small>` : ''}</div>
     </div>`);
-    if (simulado) partes.push('<p class="cl-aviso">Prévia ligada pela URL: o mapa mostra uma simulação, não o tempo real.</p>');
+    if (simulado) partes.push('<p class="cl-aviso">Simulação ligada: o mapa mostra outra hora ou outro tempo, não o agora.</p>');
     if (erro) partes.push(`<p class="cl-aviso">${escapar(erro)}</p>`);
     if (c) {
       const vento = `${Math.round(c.wind_speed_10m)} km/h ${rumoDoVento(c.wind_direction_10m)}`;
@@ -521,8 +534,32 @@ function criarPainel(topo) {
     } else if (!erro) {
       partes.push('<p class="cl-aviso">Buscando a previsão…</p>');
     }
+    // Simulação (para mostrar como o campus reage) e a chave de reação ao tempo.
+    const simHora = ultimo.sim?.hora;
+    const horaAtual = simHora ? simHora.getHours() + simHora.getMinutes() / 60
+      : Number(new Date().toLocaleString('en-US', {hour: 'numeric', hour12: false, timeZone: 'America/Sao_Paulo'})) % 24;
+    const opcoes = [['', 'Real'], ['limpo', 'Limpo'], ['nublado', 'Nublado'], ['chuva', 'Chuva'], ['tempestade', 'Tempestade'], ['neblina', 'Neblina'], ['garoa', 'Garoa']];
+    partes.push(`<h3 class="cl-sub">Ver o campus em outra hora e tempo</h3>
+      <div class="cl-sim">
+        <label class="cl-sim-hora"><span>Hora: <strong id="cl-sim-hora-txt">${hhmmDe(horaAtual)}</strong></span>
+          <input id="cl-sim-hora" type="range" min="0" max="23.75" step="0.25" value="${horaAtual.toFixed(2)}" aria-label="Hora simulada"></label>
+        <div class="cl-sim-clima" role="group" aria-label="Tempo simulado">${opcoes.map(([v, r]) =>
+          `<button type="button" data-clima="${v}" aria-pressed="${String((ultimo.sim?.clima || '') === v)}">${r}</button>`).join('')}</div>
+        <button type="button" class="cl-sim-voltar" ${simulado ? '' : 'hidden'}>Voltar ao agora</button>
+      </div>
+      <label class="cl-chave"><input id="cl-reativo" type="checkbox" ${ultimo.reativo ? 'checked' : ''}>
+        <span><strong>O mapa reage ao tempo e à hora</strong><small>Luz do sol, noite com postes acesos, chuva e neblina reais</small></span></label>`);
     painel.innerHTML = partes.join('');
     painel.querySelector('.cl-fechar').addEventListener('click', () => { abrir(false); chip.focus(); });
+    const faixa = painel.querySelector('#cl-sim-hora');
+    const climaSim = () => painel.querySelector('.cl-sim-clima [aria-pressed=true]')?.dataset.clima || null;
+    faixa?.addEventListener('input', () => { painel.querySelector('#cl-sim-hora-txt').textContent = hhmmDe(Number(faixa.value)); });
+    faixa?.addEventListener('change', () => acoes.simular?.(climaSim(), hhmmDe(Number(faixa.value))));
+    painel.querySelectorAll('.cl-sim-clima button').forEach((b) => b.addEventListener('click', () => {
+      acoes.simular?.(b.dataset.clima || null, ultimo.sim?.hora ? hhmmDe(Number(faixa.value)) : null);
+    }));
+    painel.querySelector('.cl-sim-voltar')?.addEventListener('click', () => acoes.simular?.(null, null));
+    painel.querySelector('#cl-reativo')?.addEventListener('change', (e) => acoes.reativo?.(e.target.checked));
   }
 
   return {

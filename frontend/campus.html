@@ -204,7 +204,11 @@
           <span class="bola" style="background:#d98a1e"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="4" r="1.8" fill="currentColor"/><path d="M10 7v6h5l3 5"/><path d="M14 17a5 5 0 11-6-6"/></svg></span>
           Sem escadas
         </button>
-        <p id="r-calculando" class="cp-nota" hidden>Calculando a rota…</p>
+        <div id="r-calculando" class="cp-calculando" role="status" aria-live="polite" hidden>
+          <span class="cp-gira" aria-hidden="true"></span>
+          <span class="txt"><strong>Calculando a rota…</strong><small>Procurando o caminho pelas calçadas, portas e escadas</small></span>
+          <span class="cp-esqueleto" aria-hidden="true"><i></i><i></i><i></i></span>
+        </div>
         <p id="r-erro" class="cp-erro" role="alert" hidden></p>
         <div id="r-resumo" class="cp-route-sum" hidden>
           <strong id="r-tempo"></strong>

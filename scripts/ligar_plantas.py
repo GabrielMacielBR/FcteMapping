@@ -42,6 +42,38 @@ def contorno_da_planta(geo):
     return unary_union(pecas).buffer(0.000002).buffer(-0.000002) if pecas else None
 
 
+EXTERIORES = RAIZ / 'frontend' / 'assets' / 'data' / 'exteriores.geojson'
+CORES_CONTAINER = ['#d9dde1', '#3f7cc0', '#e3a33b', '#c9573f', '#5e9a68', '#eceae3', '#7a8794']
+
+
+def escrever_containers(praças):
+    """Praça a céu aberto: por fora, cada container é uma caixa metálica de 2,9 m (cores variadas,
+    como as fotos da praça) e cada varanda ganha a cobertura metálica comum. Vai para o
+    exteriores.geojson com o id da planta: some quando o interior abre, como nos outros prédios."""
+    if not EXTERIORES.exists():
+        return
+    ext = json.loads(EXTERIORES.read_text(encoding='utf-8'))
+    ext['features'] = [f for f in ext['features'] if f['properties'].get('origem') != 'ligar_plantas']
+    for pid, cfg, geo in praças:
+        altura = float(cfg.get('pe_direito_m', 2.9))
+        k = 0
+        for f in geo['features']:
+            p = f['properties']
+            if p.get('tipo') != 'ambiente' or p.get('andar', 0) != 0:
+                continue
+            if p.get('categoria') in ('sala', 'laboratorio', 'servico', 'banheiro'):
+                ext['features'].append({'type': 'Feature', 'geometry': f['geometry'], 'properties': {
+                    'tipo': 'exterior', 'predio': pid, 'parte': 'container', 'base_m': 0.0, 'altura_m': altura,
+                    'cor_hex': CORES_CONTAINER[k % len(CORES_CONTAINER)], 'origem': 'ligar_plantas'}})
+                k += 1
+            elif p.get('categoria') in ('circulacao', 'patio') and 'jardim' not in (p.get('nome') or '').lower() and 'sul' not in (p.get('nome') or '').lower() and 'norte' not in (p.get('nome') or '').lower():
+                # Cobertura metálica da varanda (laje fina no alto, aberta embaixo).
+                ext['features'].append({'type': 'Feature', 'geometry': f['geometry'], 'properties': {
+                    'tipo': 'exterior', 'predio': pid, 'parte': 'cobertura', 'base_m': altura, 'altura_m': altura + 0.12,
+                    'cor_hex': '#b8bec4', 'origem': 'ligar_plantas'}})
+    EXTERIORES.write_text(json.dumps(ext, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--sem-gerar', action='store_true')
@@ -52,6 +84,7 @@ def main():
     registro = json.loads(REGISTRO.read_text(encoding='utf-8'))
     ja = {p['id']: p for p in registro['predios']}
     identificados = []
+    praças = []
     for caminho, cfg in configs_manuais():
         pid = cfg['id']
         saida = RAIZ / (cfg.get('saida') or f'frontend/assets/data/{pid}.geojson')
@@ -91,6 +124,8 @@ def main():
             if uniao.geom_type == 'Polygon':
                 alvo['geometry'] = mapping(uniao.simplify(0.0000003))
                 print(f'{pid}: contorno ampliado para caber a planta')
+        if cfg.get('praca_aberta'):
+            praças.append((pid, cfg, geo))
         alvo['properties']['predio'] = pid
         if not alvo['properties'].get('nome') or alvo['properties']['nome'].lower() in ('lab', 'laboratório', 'oficina'):
             alvo['properties']['nome'] = cfg.get('predio') or pid
@@ -107,6 +142,7 @@ def main():
             registro['predios'].append(novo)
             ja[pid] = novo
         print(f'{pid}: ligado a {alvo["properties"]["id"]} ({melhor:.0%} da planta dentro)')
+    escrever_containers(praças)
     IDENTIFICADOS.write_text(json.dumps({'_comentario': 'Gerado por scripts/ligar_plantas.py: contorno do OSM -> id da planta interna. '
                                          'O scripts/campus_osm.py aplica de novo quando o campus é baixado do OSM.',
                                          'predios': identificados}, ensure_ascii=False, indent=1), encoding='utf-8')

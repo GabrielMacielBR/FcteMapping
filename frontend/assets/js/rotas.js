@@ -116,7 +116,15 @@ export function criarMotor(campus, plantas, chao = null) {
     // Dentro do prédio = contorno do OSM somado ao piso da própria planta: onde a planta do CAD
     // passa um pouco para fora do contorno do OSM, as paredes dela continuam valendo.
     // O piso entra recuado 50 cm da borda (a fachada e as entradas seguem o contorno do OSM).
-    if (andar === 0) {
+    const aberta = andar === 0 && p.predio.properties.ao_ar_livre;
+    if (aberta) {
+      // Praça a céu aberto: "dentro" são só os containers (com a parede em volta), não a praça.
+      ctx.strokeStyle = 'rgb(255,0,0)'; ctx.lineWidth = 0.3 / FINO; ctx.lineJoin = 'round';
+      for (const f of doAndar) {
+        if (f.properties.tipo !== 'ambiente' || ABERTOS_PARA_FORA.has(f.properties.categoria) || f.properties.categoria === 'circulacao') continue;
+        caminho(f.geometry, true); ctx.fill('evenodd'); ctx.stroke();
+      }
+    } else if (andar === 0) {
       const pisos = doAndar.filter((f) => f.properties.tipo === 'piso');
       for (const f of pisos) { caminho(f.geometry, true); ctx.fill('evenodd'); }
       ctx.strokeStyle = 'rgb(0,0,0)'; ctx.lineWidth = 1.0 / FINO; ctx.lineJoin = 'round';
@@ -167,6 +175,7 @@ export function criarMotor(campus, plantas, chao = null) {
       }
     }
     for (let i = 0; i < fw * fh; i++) if (m[i]) m[i] = 1;
+    if (andar === 0 && !aberta) fecharFachada(doAndar, m, fw, fh, caminho, px);
     // 2 = a até 10 cm da parede: a linha esticada não passa raspando no batente.
     for (let volta = 0; volta < 2; volta++) {
       const v = volta ? 3 : 2, antes = volta ? 2 : 1;
@@ -182,6 +191,64 @@ export function criarMotor(campus, plantas, chao = null) {
     const fina = {c0, r0, c1, r1, fw, fh, m};
     finas.set(chave, fina);
     return fina;
+  }
+
+  /* Fachada fechada no térreo: as plantas do PDF não desenham porta na fachada, e o corredor
+     encostado nela ficava aberto para fora em toda a extensão (a rota entrava pela janela).
+     Uma faixa de 35 cm na borda externa da planta vira parede, menos nos acessos: ambiente com
+     "entrada" (hall de acesso marcado na config), pátio, jardim e rampa (abertos) e vão de porta. */
+  const ABERTOS_PARA_FORA = new Set(['patio', 'jardim', 'rampa']);
+  function fecharFachada(doAndar, m, fw, fh, caminho, px) {
+    const pecas = doAndar.filter((f) => f.properties.tipo === 'ambiente' || f.properties.tipo === 'porta');
+    if (!pecas.length) return;
+    const pintar = (lista, larguraM) => {
+      const c = novoContexto(fw, fh);
+      c.fillStyle = 'rgb(0,0,0)'; c.fillRect(0, 0, fw, fh);
+      c.fillStyle = 'rgb(255,0,0)'; c.strokeStyle = 'rgb(255,0,0)';
+      c.lineWidth = larguraM / FINO; c.lineJoin = 'round'; c.lineCap = 'round';
+      for (const f of lista) {
+        c.beginPath();
+        for (const anel of aneisDe(f.geometry)) { anel.forEach((q, i) => c[i ? 'lineTo' : 'moveTo'](...px(q))); c.closePath(); }
+        c.fill('evenodd'); c.stroke();
+      }
+      const d = c.getImageData(0, 0, fw, fh).data;
+      const r = new Uint8Array(fw * fh);
+      for (let i = 0; i < fw * fh; i++) r[i] = d[i * 4] > 127 ? 1 : 0;
+      return r;
+    };
+    // Planta com os vãos de parede fechados (traço de 25 cm): o que sobra é o lado de fora.
+    const planta = pintar(pecas, 0.25);
+    // Abre para fora: acesso marcado ("entrada"), vão de porta interno e, nos prédios sem
+    // "entrada_unica", pátio, jardim e rampa. Porta "externa" lida do PDF só abre em planta feita
+    // à mão (na UED e na UAC elas são basculantes e janelas, não porta).
+    const unica = pecas.some((f) => f.properties.entrada_unica);
+    const comLista = pecas.some((f) => f.properties.entrada);
+    const abre = (f) => {
+      const p = f.properties;
+      if (p.entrada) return true;
+      if (p.tipo === 'porta') return !(comLista && p.externa);
+      return !unica && ABERTOS_PARA_FORA.has(p.categoria);
+    };
+    const abertos = pintar(pecas.filter(abre), 0.5);
+    // Dilata o "fora" 35 cm (quadrado, em duas passadas separáveis).
+    const R = Math.round(0.35 / FINO);
+    const fora = new Uint8Array(fw * fh);
+    for (let i = 0; i < fw * fh; i++) fora[i] = planta[i] ? 0 : 1;
+    const tmp = new Uint8Array(fw * fh);
+    for (let y = 0; y < fh; y++) {
+      let ult = -1e9;
+      for (let x = 0; x < fw; x++) { if (fora[y * fw + x]) ult = x; tmp[y * fw + x] = x - ult <= R ? 1 : 0; }
+      ult = 1e9;
+      for (let x = fw - 1; x >= 0; x--) { if (fora[y * fw + x]) ult = x; if (ult - x <= R) tmp[y * fw + x] = 1; }
+    }
+    const perto = new Uint8Array(fw * fh);
+    for (let x = 0; x < fw; x++) {
+      let ult = -1e9;
+      for (let y = 0; y < fh; y++) { if (tmp[y * fw + x]) ult = y; perto[y * fw + x] = y - ult <= R ? 1 : 0; }
+      ult = 1e9;
+      for (let y = fh - 1; y >= 0; y--) { if (tmp[y * fw + x]) ult = y; if (ult - y <= R) perto[y * fw + x] = 1; }
+    }
+    for (let i = 0; i < fw * fh; i++) if (planta[i] && perto[i] && !abertos[i]) m[i] = 1;
   }
 
   // Ponto (em metros) em cima de parede? Com `rente`, também a até 10 cm dela.
@@ -397,7 +464,8 @@ export function criarMotor(campus, plantas, chao = null) {
       for (const f of campus.features) if (f.properties.tipo === 'caminho') linha(f.geometry.coordinates, 2.5, CLASSE.calcada);
       for (const f of [...chaoTipo('canteiro'), ...chaoTipo('canteiro_ponta')]) poligono(f.geometry, CLASSE.bloqueio);
       for (const f of campus.features) {
-        if (['predio', 'piscina', 'quadra'].includes(f.properties.tipo)) poligono(f.geometry, CLASSE.bloqueio);
+        // Praça a céu aberto com planta (containers): só os containers bloqueiam (vêm da planta).
+        if (['predio', 'piscina', 'quadra'].includes(f.properties.tipo) && !f.properties.ao_ar_livre) poligono(f.geometry, CLASSE.bloqueio);
       }
       for (const p of plantas.values()) pintarAndar(p, 0, poligono, acessivel, contorno);
     }, fs);

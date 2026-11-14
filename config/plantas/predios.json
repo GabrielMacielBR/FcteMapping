@@ -35,25 +35,13 @@
       "id": "praca-containers-norte",
       "nome": "Praça dos Containers Norte",
       "titulo": "",
-      "andares": [
-        {
-          "nivel": 0,
-          "nome": "Térreo",
-          "codigo": "CN"
-        }
-      ]
+      "geojson": "frontend/assets/data/praca-containers-norte.geojson"
     },
     {
       "id": "praca-containers-sul",
       "nome": "Praça dos Containers Sul",
       "titulo": "",
-      "andares": [
-        {
-          "nivel": 0,
-          "nome": "Térreo",
-          "codigo": "CS"
-        }
-      ]
+      "geojson": "frontend/assets/data/praca-containers-sul.geojson"
     },
     {
       "id": "praca-salar",

@@ -14,15 +14,18 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[1]
 
 
-def aplicar(geo, entradas):
+def aplicar(geo, entradas, somente=False):
     ids = set(entradas)
     achados = set()
     for f in geo['features']:
         p = f['properties']
         if p.get('tipo') != 'ambiente':
             continue
+        p.pop('entrada_unica', None)
         if p.get('id') in ids:
             p['entrada'] = True
+            if somente:
+                p['entrada_unica'] = True   # o prédio só abre para fora nos acessos marcados
             achados.add(p['id'])
         else:
             p.pop('entrada', None)
@@ -36,7 +39,7 @@ def main():
             continue
         destino = RAIZ / f"frontend/assets/data/{cfg_path.stem}.geojson"
         geo = json.loads(destino.read_text(encoding='utf-8'))
-        faltando = aplicar(geo, [e['id'] for e in cfg['entradas']])
+        faltando = aplicar(geo, [e['id'] for e in cfg['entradas']], bool(cfg.get('entradas_somente')))
         destino.write_text(json.dumps(geo, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
         print(cfg_path.stem, 'entradas:', [e['id'] for e in cfg['entradas']], 'faltando:' if faltando else '', sorted(faltando) or '')
 

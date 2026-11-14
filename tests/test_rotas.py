@@ -42,15 +42,17 @@ def test_entre_predios_sai_de_um_e_entra_no_outro(rotas):
     passos = rotas[0]['passos']
     assert any(p.startswith('Saia da UED') for p in passos)
     assert any(p.startswith('Entre na UAC') for p in passos)
-    assert 120 < rotas[0]['metros'] < 260
+    assert 120 < rotas[0]['metros'] < 300   # sai pela porta de verdade da UED (fachada fechada)
 
 
 def test_de_fora_ate_o_superior_usa_calcada_entra_e_sobe_escada(rotas):
+    """Entra por um acesso de verdade (a fachada é fechada fora dos acessos e portas) e sobe
+    por escada ou rampa; atravessa a rua pela calçada antes de entrar."""
     passos = rotas[1]['passos']
-    escada = next(i for i, p in enumerate(passos) if p.startswith('Suba pela Escada'))
-    assert 'degraus' in passos[escada]
-    assert any(p.startswith('Entre na UED') for p in passos[:escada]), passos
-    assert any('calçada' in p or 'Atravesse' in p for p in passos[:escada]), passos
+    sobe = next(i for i, p in enumerate(passos) if p.startswith('Suba pel'))
+    assert any(p.startswith('Entre na UED') for p in passos[:sobe]), passos
+    assert any('calçada' in p or 'Atravesse' in p for p in passos[:sobe]), passos
+    assert 'degraus' in passos[sobe] or 'Rampa' in passos[sobe], passos
 
 
 def test_acessivel_nao_usa_escada(rotas):

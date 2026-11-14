@@ -2119,6 +2119,11 @@ def main():
         tot = escrever_auditoria(args.auditoria, auditoria, globais, geo)
         print(f"Auditoria: {tot['APROVADO']} aprovados, {tot['ATENÇÃO']} atenção, {tot['ERRO']} erro -> {args.auditoria}")
     Path(args.saida).parent.mkdir(parents=True, exist_ok=True)
+    # Acessos externos (a planta não desenha porta na fachada): ver scripts/marcar_entradas.py.
+    cfg_json = json.loads(Path(args.config).read_text(encoding='utf-8'))
+    if cfg_json.get('entradas'):
+        from scripts.marcar_entradas import aplicar as marcar_entradas
+        marcar_entradas(geo, [e['id'] for e in cfg_json['entradas']], bool(cfg_json.get('entradas_somente')))
     Path(args.saida).write_text(json.dumps(geo, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     print(f'Salvo em {args.saida}')
 

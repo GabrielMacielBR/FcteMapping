@@ -210,6 +210,40 @@
    "confianca": "media"
   },
   {
+   "osm": "planta-praca-containers-norte",
+   "centro": [
+    -48.0445411,
+    -15.9905768
+   ],
+   "predio": "praca-containers-norte",
+   "nome": "Praça dos Containers Norte",
+   "titulo": "Praça dos Containers (fileiras ao lado do LDTEA)",
+   "fontes": [
+    "https://fcte.unb.br/homologa_laboratorios/ (FCTE: laboratórios nos containers 01, 03, 07, 08, 12, 13, 14 e 16)",
+    "https://bdm.unb.br/bitstream/10483/36177/1/2023_ArthurDaSilvaAlves_tcc.pdf (TCC 2023: praça de container da FGA ao lado do LDTEA, duas fileiras de 32,5 x 6,5 m, foto dos módulos com cobertura metálica)",
+    "https://fga.unb.br/wp-content/uploads/2024/07/239__Conselho_FGA.pdf e https://fcte.unb.br/wp-content/uploads/2024/07/241__Conselho_FGA.pdf (emenda de R$ 700 mil para implantar a Praça de Containers; projeto da INFRA/CEPLAN)",
+    "https://fcte.unb.br/2025/05/09/conclusao-da-obra-de-nivelamento-do-terreno-da-fcte-campus-unb-gama/ (terreno nivelado entre LDTEA, UED e a praça dos containers)",
+    "Satélite Google (2025/26) reamostrado no sistema local: posição e tamanho das fileiras; OSM ways 1107122535 (Cocreation lab), 1107122537, 1107122538, 1107122540, 1494414576 (lab) e 1107122549 (jardim)"
+   ],
+   "confianca": "estimada"
+  },
+  {
+   "osm": "planta-praca-containers-sul",
+   "centro": [
+    -48.0447033,
+    -15.9906983
+   ],
+   "predio": "praca-containers-sul",
+   "nome": "Praça dos Containers Sul",
+   "titulo": "Containers a oeste e sudoeste da praça (junto ao LDTEA)",
+   "fontes": [
+    "https://fcte.unb.br/homologa_laboratorios/ (FCTE: laboratórios nos containers 01, 03, 07, 08, 12, 13, 14 e 16)",
+    "https://bdm.unb.br/bitstream/10483/36177/1/2023_ArthurDaSilvaAlves_tcc.pdf (TCC 2023: praça de container da FGA ao lado do LDTEA, duas fileiras de 32,5 x 6,5 m, foto dos módulos com cobertura metálica)",
+    "Satélite Google (2025/26) reamostrado no sistema local: blocos de contêineres cobertos a oeste e sudoeste das fileiras da praça (sem contorno no OSM)"
+   ],
+   "confianca": "estimada"
+  },
+  {
    "osm": "osm-w201928238",
    "centro": [
     -48.0440428,

@@ -366,3 +366,22 @@ body.dentro .cp-brand { display:none; }
   body.teclado-aberto .cp-sheet { height:min(var(--folha, 172px), calc(var(--vv-altura, 100dvh) - 64px)) !important; }
   body.teclado-aberto .cp-fabs, body.teclado-aberto .cp-collect, body.teclado-aberto .mi-fab-area { opacity:0; pointer-events:none; }
 }
+
+/* ---------------------------------------------------------------- rota: calculando */
+.cp-calculando {
+  display:grid; grid-template-columns:auto 1fr; align-items:center; gap:var(--e-2) var(--e-3);
+  margin:var(--e-2) 0; padding:var(--e-3) var(--e-4); border-radius:var(--r-lg); background:var(--azul-50); color:var(--tinta);
+  animation:entrar var(--medio) var(--curva);
+}
+.cp-calculando .txt { display:flex; flex-direction:column; gap:2px; }
+.cp-calculando strong { font-size:var(--t-md); color:var(--azul-700); }
+.cp-calculando small { font-size:var(--t-sm); color:var(--suave); }
+.cp-gira { width:26px; height:26px; border-radius:50%; border:3px solid var(--azul-100); border-top-color:var(--azul-500); animation:cp-gira .8s linear infinite; }
+@keyframes cp-gira { to { transform:rotate(1turn); } }
+.cp-esqueleto { grid-column:1 / -1; display:flex; flex-direction:column; gap:8px; margin-top:var(--e-1); }
+.cp-esqueleto i { display:block; height:12px; border-radius:6px; background:linear-gradient(90deg, var(--azul-100) 0%, var(--superficie) 50%, var(--azul-100) 100%); background-size:200% 100%; animation:cp-brilho 1.2s ease-in-out infinite; }
+.cp-esqueleto i:nth-child(2) { width:80%; }
+.cp-esqueleto i:nth-child(3) { width:60%; }
+@keyframes cp-brilho { from { background-position:100% 0; } to { background-position:-100% 0; } }
+@media (prefers-reduced-motion: reduce) { .cp-gira, .cp-esqueleto i { animation:none; } }
+

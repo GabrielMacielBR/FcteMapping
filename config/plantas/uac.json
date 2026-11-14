@@ -6226,6 +6226,6 @@
       }
     ]
   },
-  "_entradas": "Acessos externos (o PDF não desenha porta na fachada). Pátio, jardim e rampa que encostam na fachada já contam como abertos; aqui só os halls por onde se entra. Aplicar com python -m scripts.marcar_entradas.",
-  "entradas": [{"id": "T-052", "nome": "Hall Recepção", "fonte": "recepção na fachada (planta UAC)"}, {"id": "T-045", "nome": "Hall", "fonte": "hall de entrada voltado ao pátio de acesso (planta UAC)"}]
+  "_entradas": "Acessos externos (o PDF não desenha porta na fachada). Com esta lista, o motor de rotas fecha toda a borda externa do térreo e só abre nestes ambientes (pátio, jardim e as \"portas de fachada\" lidas do PDF não abrem sozinhos: no PDF elas são basculantes de sanitário). Aplicar com python -m scripts.marcar_entradas.",
+  "entradas": [{"id": "T-052", "nome": "Hall Recepção", "fonte": "recepção na fachada (planta UAC)"}, {"id": "T-045", "nome": "Hall", "fonte": "hall de entrada voltado ao pátio de acesso (planta UAC)"}, {"id": "T-055", "nome": "Entrada", "fonte": "pátio de entrada (planta UAC)"}]
 }

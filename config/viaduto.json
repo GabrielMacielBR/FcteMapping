@@ -5,7 +5,7 @@
  "largura_m": 8.0,
  "rampa_m": 85,
  "vao_pilares_m": 16,
- "observacao": "Alturas e larguras estimadas (sem levantamento): gabarito de rodovia (~5,5 m livres) + tabuleiro; rampas em aterro com cerca de 7% de inclinação, como nas alças de viadutos do DF.",
+ "observacao": "Pela foto do Street View (DF-480, olhando para sudoeste): tabuleiro reto e fino de concreto claro em três vãos, dois pilares-parede nos canteiros (entre as pistas e o corredor do BRT), encontros de concreto inclinados e rampas em aterro alto com encosta de grama e terra. Alturas estimadas (~5,5 m livres).",
  "vias": [
   {
    "osm": 265101669,
@@ -612,6 +612,60 @@
      -15.9889797
     ]
    ]
+  },
+  {
+   "osm": 1166008850,
+   "tags": {
+    "highway": "busway",
+    "oneway": "yes"
+   },
+   "coords": [
+    [
+     -48.0459273,
+     -15.9885052
+    ],
+    [
+     -48.045938,
+     -15.9885536
+    ],
+    [
+     -48.0459541,
+     -15.988591
+    ],
+    [
+     -48.0459809,
+     -15.9886239
+    ]
+   ]
+  },
+  {
+   "osm": 1166142271,
+   "tags": {
+    "highway": "busway",
+    "oneway": "yes"
+   },
+   "coords": [
+    [
+     -48.0464517,
+     -15.9892891
+    ],
+    [
+     -48.0462612,
+     -15.9891279
+    ],
+    [
+     -48.046158,
+     -15.9890583
+    ],
+    [
+     -48.0460265,
+     -15.9889797
+    ]
+   ]
   }
+ ],
+ "_fontes": [
+  "OpenStreetMap: alças tertiary_link bridge=yes layer=1 (ways 778740139 e 778740140) sobre a DF-480 (265101669/424601595)",
+  "Viaduto do Periquito / Balão do Gama fica a ~3,5 km, no cruzamento com a Estrada Parque Contorno (OSM)"
  ]
 }

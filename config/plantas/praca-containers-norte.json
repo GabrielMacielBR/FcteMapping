@@ -1,0 +1,473 @@
+{
+ "_comentario": "Planta estimada da Praça dos Containers Norte (sem PDF). Gerar com: python -m scripts.planta_manual config/plantas/praca-containers-norte.json",
+ "predio": "Praça dos Containers Norte",
+ "id": "praca-containers-norte",
+ "titulo": "Praça dos Containers (fileiras ao lado do LDTEA)",
+ "ancora": {
+  "lat": -15.9909625,
+  "lon": -48.044801,
+  "rotacao_graus": 88.28
+ },
+ "pe_direito_m": 2.9,
+ "parede_m": 0.12,
+ "saida": "frontend/assets/data/praca-containers-norte.geojson",
+ "fontes": [
+  "https://fcte.unb.br/homologa_laboratorios/ (FCTE: laboratórios nos containers 01, 03, 07, 08, 12, 13, 14 e 16)",
+  "https://bdm.unb.br/bitstream/10483/36177/1/2023_ArthurDaSilvaAlves_tcc.pdf (TCC 2023: praça de container da FGA ao lado do LDTEA, duas fileiras de 32,5 x 6,5 m, foto dos módulos com cobertura metálica)",
+  "https://fga.unb.br/wp-content/uploads/2024/07/239__Conselho_FGA.pdf e https://fcte.unb.br/wp-content/uploads/2024/07/241__Conselho_FGA.pdf (emenda de R$ 700 mil para implantar a Praça de Containers; projeto da INFRA/CEPLAN)",
+  "https://fcte.unb.br/2025/05/09/conclusao-da-obra-de-nivelamento-do-terreno-da-fcte-campus-unb-gama/ (terreno nivelado entre LDTEA, UED e a praça dos containers)",
+  "Satélite Google (2025/26) reamostrado no sistema local: posição e tamanho das fileiras; OSM ways 1107122535 (Cocreation lab), 1107122537, 1107122538, 1107122540, 1494414576 (lab) e 1107122549 (jardim)"
+ ],
+ "observacao": "Medido no satélite: duas fileiras de módulos metálicos (contêineres de ~6 m de fundo) com cobertura metálica comum, frente a frente, e o jardim entre elas (x 25 a 62 m, y 14,6 a 38,4 m; x para o norte, y para o leste, LDTEA logo a leste). Fonte: a FCTE lista laboratórios nos containers 01, 03, 07, 08, 12, 13, 14 e 16. Inferido: a divisão em 16 unidades de ~4,6 m (2 módulos cada), a numeração 01-16 (leste de norte para sul, oeste de sul para norte) e, portanto, em qual unidade fica cada laboratório. O nome \"Norte\" foi suposto para estas fileiras em volta do jardim; o grupo a sudoeste ficou como \"Sul\".",
+ "andares": [
+  {
+   "nivel": 0,
+   "nome": "Térreo",
+   "codigo": "CN",
+   "ambientes": [
+    {
+     "nome": "Container 08 - Lab. de Sistemas Hidráulicos e Pneumáticos",
+     "categoria": "laboratorio",
+     "retangulo": [
+      25.0,
+      32.4,
+      29.62,
+      38.4
+     ],
+     "codigo": "C08",
+     "portas": [
+      {
+       "em": [
+        27.31,
+        32.4
+       ],
+       "largura": 0.9
+      }
+     ],
+     "observacao": "Número do container na fachada inferido pela ordem (não confirmado no local)."
+    },
+    {
+     "nome": "Container 07 - Chemical Propulsion Laboratory (CPL)",
+     "categoria": "laboratorio",
+     "retangulo": [
+      29.62,
+      32.4,
+      34.25,
+      38.4
+     ],
+     "codigo": "C07",
+     "portas": [
+      {
+       "em": [
+        31.94,
+        32.4
+       ],
+       "largura": 0.9
+      }
+     ],
+     "observacao": "Número do container na fachada inferido pela ordem (não confirmado no local)."
+    },
+    {
+     "nome": "Container 06",
+     "categoria": "sala",
+     "retangulo": [
+      34.25,
+      32.4,
+      38.88,
+      38.4
+     ],
+     "codigo": "C06",
+     "portas": [
+      {
+       "em": [
+        36.56,
+        32.4
+       ],
+       "largura": 0.9
+      }
+     ],
+     "observacao": "Número do container na fachada inferido pela ordem (não confirmado no local)."
+    },
+    {
+     "nome": "Container 05",
+     "categoria": "sala",
+     "retangulo": [
+      38.88,
+      32.4,
+      43.5,
+      38.4
+     ],
+     "codigo": "C05",
+     "portas": [
+      {
+       "em": [
+        41.19,
+        32.4
+       ],
+       "largura": 0.9
+      }
+     ],
+     "observacao": "Número do container na fachada inferido pela ordem (não confirmado no local)."
+    },
+    {
+     "nome": "Container 04",
+     "categoria": "sala",
+     "retangulo": [
+      43.5,
+      32.4,
+      48.12,
+      38.4
+     ],
+     "codigo": "C04",
+     "portas": [
+      {
+       "em": [
+        45.81,
+        32.4
+       ],
+       "largura": 0.9
+      }
+     ],
+     "observacao": "Número do container na fachada inferido pela ordem (não confirmado no local)."
+    },
+    {
+     "nome": "Container 03 - Lab. de Ensaio de Motores (LEM)",
+     "categoria": "laboratorio",
+     "retangulo": [
+      48.12,
+      32.4,
+      52.75,
+      38.4
+     ],
+     "codigo": "C03",
+     "portas": [
+      {
+       "em": [
+        50.44,
+        32.4
+       ],
+       "largura": 0.9
+      }
+     ],
+     "observacao": "Número do container na fachada inferido pela ordem (não confirmado no local)."
+    },
+    {
+     "nome": "Container 02",
+     "categoria": "sala",
+     "retangulo": [
+      52.75,
+      32.4,
+      57.38,
+      38.4
+     ],
+     "codigo": "C02",
+     "portas": [
+      {
+       "em": [
+        55.06,
+        32.4
+       ],
+       "largura": 0.9
+      }
+     ],
+     "observacao": "Número do container na fachada inferido pela ordem (não confirmado no local)."
+    },
+    {
+     "nome": "Container 01 - Lab. de Inteligência Artificial (AILAB)",
+     "categoria": "laboratorio",
+     "retangulo": [
+      57.38,
+      32.4,
+      62.0,
+      38.4
+     ],
+     "codigo": "C01",
+     "portas": [
+      {
+       "em": [
+        59.69,
+        32.4
+       ],
+       "largura": 0.9
+      }
+     ],
+     "observacao": "Número do container na fachada inferido pela ordem (não confirmado no local)."
+    },
+    {
+     "nome": "Container 09",
+     "categoria": "sala",
+     "retangulo": [
+      25.0,
+      14.6,
+      29.59,
+      20.6
+     ],
+     "codigo": "C09",
+     "portas": [
+      {
+       "em": [
+        27.29,
+        20.6
+       ],
+       "largura": 0.9
+      }
+     ],
+     "observacao": "Número do container na fachada inferido pela ordem (não confirmado no local)."
+    },
+    {
+     "nome": "Container 10",
+     "categoria": "sala",
+     "retangulo": [
+      29.59,
+      14.6,
+      34.17,
+      20.6
+     ],
+     "codigo": "C10",
+     "portas": [
+      {
+       "em": [
+        31.88,
+        20.6
+       ],
+       "largura": 0.9
+      }
+     ],
+     "observacao": "Número do container na fachada inferido pela ordem (não confirmado no local)."
+    },
+    {
+     "nome": "Container 11",
+     "categoria": "sala",
+     "retangulo": [
+      34.17,
+      14.6,
+      38.76,
+      20.6
+     ],
+     "codigo": "C11",
+     "portas": [
+      {
+       "em": [
+        36.47,
+        20.6
+       ],
+       "largura": 0.9
+      }
+     ],
+     "observacao": "Número do container na fachada inferido pela ordem (não confirmado no local)."
+    },
+    {
+     "nome": "Container 12 - Laboratório Livre",
+     "categoria": "laboratorio",
+     "retangulo": [
+      38.76,
+      14.6,
+      43.35,
+      20.6
+     ],
+     "codigo": "C12",
+     "portas": [
+      {
+       "em": [
+        41.06,
+        20.6
+       ],
+       "largura": 0.9
+      }
+     ],
+     "observacao": "Número do container na fachada inferido pela ordem (não confirmado no local)."
+    },
+    {
+     "nome": "Container 13 - Lab. de Inteligência Artificial (AILAB)",
+     "categoria": "laboratorio",
+     "retangulo": [
+      43.35,
+      14.6,
+      47.94,
+      20.6
+     ],
+     "codigo": "C13",
+     "portas": [
+      {
+       "em": [
+        45.64,
+        20.6
+       ],
+       "largura": 0.9
+      }
+     ],
+     "observacao": "Número do container na fachada inferido pela ordem (não confirmado no local)."
+    },
+    {
+     "nome": "Container 14 - Lab. de Sistemas e Controle (SISCO)",
+     "categoria": "laboratorio",
+     "retangulo": [
+      47.94,
+      14.6,
+      52.53,
+      20.6
+     ],
+     "codigo": "C14",
+     "portas": [
+      {
+       "em": [
+        50.23,
+        20.6
+       ],
+       "largura": 0.9
+      }
+     ],
+     "observacao": "Número do container na fachada inferido pela ordem (não confirmado no local)."
+    },
+    {
+     "nome": "Container 15 - Cocreation Lab (Polo Ipê Roxo)",
+     "categoria": "sala",
+     "retangulo": [
+      52.53,
+      14.6,
+      57.11,
+      20.6
+     ],
+     "codigo": "C15",
+     "portas": [
+      {
+       "em": [
+        54.82,
+        20.6
+       ],
+       "largura": 0.9
+      }
+     ],
+     "observacao": "Nome do OSM (way 1107122535) e programa Cocreation Lab DF, polo Ipê Roxo na FGA."
+    },
+    {
+     "nome": "Container 16 - Information Technology Research and Application Center (ITRAC)",
+     "categoria": "laboratorio",
+     "retangulo": [
+      57.11,
+      14.6,
+      61.7,
+      20.6
+     ],
+     "codigo": "C16",
+     "portas": [
+      {
+       "em": [
+        59.41,
+        20.6
+       ],
+       "largura": 0.9
+      }
+     ],
+     "observacao": "Número do container na fachada inferido pela ordem (não confirmado no local)."
+    },
+    {
+     "nome": "Passeio oeste (varanda coberta)",
+     "categoria": "patio",
+     "retangulo": [
+      25,
+      20.6,
+      62,
+      24.0
+     ],
+     "codigo": "PO",
+     "portas": [
+      {
+       "em": [
+        25,
+        22.3
+       ],
+       "largura": 3.0
+      },
+      {
+       "em": [
+        62,
+        22.3
+       ],
+       "largura": 3.0
+      }
+     ]
+    },
+    {
+     "nome": "Passeio leste (varanda coberta)",
+     "categoria": "patio",
+     "retangulo": [
+      25,
+      28.5,
+      62,
+      32.4
+     ],
+     "codigo": "PL",
+     "portas": [
+      {
+       "em": [
+        25,
+        30.45
+       ],
+       "largura": 3.0
+      },
+      {
+       "em": [
+        62,
+        30.45
+       ],
+       "largura": 3.0
+      }
+     ]
+    },
+    {
+     "nome": "Passeio sul",
+     "categoria": "patio",
+     "retangulo": [
+      25,
+      24.0,
+      27,
+      28.5
+     ],
+     "codigo": "PS"
+    },
+    {
+     "nome": "Passeio norte",
+     "categoria": "patio",
+     "retangulo": [
+      60,
+      24.0,
+      62,
+      28.5
+     ],
+     "codigo": "PN"
+    },
+    {
+     "nome": "Jardim da praça",
+     "categoria": "jardim",
+     "retangulo": [
+      27,
+      24.0,
+      60,
+      28.5
+     ],
+     "codigo": "JD",
+     "portas": [
+      {
+       "em": [
+        35,
+        24.0
+       ],
+       "largura": 1.5
+      },
+      {
+       "em": [
+        50,
+        28.5
+       ],
+       "largura": 1.5
+      }
+     ],
+     "observacao": "Canteiro central com caminho sinuoso e bancos (satélite; OSM way 1107122549)."
+    }
+   ]
+  }
+ ],
+ "praca_aberta": true,
+ "_praca_aberta": "Praça a céu aberto: no campus vira só área marcada; por fora, cada container é uma caixa metálica (exteriores.geojson, scripts/ligar_plantas.py) e a varanda tem a cobertura comum."
+}
