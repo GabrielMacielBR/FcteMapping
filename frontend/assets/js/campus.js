@@ -8,10 +8,11 @@
 
 import {CATEGORIAS, DISCRETOS, ICONES, infoDe, elevacaoSelecao, alturaDoRotulo} from './ambientes.js';
 import {instalarRotulosElevados} from './rotulos3d.js';
-import {criarMotor, dentroDe} from './rotas.js';
+import {criarMotor, dentroDe, femininoPredio} from './rotas.js';
 import {alturaNoAndar} from './geoplanta.js';
 import {COR_CHAO, pecasDoChao} from './chao3d.js';
 import {tipoDoPredio} from './predios_icones.js';
+import {miltonSvg} from './milton.js';
 import {enquadrar, margemDaTela, estadosDasPernas, andaresDasPernas, pernaEm3D, pontosComAltura, faixasDaRota,
   pernaDosPassos, distanciaAteRota, lerHashRota, montarHashRota,
   percursoDaRota, pontoNoPercurso, projecaoNaRota, suavizarRumo} from './rotavista.js';
@@ -94,7 +95,13 @@ const nomeAndar = (p, nivel) => p.andares.find((a) => a.nivel === nivel)?.nome |
 const ambienteDe = (p, id) => p?.doc.features.find((f) => f.properties.tipo === 'ambiente'
   && (f.properties.id === id || f.properties.codigos_anteriores?.includes(id)));
 const caixaCampus = () => caixa([anelExterno(campus.features.find((f) => f.properties.tipo === 'campus'))]);
-const caixaInicial = () => campus.properties.construido || caixaCampus();
+// Vista inicial: a caixa dos prédios de verdade (com nome ou planta), não do lote inteiro,
+// para a câmera abrir centrada no miolo do campus (UED, UAC, RU, LDTEA e anexos).
+const caixaInicial = () => {
+  const aneis = campus.features.filter((f) => f.properties.tipo === 'predio' && (f.properties.predio || f.properties.nome)
+    && ['Polygon', 'MultiPolygon'].includes(f.geometry.type)).map(anelExterno);
+  return aneis.length >= 3 ? caixa(aneis) : (campus.properties.construido || caixaCampus());
+};
 
 /* ================================================================ dados */
 
@@ -268,7 +275,23 @@ function garantirInterior(id) {
 function mostrarInterior(id, visivel) {
   if (visivel) garantirInterior(id);
   if (!interioresMontados.has(id)) return;
+  const estava = mapa.getLayoutProperty(`${id}-salas`, 'visibility') === 'visible';
   for (const c of camadasDe(id)) if (mapa.getLayer(c)) mapa.setLayoutProperty(c, 'visibility', visivel ? 'visible' : 'none');
+  // Ao abrir: as salas aparecem num fade curto, sem estalo (o prédio por fora já desce junto).
+  if (visivel && !estava && !reduzMovimento) {
+    for (const c of [`${id}-salas`, `${id}-piso`, `${id}-detalhes`]) {
+      if (!mapa.getLayer(c)) continue;
+      mapa.setPaintProperty(c, 'fill-extrusion-opacity-transition', {duration: 0});
+      mapa.setPaintProperty(c, 'fill-extrusion-opacity', 0);
+    }
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      for (const [c, op] of [[`${id}-salas`, 0.97], [`${id}-piso`, 1], [`${id}-detalhes`, 1]]) {
+        if (!mapa.getLayer(c)) continue;
+        mapa.setPaintProperty(c, 'fill-extrusion-opacity-transition', {duration: 450});
+        mapa.setPaintProperty(c, 'fill-extrusion-opacity', op);
+      }
+    }));
+  }
 }
 
 function montarInterior(p) {
@@ -602,10 +625,15 @@ function marcaSala(p, f) {
   return m;
 }
 
+// Rótulos das salas: só recria quando muda o prédio ou o andar (antes, a cada fim de zoom).
+let salasDe = '';
 function atualizarSalas() {
+  const chave = dentro && mapa.getZoom() >= ZOOM_SALAS ? `${dentro}:${plantas.get(dentro)?.andar}` : '';
+  if (chave && chave === salasDe && marcasSala.length) { marcarSalaAtiva(); return; }
+  salasDe = chave;
   marcasSala.forEach((m) => m.remove());
   marcasSala = [];
-  if (!dentro || mapa.getZoom() < ZOOM_SALAS) return;
+  if (!chave) return;
   const p = plantas.get(dentro);
   marcasSala = p.doc.features
     .filter((f) => f.properties.tipo === 'ambiente' && f.properties.andar === p.andar && f.properties.nomeado)
@@ -987,11 +1015,20 @@ function montarBusca() {
     if (escolhendo === 'origem') extras.push({rotulo: 'Minha localização', extra: 'Usar o GPS do aparelho', cor: 'var(--azul-500)', icone: SVG.inicio, ir: () => usarGps()});
     if (escolhendo) extras.push({rotulo: 'Escolher no mapa', extra: 'Toque no ponto do mapa', cor: '#5f6e80', icone: SVG.pino, ir: () => escolherNoMapa()});
     if (frase && !escolhendo) extras.push({rotulo: frase.de ? `De ${frase.de} para ${frase.para}` : `Ir para ${frase.para}`, extra: 'Traçar a rota a pé', cor: 'var(--verde-700)', icone: SVG.reto, ir: () => rotaPorFrase(frase)});
+    // AI first: pergunta em linguagem natural (ou nada encontrado) vai para o Milton.
+    const texto = campo.value.trim();
+    if (texto.length > 2 && !escolhendo && window.milton) {
+      const pergunta = /\?$|^(onde|qual|quais|quanto|quando|como|que|o que|tem|existe|posso|preciso|me )/i.test(texto)
+        || texto.split(/\s+/).length >= 4 || /card[aá]pio|almo[cç]o|jantar|pre[cç]o|hor[aá]rio|disciplina|pr[eé]-?requisito|mat[eé]ria/i.test(texto);
+      const item = {rotulo: `Perguntar pro Milton: “${texto.length > 48 ? `${texto.slice(0, 46)}…` : texto}”`, extra: 'Ele responde e te leva até lá',
+        cor: '#e9f6ff', icone: miltonSvg(40), ir: () => { const t = campo.value; sairDaBusca(); voltar(); window.milton.perguntar(t); }};
+      if (pergunta || !achados.length) extras.unshift(item); else extras.push(item);
+    }
     const ul = $('resultados');
     ul.replaceChildren(...[...extras, ...achados].map((it, i) => { const li = document.createElement('li'); li.append(botaoItem(it, i, atual)); return li; }));
     if (!campo.value.trim() && !escolhendo) {
       ul.append(Object.assign(document.createElement('li'), {className: 'cp-nota', textContent: 'Dica: escreva ou fale "estou na UED e quero ir para a cantina da UAC".'}));
-    } else if (campo.value.trim() && !achados.length && !frase) {
+    } else if (campo.value.trim() && !achados.length && !frase && !window.milton) {
       ul.append(Object.assign(document.createElement('li'), {className: 'cp-vazio', textContent: 'Nada encontrado. Tente o nome do prédio, da sala ou "banheiro".'}));
     }
     campo.setAttribute('aria-expanded', 'true');
@@ -1018,7 +1055,7 @@ function montarBusca() {
       ev.preventDefault();
       const frase = entenderFrase(campo.value);
       if (frase && !escolhendo) rotaPorFrase(frase);
-      else botoes[atual]?.click();
+      else botoes[atual]?.click();   // o primeiro item já é o Milton quando é uma pergunta
     } else if (ev.key === 'Escape') {
       campo.blur();
       escolhendo = null;
@@ -1041,6 +1078,8 @@ function montarBusca() {
         campo.value = ev.results[0][0].transcript;
         const frase = entenderFrase(campo.value);
         if (frase) rotaPorFrase(frase);
+        // Falou uma pergunta e não um lugar: o Milton responde (AI first).
+        else if (window.milton && !procurar(campo.value).length) { const t = campo.value; sairDaBusca(); window.milton.perguntar(t); }
         else { campo.focus(); campo.dispatchEvent(new Event('input')); }
       };
       r.onend = () => mic.setAttribute('aria-pressed', 'false');
@@ -1700,8 +1739,11 @@ async function iniciar() {
     bearing: reduzMovimento ? RUMO : 0, pitch: reduzMovimento ? INCLINACAO : 0,
     maxPitch: 70, minZoom: 14, maxZoom: 21,
     maxBounds: [[o - 0.01, s - 0.008], [l + 0.01, n + 0.008]],
-    attributionControl: {compact: true}, antialias: true,
-    pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+    // Celular: resolução até 1,5x e sem antialias (o 3D pesa muito mais em tela retina);
+    // computador: até 2x com antialias.
+    attributionControl: {compact: true}, antialias: largo(),
+    pixelRatio: Math.min(window.devicePixelRatio || 1, largo() ? 2 : 1.5),
+    fadeDuration: 150,
   };
   try { mapa = new maplibregl.Map(opcoes); } catch { $('mapa').replaceChildren(); mapa = new maplibregl.Map({...opcoes, antialias: false}); }
   mapa.on('error', () => { /* mosaico que falha (offline) não derruba o mapa */ });
@@ -1753,7 +1795,7 @@ async function iniciar() {
     mapa.on('rotate', () => { $('bussola').querySelector('svg').style.transform = `rotate(${-mapa.getBearing()}deg)`; });
 
     mapa.on('click', (ev) => {
-      if (escolhendo) { definirPonta({tipo: 'ponto', lngLat: ev.lngLat.toArray(), nome: motor.predioEm(ev.lngLat.toArray())?.nome ? `Ponto na ${motor.predioEm(ev.lngLat.toArray()).nome}` : 'Ponto no mapa'}); return; }
+      if (escolhendo) { definirPonta({tipo: 'ponto', lngLat: ev.lngLat.toArray(), nome: motor.predioEm(ev.lngLat.toArray())?.nome ? `Ponto ${femininoPredio(motor.predioEm(ev.lngLat.toArray()).nome) ? 'na' : 'no'} ${motor.predioEm(ev.lngLat.toArray()).nome}` : 'Ponto no mapa'}); return; }
       if (dentro) {
         const detalhe = mapa.queryRenderedFeatures(ev.point, {layers: [`${dentro}-detalhes`, `${dentro}-degraus`]})[0];
         if (detalhe?.properties.ambiente_id) { selecionarSala(dentro, detalhe.properties.ambiente_id); return; }

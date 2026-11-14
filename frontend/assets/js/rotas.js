@@ -45,7 +45,7 @@ const CLASSES = [
   {cod: 130, custo: 3.5},   // rodovia: só se não houver outro jeito
   {cod: 150, custo: 1.0},   // calçada, caminho de pedestre
   {cod: 200, custo: 1.0},   // dentro do prédio: corredor, hall, pátio, escada
-  {cod: 228, custo: 5.0},   // dentro de sala, laboratório, banheiro (só de passagem)
+  {cod: 228, custo: 12.0},  // dentro de sala, laboratório, banheiro (só se não houver outro jeito)
   {cod: 255, custo: Infinity},
 ];
 const CLASSE = {terra: 0, barro: 30, mata: 45, brita: 60, estacionamento: 80, rua: 110, rodovia: 130, calcada: 150, dentro: 200, sala: 228, bloqueio: 255};
@@ -56,6 +56,7 @@ for (let v = 0; v < 256; v++) {
 const CUSTO_MIN = Math.min(...CLASSES.map((c) => c.custo));  // para a heurística do A* (admissível)
 
 const ANDAVEL = {circulacao: 1, patio: 1, escada: 1, elevador: 1, rampa: 1, jardim: 2.2};
+const OBSTACULO_INTERNO = new Set(['vazio']);
 const CONECTORES = ['escada', 'rampa', 'elevador'];
 const CONECTORES_ACESSIVEIS = ['rampa', 'elevador'];
 // Vizinhos: [dc, dr, distância, bit da aresta, deslocamento da célula dona da aresta]
@@ -91,7 +92,7 @@ export function criarMotor(campus, plantas, chao = null) {
     const chave = `${p.id}:${andar}`;
     if (finas.has(chave)) return finas.get(chave);
     const doAndar = p.doc.features.filter((f) => f.properties.andar === andar);
-    const geoms = doAndar.filter((f) => f.properties.tipo === 'ambiente').map((f) => f.geometry);
+    const geoms = doAndar.filter((f) => f.properties.tipo === 'ambiente' || f.properties.tipo === 'piso').map((f) => f.geometry);
     if (andar === 0) geoms.push(p.predio.geometry);
     let xa = Infinity, xb = -Infinity, ya = Infinity, yb = -Infinity;
     for (const g of geoms) for (const anel of aneisDe(g)) for (const q of anel) {
@@ -112,7 +113,22 @@ export function criarMotor(campus, plantas, chao = null) {
     ctx.fillStyle = 'rgb(0,0,0)';
     ctx.fillRect(0, 0, fw, fh);
     ctx.fillStyle = 'rgb(255,0,0)';
-    if (andar === 0) { caminho(p.predio.geometry); ctx.fill('evenodd'); } else ctx.fillRect(0, 0, fw, fh);
+    // Dentro do prédio = contorno do OSM somado ao piso da própria planta: onde a planta do CAD
+    // passa um pouco para fora do contorno do OSM, as paredes dela continuam valendo.
+    // O piso entra recuado 50 cm da borda (a fachada e as entradas seguem o contorno do OSM).
+    if (andar === 0) {
+      const pisos = doAndar.filter((f) => f.properties.tipo === 'piso');
+      for (const f of pisos) { caminho(f.geometry, true); ctx.fill('evenodd'); }
+      ctx.strokeStyle = 'rgb(0,0,0)'; ctx.lineWidth = 1.0 / FINO; ctx.lineJoin = 'round';
+      for (const f of pisos) { caminho(f.geometry, true); ctx.stroke(); }
+      ctx.fillStyle = 'rgb(255,0,0)';
+      // Só o anel externo: o pátio interno (furo no OSM) é coberto pela planta (jardim, passeio)
+      // e a borda do jardim rebaixado também é "parede" para a rota.
+      const externos = p.predio.geometry.type === 'Polygon' ? [p.predio.geometry.coordinates[0]] : p.predio.geometry.coordinates.map((pl) => pl[0]);
+      ctx.beginPath();
+      for (const anel of externos) { anel.forEach((q, i) => ctx[i ? 'lineTo' : 'moveTo'](...px(q))); ctx.closePath(); }
+      ctx.fill('nonzero');
+    } else ctx.fillRect(0, 0, fw, fh);
     ctx.fillStyle = 'rgb(0,0,0)'; ctx.strokeStyle = 'rgb(0,0,0)';
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     for (const f of doAndar) {
@@ -408,6 +424,7 @@ export function criarMotor(campus, plantas, chao = null) {
       poligono(f.geometry, ANDAVEL[cat] > 1 ? CLASSE.barro : CLASSE.dentro, 0.3);
     }
     if (acessivel) for (const f of amb) if (f.properties.categoria === 'escada') poligono(f.geometry, CLASSE.bloqueio);
+    for (const f of amb) if (OBSTACULO_INTERNO.has(f.properties.categoria)) poligono(f.geometry, CLASSE.bloqueio);
     for (const f of doAndar) if (f.properties.tipo === 'porta') poligono(f.geometry, CLASSE.dentro, 0.3);
     // A planta não desenha a porta do elevador: uma faixa de 60 cm em volta liga a cabine
     // ao corredor (no modo acessível, a escada em volta dele fica bloqueada).
@@ -603,7 +620,10 @@ export function criarMotor(campus, plantas, chao = null) {
     const dentroSet = new Set(dentro);
     const volta = celulasDe(grade, [x.geom], 1.6).filter((i) => !dentroSet.has(i));
     const fora = volta.filter((i) => grade.custo[i] <= 2.7);
-    return [{celulas: dentro}, {celulas: fora, semPorta: true}, {celulas: volta, semPorta: true}];
+    // Sala cercada de outras e sem porta na planta: o chão andável mais perto, até 4 m.
+    const longe = celulasDe(grade, [x.geom], 4).filter((i) => !dentroSet.has(i) && grade.custo[i] <= 2.7);
+    const ate4 = longe.length ? longe : celulasDe(grade, [x.geom], 4).filter((i) => !dentroSet.has(i));
+    return [{celulas: dentro}, {celulas: fora, semPorta: true}, {celulas: volta, semPorta: true}, {celulas: ate4, semPorta: true}];
   }
 
   // Escolhe as células de saída e de chegada que estão no mesmo pedaço ligado da grade.
@@ -631,6 +651,13 @@ export function criarMotor(campus, plantas, chao = null) {
       }
     }
     return null;
+  }
+
+  // Sala que a planta não liga ao resto do andar: o chão ligado à escada/elevador mais perto dela.
+  function pertoNoPedaco(grade, celulasRef, x) {
+    const ok = new Set(celulasRef.map((i) => grade.comp[i]));
+    const m = maisPerto(grade, paraC(paraM(x.ponto)), 80, (i) => ok.has(grade.comp[i]));
+    return m ? [{celulas: [m[1] * W + m[0]]}] : null;
   }
 
   function conectores(p, andar, acessivel) {
@@ -700,7 +727,18 @@ export function criarMotor(campus, plantas, chao = null) {
   // Uma perna desenhada a partir do caminho da grade.
   function perna(grade, celulas, andar, predio) {
     const pts = esticar(grade, celulas);
-    return {andar, predio, pontosM: pts, classes: pts.map((q) => { const [c, r] = paraC(q); return grade.classe[r * W + c] || 0; })};
+    const classeEm = (q) => { const [c, r] = paraC(q); return dentroGrade(c, r) ? grade.classe[r * W + c] || 0 : 0; };
+    // Chão de cada trecho, amostrado a cada 50 cm: uma reta longa que cruza a rua no meio
+    // também vira "Atravesse a rua" (antes só os vértices contavam).
+    const chaos = [];
+    for (let i = 1; i < pts.length; i++) {
+      const L = dist(pts[i - 1], pts[i]), n = Math.max(1, Math.ceil(L / 0.5));
+      const conta = {rua: 0, estacionamento: 0, calcada: 0, dentro: 0, chao: 0};
+      for (let k = 0; k <= n; k++) conta[tipoDaClasse(classeEm([pts[i - 1][0] + ((pts[i][0] - pts[i - 1][0]) * k) / n, pts[i - 1][1] + ((pts[i][1] - pts[i - 1][1]) * k) / n]))]++;
+      for (const t in conta) conta[t] /= n + 1;
+      chaos.push(conta);
+    }
+    return {andar, predio, pontosM: pts, classes: pts.map(classeEm), chaos};
   }
 
   // Busca de A a B no mesmo andar. Devolve {r, perna} ou {erro}.
@@ -727,6 +765,7 @@ export function criarMotor(campus, plantas, chao = null) {
       return t.erro ? t : montar([t.perna], a, b);
     }
     const semConector = acessivel ? 'não tem rampa nem elevador na planta' : 'não tem escada na planta';
+    let semAcesso = null;   // sala que a planta não liga ao andar: a rota chega o mais perto possível
 
     // 1) Andar da origem até cada conector (custo de cada um).
     let saidas = null;
@@ -738,7 +777,8 @@ export function criarMotor(campus, plantas, chao = null) {
       for (const par of pares) {
         const boca = bocaDe(g, a.predio, par, true);
         if (!boca.length) continue;
-        const c = casar(g, opcoesDe(g, a), [{celulas: boca}]);
+        let c = casar(g, opcoesDe(g, a), [{celulas: boca}]);
+        if (!c) { const perto = pertoNoPedaco(g, boca, a); if (perto) { c = casar(g, perto, [{celulas: boca}]); if (c) semAcesso = a.nome; } }
         if (!c) continue;
         const r = astar(g, [{celulas: c.de, g0: 0}], [{celulas: c.para, termo: 0}]);
         if (r) saidas.push({par, r, grade: g, celulasTerreo: bocaDe(terreo, a.predio, par, false)});
@@ -756,7 +796,8 @@ export function criarMotor(campus, plantas, chao = null) {
       for (const par of pares) {
         const boca = bocaDe(g, b.predio, par, true);
         if (!boca.length) continue;
-        const c = casar(g, [{celulas: boca}], opcoesDe(g, b));
+        let c = casar(g, [{celulas: boca}], opcoesDe(g, b));
+        if (!c) { const perto = pertoNoPedaco(g, boca, b); if (perto) { c = casar(g, [{celulas: boca}], perto); if (c) semAcesso = b.nome; } }
         if (!c) continue;
         const r = astar(g, [{celulas: c.de, g0: 0}], [{celulas: c.para, termo: 0}]);
         if (r) chegadas.push({par, r, grade: g, celulasTerreo: bocaDe(terreo, b.predio, par, false)});
@@ -799,7 +840,12 @@ export function criarMotor(campus, plantas, chao = null) {
       pernas.push({troca: {de: 0, para: b.andar, via: s.par}});
       pernas.push(perna(s.grade, s.r.celulas, b.andar, b.predio));
     }
-    return montar(pernas, a, b);
+    const res = montar(pernas, a, b);
+    if (semAcesso && res.passos) {
+      res.passos.splice(res.passos.length - 1, 0, {icone: 'reto', texto: `A planta não mostra a porta de ${semAcesso.split(' · ')[0]}: a rota vai até o ponto mais perto do corredor`});
+      res.semAcesso = semAcesso;
+    }
+    return res;
   }
 
   /* ---------- linha esticada ---------- */
@@ -833,7 +879,9 @@ export function criarMotor(campus, plantas, chao = null) {
       if (grade.custo[i] > custoMax + 1e-6) return false;
       // Longe das pontas (que são centros de célula da grade), o trecho reto não raspa na parede.
       const rente = k * FINO / 2 > 0.15 && (n - k) * FINO / 2 > 0.15;
-      if (comParede && grade.folga[i] < 2 * CELULA && naParede(grade.finas, q[0], q[1], rente)) return false;
+      // Sempre na grade fina: parede entre dois ambientes andáveis não bloqueia célula grossa
+      // nenhuma (a folga ali é grande), e era por aí que a linha cortava a parede.
+      if (comParede && naParede(grade.finas, q[0], q[1], rente)) return false;
       if (k % 4 === 0 && folgaEm(grade, q) < folgaMin - 0.2) return false;
     }
     return true;
@@ -877,7 +925,7 @@ export function criarMotor(campus, plantas, chao = null) {
           const ultimaZona = [...passos].reverse().find((x) => x.icone === 'entrar' || x.icone === 'sair');
           if (a.predio !== predioTroca && (!ultimaZona || ultimaZona.icone === 'sair'
               || !ultimaZona.texto.includes(predioTroca.nome))) {
-            passos.push({icone: 'entrar', texto: `Entre na ${predioTroca.nome}`});
+            passos.push({icone: 'entrar', texto: `Entre ${em(predioTroca.nome)}`});
           }
         }
         const v = p.troca.via;
@@ -942,16 +990,18 @@ export function criarMotor(campus, plantas, chao = null) {
       }
     }
     // No térreo, fora dos prédios: atravessar rua e estacionamento vira passo próprio.
+    // Chão predominante do trecho que começa no ponto i (das amostras de perna()).
     const tipoChao = (i) => {
-      const c = p.classes[i] || 0;
-      if (c >= 175) return 'dentro';
-      if (Math.abs(c - CLASSE.rua) < 12 || Math.abs(c - CLASSE.rodovia) < 12) return 'rua';
-      if (Math.abs(c - CLASSE.estacionamento) < 12) return 'estacionamento';
-      if (Math.abs(c - CLASSE.calcada) < 12) return 'calcada';
-      return 'chao';
+      const c = p.chaos?.[i];
+      if (!c) return tipoDaClasse(p.classes[i] || 0);
+      if (c.rua > 0.04) return 'rua';
+      const [melhor] = Object.entries(c).sort((u, v) => v[1] - u[1]);
+      return melhor[0];
     };
     let acumulado = 0;
     const flush = (texto, icone) => {
+      // A mesma instrução logo em seguida (duas faixas da mesma rua) vira uma só.
+      if (out.length && out.at(-1).texto === texto && acumulado < 15) return;
       if (out.length && acumulado >= 3 && !out.at(-1).metros) out.at(-1).metros = Math.round(acumulado);
       out.push({icone, texto});
       acumulado = 0;
@@ -961,14 +1011,15 @@ export function criarMotor(campus, plantas, chao = null) {
       if (p.andar === 0 && z !== antes) {
         if (z) {
           const amb = ambienteEm(z, 0, deM(pts[Math.min(i, pts.length - 1)]));
-          flush(`Entre na ${z.nome}${amb && amb !== 'Circulação' ? ` ${artigoPor(amb)} ${amb}` : ''}`, 'entrar');
-        } else flush(`Saia da ${antes.nome}`, 'sair');
+          flush(`Entre ${em(z.nome)}${amb && amb !== 'Circulação' ? ` ${artigoPor(amb)} ${amb}` : ''}`, 'entrar');
+        } else flush(`Saia ${de(antes.nome)}`, 'sair');
       }
-      if (p.andar === 0 && !z && i < pts.length - 1) {
-        const agora = tipoChao(i), antes2 = tipoChao(i - 1);
+      if (p.andar === 0 && !z) {
+        const agora = tipoChao(i - 1), antes2 = i > 1 ? tipoChao(i - 2) : 'dentro';
         if (agora !== antes2 && agora === 'rua') flush('Atravesse a rua', 'reto');
-        else if (agora !== antes2 && agora === 'estacionamento' && dist(pts[i], pts[i + 1]) > 12) flush('Atravesse o estacionamento', 'reto');
-        else if (agora !== antes2 && agora === 'calcada' && antes2 !== 'dentro' && dist(pts[i], pts[i + 1]) > 15) flush('Siga pela calçada', 'reto');
+        else if (agora !== antes2 && agora === 'estacionamento' && zonas[i - 1].len > 12) flush('Atravesse o estacionamento', 'reto');
+        else if (agora !== antes2 && agora === 'calcada' && zonas[i - 1].len > 15) flush('Siga pela calçada', 'reto');
+        else if (agora !== antes2 && agora === 'chao' && zonas[i - 1].len > 25) flush('Siga pelo gramado', 'reto');
       }
       acumulado += zonas[i - 1].len;
       if (i < pts.length - 1) {
@@ -1033,6 +1084,8 @@ export function criarMotor(campus, plantas, chao = null) {
   const _debug = {
     grade: (predioId, andar, acessivel = false) => (andar === 0 ? gradeTerreo(acessivel) : gradeAndar(plantas.get(predioId), andar, acessivel)),
     livre: (grade, lngLat) => livre(grade, paraM(lngLat)),
+    parede: (predioId, andar, lngLat) => { const f = paredesDe(plantas.get(predioId), andar); if (!f) return null; const [x, y] = paraM(lngLat);
+      const fx = Math.floor((x + meiaL) / FINO) - f.c0 * SUB, fy = Math.floor((meiaA - y) / FINO) - f.r0 * SUB; return f.m[fy * f.fw + fx]; },
     paraM, deM, W, H, CELULA,
   };
 
@@ -1134,6 +1187,22 @@ export class Raster {
     }
   }
   getImageData() { return {data: this.px}; }
+}
+
+// Classe da grade -> tipo de chão das instruções.
+// Artigo do prédio: "na UED", "no RU", "do LDTEA", "da Quadra".
+export function femininoPredio(nome) {
+  return /^(U[A-Z]{1,3}\b|quadra|pra[cç]a|oficina|subesta|garagem|empresa|casa|cantina|unidade|biblioteca|faculdade)/i.test(String(nome || '').trim());
+}
+const em = (nome) => `${femininoPredio(nome) ? 'na' : 'no'} ${nome}`;
+const de = (nome) => `${femininoPredio(nome) ? 'da' : 'do'} ${nome}`;
+
+function tipoDaClasse(c) {
+  if (c >= 175) return 'dentro';
+  if (Math.abs(c - 110) < 12 || Math.abs(c - 130) < 12) return 'rua';
+  if (Math.abs(c - 80) < 12) return 'estacionamento';
+  if (Math.abs(c - 150) < 12) return 'calcada';
+  return 'chao';
 }
 
 function dist(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); }

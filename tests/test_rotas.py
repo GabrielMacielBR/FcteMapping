@@ -76,3 +76,11 @@ def test_chega_na_cozinha_do_ru_pelo_corredor_de_servico(rotas):
     passos = rotas[6]['passos']
     assert any(p.startswith('Entre n') and 'Corredor de serviço' in p for p in passos), passos
     assert passos[-1].startswith('Chegue em Cozinha'), passos
+
+
+def test_artigo_do_predio_nas_instrucoes(rotas):
+    """"Entre no RU" (masculino), "Saia da UAC" (feminino)."""
+    passos = rotas[6]['passos']
+    assert any(p.startswith('Entre no RU') for p in passos), passos
+    assert not any(p.startswith('Entre na RU') for p in passos), passos
+    assert any(p.startswith('Saia da UAC') for p in passos), passos

@@ -333,6 +333,7 @@ form.addEventListener('submit', (e) => {
 });
 
 caixa.addEventListener('input', ajustarAltura);
+caixa.addEventListener('focus', () => setTimeout(rolarFim, 250));
 caixa.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
     e.preventDefault();
@@ -365,6 +366,15 @@ async function estado() {
   } catch { /* offline: o rodapé fica vazio */ }
 }
 
+// Um Milton só na tela: com o cartão do painel à vista, o botão flutuante e o balão saem.
+if ('IntersectionObserver' in window && $('abrir-assistente-2')) {
+  new IntersectionObserver(([e]) => {
+    const visivel = e.isIntersecting && e.intersectionRatio > 0.6;
+    document.body.classList.toggle('milton-no-painel', visivel);
+    if (visivel && $('milton-balao')) $('milton-balao').hidden = true;
+  }, {threshold: [0, 0.6, 1]}).observe($('abrir-assistente-2'));
+}
+
 // Rostinho no balão de boas-vindas (escrito no HTML sem o SVG).
 for (const av of document.querySelectorAll('.as-boas-vindas .as-av')) av.replaceWith(avatarBalao());
 
@@ -373,5 +383,7 @@ for (const t of turnos) conversa.append(msgUsuario(t.pergunta), msgResposta(t.re
 atualizarTopo();
 ajustarAltura();
 // Link "/?pergunta=..." (ex.: vindo do OpenClaw ou de um QR code) já abre o assistente com a pergunta.
+// Busca do mapa e outros pontos do app falam com o Milton por aqui (AI first).
+window.milton = {abrir, fechar, perguntar: (texto) => { abrir({focar: false}); perguntar(String(texto || '').slice(0, 1000)); }};
 const inicial = new URLSearchParams(location.search).get('pergunta');
 if (inicial) { abrir({focar: false}); perguntar(inicial.slice(0, 1000)); }

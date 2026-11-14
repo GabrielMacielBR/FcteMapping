@@ -186,7 +186,12 @@ body.assistente-aberto .mi-balao { display:none; }
   .as-rodape { padding-bottom:var(--e-3); }
 }
 
+/* Milton já visível no cartão do painel: sem o botão flutuante nem o balão (um Milton só na tela). */
+body.milton-no-painel .mi-fab-area { opacity:0; pointer-events:none; transform:scale(.85); }
+
 @media (max-width:899px) {
+  /* Teclado aberto: a conversa ocupa só a parte visível da tela (o campo fica acima do teclado). */
+  .as-painel { height:var(--vv-altura, 100dvh); top:var(--vv-topo, 0px); bottom:auto; }
   body.folha-aberta .mi-fab-area { opacity:0; pointer-events:none; transform:scale(.85); }
   body.assistente-aberto .mi-fab-area { opacity:0; pointer-events:none; }
 }

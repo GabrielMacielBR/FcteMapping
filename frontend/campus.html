@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="/assets/css/clima.css">
   <link rel="stylesheet" href="/assets/css/chat.css">
   <script src="/assets/js/tema.js"></script>
+  <script src="/assets/js/teclado.js" defer></script>
   <script src="/assets/vendor/maplibre/maplibre-gl-csp.js" defer></script>
   <script src="/assets/js/campus.js" type="module"></script>
   <script src="/assets/js/chat.js" type="module"></script>
@@ -102,7 +103,7 @@
 
     <div class="cp-search">
       <svg class="cp-search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
-      <input id="busca" type="search" placeholder="Para onde? Prédio, sala, banheiro…" autocomplete="off" enterkeyhint="search"
+      <input id="busca" type="search" placeholder="Para onde? Ou pergunte pro Milton…" autocomplete="off" enterkeyhint="search"
              role="combobox" aria-expanded="false" aria-controls="resultados" aria-autocomplete="list" aria-label="Buscar prédio, sala ou serviço">
       <button id="falar" class="cp-search-mic" type="button" aria-label="Falar para onde quer ir" aria-pressed="false" hidden>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg>
@@ -155,7 +156,7 @@
         <ul id="d-fatos" class="cp-facts"></ul>
         <div class="cp-actions">
           <button id="d-rota" class="u-btn u-btn--principal u-btn--bloco" type="button" hidden>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19c3-1 4-5 7-7s4 0 7-7"/><circle cx="5" cy="19" r="2" fill="currentColor"/><path d="M15 5h4v4"/></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 2.6a2 2 0 012.8 0l8 8a2 2 0 010 2.8l-8 8a2 2 0 01-2.8 0l-8-8a2 2 0 010-2.8z" fill="currentColor"/><path d="M9 15v-2.5a2 2 0 012-2h4.5M13.5 8l2.5 2.5-2.5 2.5" fill="none" stroke="var(--azul-700)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <span class="rotulo">Como chegar</span>
           </button>
           <div class="cp-actions-row">

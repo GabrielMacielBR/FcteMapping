@@ -1,7 +1,7 @@
 /* Rótulos HTML elevados usando a matriz pública das custom layers do MapLibre 4.
    O deslocamento varia com a câmera; um offset fixo não acompanha o andar em 3D. */
 export function instalarRotulosElevados(mapa, {id, marcadores, altura, aoAtualizar}) {
-  let quadro = null;
+  let quadro = null, esperando = false;
   mapa.addLayer({
     id, type: 'custom', renderingMode: '3d',
     render(_gl, matriz) {
@@ -27,9 +27,11 @@ export function instalarRotulosElevados(mapa, {id, marcadores, altura, aoAtualiz
           mudou = true;
         }
       }
-      // O Marker aplica o transform ao final do render. Conferir colisões depois.
-      if (mudou && quadro === null && aoAtualizar) {
-        quadro = requestAnimationFrame(() => { quadro = null; aoAtualizar(); });
+      // Colisões (getBoundingClientRect de cada rótulo força layout): nunca durante o
+      // movimento, que engasgava ao aproximar e girar; uma vez quando a câmera para.
+      if (mudou && aoAtualizar && !esperando) {
+        if (mapa.isMoving()) { esperando = true; mapa.once('moveend', () => { esperando = false; requestAnimationFrame(aoAtualizar); }); }
+        else if (quadro === null) quadro = requestAnimationFrame(() => { quadro = null; aoAtualizar(); });
       }
     },
     onRemove() { if (quadro !== null) cancelAnimationFrame(quadro); },

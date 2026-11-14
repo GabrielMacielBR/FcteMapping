@@ -148,6 +148,7 @@ body.dentro .cp-brand { display:none; }
   display:grid; place-items:center; flex:none; width:40px; height:40px; border-radius:var(--r-md); color:#fff;
 }
 .cp-item .ico svg { width:20px; height:20px; }
+.cp-item .ico svg[viewBox="0 0 100 100"] { width:36px; height:36px; }   /* rostinho do Milton */
 .cp-item .txt { display:flex; flex-direction:column; min-width:0; flex:1; }
 .cp-item strong { font-size:var(--t-md); font-weight:var(--peso-forte); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .cp-item small { font-size:var(--t-sm); color:var(--suave); }
@@ -268,13 +269,15 @@ body.dentro .cp-brand { display:none; }
 
 /* ---------------------------------------------------------------- busca: microfone */
 .cp-search-mic {
-  position:absolute; right:44px; top:6px; width:40px; height:40px; border-radius:50%; border:0; background:none;
+  position:absolute; right:6px; top:6px; width:40px; height:40px; border-radius:50%; border:0; background:none;
   color:var(--azul-700); display:grid; place-items:center; cursor:pointer;
 }
 .cp-search-mic svg { width:20px; height:20px; }
 .cp-search-mic[aria-pressed=true] { background:var(--erro-100); color:var(--erro-600); animation:pulsar 1s infinite; }
 @keyframes pulsar { 50% { box-shadow:0 0 0 6px rgb(179 38 30 / .15); } }
-.cp-search:has(.cp-search-mic:not([hidden])) input { padding-right:88px; }
+.cp-search:has(.cp-search-mic:not([hidden])) input { padding-right:52px; }
+/* Com texto: o "x" de limpar fica na ponta e o microfone sai do caminho. */
+.cp-search:has(.cp-search-clear:not([hidden])) .cp-search-mic { display:none; }
 
 .cp-share-me {
   display:flex; align-items:center; gap:var(--e-3); width:100%; margin-top:var(--e-3); padding:var(--e-3); border-radius:var(--r-lg);
@@ -353,4 +356,13 @@ body.dentro .cp-brand { display:none; }
 @media (max-width:899px) {
   body.folha-aberta .cp-collect, body.folha-aberta .cp-fabs .cp-ferramentas:not(:last-child) { opacity:0; pointer-events:none; transform:scale(.8); }
   .cp-collect, .cp-fabs .cp-ferramentas { transition:opacity var(--rapido), transform var(--rapido) var(--curva), bottom var(--medio) var(--curva); }
+}
+
+/* ---------------------------------------------------------------- teclado do celular
+   --teclado = altura do teclado aberto (visualViewport); a folha sobe junto e o campo
+   em que a pessoa digita nunca fica escondido atrás dele. */
+@media (max-width:899px) {
+  .cp-sheet { bottom:var(--teclado, 0px); transition:height var(--medio) var(--curva), bottom var(--rapido) linear; }
+  body.teclado-aberto .cp-sheet { height:min(var(--folha, 172px), calc(var(--vv-altura, 100dvh) - 64px)) !important; }
+  body.teclado-aberto .cp-fabs, body.teclado-aberto .cp-collect, body.teclado-aberto .mi-fab-area { opacity:0; pointer-events:none; }
 }

@@ -90,7 +90,8 @@ function verdade(p, andar) {
     const aneis = aneisDe(f.geometry).map((a) => a.map(paraM));
     const sala = pr.tipo === 'ambiente' && !ANDAVEIS.has(pr.categoria) ? pr.id : null;
     // O elevador não tem porta desenhada: o motor abre uma faixa de 60 cm em volta da cabine.
-    pecas.push({aneis, sala, folga: pr.categoria === 'elevador' ? 0.6 : FOLGA});
+    // Vão de porta: o motor alarga 6 cm para cada lado atravessando a parede (encosta nos dois ambientes).
+    pecas.push({aneis, sala, folga: pr.categoria === 'elevador' ? 0.6 : pr.tipo === 'porta' ? FOLGA + 0.06 : FOLGA});
   }
   const baldes = new Map();
   const chaveB = (cx, cy) => `${cx},${cy}`;
@@ -132,6 +133,12 @@ const obstaculos = campus.features.filter((f) => ['predio', 'piscina', 'quadra']
   && !(f.properties.tipo === 'predio' && plantas.has(f.properties.predio)) && ['Polygon', 'MultiPolygon'].includes(f.geometry.type))
   .map((f) => ({f, aneis: aneisDe(f.geometry).map((a) => a.map(paraM))}));
 function obstaculoEm(q, ignorar) {
+  // Polígono do OSM por cima da planta (ex.: torre colada na UED): a planta do CAD vale.
+  for (const p of plantas.values()) {
+    const v = verdade(p, 0);
+    const lista = v.baldes.get(v.chaveB(Math.floor(q[0] / BALDE), Math.floor(q[1] / BALDE))) || [];
+    if (lista.some((k) => v.pecas[k].aneis.length && (dentroAnel(q, v.pecas[k].aneis[0]) || distAnel(q, v.pecas[k].aneis[0]) < 0.2))) return null;
+  }
   for (const o of obstaculos) {
     if (o.f === ignorar) continue;
     if (o.aneis.some((a) => dentroAnel(q, a)) && Math.min(...o.aneis.map((a) => distAnel(q, a))) > 0.4) return o.f.properties.nome || o.f.properties.tipo;
