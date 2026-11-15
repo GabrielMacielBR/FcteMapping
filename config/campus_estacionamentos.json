@@ -1633,5 +1633,5 @@
    ]
   }
  ],
- "rotatorias": [{"nome": "Rotatória da entrada norte", "centro": [-48.0437438, -15.9883864], "raio_externo_m": 10.3, "raio_ilha_m": 7.8, "_fonte": "Medida no satélite em zoom 19 com grade de lon/lat: borda externa do anel a ~10,3 m do centro (remedido em grade de 1 m), ilha central (núcleo escuro com árvore e anel claro) com ~7,8 m de raio. O anel do OSM ficava ~2,5 m a nordeste e com a ilha maior; ele não é mais desenhado perto daqui."}]
+ "rotatorias": [{"nome": "Rotatória da entrada norte", "centro": [-48.0437438, -15.9883864], "raio_externo_m": 12.4, "raio_anel_m": 10.3, "raio_ilha_m": 7.8, "_fonte": "Medida no satélite em zoom 19 com grade de lon/lat: borda externa do anel a ~10,3 m do centro (remedido em grade de 1 m); o pavimento vai até ~12,4 m com a pista de contorno que separa o anel do gramado sul e das ilhas, ilha central (núcleo escuro com árvore e anel claro) com ~7,8 m de raio. O anel do OSM ficava ~2,5 m a nordeste e com a ilha maior; ele não é mais desenhado perto daqui."}]
 }
