@@ -2701,8 +2701,8 @@
     }
   ],
   "_entradas": "Acessos externos (o PDF não desenha porta na fachada). Com esta lista, o motor de rotas fecha toda a borda externa do térreo e só abre nestes ambientes (pátio, jardim e as \"portas de fachada\" lidas do PDF não abrem sozinhos: no PDF elas são basculantes de sanitário). Aplicar com python -m scripts.marcar_entradas.",
-  "entradas": [{"id": "T-054", "nome": "Hall de Acesso Sul", "fonte": "porta principal sul: entrada recuada de pé-direito duplo (planta e fotos ArchDaily/FCTE)"}, {"id": "T-017", "nome": "Hall de Acesso Norte", "fonte": "porta principal norte (planta)"}, {"id": "T-001", "nome": "Vestíbulo do Hall Norte", "fonte": "faixa entre a área coberta da fachada norte e o Hall de Acesso Norte, separada dele só por traço de piso (planta)"}, {"id": "T-064", "nome": "Rampa", "fonte": "rampa externa do pórtico oeste, que sobe ao superior (planta e fotos)"}],
-  "entradas_somente": true,
+  "entradas": [{"id": "T-054", "nome": "Hall de Acesso Sul", "fonte": "porta principal sul: entrada recuada de pé-direito duplo (planta e fotos ArchDaily/FCTE)"}, {"id": "T-017", "nome": "Hall de Acesso Norte", "fonte": "porta principal norte (planta)"}, {"id": "T-001", "nome": "Vestíbulo do Hall Norte", "fonte": "faixa entre a área coberta da fachada norte e o Hall de Acesso Norte, separada dele só por traço de piso (planta)"}],
+  "entradas_somente": true, "_entradas_somente": "Só as duas entradas dos halls (Sul e Norte). A rampa oeste é fechada por cobogó para fora: só se chega a ela por dentro (informado pela equipe).",
   "recorte_externo": {
     "andar": 0,
     "limite_y_m": 38.0,
