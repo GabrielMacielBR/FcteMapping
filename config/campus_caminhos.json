@@ -480,7 +480,7 @@
   ],
   "giro_graus": -42.83206416
  },
- "areas_cimentadas": [{"nome": "Ilha de pedestres entre as saídas da rotatória da entrada norte", "recorta_asfalto": true, "poligono": [[-48.04367, -15.988442], [-48.043626, -15.988452], [-48.043635, -15.98849]], "_fonte": "Triângulo claro de concreto entre a saída sul e a saída leste da rotatória (satélite em zoom 19)."}, 
+ "areas_cimentadas": [{"nome": "Ilha de meio-fio na entrada oeste da rotatória", "recorta_asfalto": true, "poligono": [[-48.0438858, -15.9883611], [-48.0438597, -15.9883303], [-48.0438522, -15.9883376]], "_fonte": "Ilha fina de meio-fio branco entre a pista do pátio e a do anel, a oeste da rotatória (satélite em zoom 19, medida a partir do centro do balão)."}, {"nome": "Ilha de meio-fio na entrada norte da rotatória", "recorta_asfalto": true, "poligono": [[-48.0437139, -15.9882752], [-48.0436803, -15.9882851], [-48.0436971, -15.9882652]], "_fonte": "Ilha triangular de meio-fio na boca da via de acesso norte, separando entrada e saída (satélite em zoom 19)."}, {"nome": "Ilha de pedestres entre as saídas da rotatória da entrada norte", "recorta_asfalto": true, "poligono": [[-48.04367, -15.988442], [-48.043626, -15.988452], [-48.043635, -15.98849]], "_fonte": "Triângulo claro de concreto entre a saída sul e a saída leste da rotatória (satélite em zoom 19)."}, 
   {
    "nome": "Patamar cimentado do acesso sul da UED",
    "planta_ued_m": [
@@ -1076,7 +1076,7 @@
    ]
   }
  ],
- "areas_gramadas": [{"nome": "Triângulo gramado ao sul da rotatória da entrada norte", "poligono": [[-48.043833, -15.9883515], [-48.0438398, -15.9883795], [-48.0438377, -15.9884068], [-48.0438287, -15.9884303], [-48.0438119, -15.9884523], [-48.0437892, -15.9884686], [-48.0437649, -15.9884773], [-48.0437367, -15.9884793], [-48.0437095, -15.9884734], [-48.0437073, -15.9884792], [-48.0437104, -15.9884792], [-48.0437058, -15.988483], [-48.0436864, -15.9885346], [-48.0436928, -15.9886256], [-48.0439198, -15.9883939]], "_fonte": "Terra/grama entre o meio-fio da faixa de vagas pintada (diagonal), a borda da rotatória e o meio-fio oeste da saída sul; ponta em lat -15,98861 (satélite em zoom 19). Contorno encostado por geometria no anel da rotatória (raio 10,3 m) e na pista de saída. Diagonal no meio-fio medido (v = -39,6 m no referencial de 47° do estacionamento)."}, 
+ "areas_gramadas": [{"nome": "Ilha de terra com árvores a noroeste da rotatória", "poligono": [[-48.0438793, -15.9883032], [-48.0438186, -15.9883068], [-48.043812, -15.9882869], [-48.0438223, -15.9882281], [-48.0438606, -15.9882281], [-48.0438793, -15.9882688]], "_fonte": "Terra com árvores entre a pista que sai da rotatória para a guarita e a pista do pátio (satélite em zoom 19)."}, {"nome": "Triângulo gramado ao sul da rotatória da entrada norte", "poligono": [[-48.0436864, -15.9885346], [-48.0436928, -15.9886256], [-48.0439198, -15.9883939], [-48.0438561, -15.9883628], [-48.0438587, -15.9883891], [-48.0438546, -15.9884161], [-48.0438438, -15.9884412], [-48.043827, -15.9884631], [-48.0438005, -15.9884832], [-48.043769, -15.9884949], [-48.0437353, -15.9884973], [-48.043703, -15.9884904]], "_fonte": "Terra/grama entre o meio-fio da faixa de vagas pintada (diagonal), a borda da rotatória e o meio-fio oeste da saída sul; ponta em lat -15,98861 (satélite em zoom 19). Começa a ~12,3 m do centro do balão: entre o anel e a grama passa a pista de contorno (~2 m), vista no satélite em zoom 19."}, 
   {
    "nome": "Recuo gramado entre a UED e o passeio sul",
    "planta_ued_m": [
