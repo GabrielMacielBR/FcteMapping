@@ -33,11 +33,26 @@ def test_todo_poligono_do_chao_e_simples(chao):
     assert not ruins, f'anéis que se cruzam ou se tocam (o mapa deixa falhas): {ruins[:10]}'
 
 
+def descoberto(furo, pisos):
+    """m² do furo que nenhum outro piso cobre (com 50 cm de folga do raster)."""
+    from shapely.geometry import Polygon
+    p = Polygon(furo).buffer(0)
+    return p.difference(pisos.buffer(5e-6)).area / p.area * area_m2(furo) if p.area else 0.0
+
+
 def test_sem_buraco_pequeno_no_asfalto_e_na_calcada(chao):
+    """Furo pequeno descoberto parece falha no 3D. Furo preenchido por outro piso (ilha gramada
+    ou de concreto no meio da pista, desenhada à mão) é intencional."""
+    from shapely.geometry import Polygon, shape
+    from shapely.ops import unary_union
     minimo = {'asfalto': 300, 'calcada': 25}
+    pisos = unary_union([shape(f['geometry']).buffer(0) for f in chao['features']
+                         if f['properties']['tipo'] in ('grama', 'calcada', 'canteiro', 'canteiro_ponta', 'brita')
+                         and f['geometry']['type'] == 'Polygon'])
     pequenos = [(f['properties']['tipo'], round(area_m2(furo), 1)) for f in chao['features']
                 if f['properties']['tipo'] in minimo
-                for furo in f['geometry']['coordinates'][1:] if area_m2(furo) < minimo[f['properties']['tipo']] * .9]
+                for furo in f['geometry']['coordinates'][1:] if area_m2(furo) < minimo[f['properties']['tipo']] * .9
+                and descoberto(furo, pisos) > max(5.0, .1 * area_m2(furo))]  # 50 cm de folga do raster
     assert not pequenos, f'buracos pequenos (parecem falha no 3D): {pequenos[:10]}'
 
 

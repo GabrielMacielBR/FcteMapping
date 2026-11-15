@@ -244,6 +244,41 @@ def arvores(q, rgb, livre, asfalto=None):
     return copas
 
 
+def cantos_arredondados(q, pontos, raio):
+    """Meio-fio curvo: cada quina do polígono (lon/lat) vira um arco de `raio` metros, tangente
+    aos dois lados. O recuo da tangente fica em até 45% do lado mais curto, para não engolir
+    faixas estreitas (o arco encolhe junto). Vale para quina convexa e côncava."""
+    pts = [q.m(*p) for p in pontos]
+    if pts[0] == pts[-1]:
+        pts = pts[:-1]
+    n, saida = len(pts), []
+    for i in range(n):
+        a, b, c = pts[i - 1], pts[i], pts[(i + 1) % n]
+        la, lc = math.dist(a, b), math.dist(b, c)
+        if la < 1e-6 or lc < 1e-6:
+            continue
+        ua = ((a[0] - b[0]) / la, (a[1] - b[1]) / la)
+        uc = ((c[0] - b[0]) / lc, (c[1] - b[1]) / lc)
+        ang = math.acos(max(-1.0, min(1.0, ua[0] * uc[0] + ua[1] * uc[1])))
+        if ang > math.radians(172):        # quase reto: não há quina
+            saida.append(b)
+            continue
+        recuo = min(raio / math.tan(ang / 2), 0.45 * min(la, lc))
+        r = recuo * math.tan(ang / 2)
+        t1 = (b[0] + ua[0] * recuo, b[1] + ua[1] * recuo)
+        t2 = (b[0] + uc[0] * recuo, b[1] + uc[1] * recuo)
+        bis = (ua[0] + uc[0], ua[1] + uc[1])
+        nb = math.hypot(*bis)
+        centro = (b[0] + bis[0] / nb * r / math.sin(ang / 2), b[1] + bis[1] / nb * r / math.sin(ang / 2))
+        a1 = math.atan2(t1[1] - centro[1], t1[0] - centro[0])
+        a2 = math.atan2(t2[1] - centro[1], t2[0] - centro[0])
+        d = (a2 - a1 + math.pi) % math.tau - math.pi   # arco curto, de t1 até t2
+        passos = max(2, int(abs(d) / math.radians(10)))
+        saida += [(centro[0] + r * math.cos(a1 + d * k / passos), centro[1] + r * math.sin(a1 + d * k / passos))
+                  for k in range(passos + 1)]
+    return [list(q.ll(x, y)) for x, y in saida]
+
+
 def vagas_medidas(q, areas, rgb, feicoes):
     """Vagas de fileiras medidas no recorte alinhado (área com 'referencial' e 'fileiras').
 
@@ -275,14 +310,19 @@ def vagas_medidas(q, areas, rgb, feicoes):
             cx, cy = pos((u0 + u1) / 2, c['v'])
             feicoes.append({'type': 'Feature', 'properties': {'tipo': 'canteiro'},
                             'geometry': {'type': 'Polygon', 'coordinates': retangulo_ll(q, cx, cy, ux, uy, u1 - u0, 2 * meia)}})
-            for ponta in (u0, u1):
-                px_, py_ = pos(ponta, c['v'])
-                anel = [q.ll(px_ + 3.2 * math.cos(t * math.tau / 16) * ux + 2.6 * math.sin(t * math.tau / 16) * nx,
-                             py_ + 3.2 * math.cos(t * math.tau / 16) * uy + 2.6 * math.sin(t * math.tau / 16) * ny)
-                        for t in range(16)]
+            # Ilha de terra na ponta da fileira dupla (satélite, zoom 19): meia-elipse da largura
+            # das duas fileiras de vagas e do canteiro, logo depois da última vaga.
+            meia_ilha = meia + VAGA_P + .3
+            comp_ilha = c.get('ponta_m', 6.0)
+            for ponta, sentido in ((u0, -1), (u1, 1)):
+                anel = []
+                for t in range(25):
+                    th = -math.pi / 2 + math.pi * t / 24
+                    du, dv = sentido * comp_ilha * math.cos(th), meia_ilha * math.sin(th)
+                    anel.append(q.ll(*pos(ponta + du, c['v'] + dv)))
                 feicoes.append({'type': 'Feature', 'properties': {'tipo': 'canteiro_ponta'},
                                 'geometry': {'type': 'Polygon', 'coordinates': [anel + [anel[0]]]}})
-                lon, lat = q.ll(px_, py_)
+                lon, lat = q.ll(*pos(ponta + sentido * comp_ilha * .45, c['v']))
                 feicoes.append({'type': 'Feature', 'properties': {'tipo': 'arvore', 'raio_m': 2.2},
                                 'geometry': {'type': 'Point', 'coordinates': [lon, lat]}})
             k = u0 + 7
@@ -587,6 +627,31 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
     m_lote, m_via, m_estac, m_calcada, m_predio, m_praca, m_brita = (q.vazio() for _ in range(7))
     manual = RAIZ / 'config/campus_estacionamentos.json'
     cfg_estac = json.loads(manual.read_text(encoding='utf-8')) if manual.exists() else {}
+    # Rotatórias medidas no satélite: centro, raio externo do anel e raio da ilha (o anel do OSM
+    # ficava deslocado e com a ilha maior). O anel do OSM a até 15 m do centro medido é ignorado.
+    rotatorias_cfg = [(q.m(*r['centro']), r) for r in cfg_estac.get('rotatorias', [])]
+
+    def rotatoria_medida(pts_ll):
+        if not rotatorias_cfg:
+            return False
+        mx = sum(q.m(*p)[0] for p in pts_ll) / len(pts_ll)
+        my = sum(q.m(*p)[1] for p in pts_ll) / len(pts_ll)
+        return any(math.hypot(mx - c[0], my - c[1]) < 15 for c, _ in rotatorias_cfg)
+    def ligar_a_rotatoria(pts_ll):
+        # Braço que terminava no anel do OSM (ignorado): a ponta vai até o centro da rotatória
+        # medida, senão sobra grama entre o braço e o anel (a ilha cobre o centro).
+        if not rotatorias_cfg:
+            return pts_ll
+        pts_ll = list(pts_ll)
+        for i in (0, -1):
+            x, y = q.m(*pts_ll[i])
+            for (cx, cy), r in rotatorias_cfg:
+                if math.hypot(x - cx, y - cy) < r['raio_externo_m'] + 8:
+                    c = q.ll(cx, cy)
+                    if i == 0: pts_ll.insert(0, c)
+                    else: pts_ll.append(c)
+                    break
+        return pts_ll
     # Vias do OSM que no local são de brita (sem asfalto nem faixa pintada).
     vias_brita = set(cfg_estac.get('vias_brita', []))
     cv2.fillPoly(m_lote, [q.px(lote)], 1)
@@ -622,9 +687,12 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
             faixa_px(q, m_calcada, pts, CALCADA[hw])
         elif hw == 'service' and t.get('service') == 'parking_aisle':
             continue  # corredores ficam dentro dos pátios desenhados, que já são asfalto
+        elif hw in LARGURAS and t.get('junction') == 'roundabout' and rotatoria_medida(pts):
+            continue  # rotatória medida no satélite (config "rotatorias"): desenhada abaixo
         elif hw in LARGURAS and e['id'] in vias_brita:
             faixa_px(q, m_brita, pts, LARGURAS[hw])
         elif hw in LARGURAS:
+            pts = ligar_a_rotatoria(pts)
             largura = float(t['width']) if str(t.get('width', '')).replace('.', '', 1).isdigit() else LARGURAS[hw]
             faixa_px(q, m_via, pts, largura)
             mpts = [q.m(*p) for p in pts]
@@ -673,11 +741,16 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
         for area in areas_manuais:
             alvo = m_brita if area.get('piso') == 'brita' else m_vagas_area
             if 'poligono' in area:
-                cv2.fillPoly(alvo, [q.px(area['poligono'])], 1)
+                pol = area['poligono']
+                if area.get('raio_cantos_m'):
+                    pol = cantos_arredondados(q, pol, area['raio_cantos_m'])
+                cv2.fillPoly(alvo, [q.px(pol)], 1)
             else:
                 faixa_px(q, alvo, area['linha'], area['largura'])
         # Os pátios desenhados substituem os do OSM (contornos antigos e desalinhados com a foto).
         m_estac = m_vagas_area.copy()
+    for (cx, cy), r in rotatorias_cfg:
+        cv2.circle(m_via, (int(round(cx / RES)), int(round(cy / RES))), int(round(r['raio_externo_m'] / RES)), 1, -1)
     # Recuos de embarque/desembarque ampliam a pista, sem produzir vagas ou carros.
     for baia in cfg_estac.get('baias', []) + cfg_estac.get('faixas_viarias', []):
         recuo = q.vazio()
@@ -685,6 +758,21 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
         m_via |= recuo & (1 - m_predio)
     m_estac &= (1 - m_predio)
     m_asfalto = (m_via | m_estac) & (1 - m_brita)
+    # Meio-fio curvo nos pátios com 'raio_cantos_m': as vias de serviço do OSM que correm por
+    # dentro e pela borda do pátio somavam quinas vivas e degraus ao contorno. Perto do pátio, o
+    # asfalto é fechado e aberto com um disco de até 2,5 m (menos que meia pista de 5,5 m, para
+    # não apagar via) e as quinas viram curvas; longe dele, nada muda.
+    for area in cfg_estac.get('areas', []):
+        r = min(2.5, area.get('raio_cantos_m', 0))
+        if not area.get('poligono') or r <= 0:
+            continue
+        zona = q.vazio()
+        cv2.fillPoly(zona, [q.px(area['poligono'])], 1)
+        zona = cv2.dilate(zona, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(16 / RES) | 1,) * 2))
+        disco = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(2 * r / RES) | 1,) * 2)
+        liso = cv2.morphologyEx(cv2.morphologyEx(m_asfalto, cv2.MORPH_CLOSE, disco), cv2.MORPH_OPEN, disco)
+        liso &= (1 - m_predio) & (1 - m_brita)
+        m_asfalto = np.where(zona.astype(bool), liso, m_asfalto).astype(m_asfalto.dtype)
     m_brita &= (1 - m_predio)
     m_calcada &= (1 - m_asfalto) & (1 - m_brita)
     rgb = mosaico_satelite(q, base_satelite) if base_satelite else None
@@ -722,7 +810,12 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
         concreto_manual = q.vazio()
         for c in cfg_caminhos['caminhos']:
             faixa_px(q, concreto_manual, c['linha'], c['largura'])
+        ilhas_concreto = q.vazio()
         for area in cfg_caminhos.get('areas_cimentadas', []):
+            if area.get('recorta_asfalto'):
+                # Ilha de concreto no meio da pista (ex.: entre as saídas da rotatória).
+                cv2.fillPoly(ilhas_concreto, [q.px(area['poligono'])], 1)
+                continue
             alvo = sob_cobertura if area.get('sob_cobertura') else concreto_manual
             cv2.fillPoly(alvo, [q.px(area['poligono'])], 1)
         # Os passeios e patamares de concreto recortam a brita, sem degraus sobrepostos.
@@ -731,6 +824,10 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
         m_brita &= (1 - concreto_manual)
         m_calcada |= concreto_manual
         m_calcada &= (1 - m_asfalto)
+        m_asfalto &= (1 - ilhas_concreto)
+        # O contorno do asfalto é aberto/fechado em poligonos(): a ponta fina de pista em volta
+        # da ilha some e o furo cresce. O concreto cobre essa folga (90 cm).
+        m_calcada |= cv2.dilate(ilhas_concreto, np.ones((7, 7), np.uint8)) & (1 - m_predio)  # por cima do asfalto
     m_calcada &= (1 - m_predio) | sob_cobertura
 
     # Vagas: pátios com fileiras medidas e faixas ao longo de linha. Nada é adivinhado.
@@ -822,9 +919,14 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
         if hier is not None:
             for i, c in enumerate(cont):
                 if hier[0][i][3] != -1 and cv2.contourArea(c) * RES * RES < limite:
+                    # Furo que é jardim desenhado à mão (ilha gramada no meio da pista) fica.
+                    furo = np.zeros_like(mask, dtype=np.uint8)
+                    cv2.drawContours(furo, [c], -1, 1, -1)
+                    if 'grama_manual' in locals() and (furo & grama_manual).sum() > .5 * furo.sum():
+                        continue
                     cv2.drawContours(mask, [c], -1, 1, -1)
     for tipo, mask, area_min in camadas:
-        for aneis in poligonos(q, mask, area_min, tamanho_furo=furos.get(tipo)):
+        for aneis in poligonos(q, mask, area_min, tamanho_furo=(20.0 if tipo in furos else None)):  # furos já tratados acima
             feicoes.append({'type': 'Feature', 'properties': {'tipo': tipo},
                             'geometry': {'type': 'Polygon', 'coordinates': aneis}})
     for cor, aneis in marcas:
@@ -846,12 +948,16 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
         ponto('guarita', x, y, rumo_via=ent['rumo_via'], largura_via=ent.get('largura_via', 6.0),
               lado_cabine=ent.get('lado_cabine', -1), afastamento_cabine_m=ent.get('afastamento_cabine_m'))
     # Rotatórias: jardim no centro (grama com meio-fio e arbustos), como na entrada norte.
+    # As medidas no satélite (config "rotatorias") usam o centro e o raio da ilha medidos.
+    centros = []
     for via in vias:
         if not via['rotatoria'] or len(via['pts']) < 5:
             continue
         pts = via['pts'][:-1] if via['pts'][0] == via['pts'][-1] else via['pts']
         cx, cy = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
-        r = sum(math.hypot(p[0] - cx, p[1] - cy) for p in pts) / len(pts) - via['largura'] / 2 - .3
+        centros.append((cx, cy, sum(math.hypot(p[0] - cx, p[1] - cy) for p in pts) / len(pts) - via['largura'] / 2 - .3))
+    centros += [(c[0], c[1], r['raio_ilha_m']) for c, r in rotatorias_cfg]
+    for cx, cy, r in centros:
         if r < 1.5:
             continue
         anel = [q.ll(cx + r * math.cos(k * math.tau / 32), cy + r * math.sin(k * math.tau / 32)) for k in range(32)]

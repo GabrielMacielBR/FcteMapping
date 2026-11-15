@@ -17,7 +17,7 @@ for (const item of ler('config/plantas/predios.json').predios) {
   const doc = ler(item.geojson);
   const predio = campus.features.find((f) => ['predio', 'quadra'].includes(f.properties.tipo) && f.properties.predio === item.id);
   if (!predio) continue;
-  doc.features = doc.features.filter((f) => ['ambiente', 'piso', 'porta', 'degrau', 'rampa_trecho', 'elemento_3d'].includes(f.properties.tipo));
+  doc.features = doc.features.filter((f) => ['ambiente', 'piso', 'porta', 'parede', 'degrau', 'rampa_trecho', 'elemento_3d'].includes(f.properties.tipo));
   plantas.set(item.id, {id: item.id, nome: item.nome, doc, andares: doc.properties.andares, andar: 0, predio});
 }
 const motor = criarMotor(campus, plantas, chao);

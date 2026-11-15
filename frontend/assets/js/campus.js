@@ -145,7 +145,7 @@ async function carregar() {
         const doc = await json(`/api/plantas/${encodeURIComponent(p.id)}`, opc);
         const predio = campus.features.find((f) => ['predio', 'quadra'].includes(f.properties.tipo) && f.properties.predio === p.id);
         if (!predio) return;
-        doc.features = doc.features.filter((f) => ['ambiente', 'piso', 'porta', 'degrau', 'rampa_trecho', 'elemento_3d'].includes(f.properties.tipo));
+        doc.features = doc.features.filter((f) => ['ambiente', 'piso', 'porta', 'parede', 'degrau', 'rampa_trecho', 'elemento_3d'].includes(f.properties.tipo));
         plantas.set(p.id, {id: p.id, nome: p.nome, titulo: p.titulo, doc, andares: doc.properties.andares,
           andar: doc.properties.andares[0].nivel, predio});
       } catch { /* planta que falha não impede as outras */ }
@@ -606,11 +606,22 @@ function montarRotulosPredio() {
   atualizarRotulosPredio();
 }
 
+// Tamanho dos rótulos pelo zoom: de longe só o ícone (menor) dos prédios principais, para a
+// modelagem aparecer; no meio, ícone e nome compactos; de perto, a badge inteira.
+const ZOOM_ROTULO_MEDIO = 16.6, ZOOM_ROTULO_PERTO = 17.6;
+function nivelRotulos() {
+  const z = mapa.getZoom();
+  const nivel = z < ZOOM_ROTULO_MEDIO ? 'longe' : z < ZOOM_ROTULO_PERTO ? 'medio' : 'perto';
+  const raiz = mapa.getContainer();
+  if (raiz.dataset.rotulos !== nivel) raiz.dataset.rotulos = nivel;
+}
+
 function atualizarRotulosPredio() {
   const z = mapa.getZoom();
+  nivelRotulos();
   for (const m of marcasPredio) {
     const aberto = dentro && m.feicao.properties.predio === dentro;
-    const minimo = m.importante ? ZOOM_PREDIOS - 1.6 : m.generico ? 17.4 : ZOOM_PREDIOS + 0.6;
+    const minimo = m.importante ? ZOOM_PREDIOS - 1.6 : m.generico ? 17.4 : 17;
     const mostra = !aberto && z >= minimo;
     if (mostra && !m._map) m.addTo(mapa);
     if (!mostra && m._map) m.remove();
@@ -1862,6 +1873,7 @@ async function iniciar() {
       requestAnimationFrame(() => { pendente = false; conferirDentro(); });
     });
     mapa.on('zoomend', () => { atualizarRotulosPredio(); atualizarSalas(); });
+    mapa.on('zoom', nivelRotulos);  // só troca um atributo quando o nível muda: barato durante o zoom
     mapa.on('moveend', () => {
       if (dentro && !marcasSala.length && mapa.getZoom() >= ZOOM_SALAS) atualizarSalas();
       requestAnimationFrame(() => { evitarSobreposicao(marcasPredio.filter((m) => m._map), (m) => (m.importante ? 2 : 1)); marcarSalaAtiva(); });

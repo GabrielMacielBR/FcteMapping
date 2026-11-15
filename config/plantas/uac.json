@@ -7104,21 +7104,5 @@
     }
   },
   "_entradas": "Acessos externos (o PDF não desenha porta na fachada). Com esta lista, o motor de rotas fecha toda a borda externa do térreo e só abre nestes ambientes (pátio, jardim e as \"portas de fachada\" lidas do PDF não abrem sozinhos: no PDF elas são basculantes de sanitário). Aplicar com python -m scripts.marcar_entradas.",
-  "entradas": [
-    {
-      "id": "T-052",
-      "nome": "Hall Recepção",
-      "fonte": "recepção na fachada (planta UAC)"
-    },
-    {
-      "id": "T-045",
-      "nome": "Hall",
-      "fonte": "hall de entrada voltado ao pátio de acesso (planta UAC)"
-    },
-    {
-      "id": "T-055",
-      "nome": "Entrada",
-      "fonte": "pátio de entrada (planta UAC)"
-    }
-  ]
+  "entradas": [{"id": "T-055", "nome": "Entrada", "fonte": "única porta de entrada: vidro sob o balanço e a borda branca diagonal (fotos da equipe; o exterior é igual ao da UAC de Planaltina no ArchDaily, mas a planta interna é outra). O resto da fachada do hall é vidro fixo, e o jardim lateral é fechado por cobogó."}], "entradas_somente": true
 }

@@ -2501,76 +2501,151 @@
   },
   "rampas_lances": [
     {
-      "id": "ued-rampa-oeste",
-      "ambientes": [
-        "T-064",
-        "S-028"
+     "id": "ued-rampa-oeste",
+     "ambientes": [
+      "T-064",
+      "S-028"
+     ],
+     "andar_origem": 0,
+     "andar_chegada": 1,
+     "largura_m": 1.6,
+     "espessura_m": 0.16,
+     "passo_m": 0.3,
+     "nos": [
+      [
+       7.35,
+       27.2,
+       0.2
       ],
-      "andar_origem": 0,
-      "andar_chegada": 1,
-      "largura_m": 1.6,
-      "espessura_m": 0.16,
-      "passo_m": 0.3,
-      "nos": [
-        [
-          7.35,
-          7.75,
-          4.3
-        ],
-        [
-          6.55,
-          7.75,
-          4.3
-        ],
-        [
-          1.65,
-          7.75,
-          3.815
-        ],
-        [
-          1.65,
-          27.25,
-          1.886
-        ],
-        [
-          5.45,
-          27.25,
-          1.51
-        ],
-        [
-          5.45,
-          14.0,
-          0.2
-        ],
-        [
-          7.35,
-          14.0,
-          0.2
-        ]
+      [
+       6.3,
+       27.2,
+       0.2
       ],
-      "sem_guarda_entre_nos": [
-        [
-          0,
-          1
-        ],
-        [
-          5,
-          6
-        ]
+      [
+       1.65,
+       27.2,
+       0.2
       ],
-      "vao_superior_m": [
-        0.6,
-        6.9,
-        6.5,
-        28.3
+      [
+       1.65,
+       26.4,
+       0.2
       ],
-      "guarda": {
-        "altura_m": 0.95,
-        "espessura_m": 0.04,
-        "cor": "#d3d8da",
-        "cor_corrimao": "#7f898e"
-      },
-      "observacao": "Rampa da ponta oeste pelas guardas do térreo na planta (AR-COR): um U externo (faixas norte, oeste e sul, x 0,8 a 2,4 e y 7 a 8,5 / 26,5 a 28) e um U interno em volta do jardim T-022 e da faixa leste, ambos abertos só para o prédio. Sai do superior no canto norte, desce pela faixa norte e pela oeste junto à parede vermelha, vira na faixa sul, dá mais uma volta descendo pela faixa leste (x 4,6 a 6,3) para o norte e sai no térreo para a galeria logo ao norte da cantina (y 14), com a cantina à direita de quem sai. Cerca de 41 m inclinados para 4,10 m (média de 10%); cotas interpoladas, sem levantamento."
+      [
+       1.65,
+       18.4,
+       0.865
+      ],
+      [
+       1.65,
+       16.6,
+       0.865
+      ],
+      [
+       1.65,
+       8.5,
+       1.455
+      ],
+      [
+       1.65,
+       7.75,
+       1.455
+      ],
+      [
+       5.35,
+       7.75,
+       1.455
+      ],
+      [
+       5.35,
+       8.5,
+       1.455
+      ],
+      [
+       5.35,
+       16.6,
+       2.166
+      ],
+      [
+       5.35,
+       18.4,
+       2.166
+      ],
+      [
+       5.35,
+       26.4,
+       2.877
+      ],
+      [
+       5.35,
+       27.2,
+       2.877
+      ],
+      [
+       3.5,
+       27.2,
+       2.877
+      ],
+      [
+       3.5,
+       26.4,
+       2.877
+      ],
+      [
+       3.5,
+       18.4,
+       3.589
+      ],
+      [
+       3.5,
+       16.6,
+       3.589
+      ],
+      [
+       3.5,
+       8.5,
+       4.3
+      ],
+      [
+       3.5,
+       7.75,
+       4.3
+      ],
+      [
+       6.55,
+       7.75,
+       4.3
+      ],
+      [
+       7.35,
+       7.75,
+       4.3
+      ]
+     ],
+     "sem_guarda_entre_nos": [
+      [
+       0,
+       1
+      ],
+      [
+       20,
+       21
+      ]
+     ],
+     "vao_superior_m": [
+      0.6,
+      6.9,
+      6.5,
+      28.3
+     ],
+     "guarda": {
+      "altura_m": 0.95,
+      "espessura_m": 0.04,
+      "cor": "#d3d8da",
+      "cor_corrimao": "#7f898e"
+     },
+     "observacao": "Rampa da ponta oeste sob a pérgola, pelas guardas (AR-COR) e cotas do PDF nos dois andares, conferida nas fotos do ArchDaily (Joana França, 2012: 226, 244, 272, 277, 322) e na planta do arquiteto: três lances paralelos à parede vermelha, de 1,70 m, com patamar no meio (y 16,6 a 18,4) e nas pontas. Pé na faixa sul (y 26,4 a 28, cota +0,58, nível do térreo), ligada à circulação; lance 1 junto à parede vermelha (x 0,8 a 2,5) sobe para o norte (+1,26 no patamar do meio, +1,85 no patamar norte); lance 2 do lado do prédio (x 4,5 a 6,2) volta para o sul; lance 3 no meio (x 2,6 a 4,4), por cima do jardim rebaixado (T-022, cota 0,00), sobe para o norte e chega ao corredor do superior no canto nordeste (x 7,3, y 7 a 8,5). Cotas dos lances 2 e 3 interpoladas até o superior (+4,695); sem levantamento."
     },
     {
       "id": "ued-rampa-mockup",
@@ -2626,7 +2701,7 @@
     }
   ],
   "_entradas": "Acessos externos (o PDF não desenha porta na fachada). Com esta lista, o motor de rotas fecha toda a borda externa do térreo e só abre nestes ambientes (pátio, jardim e as \"portas de fachada\" lidas do PDF não abrem sozinhos: no PDF elas são basculantes de sanitário). Aplicar com python -m scripts.marcar_entradas.",
-  "entradas": [{"id": "T-054", "nome": "Hall de Acesso Sul", "fonte": "porta principal sul: entrada recuada de pé-direito duplo (planta e fotos ArchDaily/FCTE)"}, {"id": "T-017", "nome": "Hall de Acesso Norte", "fonte": "porta principal norte (planta)"}, {"id": "T-064", "nome": "Rampa", "fonte": "rampa externa do pórtico oeste, que sobe ao superior (planta e fotos)"}],
+  "entradas": [{"id": "T-054", "nome": "Hall de Acesso Sul", "fonte": "porta principal sul: entrada recuada de pé-direito duplo (planta e fotos ArchDaily/FCTE)"}, {"id": "T-017", "nome": "Hall de Acesso Norte", "fonte": "porta principal norte (planta)"}, {"id": "T-001", "nome": "Vestíbulo do Hall Norte", "fonte": "faixa entre a área coberta da fachada norte e o Hall de Acesso Norte, separada dele só por traço de piso (planta)"}, {"id": "T-064", "nome": "Rampa", "fonte": "rampa externa do pórtico oeste, que sobe ao superior (planta e fotos)"}],
   "entradas_somente": true,
   "recorte_externo": {
     "andar": 0,

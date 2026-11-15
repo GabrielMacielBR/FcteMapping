@@ -190,6 +190,14 @@ body.dentro .cp-brand { display:none; }
 .cp-pin.ativo { background:var(--pin-cor); color:#fff; transform:scale(1.08); }
 .cp-pin.ativo .ico { background:#fff; color:var(--pin-cor); }
 @media (prefers-reduced-motion: reduce) { .cp-pin { animation:none; transition:none; } }
+/* Zoom afastado: a badge encolhe (scale compõe com o transform do MapLibre, que posiciona o
+   marcador) e, de longe, vira só o ícone, para não cobrir a modelagem. */
+.cp-pin { transform-origin:50% 100%; }
+[data-rotulos=medio] .cp-pin { scale:.84; }
+[data-rotulos=medio] .cp-pin .nome { font-size:var(--t-xs); }
+[data-rotulos=longe] .cp-pin { scale:.7; padding:3px; gap:0; }
+[data-rotulos=longe] .cp-pin .nome { display:none; }
+[data-rotulos=longe] .cp-pin:hover .nome, [data-rotulos=longe] .cp-pin:focus-visible .nome, [data-rotulos=longe] .cp-pin.ativo .nome { display:inline; padding:0 8px 0 6px; }
 
 .cp-room {
   display:flex; flex-direction:column; align-items:center; gap:2px; max-width:132px; text-align:center; cursor:pointer;

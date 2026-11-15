@@ -36,7 +36,7 @@ for (const item of ler('config/plantas/predios.json').predios) {
   try { doc = ler(item.geojson); } catch { continue; }
   const predio = campus.features.find((f) => ['predio', 'quadra'].includes(f.properties.tipo) && f.properties.predio === item.id);
   if (!predio) continue;
-  doc.features = doc.features.filter((f) => ['ambiente', 'piso', 'porta', 'degrau', 'rampa_trecho', 'elemento_3d'].includes(f.properties.tipo));
+  doc.features = doc.features.filter((f) => ['ambiente', 'piso', 'porta', 'parede', 'degrau', 'rampa_trecho', 'elemento_3d'].includes(f.properties.tipo));
   plantas.set(item.id, {id: item.id, nome: item.nome, doc, andares: doc.properties.andares, andar: 0, predio});
 }
 const t0 = performance.now();
@@ -58,7 +58,8 @@ const paraM = ([lon, lat]) => [(lon - lon0) * KX, (lat - lat0) * KY];
 const FOLGA = 0.035;
 const BALDE = 1;  // m, índice espacial das arestas
 const aneisDe = (g) => (g.type === 'Polygon' ? g.coordinates : g.type === 'MultiPolygon' ? g.coordinates.flat() : []);
-const ANDAVEIS = new Set(['circulacao', 'patio', 'escada', 'elevador', 'rampa', 'jardim']);
+// Jardim dentro do prédio é canteiro: atravessar conta como passar por dentro de outra sala.
+const ANDAVEIS = new Set(['circulacao', 'patio', 'escada', 'elevador', 'rampa']);
 
 function distSeg(x, y, ax, ay, bx, by) {
   const dx = bx - ax, dy = by - ay;
@@ -112,7 +113,37 @@ function verdade(p, andar) {
     ? p.doc.features.filter((f) => f.properties.tipo === 'ambiente' && f.properties.andar === 0 && !abertos.has(f.properties.categoria))
       .flatMap((f) => aneisDe(f.geometry).slice(0, 1).map((a) => a.map(paraM)))
     : aneisDe(p.predio.geometry).map((a) => a.map(paraM));
-  const v = {pecas, baldes, chaveB, andar, predio: andar === 0 ? contornoTerreo : null};
+  // Exceções em que o vão entre os blocos não é parede (ver rotas.js):
+  // 1) fresta de até 20 cm entre dois ambientes de circulação, fora dos polígonos de parede do CAD;
+  const doAndar = p.doc.features.filter((f) => f.properties.andar === andar);
+  const circ = doAndar.filter((f) => f.properties.tipo === 'ambiente' && ANDAVEIS.has(f.properties.categoria))
+    .map((f) => aneisDe(f.geometry).map((a) => a.map(paraM)));
+  const paredesCad = doAndar.filter((f) => f.properties.tipo === 'parede').map((f) => aneisDe(f.geometry).map((a) => a.map(paraM)));
+  // 2) marquise: dentro do contorno do prédio, a até 6 m de um acesso marcado e a mais de 12,5 cm
+  //    de todo ambiente que não é acesso;
+  const aberto = p.predio.properties.ao_ar_livre;
+  const acessos = andar === 0 && !aberto ? doAndar.filter((f) => ['ambiente', 'porta'].includes(f.properties.tipo) && f.properties.entrada)
+    .map((f) => aneisDe(f.geometry).map((a) => a.map(paraM))) : [];
+  const naoAcessos = acessos.length ? doAndar.filter((f) => ['ambiente', 'porta'].includes(f.properties.tipo) && !f.properties.entrada)
+    .map((f) => aneisDe(f.geometry).map((a) => a.map(paraM))) : [];
+  // 3) pé de rampa ligado à circulação mais perto (até 2,5 m), faixa de 1,2 m.
+  const pes = [];
+  const circPe = doAndar.filter((f) => f.properties.tipo === 'ambiente' && ['circulacao', 'patio'].includes(f.properties.categoria))
+    .map((f) => aneisDe(f.geometry).map((a) => a.map(paraM)));
+  const rids = new Set(doAndar.filter((f) => f.properties.tipo === 'ambiente' && f.properties.categoria === 'rampa' && f.properties.rampa_id).map((f) => f.properties.rampa_id));
+  for (const rid of rids) {
+    const tab = doAndar.filter((f) => f.properties.tipo === 'rampa_trecho' && f.properties.rampa_id === rid && !f.properties.modelo_id
+      && (!f.properties.parte_escada || f.properties.parte_escada === 'tabuleiro'));
+    if (!tab.length) continue;
+    const baixa = tab.reduce((u, w) => (w.properties.altura_m < u.properties.altura_m ? w : u));
+    const anel = aneisDe(baixa.geometry)[0].slice(0, -1).map(paraM);
+    const pe = [anel.reduce((t, q) => t + q[0], 0) / anel.length, anel.reduce((t, q) => t + q[1], 0) / anel.length];
+    let md = Infinity;
+    for (const c of circPe) for (const a of c) md = Math.min(md, distAnel(pe, a));
+    if (md <= 2.5) pes.push({pe, raio: md + 0.4 + 0.6});
+  }
+  const v = {pecas, baldes, chaveB, andar, predio: andar === 0 ? contornoTerreo : null, circ, paredesCad, acessos, naoAcessos, pes,
+    contornoPredio: aneisDe(p.predio.geometry).slice(0, 1).map((a) => a.map(paraM))};
   verdades.set(chave, v);
   return v;
 }
@@ -130,8 +161,21 @@ function estadoPonto(v, q) {
       if (dentro && pc.sala) sala = pc.sala; else livreAndavel = true;
     }
   }
-  if (!perto) return 'parede';
+  if (!perto) return excecao(v, q) ? 'livre' : 'parede';
   return sala && !livreAndavel ? {sala} : 'livre';
+}
+
+function excecao(v, q) {
+  const perto = (aneis, d) => aneis.some((a) => dentroAnel(q, a)) || aneis.some((a) => distAnel(q, a) <= d);
+  // 1) fresta entre duas circulações
+  let n = 0;
+  for (const c of v.circ) if (perto(c, 0.1 + 0.01) && ++n >= 2) break;
+  if (n >= 2 && !v.paredesCad.some((pc) => perto(pc, 0.02))) return true;
+  // 2) marquise de acesso
+  if (v.acessos.length && v.contornoPredio.some((a) => dentroAnel(q, a)) && v.acessos.some((a) => perto(a, 6))
+      && !v.naoAcessos.some((a) => perto(a, 0.125))) return true;
+  // 3) pé de rampa (círculo que contém a faixa de ligação)
+  return v.pes.some((pe) => Math.hypot(q[0] - pe.pe[0], q[1] - pe.pe[1]) <= pe.raio);
 }
 
 // Obstáculos de fora: prédio sem planta, piscina, quadra (do campus).

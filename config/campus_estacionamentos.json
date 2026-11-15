@@ -3,22 +3,28 @@
  "areas": [
   {
    "nome": "Estacionamento norte (principal)",
+   "raio_cantos_m": 6.0,
+   "_raio_cantos_m": "Meio-fio curvo nas quinas, como no satélite (curva do sul, cantos junto às ilhas das pontas).",
    "poligono": [
     [
-     -48.0440711,
-     -15.9882576
+     -48.04406,
+     -15.9882484
     ],
     [
-     -48.0436506,
-     -15.9887426
+     -48.0436936,
+     -15.9886287
     ],
     [
-     -48.0436307,
-     -15.9889625
+     -48.04362,
+     -15.98855
     ],
     [
-     -48.0435226,
-     -15.9890872
+     -48.04354,
+     -15.98858
+    ],
+    [
+     -48.04354,
+     -15.98944
     ],
     [
      -48.0438948,
@@ -46,47 +52,47 @@
     ]
    ],
    "referencial": {
-    "giro_graus": 50,
+    "giro_graus": 47,
     "pontos_locais_m": [
      [
-      -40,
-      -36
+      -38.1,
+      -38.0
      ],
      [
-      30,
-      -36
+      31.8,
+      -34.4
      ],
      [
-      50,
-      -22
+      51.1,
+      -19.4
      ],
      [
-      68,
-      -22
+      69.1,
+      -18.4
      ],
      [
-      68,
-      30
+      66.3,
+      33.5
      ],
      [
-      62,
-      37
+      60.0,
+      40.2
      ],
      [
-      -18,
-      37
+      -19.9,
+      36.0
      ],
      [
-      -18,
-      17
+      -18.9,
+      16.0
      ],
      [
-      -48,
-      17
+      -48.8,
+      14.5
      ],
      [
-      -48,
-      -14
+      -47.2,
+      -16.5
      ]
     ],
     "origem": [
@@ -96,41 +102,43 @@
    },
    "canteiros": [
     {
-     "v": -28.5,
+     "v": -28.3,
      "u": [
-      -24.0,
-      27.0
-     ],
-     "largura": 1.5
-    },
-    {
-     "v": -10.5,
-     "u": [
-      -30.0,
-      45.0
+      -23.5,
+      29.5
      ],
      "largura": 1.2
     },
     {
-     "v": 6.5,
+     "v": -10.35,
      "u": [
-      -42.0,
-      63.0
+      -34.0,
+      48.0
      ],
      "largura": 1.2
     },
     {
-     "v": 23.0,
+     "v": 7.65,
      "u": [
-      -12.0,
-      63.0
+      -44.5,
+      67.0
+     ],
+     "largura": 1.2
+    },
+    {
+     "v": 25.65,
+     "u": [
+      -8.0,
+      64.5
      ],
      "largura": 1.2
     }
    ],
-   "_canteiros": "Quatro canteiros compridos com árvores pequenas e terra arredondada nas pontas, vagas de 2,5 × 5 m dos dois lados ao longo de todo o canteiro (foto aérea enviada pela equipe e satélite em zoom 19)."
+   "_canteiros": "Quatro fileiras duplas com canteiro estreito e ilha de terra arredondada nas pontas, vagas de 2,5 × 5 m dos dois lados. Medidas no satélite (zoom 19) reamostrado no referencial do pátio: o giro real das fileiras é 47° (com 50° elas cruzavam os carros e a última saía torta). Canteiro = mínimo de contraste entre as duas fileiras de carros, ajustado por reta em ~30 janelas ao longo de cada fileira; extensão = primeiro e último carro de cada fileira. Rua entre as fileiras C e D: ~6,7 m.",
+   "_borda_ne": "Borda nordeste no meio-fio medido na imagem girada a 47° (v = -39,6 m, de u -38 a 19,5): corredor de 5,6 m além das vagas pintadas da fileira A.",
+   "_borda_leste": "Pista das vagas laterais começa na saída sul da rotatória (lat -15,98855), pavimento claro no satélite (quadra C24)."
   },
-  {
+  {"nome": "Fileira leste do estacionamento norte", "poligono": [[-48.04364, -15.98866], [-48.04354, -15.98866], [-48.04354, -15.98944], [-48.04364, -15.98944]], "referencial": {"origem": [-48.04354, -15.98866], "giro_graus": 90}, "fileiras": [{"v": 2.5, "u": [3, 81]}], "_fonte": "Fileira de vagas ao longo do meio-fio leste do estacionamento norte, carros de frente para o leste (satélite em zoom 19): de lat -15,98869 a -15,98939, encostada na faixa de terra com árvores que separa o pátio da via externa. Indicada pela equipe. Meio-fio leste remedido em lon -48,04354 (quadra D24): carros a 2,5 m do meio-fio no eixo."}, {
    "nome": "Faixa da via de acesso norte",
    "linha": [
     [
@@ -1602,7 +1610,7 @@
   ],
   "giro_graus": -42.83206416
  },
- "faixas_viarias": [
+ "faixas_viarias": [{"nome": "Faixa pavimentada entre a via de acesso e o triângulo da rotatória", "poligono": [[-48.0440032, -15.9883101], [-48.0438522, -15.9883036], [-48.0438421, -15.9883523], [-48.043973, -15.9883556], [-48.0439898, -15.9883328]], "_fonte": "Pavimento bege que liga o corredor norte das vagas à rotatória, entre a via de acesso e o triângulo gramado (satélite em zoom 19, quadra B23)."}, {"nome": "Saída sul da rotatória para o estacionamento norte", "poligono": [[-48.0437104, -15.9884792], [-48.04364, -15.9884792], [-48.043628, -15.98855], [-48.043592, -15.9886115], [-48.043592, -15.9887038], [-48.04372, -15.9887038], [-48.043684, -15.98861], [-48.0436864, -15.9885346], [-48.0436944, -15.9884923]], "_fonte": "Pista que desce da rotatória e entra no pátio, entre o triângulo gramado e a ilha clara de pedestres (satélite em zoom 19)."}, 
   {
    "nome": "Faixa viária em frente ao acesso norte da UED",
    "poligono": [
@@ -1624,5 +1632,6 @@
     ]
    ]
   }
- ]
+ ],
+ "rotatorias": [{"nome": "Rotatória da entrada norte", "centro": [-48.0437438, -15.9883864], "raio_externo_m": 10.3, "raio_ilha_m": 7.8, "_fonte": "Medida no satélite em zoom 19 com grade de lon/lat: borda externa do anel a ~10,3 m do centro (remedido em grade de 1 m), ilha central (núcleo escuro com árvore e anel claro) com ~7,8 m de raio. O anel do OSM ficava ~2,5 m a nordeste e com a ilha maior; ele não é mais desenhado perto daqui."}]
 }

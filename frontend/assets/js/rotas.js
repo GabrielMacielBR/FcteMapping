@@ -29,6 +29,7 @@ const MARGEM = 40;             // metros em volta do lote do campus
 const VELOCIDADE = 1.2;        // m/s a pé
 const TROCA_ANDAR_S = 35;      // tempo de subir/descer um andar
 const TROCA_CUSTO = TROCA_ANDAR_S * VELOCIDADE;  // o mesmo tempo, em metros de calçada
+const ESPERA_ELEVADOR_S = 30;  // espera do elevador (só pesa fora do modo acessível)
 const FOLGA_R = 1.25;          // até onde a parede "empurra" a rota para o meio (m)
 const FOLGA_CUSTO = 0.6;       // custo extra por metro colado na parede
 const FOLGA_MAX = 0.75;        // a linha esticada não precisa ficar mais longe que isso da parede
@@ -55,8 +56,9 @@ for (let v = 0; v < 256; v++) {
 }
 const CUSTO_MIN = Math.min(...CLASSES.map((c) => c.custo));  // para a heurística do A* (admissível)
 
-const ANDAVEL = {circulacao: 1, patio: 1, escada: 1, elevador: 1, rampa: 1, jardim: 2.2};
-const OBSTACULO_INTERNO = new Set(['vazio']);
+// Jardim dentro do prédio é canteiro (os da rampa da UED, os do pátio da UAC): não se anda nele.
+const ANDAVEL = {circulacao: 1, patio: 1, escada: 1, elevador: 1, rampa: 1};
+const OBSTACULO_INTERNO = new Set(['vazio', 'jardim']);
 const CONECTORES = ['escada', 'rampa', 'elevador'];
 const CONECTORES_ACESSIVEIS = ['rampa', 'elevador'];
 // Vizinhos: [dc, dr, distância, bit da aresta, deslocamento da célula dona da aresta]
@@ -164,6 +166,16 @@ export function criarMotor(campus, plantas, chao = null) {
     const dados = ctx.getImageData(0, 0, fw, fh).data;
     const m = new Uint8Array(fw * fh);
     for (let i = 0; i < fw * fh; i++) m[i] = dados[i * 4] > 127 ? 1 : 0;
+    abrirFrestas(doAndar, m, fw, fh, px);
+    for (const [a, b] of pesDeRampa(p, andar)) {
+      const c = novoContexto(fw, fh);
+      c.fillStyle = 'rgb(0,0,0)'; c.fillRect(0, 0, fw, fh);
+      c.strokeStyle = 'rgb(255,0,0)'; c.lineWidth = PE_RAMPA_L / FINO; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(...px(a)); c.lineTo(...px(b)); c.stroke();
+      const d = c.getImageData(0, 0, fw, fh).data;
+      for (let i = 0; i < fw * fh; i++) if (d[i * 4] > 127) m[i] = 0;
+    }
+    const marquise = andar === 0 && !aberta ? abrirMarquise(doAndar, m, fw, fh, px, p.predio.geometry) : null;
     // Parede em diagonal vira escadinha de pixels que só se tocam na quina: fecha a quina
     // (parede ligada em 4 direções), senão uma linha passaria entre dois pixels.
     for (let r = 0; r + 1 < fh; r++) {
@@ -188,9 +200,138 @@ export function criarMotor(campus, plantas, chao = null) {
         }
       }
     }
-    const fina = {c0, r0, c1, r1, fw, fh, m};
+    const fina = {c0, r0, c1, r1, fw, fh, m, marquise};
     finas.set(chave, fina);
     return fina;
+  }
+
+  /* Pé de rampa cercado de canteiro: a rampa oeste da UED começa na ponta do corredor, mas a
+     planta põe uma ponta de jardim entre as duas e não desenha a passagem. Liga o pé (peça mais
+     baixa do tabuleiro) ao ponto mais perto da circulação, se estiver a até 2,5 m.
+     Devolve pares [pé, ponto da circulação] em lon/lat. */
+  const PE_RAMPA_L = 1.2, PE_RAMPA_MAX = 2.5;
+  const pesCache = new Map();
+  function pesDeRampa(p, andar) {
+    const chave = `${p.id}:${andar}`;
+    if (pesCache.has(chave)) return pesCache.get(chave);
+    const out = [];
+    const doAndar = p.doc.features.filter((f) => f.properties.andar === andar);
+    const circ = doAndar.filter((f) => f.properties.tipo === 'ambiente' && ['circulacao', 'patio'].includes(f.properties.categoria));
+    const ids = new Set(doAndar.filter((f) => f.properties.tipo === 'ambiente' && f.properties.categoria === 'rampa' && f.properties.rampa_id).map((f) => f.properties.rampa_id));
+    for (const rid of ids) {
+      const pecas = doAndar.filter((f) => f.properties.tipo === 'rampa_trecho' && f.properties.rampa_id === rid && !f.properties.modelo_id
+        && (!f.properties.parte_escada || f.properties.parte_escada === 'tabuleiro'));
+      if (!pecas.length) continue;
+      const baixa = pecas.reduce((u, v) => (v.properties.altura_m < u.properties.altura_m ? v : u));
+      const pe = paraM(centroAnel(baixa.geometry));
+      let melhor = null, md = PE_RAMPA_MAX;
+      for (const f of circ) {
+        for (const anel of aneisDe(f.geometry)) {
+          for (let i = 0; i + 1 < anel.length; i++) {
+            const a = paraM(anel[i]), b = paraM(anel[i + 1]);
+            const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-9;
+            const t = Math.max(0, Math.min(1, ((pe[0] - a[0]) * dx + (pe[1] - a[1]) * dy) / L2));
+            const q = [a[0] + t * dx, a[1] + t * dy], dd = dist(pe, q);
+            if (dd < md) { md = dd; melhor = q; }
+          }
+        }
+      }
+      if (!melhor) continue;
+      // Entra 40 cm na circulação, para cobrir o vão da parede.
+      const u = [(melhor[0] - pe[0]) / (md || 1), (melhor[1] - pe[1]) / (md || 1)];
+      out.push([deM(pe), deM([melhor[0] + u[0] * 0.4, melhor[1] + u[1] * 0.4])]);
+    }
+    pesCache.set(chave, out);
+    return out;
+  }
+
+  // Máscara 0/1 (fw x fh) das geometrias pintadas, cheias e com traço de `larguraM` em volta.
+  function mascara(fw, fh, px, geoms, larguraM = 0) {
+    const c = novoContexto(fw, fh);
+    c.fillStyle = 'rgb(0,0,0)'; c.fillRect(0, 0, fw, fh);
+    c.fillStyle = 'rgb(255,0,0)'; c.strokeStyle = 'rgb(255,0,0)';
+    c.lineJoin = 'round'; c.lineCap = 'round';
+    for (const g of geoms) {
+      c.beginPath();
+      for (const anel of aneisDe(g)) { anel.forEach((q, i) => c[i ? 'lineTo' : 'moveTo'](...px(q))); c.closePath(); }
+      c.fill('evenodd');
+      if (larguraM) { c.lineWidth = larguraM / FINO; c.stroke(); }
+    }
+    const d = c.getImageData(0, 0, fw, fh).data;
+    const r = new Uint8Array(fw * fh);
+    for (let i = 0; i < fw * fh; i++) r[i] = d[i * 4] > 127 ? 1 : 0;
+    return r;
+  }
+
+  /* Fresta de desenho não é parede: a planta do CAD separa hall, corredor, escada e pátio por um
+     traço fino (troca de piso, linha de vidro), e o vão de 2 a 18 cm entre os dois blocos virava
+     parede na grade fina. Entre dois ambientes de circulação, um vão de até 20 cm sem polígono de
+     parede do CAD (tipo "parede") é passagem. Sala continua só pela porta. */
+  const LIGA_FRESTA = new Set(['circulacao', 'patio', 'escada', 'elevador', 'rampa']);
+  const FRESTA_R = 2;  // pixels (10 cm) para cada lado
+  function abrirFrestas(doAndar, m, fw, fh, px) {
+    const andaveis = doAndar.filter((f) => f.properties.tipo === 'ambiente' && LIGA_FRESTA.has(f.properties.categoria));
+    if (andaveis.length < 2 || andaveis.length > 250) return;
+    // Rótulo de cada ambiente no canal vermelho, com verde = 255 - vermelho: pixel de borda
+    // suavizado pelo canvas (misturado com o fundo preto) não soma 255 e é descartado.
+    const c = novoContexto(fw, fh);
+    c.fillStyle = 'rgb(0,0,0)'; c.fillRect(0, 0, fw, fh);
+    andaveis.forEach((f, k) => {
+      c.fillStyle = `rgb(${k + 1},${254 - k},0)`;
+      c.beginPath();
+      for (const anel of aneisDe(f.geometry)) { anel.forEach((q, i) => c[i ? 'lineTo' : 'moveTo'](...px(q))); c.closePath(); }
+      c.fill('evenodd');
+    });
+    const d = c.getImageData(0, 0, fw, fh).data;
+    const rot = new Uint8Array(fw * fh);
+    for (let i = 0; i < fw * fh; i++) { const r = d[i * 4]; if (r && r + d[i * 4 + 1] === 255) rot[i] = r; }
+    const real = mascara(fw, fh, px, doAndar.filter((f) => f.properties.tipo === 'parede').map((f) => f.geometry), 0.04);
+    const abrir = [];
+    for (let y = 0; y < fh; y++) {
+      for (let x = 0; x < fw; x++) {
+        const i = y * fw + x;
+        if (m[i] !== 1 || real[i]) continue;
+        let a = 0, b = 0;
+        for (let dy = -FRESTA_R; dy <= FRESTA_R && !b; dy++) {
+          const yy = y + dy;
+          if (yy < 0 || yy >= fh) continue;
+          for (let dx = -FRESTA_R; dx <= FRESTA_R; dx++) {
+            const xx = x + dx;
+            if (xx < 0 || xx >= fw || dx * dx + dy * dy > FRESTA_R * FRESTA_R) continue;
+            const v = rot[yy * fw + xx];
+            if (!v) continue;
+            if (!a) a = v; else if (v !== a) { b = v; break; }
+          }
+        }
+        if (b) abrir.push(i);
+      }
+    }
+    for (const i of abrir) m[i] = 0;
+  }
+
+  /* Marquise de entrada: a parte do contorno do prédio (OSM) que a planta não cobre, em frente a
+     um acesso marcado ("entrada"), é chão coberto que liga a porta à calçada (entrada recuada do
+     Hall Sul e área coberta do Hall Norte, na UED). Fora da planta, até 6 m do acesso, e longe
+     (12,5 cm) de todo ambiente que não é acesso. Devolve a máscara (a grade grossa vira calçada). */
+  function abrirMarquise(doAndar, m, fw, fh, px, contornoPredio) {
+    const amb = doAndar.filter((f) => f.properties.tipo === 'ambiente' || f.properties.tipo === 'porta');
+    const acessos = amb.filter((f) => f.properties.entrada);
+    if (!acessos.length) return null;
+    const perto = mascara(fw, fh, px, acessos.map((f) => f.geometry), 12);
+    const outros = mascara(fw, fh, px, amb.filter((f) => !f.properties.entrada).map((f) => f.geometry), 0.25);
+    const dentroPlanta = mascara(fw, fh, px, amb.map((f) => f.geometry));
+    const externos = contornoPredio.type === 'Polygon' ? [{type: 'Polygon', coordinates: [contornoPredio.coordinates[0]]}]
+      : contornoPredio.coordinates.map((pl) => ({type: 'Polygon', coordinates: [pl[0]]}));
+    const noPredio = mascara(fw, fh, px, externos);
+    const res = new Uint8Array(fw * fh);
+    let n = 0;
+    for (let i = 0; i < fw * fh; i++) {
+      if (m[i] === 1 && perto[i] && noPredio[i] && !outros[i]) {
+        m[i] = 0;
+        if (!dentroPlanta[i]) { res[i] = 1; n++; }
+      }
+    }
+    return n ? res : null;
   }
 
   /* Fachada fechada no térreo: as plantas do PDF não desenham porta na fachada, e o corredor
@@ -301,6 +442,16 @@ export function criarMotor(campus, plantas, chao = null) {
     const custo = new Float32Array(N);
     const classe = new Uint8Array(N);
     for (let i = 0; i < N; i++) { classe[i] = dados[i * 4]; custo[i] = CUSTO[dados[i * 4]]; }
+    // Marquise de entrada (fora da planta, dentro do contorno do prédio): calçada coberta.
+    for (const f of finasG) {
+      if (!f.marquise) continue;
+      for (let r = f.r0; r < f.r1; r++) {
+        for (let c = f.c0; c < f.c1; c++) {
+          const fx = (c - f.c0) * SUB + (SUB >> 1), fy = (r - f.r0) * SUB + (SUB >> 1);
+          if (f.marquise[fy * f.fw + fx]) { const i = r * W + c; classe[i] = CLASSE.calcada; custo[i] = CUSTO[CLASSE.calcada]; }
+        }
+      }
+    }
     const grade = {custo, classe, finas: finasG};
     prepararParedes(grade);
     prepararFolga(grade);
@@ -467,21 +618,21 @@ export function criarMotor(campus, plantas, chao = null) {
         // Praça a céu aberto com planta (containers): só os containers bloqueiam (vêm da planta).
         if (['predio', 'piscina', 'quadra'].includes(f.properties.tipo) && !f.properties.ao_ar_livre) poligono(f.geometry, CLASSE.bloqueio);
       }
-      for (const p of plantas.values()) pintarAndar(p, 0, poligono, acessivel, contorno);
+      for (const p of plantas.values()) pintarAndar(p, 0, poligono, acessivel, contorno, linha);
     }, fs);
   }
 
   // Andar de cima: só aquele prédio; o resto é vazio.
   function gradeAndar(p, andar, acessivel) {
     const f = paredesDe(p, andar);
-    return desenhar(`${p.id}:${andar}:${acessivel ? 'a' : ''}`, ({ctx, poligono, contorno, cor}) => {
+    return desenhar(`${p.id}:${andar}:${acessivel ? 'a' : ''}`, ({ctx, poligono, contorno, linha, cor}) => {
       ctx.fillStyle = cor(255);
       ctx.fillRect(0, 0, W, H);
-      pintarAndar(p, andar, poligono, acessivel, contorno);
+      pintarAndar(p, andar, poligono, acessivel, contorno, linha);
     }, f ? [f] : []);
   }
 
-  function pintarAndar(p, andar, poligono, acessivel, contorno) {
+  function pintarAndar(p, andar, poligono, acessivel, contorno, linha = null) {
     const doAndar = p.doc.features.filter((f) => f.properties.andar === andar);
     const amb = doAndar.filter((f) => f.properties.tipo === 'ambiente');
     // Cada ambiente é pintado com 30 cm de borda: cobre o vão da parede (quem barra a passagem
@@ -495,6 +646,7 @@ export function criarMotor(campus, plantas, chao = null) {
     if (acessivel) for (const f of amb) if (f.properties.categoria === 'escada') poligono(f.geometry, CLASSE.bloqueio);
     for (const f of amb) if (OBSTACULO_INTERNO.has(f.properties.categoria)) poligono(f.geometry, CLASSE.bloqueio);
     for (const f of doAndar) if (f.properties.tipo === 'porta') poligono(f.geometry, CLASSE.dentro, 0.3);
+    if (linha) for (const [a, b] of pesDeRampa(p, andar)) linha([a, b], PE_RAMPA_L, CLASSE.dentro);
     // A planta não desenha a porta do elevador: uma faixa de 60 cm em volta liga a cabine
     // ao corredor (no modo acessível, a escada em volta dele fica bloqueada).
     if (contorno) {
@@ -776,6 +928,17 @@ export function criarMotor(campus, plantas, chao = null) {
     return par.trajeto;
   }
 
+  /* Custo de trocar de andar, em metros de calçada. Escada e elevador: o tempo fixo de um andar.
+     Rampa: o percurso dela (a da UED tem uns 60 m em três lances); antes valia o mesmo que a
+     escada, e a rota preferia uma rampa comprida a uma escada logo ao lado. */
+  function custoTroca(p, par, acessivel) {
+    // Fora do modo acessível, o elevador soma a espera: com escada perto, vai de escada.
+    if (par.categoria === 'elevador') return TROCA_CUSTO + (acessivel ? 0 : ESPERA_ELEVADOR_S * VELOCIDADE);
+    if (par.categoria !== 'rampa') return TROCA_CUSTO;
+    const traj = trajetoTroca(p, par);
+    return traj ? Math.max(TROCA_CUSTO * 0.5, comprimento(traj) * 1.05) : TROCA_CUSTO;
+  }
+
   // Onde se pega o conector em cada andar: perto do pé (térreo) ou do topo (em cima) da escada
   // ou rampa; elevador, a cabine e a faixa em volta.
   function bocaDe(grade, p, par, emCima) {
@@ -876,8 +1039,8 @@ export function criarMotor(campus, plantas, chao = null) {
     }
     // 3) No térreo: de qualquer saída (com o custo já gasto) a qualquer chegada (com o que falta).
     let fontes, alvos;
-    if (saidas) fontes = saidas.map((s) => ({celulas: s.celulasTerreo, g0: s.r.custo + TROCA_CUSTO}));
-    if (chegadas) alvos = chegadas.map((s) => ({celulas: s.celulasTerreo, termo: s.r.custo + TROCA_CUSTO}));
+    if (saidas) fontes = saidas.map((s) => ({celulas: s.celulasTerreo, g0: s.r.custo + custoTroca(a.predio, s.par, acessivel)}));
+    if (chegadas) alvos = chegadas.map((s) => ({celulas: s.celulasTerreo, termo: s.r.custo + custoTroca(b.predio, s.par, acessivel)}));
     if (!fontes || !alvos) {
       // Uma das pontas está no térreo: ela entra como saída (ou chegada) única.
       const opPonta = opcoesDe(terreo, fontes ? b : a);
@@ -987,7 +1150,8 @@ export function criarMotor(campus, plantas, chao = null) {
     passos.push({icone: 'inicio', texto: a.nome === 'Sua localização' ? 'Saia de onde você está' : `Saia de ${a.nome.split(' · ')[0]}`});
     for (const p of pernas) {
       if (p.troca) {
-        trocas++;
+        // Rampa: o percurso já entra nos metros (perna de ligação); escada e elevador, tempo fixo.
+        if (p.troca.via.categoria !== 'rampa' || !trajetoTroca(p.troca.para === 0 ? a.predio : b.predio, p.troca.via)) trocas++;
         // Subindo a partir do térreo sem ter entrado no prédio (rota foi direto à escada).
         const predioTroca = p.troca.para === 0 ? a.predio : b.predio;
         if (p.troca.de === 0 && predioTroca) {
