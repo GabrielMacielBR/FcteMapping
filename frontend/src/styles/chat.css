@@ -250,3 +250,268 @@ body.milton-no-painel .mi-fab-area { opacity:0; pointer-events:none; transform:s
 .mi-cartao .mi-avatar { width:56px; height:56px; }
 .as-topo-av { width:48px; height:48px; }
 .as-av { width:34px; height:34px; overflow:hidden; }
+
+/* ---------- Milton: fala própria e humores extras (chat.tsx) ---------- */
+.as-fala { margin-bottom:var(--e-2); }
+/* Confuso: inclina a cabeça de um lado para o outro. */
+body.mi-confuso .mi-avatar { animation:mi-confuso 1.2s ease-in-out 2; }
+@keyframes mi-confuso { 0%,100% { transform:rotate(0); } 30% { transform:rotate(-12deg); } 70% { transform:rotate(10deg); } }
+/* Comemorando: pulinhos. */
+body.mi-comemorando .mi-avatar { animation:mi-pulo .55s cubic-bezier(.3,1.6,.5,1) 4; }
+@keyframes mi-pulo { 0%,100% { transform:translateY(0) scale(1); } 45% { transform:translateY(-22%) scale(1.06); } }
+/* Offline: desbotado e quieto. */
+body.mi-offline .mi-avatar { filter:grayscale(1) opacity(.65); }
+@media (prefers-reduced-motion: reduce) { body.mi-confuso .mi-avatar, body.mi-comemorando .mi-avatar { animation:none; } }
+/* Recado do Milton nos avisos do mapa (erros e estados vazios). */
+.cp-toast.mi-recado { display:flex; align-items:center; gap:var(--e-2); text-align:left; }
+.cp-toast.mi-recado .mi-mini { flex:none; width:30px; height:30px; border-radius:50%; background:var(--superficie); padding:2px; }
+.cp-toast.mi-recado .mi-mini svg { width:100%; height:100%; display:block; }
+.cp-erro.mi-recado { display:flex; align-items:flex-start; gap:var(--e-2); }
+.cp-erro.mi-recado .mi-mini { flex:none; width:30px; height:30px; }
+.cp-erro.mi-recado .mi-mini svg { width:100%; height:100%; display:block; }
+
+/* Milton atrás do balcão de reclamações (milton.ts).
+   - Gravata: fundo amarelo atrás do avatar animado, que aparece pelo recorte da silhueta.
+   - Balcão: imagem na frente do avatar (::after), que a lib não substitui ao montar.
+   Ambos na área de conteúdo, que é o viewBox 0..100 da lib. !important porque cartão e botão
+   definem o "background" inteiro do avatar. */
+.mi-avatar { position:relative;
+  background-image:radial-gradient(ellipse 5% 14% at 50% 61%, #ffcf2e 96%, transparent 100%) !important;
+  background-origin:content-box !important; background-repeat:no-repeat !important; }
+.mi-avatar::after { content:""; position:absolute; inset:0; pointer-events:none;
+  background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Cpath d=%22M10 79L90 79L87 100L13 100Z%22 fill=%22%23c9a26b%22 stroke=%22%238a6a3e%22 stroke-width=%221.2%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M7 76.5L93 76.5L91 81L9 81Z%22 fill=%22%23d8b47c%22 stroke=%22%238a6a3e%22 stroke-width=%221.2%22 stroke-linejoin=%22round%22/%3E%3Cg transform=%22rotate(7 76 73.5)%22%3E%3Crect x=%2264%22 y=%2269.5%22 width=%2224%22 height=%228%22 rx=%221%22 fill=%22%234fae55%22 stroke=%22%232f7a35%22 stroke-width=%22.8%22/%3E%3Ctext x=%2276%22 y=%2275.6%22 font-size=%225.6%22 font-weight=%22800%22 text-anchor=%22middle%22 fill=%22%23123%22 font-family=%22system-ui,sans-serif%22%3EMILTON%3C/text%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+.mi-cartao .mi-avatar::after { inset:5px; }
+.as-topo-av::after { inset:3px; }
+/* Maior: o busto precisa de espaço para se ler. */
+.mi-fab .mi-avatar { width:60px; height:60px; }
+.mi-cartao .mi-avatar { width:76px; height:76px; }
+.as-topo-av { width:52px; height:52px; }
+/* Cartão: a gravata por cima do fundo claro dele (as duas camadas, nesta ordem). */
+.mi-cartao .mi-avatar {
+  background-image:radial-gradient(ellipse 5% 14% at 50% 61%, #ffcf2e 96%, transparent 100%),
+    radial-gradient(circle at 35% 30%, #fff 0%, #e9f6ff 60%, #cfeaff 100%) !important;
+  background-origin:content-box, border-box !important; }
+
+/* ---------- Paleta do Milton: balcão de papelão, marrom de barata e gravata amarela ---------- */
+:root { --mi-kraft-1:#f1d9a6; --mi-kraft-2:#d9b073; --mi-kraft-3:#b8854a; --mi-marrom:#3b2617;
+  --mi-marrom-2:#5b3a24; --mi-gravata:#ffcf2e; --mi-creme:#fff7e6; }
+.mi-heroi {
+  color:var(--mi-marrom);
+  /* Papelão: degradê quente e fibras finas na diagonal. */
+  background:
+    repeating-linear-gradient(100deg, rgb(120 80 30 / .05) 0 2px, transparent 2px 7px),
+    radial-gradient(130% 150% at 0% 0%, var(--mi-kraft-1) 0%, var(--mi-kraft-2) 55%, var(--mi-kraft-3) 100%);
+  box-shadow:0 10px 24px rgb(91 58 36 / .28), inset 0 0 0 1.5px rgb(91 58 36 / .25);
+}
+.mi-heroi::after { background:linear-gradient(115deg, transparent 30%, rgb(255 247 230 / .35) 45%, transparent 60%); background-size:250% 100%; }
+.mi-cartao strong { color:var(--mi-marrom); }
+.mi-cartao small { color:#5e4128; }
+.mi-selo { background:var(--mi-gravata); color:var(--mi-marrom); box-shadow:0 1px 0 rgb(91 58 36 / .35); }
+.mi-sugestoes button { background:var(--mi-creme); color:var(--mi-marrom-2); box-shadow:inset 0 0 0 1px rgb(91 58 36 / .22); }
+.mi-sugestoes button:hover { background:#fff; }
+.mi-cartao .mi-avatar {
+  background-image:radial-gradient(ellipse 5% 14% at 50% 61%, var(--mi-gravata) 96%, transparent 100%),
+    radial-gradient(circle at 35% 30%, #fff 0%, var(--mi-creme) 65%, #f3e2bf 100%) !important;
+  box-shadow:0 0 0 3px rgb(255 247 230 / .7), 0 2px 6px rgb(91 58 36 / .3); }
+.mi-mini { background:radial-gradient(circle at 35% 30%, #fff 0%, var(--mi-creme) 65%, #f3e2bf 100%); }
+.u-btn--milton { background:linear-gradient(120deg, var(--mi-marrom-2), #7a5135); color:var(--mi-creme); }
+.u-btn--milton .rotulo::after { content:""; display:inline-block; width:.55em; height:.8em; margin-left:.45em;
+  background:var(--mi-gravata); clip-path:polygon(30% 0, 70% 0, 100% 75%, 50% 100%, 0 75%); vertical-align:-.05em; }
+:root[data-theme=dark] .mi-heroi {
+  background:
+    repeating-linear-gradient(100deg, rgb(0 0 0 / .08) 0 2px, transparent 2px 7px),
+    radial-gradient(130% 150% at 0% 0%, #8a6338 0%, #6b4a2a 55%, #4a321c 100%);
+  color:var(--mi-creme); }
+:root[data-theme=dark] .mi-cartao strong { color:var(--mi-creme); }
+:root[data-theme=dark] .mi-cartao small { color:#ecd6ad; }
+
+/* ---------- Cartão do Milton: a foto do meme em miniatura ----------
+   Parede clara e chão de granilite; o Milton em pé atrás da mesinha de papelão "RECLAMAÇÕES"
+   (index.html, .mi-diorama). Texto ao lado, sem balão: compacto no celular. */
+.mi-heroi.mi-cena { padding:var(--e-3); color:var(--mi-marrom);
+  background:
+    radial-gradient(circle at 20% 30%, rgb(91 58 36 / .16) 0 1px, transparent 1.5px) 0 100% / 9px 7px repeat-x,
+    radial-gradient(circle at 60% 70%, rgb(91 58 36 / .12) 0 1.2px, transparent 1.7px) 3px 100% / 11px 9px repeat-x,
+    linear-gradient(180deg, #fbf7ee 0, #f1e9d9 calc(100% - 16px), #e4d7bf calc(100% - 16px), #d9cbb0 100%);
+  box-shadow:0 8px 20px rgb(91 58 36 / .2), inset 0 0 0 1.5px rgb(91 58 36 / .16); }
+.mi-cena::after { display:none; }
+.mi-cena .mi-cartao { align-items:center; gap:var(--e-3); }
+.mi-diorama { position:relative; flex:none; width:112px; height:113px; margin:-4px 0 -2px -4px; }
+.mi-cena .mi-cartao .mi-diorama .mi-avatar { position:absolute; left:8px; top:0; width:96px !important; height:96px !important;
+  padding:0; margin:0; border-radius:0; box-shadow:none; animation:none; background-color:transparent;
+  background-image:radial-gradient(ellipse 5% 14% at 50% 61%, var(--mi-gravata) 96%, transparent 100%) !important;
+  background-origin:content-box !important; }
+.mi-cena .mi-cartao .mi-avatar::after { display:none; }
+.mi-mesinha { position:absolute; left:0; top:63px; width:112px; height:50px; overflow:visible;
+  filter:drop-shadow(0 3px 2px rgb(60 40 20 / .3)); }
+.mi-cena .txt { display:flex; flex-direction:column; gap:3px; min-width:0; }
+.mi-nome { display:flex; align-items:center; gap:6px; }
+.mi-cena .mi-cartao strong { font:800 20px/1.1 'Comic Neue', 'Comic Sans MS', var(--fonte); color:var(--mi-marrom); }
+.mi-cena .mi-cartao small { color:#6b4c30; font-size:var(--t-sm); line-height:1.35; }
+.mi-cta { align-self:flex-start; margin-top:4px; padding:5px 12px; border-radius:var(--r-pill); background:var(--mi-marrom-2);
+  color:var(--mi-creme); font:var(--peso-forte) var(--t-sm)/1.2 var(--fonte); box-shadow:0 2px 0 var(--mi-marrom);
+  transition:transform var(--rapido) var(--curva); }
+.mi-cena .mi-cartao:hover .mi-cta { transform:translateX(2px); }
+.mi-cena .mi-cartao:active .mi-cta { transform:translateY(1px); box-shadow:0 1px 0 var(--mi-marrom); }
+/* Perguntas prontas como senhas de atendimento, no chão da cena. */
+.mi-cena .mi-sugestoes { margin-top:var(--e-2); padding:2px 2px 4px; }
+.mi-cena .mi-sugestoes button { position:relative; height:32px; padding:0 12px 0 24px; border-radius:4px; background:#fffdf6; color:var(--mi-marrom);
+  border:1px dashed rgb(91 58 36 / .4); box-shadow:0 1px 0 rgb(91 58 36 / .35); }
+.mi-cena .mi-sugestoes button::before { content:""; position:absolute; left:9px; top:50%; width:7px; height:7px; margin-top:-3.5px;
+  border-radius:50%; background:var(--mi-gravata); box-shadow:0 0 0 1.5px var(--mi-marrom-2); }
+.mi-cena .mi-sugestoes button:hover { background:#fff; }
+@media (max-width:420px) {
+  .mi-diorama { width:96px; height:97px; }
+  .mi-cena .mi-cartao .mi-diorama .mi-avatar { left:7px; width:82px !important; height:82px !important; }
+  .mi-mesinha { top:54px; width:96px; height:43px; }
+  .mi-cena .mi-cartao strong { font-size:18px; }
+  .mi-cena .mi-cartao small { font-size:var(--t-xs); }
+}
+
+/* ================================================================ conversa no tema do Milton
+   Sóbria: mesma paleta do cartão (creme, marrom e o amarelo da gravata só como destaque),
+   superfícies lisas, bordas finas e sombras leves. */
+.as-painel { background:#faf6ee; color:#2e2016; }
+@media (min-width:900px) { .as-painel { box-shadow:0 20px 50px rgb(60 36 18 / .3), 0 0 0 1px rgb(91 58 36 / .18); } }
+.as-topo { color:var(--mi-marrom); background:#f3e6cc; border-bottom:1px solid rgb(91 58 36 / .16); }
+.as-topo-av { padding:0; border-radius:12px; background-color:var(--mi-creme); box-shadow:inset 0 0 0 1px rgb(91 58 36 / .18); }
+.as-titulo h2 { color:var(--mi-marrom); }
+.as-titulo small { display:inline-flex; align-items:center; gap:6px; color:#6b4c30; }
+/* Luz de atendimento: verde livre, amarela pensando, vermelha sem internet. */
+.as-titulo small::before { content:""; width:7px; height:7px; border-radius:50%; background:#3c9a4a; }
+.as-topo[data-humor=thinking] .as-titulo small::before { background:#e0a800; animation:as-lampada .9s infinite alternate; }
+.as-topo[data-humor=offline] .as-titulo small::before { background:#c8372d; }
+@keyframes as-lampada { to { opacity:.4; } }
+.as-icone { background:rgb(91 58 36 / .08); color:var(--mi-marrom); }
+.as-icone:hover { background:rgb(91 58 36 / .16); }
+
+.as-av { border-radius:10px; background:var(--mi-creme); box-shadow:inset 0 0 0 1px rgb(91 58 36 / .16); }
+.as-bolha-bot, .as-parte, .as-pensando { background:#fff; color:#2e2016; border:1px solid rgb(91 58 36 / .14);
+  box-shadow:0 1px 2px rgb(60 36 18 / .06); }
+.as-fala { background:#fff8e3; border-color:rgb(201 150 0 / .3); }
+.as-selo { background:#f3e6cc; color:#6b4426; }
+.as-parte.grupo04 .as-selo { background:#fbe4cf; color:#9a4c10; }
+.as-sub { color:#8a6c50; }
+.as-cita { background:#ffe58a; color:var(--mi-marrom); }
+.as-fontes, .as-fontes a { color:#7a5a3c; }
+.as-acoes .u-btn { background:#fff; color:var(--mi-marrom); border:1px solid rgb(91 58 36 / .3); }
+.as-acoes .u-btn:hover { border-color:var(--mi-marrom-2); }
+.as-acoes .u-btn--principal { background:var(--mi-marrom-2); color:#fff; border-color:var(--mi-marrom-2); }
+.as-pontos i { background:var(--mi-marrom-2); }
+.as-bolha { background:var(--mi-marrom-2); color:#fff; }
+.as-rodape { background:#faf6ee; border-top:1px solid rgb(91 58 36 / .1); }
+.as-sugestoes button { border:1px solid rgb(91 58 36 / .22); background:#fff; color:var(--mi-marrom); }
+.as-sugestoes button:hover { border-color:var(--mi-marrom-2); }
+.as-form { background:#fff; border:1px solid rgb(91 58 36 / .2); box-shadow:0 1px 3px rgb(60 36 18 / .08); }
+.as-form:focus-within { border-color:var(--mi-marrom-2); box-shadow:0 0 0 3px rgb(255 207 46 / .45); }
+.as-form textarea { color:#2e2016; }
+.as-form textarea::placeholder { color:#9c8166; }
+.as-enviar { background:var(--mi-marrom-2); color:#fff; }
+.as-estado { color:#8a6c50; }
+
+/* Botão flutuante e recado de boas-vindas no mesmo tema. */
+.mi-fab { background:radial-gradient(circle at 35% 30%, #fff 0%, var(--mi-creme) 60%, #f3e2bf 100%);
+  box-shadow:0 8px 20px rgb(60 36 18 / .3), 0 0 0 3px #fff; }
+.mi-fab:hover { box-shadow:0 12px 26px rgb(60 36 18 / .36), 0 0 0 3px #fff; }
+.mi-fab[aria-expanded=true] { box-shadow:0 8px 20px rgb(60 36 18 / .3), 0 0 0 3px var(--mi-marrom-2); }
+.mi-fab::before { animation-name:mi-respira-2; }
+@keyframes mi-respira-2 { 0% { box-shadow:0 0 0 0 rgb(224 168 0 / .5); } 80%, 100% { box-shadow:0 0 0 14px rgb(224 168 0 / 0); } }
+.mi-fab-selo { background:var(--mi-gravata); color:var(--mi-marrom); }
+.mi-balao { background:#fffaf0; color:#2e2016; border:1px solid rgb(91 58 36 / .16); }
+.mi-balao strong { color:var(--mi-marrom); }
+.u-btn--milton { background:var(--mi-marrom-2); color:#fff; }
+
+/* Escuro: as mesmas superfícies neutras do resto do app (tokens), com o amarelo da gravata
+   como destaque. */
+:root[data-theme=dark] .as-painel, :root[data-theme=dark] .as-rodape { background:var(--fundo); color:var(--tinta); }
+:root[data-theme=dark] .as-rodape { border-top-color:rgb(255 255 255 / .08); }
+:root[data-theme=dark] .as-topo { background:var(--superficie); color:var(--tinta); border-bottom-color:rgb(255 255 255 / .08); }
+:root[data-theme=dark] .as-titulo h2 { color:var(--tinta); }
+:root[data-theme=dark] .as-titulo small { color:var(--suave); }
+:root[data-theme=dark] .as-icone { background:rgb(255 255 255 / .08); color:var(--tinta); }
+:root[data-theme=dark] .as-icone:hover { background:rgb(255 255 255 / .16); }
+:root[data-theme=dark] .as-bolha-bot, :root[data-theme=dark] .as-parte, :root[data-theme=dark] .as-pensando {
+  background:var(--superficie); color:var(--tinta); border-color:rgb(255 255 255 / .08); box-shadow:none; }
+:root[data-theme=dark] .as-fala { background:var(--superficie); border-color:rgb(255 207 46 / .45); }
+:root[data-theme=dark] .as-selo { background:rgb(255 207 46 / .14); color:#ffd95c; }
+:root[data-theme=dark] .as-parte.grupo04 .as-selo { background:rgb(255 150 80 / .14); color:#ffb27a; }
+:root[data-theme=dark] .as-sub, :root[data-theme=dark] .as-fontes, :root[data-theme=dark] .as-fontes a,
+:root[data-theme=dark] .as-estado { color:var(--suave); }
+:root[data-theme=dark] .as-acoes .u-btn { background:transparent; color:var(--tinta); border-color:rgb(255 255 255 / .2); }
+:root[data-theme=dark] .as-acoes .u-btn--principal { background:var(--mi-gravata); color:#1d1406; border-color:var(--mi-gravata); }
+:root[data-theme=dark] .as-pontos i { background:var(--mi-gravata); }
+:root[data-theme=dark] .as-bolha { background:var(--mi-gravata); color:#1d1406; }
+:root[data-theme=dark] .as-sugestoes button { background:var(--superficie); color:var(--tinta); border-color:rgb(255 255 255 / .14); }
+:root[data-theme=dark] .as-form { background:var(--superficie); border-color:rgb(255 255 255 / .14); box-shadow:none; }
+:root[data-theme=dark] .as-form textarea { color:var(--tinta); }
+:root[data-theme=dark] .as-form textarea::placeholder { color:var(--suave); }
+:root[data-theme=dark] .as-enviar { background:var(--mi-gravata); color:#1d1406; }
+:root[data-theme=dark] .mi-balao { background:var(--superficie); color:var(--tinta); border-color:rgb(255 255 255 / .1); }
+:root[data-theme=dark] .mi-balao strong { color:var(--mi-gravata); }
+/* Cartão do Milton igual nos dois temas: parede clara, texto marrom (no escuro, o fundo marrom
+   apagava o Milton). Repete os valores do claro por cima das regras escuras gerais do .mi-heroi. */
+:root[data-theme=dark] .mi-heroi.mi-cena { color:var(--mi-marrom);
+  background:
+    radial-gradient(circle at 20% 30%, rgb(91 58 36 / .16) 0 1px, transparent 1.5px) 0 100% / 9px 7px repeat-x,
+    radial-gradient(circle at 60% 70%, rgb(91 58 36 / .12) 0 1.2px, transparent 1.7px) 3px 100% / 11px 9px repeat-x,
+    linear-gradient(180deg, #fbf7ee 0, #f1e9d9 calc(100% - 16px), #e4d7bf calc(100% - 16px), #d9cbb0 100%);
+  box-shadow:0 8px 20px rgb(0 0 0 / .35); }
+:root[data-theme=dark] .mi-cena .mi-cartao strong { color:var(--mi-marrom); }
+:root[data-theme=dark] .mi-cena .mi-cartao small { color:#6b4c30; }
+
+/* "Perguntar ao Milton" (detalhes do prédio e rota): o mesmo amarelo do botão do cartão,
+   texto marrom escuro, sem enfeite. Igual nos dois temas. */
+.u-btn--milton, :root[data-theme=dark] .u-btn--milton { background:var(--mi-gravata); color:#2a1c10; border:1px solid #d9a900;
+  box-shadow:0 1px 0 #c79a00; }
+.u-btn--milton:hover { background:#ffd84d; filter:none; }
+.u-btn--milton:active { transform:translateY(1px); box-shadow:none; }
+.u-btn--milton .rotulo::after { display:none; }
+.u-btn--milton .mi-mini { background:#fff7e0; box-shadow:0 0 0 1px rgb(91 58 36 / .2); }
+
+/* "Falar com o Milton": senha de atendimento amarela, com picotes dos lados e o ícone separado
+   por uma linha tracejada. Igual nos dois temas. */
+.mi-cena .mi-cta { position:relative; display:inline-flex; align-items:center; gap:0; margin-top:6px; padding:0; border-radius:7px;
+  background:var(--mi-gravata); color:#2a1c10; border:1.5px solid var(--mi-marrom); box-shadow:none;
+  font:800 var(--t-sm)/1 var(--fonte); letter-spacing:.01em;
+  -webkit-mask:radial-gradient(circle 5px at 0 50%, transparent 4.5px, #000 5px) left / 51% 100% no-repeat,
+    radial-gradient(circle 5px at 100% 50%, transparent 4.5px, #000 5px) right / 51% 100% no-repeat;
+  mask:radial-gradient(circle 5px at 0 50%, transparent 4.5px, #000 5px) left / 51% 100% no-repeat,
+    radial-gradient(circle 5px at 100% 50%, transparent 4.5px, #000 5px) right / 51% 100% no-repeat;
+  transition:transform var(--rapido) var(--curva), background var(--rapido); }
+.mi-cena .mi-cta svg { flex:none; width:18px; height:18px; margin:0 9px 0 12px; }
+.mi-cena .mi-cta > span { padding:9px 16px 9px 10px; border-left:1.5px dashed rgb(59 38 23 / .5); white-space:nowrap; }
+.mi-cena .mi-cartao:hover .mi-cta { background:#ffd84d; transform:translateY(-1px); }
+.mi-cena .mi-cartao:active .mi-cta { transform:translateY(1px); }
+.mi-cena .mi-cartao:focus-visible .mi-cta { outline:3px solid var(--azul-500); outline-offset:3px; }
+
+/* Celular: cartão mais baixo (Milton menor, sem a descrição longa). */
+@media (max-width:899px) {
+  .mi-heroi.mi-cena { padding:var(--e-2) var(--e-3); }
+  .mi-diorama { width:84px; height:85px; margin:-2px 0 -4px -6px; }
+  .mi-cena .mi-cartao .mi-diorama .mi-avatar { left:6px; width:72px !important; height:72px !important; }
+  .mi-mesinha { top:47.6px; width:84px; height:37.5px; }
+  .mi-cena .mi-cartao strong { font-size:17px; }
+  .mi-cena .mi-cartao small { font-size:var(--t-xs); line-height:1.3; }
+  .mi-cena .mi-cta { margin-top:4px; }
+  .mi-cena .mi-cta svg { width:16px; height:16px; margin:0 7px 0 10px; }
+  .mi-cena .mi-cta > span { padding:7px 14px 7px 8px; }
+}
+
+/* Linha "Dúvida no caminho? Pergunte ao Milton" (rota): creme com borda amarela, sem o azul. */
+.mi-linha { background:#fff8e3; border:1px solid rgb(201 150 0 / .35); }
+.mi-linha strong { color:var(--mi-marrom); }
+.mi-linha small { color:#6b4c30; }
+.mi-linha .mi-mini { background:#fff; box-shadow:0 0 0 1px rgb(91 58 36 / .2); }
+:root[data-theme=dark] .mi-linha { background:var(--superficie); border-color:rgb(255 207 46 / .4); }
+:root[data-theme=dark] .mi-linha strong { color:var(--mi-gravata); }
+:root[data-theme=dark] .mi-linha small { color:var(--suave); }
+
+/* Computador: a conversa abre encostada no painel lateral (ao lado do cartão que a abriu),
+   na mesma altura dele, em vez de flutuar no canto por cima do mapa. */
+@media (min-width:900px) {
+  .as-painel { inset:auto; left:calc(var(--e-3) * 2 + 376px); top:calc(var(--e-3) + env(safe-area-inset-top, 0px)); bottom:var(--e-3);
+    right:auto; width:min(420px, calc(100vw - 376px - var(--e-3) * 3 - 80px)); height:auto; border-radius:var(--r-xl);
+    transform-origin:left center; animation:as-desliza .28s var(--curva); }
+  @keyframes as-desliza { from { opacity:0; transform:translateX(-14px); } }
+}
+@media (min-width:900px) and (prefers-reduced-motion: reduce) { .as-painel { animation:none; } }

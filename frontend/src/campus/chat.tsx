@@ -26,8 +26,10 @@ interface Parte {
   fontes?: Fonte[]; alertas?: string[]; acoes?: {url: string; rotulo: string}[];
   request_id?: string; base_version?: string; modelo?: string; backend?: string;
 }
-interface Resposta {partes?: Parte[]; erro?: string; offline?: boolean}
+interface Resposta {partes?: Parte[]; milton?: {fala: string; humor: string}; erro?: string; offline?: boolean}
 interface Turno {pergunta: string; resposta: Resposta | null}
+
+const STATUS: Record<string, string> = {thinking: 'pensando…', confuso: 'hmm…', offline: 'sem internet', comemorando: 'chegamos!'};
 
 const SUGESTOES = [
   'Onde fica o Lab. de Hardware?',
@@ -184,6 +186,9 @@ function MsgResposta({resposta}: {resposta: Resposta}) {
     <div className="as-msg bot">
       <Avatar />
       <div className="as-respostas">
+        {resposta.milton?.fala ? (
+          <div className="as-bolha-bot as-fala"><p>{inline(resposta.milton.fala, [])}</p></div>
+        ) : null}
         {resposta.erro ? (
           <p className="as-erro">
             {resposta.erro}
@@ -224,12 +229,12 @@ async function consultar(texto: string, turnos: Turno[]): Promise<Resposta> {
     });
     const dados = await r.json().catch(() => ({}));
     if (r.ok && Array.isArray(dados.partes)) return dados;
-    if (r.status === 429) return {erro: dados.detail || 'Muitas perguntas seguidas. Espere alguns segundos.'};
-    if (dados.offline) return {erro: 'Sem conexão com o servidor.', offline: true};
+    if (r.status === 429) return {erro: dados.detail || 'Ufa, muitas perguntas seguidas! Me dá uns segundinhos.'};
+    if (dados.offline) return {erro: 'Estou sem conexão com o servidor agora.', offline: true};
     return {erro: typeof dados.detail === 'string' ? dados.detail : 'Não consegui responder agora. Tente de novo.'};
   } catch {
     return controller.signal.aborted ? {erro: 'A consulta demorou demais. Uma chamada iniciada pode ainda consumir cota; aguarde antes de repetir.'}
-      : {erro: 'Sem conexão com o servidor.', offline: true};
+      : {erro: 'Estou sem conexão com o servidor agora.', offline: true};
   } finally {
     clearTimeout(limite);
   }
@@ -269,7 +274,7 @@ function Assistente() {
     const lento = setTimeout(() => setDemorando(true), 8000);
     const resposta = await consultar(pergunta, turnosRef.current);
     clearTimeout(lento);
-    humor(resposta.erro ? 'idle' : 'happy', 2600);
+    humor(resposta.erro ? (resposta.offline ? 'offline' : 'confuso') : (resposta.milton?.humor || 'happy'), 2600);
     const novos = [...turnosRef.current, {pergunta, resposta}];
     salvar(novos);
     setTurnos(novos);
@@ -336,9 +341,9 @@ function Assistente() {
   return (
     <section id="assistente" className="as-painel" role="dialog" aria-modal="false" aria-labelledby="as-titulo" hidden={!aberto}
              onKeyDown={(e) => { if (e.key === 'Escape') fechar(); }} onClick={aoClicar}>
-      <header className="as-topo">
+      <header className="as-topo" data-humor={humorAtual}>
         <span id="milton-topo" ref={topo} className="mi-avatar as-topo-av" aria-hidden="true" />
-        <div className="as-titulo"><h2 id="as-titulo">Milton</h2><small id="as-status">{humorAtual === 'thinking' ? 'pensando…' : 'Seu guia no campus'}</small></div>
+        <div className="as-titulo"><h2 id="as-titulo">Milton</h2><small id="as-status">{STATUS[humorAtual] || 'Seu guia no campus'}</small></div>
         <button id="nova" className="as-icone" type="button" aria-label="Começar de novo" title="Começar de novo" hidden={turnos.length === 0}
                 onClick={() => { setTurnos([]); salvar([]); caixa.current?.focus(); }}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5"/><path d="M4 4v4.5h4.5"/></svg>
@@ -408,10 +413,24 @@ function animar(id: string, el: HTMLElement | null, opcoes: Parameters<typeof mo
   if (miltons[id] || !el) return;
   miltons[id] = montarMilton(el, opcoes);
 }
+/* Humores do Milton. O avatar só tem idle, thinking e happy; "confuso", "comemorando" e
+   "offline" são uma animação por cima (classe mi-<humor> no <body>, ver chat.css). */
+const MOVIMENTO: Record<string, string> = {confuso: 'idle', comemorando: 'happy', offline: 'idle'};
+const EXTRAS = ['confuso', 'comemorando', 'offline'];
+let voltaHumor: ReturnType<typeof setTimeout> | undefined;
 function humor(h: string, ms?: number): void {
-  for (const m of Object.values(miltons)) m?.then((x) => x.humor(h, ms));
+  const movimento = MOVIMENTO[h] || h;
+  for (const m of Object.values(miltons)) m?.then((x) => x.humor(movimento, ms));
+  for (const e of EXTRAS) document.body.classList.toggle(`mi-${e}`, e === h);
+  clearTimeout(voltaHumor);
+  if (ms && EXTRAS.includes(h)) voltaHumor = setTimeout(() => document.body.classList.remove(`mi-${h}`), ms);
   estado.set({humor: h});
 }
+
+// Sem internet, o Milton fica "offline" (cinza e quieto) até a conexão voltar.
+addEventListener('offline', () => humor('offline'));
+addEventListener('online', () => humor('idle'));
+if (!navigator.onLine) humor('offline');
 
 /* ---------- abrir e fechar ---------- */
 
@@ -460,7 +479,7 @@ if ('IntersectionObserver' in window && $('abrir-assistente-2')) {
 createRoot($('assistente-raiz')).render(<Assistente />);
 
 // Busca do mapa e outros pontos do app falam com o Milton por aqui (AI first).
-window.milton = {abrir, fechar, perguntar: (texto) => { abrir({focar: false}); ponte.perguntar(String(texto || '').slice(0, 1000)); }};
+window.milton = {abrir, fechar, humor, perguntar: (texto) => { abrir({focar: false}); ponte.perguntar(String(texto || '').slice(0, 1000)); }};
 // Link "/?pergunta=..." (ex.: vindo do OpenClaw ou de um QR code) já abre o assistente com a pergunta.
 const inicial = new URLSearchParams(location.search).get('pergunta');
 if (inicial) window.milton.perguntar(inicial);

@@ -84,7 +84,10 @@ def test_chat_sem_llm_e_sem_rumo(chat):
     partes = {p['grupo']: p for p in r['partes']}
     assert partes['grupo09']['encontrou_base'] and 'T-004' in partes['grupo09']['resposta']
     assert partes['grupo09']['fontes'][0]['url'] == '/#ued/T-004'
-    assert partes['grupo09']['acoes'][0]['url'] == '/#ued/T-004'
+    # A resposta termina em rota: "Me leva lá" primeiro, depois "Ver no mapa".
+    assert partes['grupo09']['acoes'][0] == {'rotulo': 'Me leva lá', 'url': '/#rota=|ued/T-004', 'rota': True}
+    assert partes['grupo09']['acoes'][1]['url'] == '/#ued/T-004'
+    assert 'Me leva lá' in r['milton']['fala'] and r['milton']['humor'] == 'happy'
     assert partes['grupo04']['indisponivel'] and 'RUMO_API_URL' in partes['grupo04']['resposta']
     assert chamadas == []  # sem RUmo e sem chave, nenhuma chamada externa
 
@@ -199,7 +202,8 @@ def test_servico_sem_url_e_diferente_de_nao_encontrar_e_mapa_nao_chama_rag(chat)
         assert 'G09_API_URL' in data['partes'][0]['resposta']
         data = client.post('/api/chat', json={'mensagem': 'Onde fica o lab de hardware?'}).json()
         assert data['partes'][0]['dominio'] == 'mapa'
-        assert data['partes'][0]['acoes'][0]['url'] == '/#ued/T-004'
+        assert data['partes'][0]['acoes'][0]['url'] == '/#rota=|ued/T-004'
+        assert data['partes'][0]['acoes'][1]['url'] == '/#ued/T-004'
     assert not chamadas
 
 

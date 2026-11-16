@@ -278,6 +278,41 @@ def link_mapa(predio_id: str, sala_id: str | None = None) -> str:
     return f'/#{predio_id}/{sala_id}' if sala_id else f'/#{predio_id}'
 
 
+def link_rota(predio_id: str, sala_id: str | None = None) -> str:
+    """Link que já abre a rota a pé até a sala (ou o prédio), saindo de onde a pessoa está."""
+    return f'/#rota=|{predio_id}/{sala_id}' if sala_id else f'/#rota=|{predio_id}'
+
+
+def fala_do_milton(partes: list[dict]) -> dict:
+    """Frase curta do Milton antes das respostas, e o humor dele.
+
+    O Milton só apresenta e liga as partes: nunca repete nem resume o conteúdo de outro
+    sistema (combinado com o mentor). Montada por regras, sem LLM, para não inventar nada.
+    """
+    achou = [p for p in partes if p.get('encontrou_base') and not p.get('indisponivel')]
+    fora = [p for p in partes if p.get('indisponivel')]
+    frases: list[str] = []
+    for p in achou:
+        resumo = p.get('resumo') or {}
+        if p.get('dominio') == 'mapa' and resumo.get('lugares'):
+            n, primeiro = resumo['lugares'], resumo.get('primeiro')
+            frases.append(f'Achei {n} lugares no mapa' + (f', começando por **{primeiro}**.' if primeiro else '.') if n > 1
+                          else f'Achei **{primeiro}** no mapa.' if primeiro else 'Achei no mapa.')
+            frases.append('Toque em **Me leva lá** que eu traço o caminho.')
+        elif p.get('dominio') == 'mapa' and resumo.get('predio'):
+            frases.append(f"Achei o prédio **{resumo['predio']}**. Toque em **Me leva lá** que eu traço o caminho.")
+        elif p.get('grupo') == 'grupo04':
+            frases.append('Sobre RU e disciplinas, quem responde é o **RUmo**, com os documentos oficiais da UnB:')
+        elif p.get('grupo') == 'grupo09':
+            frases.append('Encontrei isto nos documentos de serviços e infraestrutura da FCTE:')
+    for p in fora:
+        frases.append(f"O serviço **{p.get('rotulo') or 'consultado'}** está fora do ar agora"
+                      + ('; o resto eu respondi.' if achou else '. Tenta de novo daqui a pouco?'))
+    if not achou and not fora:
+        return {'fala': 'Hmm, não achei isso por aqui. Tenta pelo nome ou código da sala, ou pelo prédio?', 'humor': 'confuso'}
+    return {'fala': ' '.join(frases), 'humor': 'happy' if achou else 'confuso'}
+
+
 def resposta_mapa_regras(pergunta: str, achado: dict) -> str:
     ambientes = achado['ambientes']
     if achado['predio']:
@@ -381,7 +416,7 @@ def contexto_da_entrada(entrada):
     return contexto
 
 
-APRESENTACAO = ('Oi! Sou o assistente do campus FCTE. Posso dizer **onde fica** uma sala, laboratório ou banheiro '
+APRESENTACAO = ('Oi! Eu sou o **Milton**, o guia do campus FCTE. Posso dizer **onde fica** uma sala, laboratório ou banheiro '
                 'e consultar documentos sobre **biblioteca, serviços e infraestrutura** (Grupo 09), '
                 'além do **RU** e das **disciplinas** (RUmo, Grupo 04). '
                 'Pergunte, por exemplo: “Onde fica o Lab. de Hardware?” ou “Quanto custa o almoço no RU?”.')
@@ -396,13 +431,21 @@ def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=Non
         texto = resposta_mapa_regras(pergunta, achado)
         if redigir and llm.ativo:
             texto = await redigir_mapa(llm, pergunta, achado, texto)
+        ambientes, predio = achado['ambientes'], achado['predio']
         acoes = ([{'rotulo': f"Ver {a['nome']} no mapa", 'url': link_mapa(a['predio_id'], a['id'])}
-                  for a in achado['ambientes'][:3]]
-                 or ([{'rotulo': f"Abrir o mapa da {achado['predio']['properties']['nome']}",
-                       'url': link_mapa(achado['predio']['properties']['id'])}] if achado['predio'] else []))
-        return {'grupo': 'grupo09', 'resposta': texto, 'encontrou_base': bool(achado['ambientes'] or achado['predio']),
-                'status': 'answered' if achado['ambientes'] or achado['predio'] else 'insufficient',
-                'dominio': 'mapa', 'rotulo': 'Mapa da FCTE', 'fontes': fontes_mapa(achado), 'acoes': acoes}
+                  for a in ambientes[:3]]
+                 or ([{'rotulo': f"Abrir o mapa da {predio['properties']['nome']}",
+                       'url': link_mapa(predio['properties']['id'])}] if predio else []))
+        # "Me leva lá" vem primeiro: a resposta termina em rota, não só em texto.
+        if ambientes:
+            acoes.insert(0, {'rotulo': 'Me leva lá', 'url': link_rota(ambientes[0]['predio_id'], ambientes[0]['id']), 'rota': True})
+        elif predio:
+            acoes.insert(0, {'rotulo': 'Me leva lá', 'url': link_rota(predio['properties']['id']), 'rota': True})
+        resumo = {'lugares': len(ambientes), 'primeiro': ambientes[0]['nome'] if ambientes else None,
+                  'predio': predio['properties']['nome'] if predio and not ambientes else None}
+        return {'grupo': 'grupo09', 'resposta': texto, 'encontrou_base': bool(ambientes or predio),
+                'status': 'answered' if ambientes or predio else 'insufficient',
+                'dominio': 'mapa', 'rotulo': 'Mapa da FCTE', 'fontes': fontes_mapa(achado), 'acoes': acoes, 'resumo': resumo}
 
     async def parte_grupo09(pergunta, contexto, origem, max_trechos=5):
         # Mapa fornece ambientes e ações. Conteúdo documental sempre vai ao RAG.
@@ -442,6 +485,7 @@ def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=Non
         if not rotas:
             return {'partes': [{'grupo': 'assistente', 'rotulo': ROTULOS['assistente'],
                                 'resposta': conversa or APRESENTACAO, 'encontrou_base': True, 'fontes': [], 'acoes': []}],
+                    'milton': {'fala': '', 'humor': 'happy'},
                     'roteamento': roteamento, 'llm': llm.ativo, 'request_id': request_id,
                     'tempo_ms': int((time.monotonic() - inicio) * 1000)}
 
@@ -464,7 +508,7 @@ def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=Non
                 # Pergunta sem pista foi aos dois só como palpite: some a parte que não achou nada.
                 partes = [p for p in partes if p['encontrou_base'] or p.get('indisponivel') or p['grupo'] in grupos_do_texto(p['pergunta'])]
             partes.sort(key=lambda p: not p['encontrou_base'])
-        return {'partes': partes, 'roteamento': roteamento, 'llm': llm.ativo, 'request_id': request_id,
+        return {'partes': partes, 'milton': fala_do_milton(partes), 'roteamento': roteamento, 'llm': llm.ativo, 'request_id': request_id,
                 'tempo_ms': int((time.monotonic() - inicio) * 1000)}
 
     @app.post('/perguntar')

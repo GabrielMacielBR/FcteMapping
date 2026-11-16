@@ -116,16 +116,28 @@
       <div id="v-inicio" class="cp-view">
         <!-- Milton é o protagonista do app (projeto da Residência em IA): cartão de destaque com
              perguntas prontas que já abrem a conversa. -->
-        <div class="mi-heroi">
+        <div class="mi-heroi mi-cena">
           <button id="abrir-assistente-2" class="mi-cartao" type="button" aria-controls="assistente">
-            <span id="milton-cartao" class="mi-avatar" aria-hidden="true"></span>
-            <span class="txt"><span class="mi-selo">IA</span><strong>Oi! Eu sou o Milton</strong><small>Seu guia do campus. Pergunte qualquer coisa e eu te levo até lá.</small></span>
+            <!-- Como a foto do meme: o Milton em pé atrás da mesinha de papelão "RECLAMAÇÕES". -->
+            <span class="mi-diorama" aria-hidden="true">
+              <span id="milton-cartao" class="mi-avatar"></span>
+              <svg class="mi-mesinha" viewBox="0 0 112 50">
+                <path d="M2 10.5L110 10.5L108 17L4 17Z" fill="#d8b47c" stroke="#7a5a32" stroke-width="1.2" stroke-linejoin="round"/>
+                <path d="M9 17L103 17L100 48L12 48Z" fill="#c69a5e" stroke="#7a5a32" stroke-width="1.2" stroke-linejoin="round"/>
+                <path d="M30 20.5h22M58 44h26" stroke="#a97f47" stroke-width="1" stroke-linecap="round" opacity=".7"/>
+                <text x="56" y="35.5" font-size="8.6" font-weight="800" text-anchor="middle" fill="#2a1c10" font-family="'Comic Neue','Comic Sans MS',system-ui,sans-serif" letter-spacing=".3">RECLAMAÇÕES</text>
+                <g transform="rotate(6 86 6)"><rect x="72" y="1.5" width="27" height="9.5" rx="1" fill="#4fae55" stroke="#2f7a35" stroke-width=".8"/>
+                  <text x="85.5" y="8.6" font-size="6.4" font-weight="800" text-anchor="middle" fill="#10251a" font-family="system-ui,sans-serif">MILTON</text></g>
+                <g transform="rotate(-4 14 5)"><rect x="4" y="1" width="21" height="10" rx="1" fill="#fbfaf6" stroke="#9a9384" stroke-width=".7"/>
+                  <rect x="10.5" y="3.4" width="8" height="5" rx=".8" fill="none" stroke="#3a3027" stroke-width=".8"/><path d="M9 9h11" stroke="#3a3027" stroke-width=".8" stroke-linecap="round"/></g>
+              </svg>
+            </span>
+            <span class="txt">
+              <span class="mi-nome"><strong>Milton</strong><span class="mi-selo">IA</span></span>
+              <small>Reclamações, dúvidas e caminhos do campus. Pergunte que eu te levo lá.</small>
+              <span class="mi-cta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.1A8 8 0 1 1 20 12Z"/><path d="M9 11h.01M12.5 11h.01M16 11h.01"/></svg><span>Falar com o Milton</span></span>
+            </span>
           </button>
-          <div class="mi-sugestoes" role="group" aria-label="Perguntas prontas para o Milton">
-            <button type="button" data-pergunta="Onde fica o banheiro mais perto?">Banheiro mais perto</button>
-            <button type="button" data-pergunta="O que tem no RU hoje?">Cardápio do RU</button>
-            <button type="button" data-pergunta="Como chego no Lab. de Hardware?">Achar uma sala</button>
-          </div>
         </div>
         <div id="atalhos" class="cp-quick" role="group" aria-label="Encontrar no campus"></div>
         <button id="compartilhar-local" class="cp-share-me" type="button">

@@ -678,7 +678,8 @@ function montarRotulosPredio() {
 
 // Tamanho dos rótulos pelo zoom: de longe só o ícone (menor) dos prédios principais, para a
 // modelagem aparecer; no meio, ícone e nome compactos; de perto, a badge inteira.
-const ZOOM_ROTULO_MEDIO = 16.6, ZOOM_ROTULO_PERTO = 17.6;
+// Nomes só bem de perto: antes apareciam cedo e tampavam a modelagem do campus.
+const ZOOM_ROTULO_MEDIO = 17.4, ZOOM_ROTULO_PERTO = 18.3;
 function nivelRotulos() {
   const z = mapa.getZoom();
   const nivel = z < ZOOM_ROTULO_MEDIO ? 'longe' : z < ZOOM_ROTULO_PERTO ? 'medio' : 'perto';
@@ -692,7 +693,7 @@ function atualizarRotulosPredio() {
   for (const m of marcasPredio) {
     const aberto = dentro && m.feicao.properties.predio === dentro;
     // Secundários só bem de perto; dentro de um prédio, só ele importa (os outros somem).
-    const minimo = m.principal ? ZOOM_PREDIOS - 1.6 : m.importante ? 17.2 : m.generico ? 18.4 : 17.8;
+    const minimo = m.principal ? ZOOM_PREDIOS + .8 : m.importante ? 18 : m.generico ? 19.2 : 18.7;
     const mostra = !aberto && z >= minimo && !(dentro && !m.principal);
     if (mostra && !m._map) m.addTo(mapa);
     if (!mostra && m._map) m.remove();
@@ -1147,7 +1148,7 @@ function montarBusca() {
       const pergunta = /\?$|^(onde|qual|quais|quanto|quando|como|que|o que|tem|existe|posso|preciso|me )/i.test(texto)
         || texto.split(/\s+/).length >= 4 || /card[aá]pio|almo[cç]o|jantar|pre[cç]o|hor[aá]rio|disciplina|pr[eé]-?requisito|mat[eé]ria/i.test(texto);
       const item = {rotulo: `Perguntar pro Milton: “${texto.length > 48 ? `${texto.slice(0, 46)}…` : texto}”`, extra: 'Ele responde e te leva até lá',
-        cor: '#e9f6ff', icone: miltonSvg(40), ir: () => { const t = campo.value; sairDaBusca(); voltar(); window.milton!.perguntar(t); }};
+        cor: '#fff1c2', icone: miltonSvg(40), ir: () => { const t = campo.value; sairDaBusca(); voltar(); window.milton!.perguntar(t); }};
       if (pergunta || !achados.length) extras.unshift(item); else extras.push(item);
     }
     const ul = $('resultados');
@@ -1435,9 +1436,9 @@ function rotaPorFrase(frase: {de: string | null; para: string}): void {
     return procurar(t, 1)[0]?.alvo || null;
   };
   const para = achar(frase.para);
-  if (!para) { aviso(`Não encontrei "${frase.para}".`); return; }
+  if (!para) { aviso(`Não achei "${frase.para}". Tenta pelo nome ou código da sala?`, 4500, 'confuso'); return; }
   const de = frase.de ? achar(frase.de) : null;
-  if (frase.de && !de) { aviso(`Não encontrei "${frase.de}".`); return; }
+  if (frase.de && !de) { aviso(`Não achei "${frase.de}". Tenta pelo nome ou código da sala?`, 4500, 'confuso'); return; }
   abrirRota(para, de);
 }
 
@@ -1451,6 +1452,7 @@ function calcularRota({mover = true} = {}): void {
   $('r-resumo').hidden = true;
   $('r-passos').replaceChildren();
   $('r-erro').hidden = true;
+  $('r-erro').classList.remove('mi-recado');
   $('r-acoes').hidden = true;
   $('r-milton').hidden = true;
   if (!origem || !destino) { $('r-calculando').hidden = true; limparDesenhoRota(); return; }
@@ -1507,8 +1509,18 @@ function pedirRota(pedido: {origem: Ponta; destino: Ponta; acessivel: boolean}):
 function erroDaRota(texto: string): void {
   if (navegando) pararNavegacao();
   limparDesenhoRota();
-  $('r-erro').textContent = texto;
-  $('r-erro').hidden = false;
+  const erro = $('r-erro');
+  erro.classList.add('mi-recado');
+  const rosto = document.createElement('span');
+  rosto.className = 'mi-mini';
+  rosto.setAttribute('aria-hidden', 'true');
+  rosto.innerHTML = miltonSvg(26);
+  const txt = document.createElement('span');
+  txt.textContent = `${texto} Me pergunta aqui embaixo que eu tento achar outro jeito.`;
+  erro.replaceChildren(rosto, txt);
+  erro.hidden = false;
+  $('r-milton').hidden = false;
+  window.milton?.humor('confuso', 2600);
 }
 
 function mostrarResultado(r: Rota, mover = true): void {
@@ -1652,6 +1664,8 @@ function decodificar(s: string | null | undefined): Ponta | null {
   }
   const [predio, id] = s.split('/');
   const p = plantas.get(predio);
+  // Só o prédio ("Me leva lá" do Milton para um prédio): a rota vai até ele.
+  if (p && !id) return {tipo: 'predio', feicao: p.predio, nome: nomeDoPredio(p.predio)};
   const f = ambienteDe(p, id);
   return p && f ? {tipo: 'sala', predio, id: f.properties.id, nome: `${f.properties.nome} (${p.nome})`} : null;
 }
@@ -1788,7 +1802,7 @@ function passoPrevia(t: number): void {
   if (pt.fim) {
     const fimDe = rotaAtual?.destino ? textoPonta(rotaAtual.destino) : 'destino';
     pararNavegacao();
-    aviso(`Chegada: ${fimDe}`);
+    aviso(`Chegamos! ${fimDe}`, 5000, 'comemorando');
     return;
   }
   previa.quadro = requestAnimationFrame(passoPrevia);
@@ -1807,7 +1821,7 @@ function conferirRota(precisao: number): void {
   if (!r || !meuPonto) return;
   if (metros(meuPonto, r.linhas.at(-1)!.geometry.coordinates.at(-1)!) < 10) {
     pararNavegacao();
-    aviso(`Você chegou: ${textoPonta(rotaAtual?.destino)}`);
+    aviso(`Chegamos! ${textoPonta(rotaAtual?.destino)}`, 5000, 'comemorando');
     return;
   }
   if (precisao > 30) return;   // leitura ruim: nem conta
@@ -1863,9 +1877,9 @@ function localizar() {
   if (!navigator.geolocation) { aviso('Este aparelho não informa a localização.'); return; }
   if (!meuPonto) aviso('Procurando você…', 0);
   vigiar((p) => {
-    if (!p) { aviso('Não deu para pegar a localização. Verifique a permissão do navegador.'); return; }
+    if (!p) { aviso('Não consegui ver onde você está. Libera a localização no navegador?', 4500, 'confuso'); return; }
     $('aviso').hidden = true;
-    if (!motor.dentroDoCampus(p)) { aviso('Você está fora do campus.'); return; }
+    if (!motor.dentroDoCampus(p)) { aviso('Você está fora do campus. Quando chegar, eu te mostro onde está.', 4500, 'confuso'); return; }
     mapa.easeTo({center: p, zoom: Math.max(mapa.getZoom(), 18), duration: reduzMovimento ? 0 : 800});
   });
 }
@@ -1928,9 +1942,20 @@ function compartilharSelecao() {
 /* ================================================================ diversos */
 
 let temporizador: ReturnType<typeof setTimeout> | undefined;
-function aviso(texto: string, ms = 4500): void {
+/* `milton`: o recado sai com o rostinho dele (erro, nada encontrado, chegada), e o humor dele muda junto. */
+function aviso(texto: string, ms = 4500, milton: string | null = null): void {
   const el = $('aviso');
-  el.textContent = texto;
+  el.classList.toggle('mi-recado', Boolean(milton));
+  if (milton) {
+    const rosto = document.createElement('span');
+    rosto.className = 'mi-mini';
+    rosto.setAttribute('aria-hidden', 'true');
+    rosto.innerHTML = miltonSvg(26);
+    const txt = document.createElement('span');
+    txt.textContent = texto;
+    el.replaceChildren(rosto, txt);
+    window.milton?.humor(milton, Math.max(ms, 2600));
+  } else el.textContent = texto;
   el.hidden = false;
   clearTimeout(temporizador);
   if (ms) temporizador = setTimeout(() => { el.hidden = true; }, ms);
@@ -1969,7 +1994,7 @@ function aplicarHash(): boolean {
   if (h.startsWith('rota=')) {
     const link = lerHashRota(bruto);
     const destino = link && decodificar(link.destino);
-    if (!destino) { aviso('O destino deste link de rota não existe mais no mapa.'); return false; }
+    if (!destino) { aviso('Esse destino não existe mais no mapa. Me pergunta pelo nome que eu procuro.', 6000, 'confuso'); return false; }
     const origem = decodificar(link!.origem);
     visaoGeral(false);
     rotaAtual = {origem: null, destino: null, acessivel: link.acessivel};
@@ -2297,5 +2322,5 @@ async function iniciar() {
 iniciar().catch((e) => {
   console.error(e);
   fecharAbertura();
-  aviso('Não foi possível abrir o mapa do campus. A coleta continua em /coleta.', 0);
+  aviso('Não consegui abrir o mapa 3D aqui. Mas pode me perguntar onde fica qualquer sala, e a coleta continua em /coleta.', 0, 'confuso');
 });

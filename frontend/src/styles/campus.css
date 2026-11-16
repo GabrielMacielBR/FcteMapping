@@ -504,3 +504,32 @@ h1, h2, h3, .cp-titulo, .cp-detalhe h2 { letter-spacing:var(--entreletra-titulo)
 .cp-step small { font-size:var(--t-sm); color:var(--suave); }
 .cp-facts li { font-size:var(--t-md); color:var(--tinta-2); }
 .u-btn { font-weight:var(--peso-forte); }
+
+/* ---------------------------------------------------------------- rótulos como POI de mapa
+   Sem caixa branca: só o ícone num círculo pequeno com aro branco e o nome com halo, como nos
+   apps de mapa. Tampa bem menos a modelagem. A badge (pílula) volta só no selecionado e ao
+   passar o mouse. Nunca scale/translate (o MapLibre posiciona o marcador pelo transform). */
+.cp-pin { gap:5px; background:none; box-shadow:none; color:#1d2733; padding:0 !important;
+  text-shadow:0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 4px rgb(255 255 255 / .9); }
+.cp-pin::after { display:none; }
+.cp-pin .ico { box-shadow:0 0 0 2px #fff, 0 1px 4px rgb(0 0 0 / .35); }
+.cp-pin .nome { max-width:150px; overflow:hidden; text-overflow:ellipsis; font-weight:700; letter-spacing:-.005em; }
+.cp-pin.simples { color:#33404d; }
+.cp-pin { --pin-ico:24px; --pin-svg:14px; }
+.cp-pin.simples, [data-rotulos=perto] .cp-pin.simples { --pin-ico:18px; --pin-svg:11px; }
+[data-rotulos=medio] .cp-pin, [data-rotulos=medio] .cp-pin.simples, [data-rotulos=longe] .cp-pin { --pin-ico:18px; --pin-svg:11px; }
+.cp-pin:hover, .cp-pin:focus-visible { box-shadow:none; }
+.cp-pin:hover .nome, .cp-pin:focus-visible .nome, .cp-pin.ativo .nome {
+  display:inline; padding:3px 8px; border-radius:var(--r-pill); background:var(--superficie); text-shadow:none;
+  box-shadow:0 2px 8px rgb(0 0 0 / .25); }
+.cp-pin.ativo { background:none; color:#fff; }
+.cp-pin.ativo .ico { background:var(--pin-cor); color:#fff; box-shadow:0 0 0 2.5px #fff, 0 0 0 5px var(--pin-cor); }
+.cp-pin.ativo .nome { background:var(--pin-cor); color:#fff; }
+.movendo-mapa .cp-pin { opacity:.5; }
+:root[data-theme=dark] .cp-pin { background:none; box-shadow:none; color:#eef3f8;
+  text-shadow:0 0 2px #0b1420, 0 0 2px #0b1420, 0 0 3px #0b1420, 0 0 4px rgb(11 20 32 / .9); }
+:root[data-theme=dark] .cp-pin.simples { color:#d3dde8; }
+:root[data-theme=dark] .cp-pin .ico { box-shadow:0 0 0 2px #0b1420, 0 1px 4px rgb(0 0 0 / .5); }
+:root[data-theme=dark] .cp-pin:hover .nome, :root[data-theme=dark] .cp-pin:focus-visible .nome { background:#1a2739; }
+:root[data-theme=dark] .cp-pin.ativo { background:none; }
+:root[data-theme=dark] .cp-pin.ativo .ico { box-shadow:0 0 0 2.5px #0b1420, 0 0 0 5px var(--pin-cor); }

@@ -39,5 +39,5 @@ interface Window {
   climaFcte?: import('./campus/clima.ts').ControleClima | null;
   modoLeveFcte?: boolean;
   configFcte?: {abrir(): void};
-  milton?: {abrir(opcoes?: {focar?: boolean}): void; fechar(): void; perguntar(texto: string): void};
+  milton?: {abrir(opcoes?: {focar?: boolean}): void; fechar(): void; perguntar(texto: string): void; humor(h: string, ms?: number): void};
 }
