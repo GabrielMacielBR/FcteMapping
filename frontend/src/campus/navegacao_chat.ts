@@ -26,6 +26,7 @@ interface MapaNavegacao {
   exibir(origem: Alvo, destino: Alvo, rota: Rota, acessivel: boolean): void;
 }
 let mapa: MapaNavegacao | null = null;
+export const ORIGEM_GPS = '__gps__';
 export function registrarNavegacaoChat(adaptador: MapaNavegacao) { mapa = adaptador; }
 const chave = (l: LocalRag) => `${l.predio_id}/${l.ambiente_id}`;
 const alvo = (l: LocalRag): Alvo => ({tipo: 'sala', predio: l.predio_id, id: l.ambiente_id, nome: l.nome});
@@ -57,14 +58,14 @@ export async function resolverNavegacao(plano: PlanoNavegacao, escolhas: Escolha
   const origens = mapa.origens();
   let origem: Alvo | null = null;
   let filtroPredio: string | null = null;
-  let motivo = 'Escolha de onde você vai sair para eu calcular o caminho.';
-  if (escolhas.origem) {
+  let motivo = 'De onde você vai sair? Use sua localização ou escolha o prédio, andar e ambiente. Depois eu comparo os caminhos e traço a rota.';
+  if (escolhas.origem && escolhas.origem !== ORIGEM_GPS) {
     const o = origens.find((o) => o.chave === escolhas.origem);
     if (o) {
       const [predio, id] = o.chave.split('/');
       origem = {tipo: 'sala', predio, id, nome: o.rotulo};
     }
-  } else {
+  } else if (escolhas.origem === ORIGEM_GPS) {
     const gps = await mapa.gps();
     if (gps && Date.now() - gps.instante <= 30000 && gps.precisao <= 35 && mapa.dentroDoCampus(gps.ponto)) {
       const predio = mapa.predioEm(gps.ponto);

@@ -28,7 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .config import Settings
 from .consultas_rag import perguntar_grupo09, perguntar_rumo, indisponivel
-from .navegacao import pedido_navegacao
+from .navegacao import pedido_navegacao, navegacao_pelo_mapa
 
 log = logging.getLogger('coleta.assistente')
 FUSO = ZoneInfo('America/Sao_Paulo')
@@ -296,7 +296,9 @@ def fala_do_milton(partes: list[dict]) -> dict:
     frases: list[str] = []
     for p in achou:
         resumo = p.get('resumo') or {}
-        if p.get('dominio') == 'mapa' and resumo.get('lugares'):
+        if p.get('navegacao', {}).get('operacao') in {'proximidade', 'rota'}:
+            frases.append('Vou traçar o caminho. Primeiro, me diga de onde você vai sair.')
+        elif p.get('dominio') == 'mapa' and resumo.get('lugares'):
             n, primeiro = resumo['lugares'], resumo.get('primeiro')
             frases.append(f'Achei {n} lugares no mapa' + (f', começando por **{primeiro}**.' if primeiro else '.') if n > 1
                           else f'Achei **{primeiro}** no mapa.' if primeiro else 'Achei no mapa.')
@@ -451,15 +453,19 @@ def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=Non
 
     async def parte_grupo09(pergunta, contexto, origem, max_trechos=5):
         navegacao = pedido_navegacao(pergunta)
+        resultado = None
         if navegacao and settings.g09_api_url.strip():
             destino, atual = urlsplit(settings.g09_api_url), urlsplit(origem)
             if destino.hostname == atual.hostname and (destino.hostname not in {'127.0.0.1', 'localhost', '::1'} or destino.port == atual.port):
                 return indisponivel('grupo09', 'G09_API_URL aponta para o próprio orquestrador.')
             resultado = await perguntar_grupo09(settings, pergunta, contexto | {'navegacao': navegacao}, max_trechos, transport)
-            if resultado.get('navegacao', {}).get('locais') or navegacao['operacao'] == 'contar':
+            if resultado.get('navegacao', {}).get('locais'):
                 return resultado
-            # Servidor antigo/ambiente não curado: localização simples ainda usa o mapa.
-            if navegacao['operacao'] in ('proximidade', 'rota') and resultado.get('navegacao'):
+        if navegacao and navegacao['operacao'] != 'listar':
+            espacial = navegacao_pelo_mapa(navegacao, _ambientes(plantas()))
+            if espacial:
+                return espacial
+            if resultado is not None:
                 return resultado
         # Mapa fornece ambientes e ações. Conteúdo documental sempre vai ao RAG.
         if re.search(MAPA, normalizar(pergunta)) and not re.search(CONTEUDO_SERVICO, normalizar(pergunta)):

@@ -67,3 +67,49 @@ def pedido_navegacao(pergunta: str) -> dict | None:
         nome = re.sub(r'\b(?:no|na|do|da|ao|a|o|em|predio|terreo|superior|uac|ued|ldtea|por favor)\b', ' ', nome)
         pedido['nome'] = re.sub(r'\s+', ' ', nome).strip(' ?.!')[:200]
     return pedido
+
+
+def navegacao_pelo_mapa(pedido: dict, ambientes: list[dict]) -> dict | None:
+    """Fallback espacial completo, sem pedir à LLM para decidir proximidade."""
+    locais = []
+    for a in ambientes:
+        # Mesmo escopo conferido das fichas do RAG; não incluir sanitários inferidos.
+        if a['predio_id'] not in {'uac', 'ued'}:
+            continue
+        if pedido.get('predio_id') and a['predio_id'] != pedido['predio_id']:
+            continue
+        if pedido.get('andar') is not None and a['nivel'] != pedido['andar']:
+            continue
+        if pedido.get('categoria') and a['categoria'] != pedido['categoria']:
+            continue
+        if pedido.get('nome'):
+            texto = ''.join(c for c in unicodedata.normalize('NFKD', pedido['nome'].casefold())
+                            if not unicodedata.combining(c))
+            codigo = re.sub(r'[^a-z0-9]', '', texto)
+            palavras = {('laboratorio' if t in {'lab', 'labs'} else t)
+                        for t in re.findall(r'[a-z0-9]+', texto) if t not in {'de', 'da', 'do', 'a', 'o'}}
+            if codigo != a['codigo'] and not palavras <= a['termos']:
+                continue
+        locais.append(a)
+    if not locais or len(locais) > 300:
+        return None
+    fontes, numeros, destinos = [], {}, []
+    for a in locais:
+        unidade = (a['predio_id'], a['nivel'])
+        if unidade not in numeros:
+            n = len(fontes) + 1
+            numeros[unidade] = n
+            fontes.append({'n': n, 'doc_id': f"planta-{a['predio_id']}-{a['nivel']}",
+                'titulo': f"Mapa interno · {a['predio']} · {a['andar']}",
+                'orgao': 'Grupo 09 · mapeamento da FCTE', 'pagina': None,
+                'url': f"/#{a['predio_id']}/{a['id']}"})
+        destinos.append({'predio_id': a['predio_id'], 'predio': a['predio'], 'ambiente_id': a['id'],
+            'nome': a['nome'], 'andar': a['nivel'], 'andar_nome': a['andar'],
+            'categoria': a['categoria'], 'fonte_n': numeros[unidade]})
+    refs = ' '.join(f'[{f["n"]}]' for f in fontes)
+    return {'grupo': 'grupo09', 'dominio': 'mapa', 'rotulo': 'Mapa da FCTE',
+            'status': 'answered', 'encontrou_base': True, 'fontes': fontes,
+            'resposta': f'O mapa registra **{len(destinos)}** ambientes para esse pedido. {refs}',
+            'backend': 'inventario_mapa_local',
+            'navegacao': {'operacao': pedido['operacao'], 'total': len(destinos),
+                          'acessivel': pedido.get('acessivel', False), 'locais': destinos}}

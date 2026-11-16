@@ -12,7 +12,7 @@ import {createRoot} from 'react-dom/client';
 import {miltonSvg, montarMilton, type Milton} from './milton.ts';
 import {Loja, useLoja} from './loja.ts';
 import {$} from '../shared/dom.ts';
-import {resolverNavegacao, type PlanoNavegacao, type EscolhasNavegacao, type ResolucaoNavegacao} from './navegacao_chat.ts';
+import {ORIGEM_GPS, resolverNavegacao, type PlanoNavegacao, type EscolhasNavegacao, type ResolucaoNavegacao} from './navegacao_chat.ts';
 
 const CHAVE = 'campus-fcte-chat-v1';
 const MAX_TURNOS = 30;
@@ -145,7 +145,18 @@ function CartaoParte({p: inicial}: {p: Parte}) {
   const [p, setParte] = useState(inicial);
   const [escolha, setEscolha] = useState('');
   const [calculando, setCalculando] = useState(false);
+  const [usandoGps, setUsandoGps] = useState(false);
   useEffect(() => { setParte(inicial); setEscolha(''); }, [inicial]);
+  const continuar = async (valor: string) => {
+    if (!valor || !p.navegacao_pendente || calculando) return;
+    setCalculando(true);
+    setUsandoGps(valor === ORIGEM_GPS);
+    try {
+      setParte(await prepararNavegacao(p, {...p.navegacao_escolhas, [p.navegacao_pendente.tipo]: valor}));
+      setEscolha('');
+    } catch { setParte({...p, resposta: 'Não consegui calcular o caminho. Escolha a origem e tente novamente.'}); }
+    finally { setCalculando(false); setUsandoGps(false); }
+  };
   const fontes = Array.isArray(p.fontes) ? p.fontes : [];
   const classes = ['as-parte', p.grupo];
   if (p.indisponivel) classes.push('fora');
@@ -163,16 +174,16 @@ function CartaoParte({p: inicial}: {p: Parte}) {
       </div>
       <div className="as-texto"><Blocos texto={p.resposta} fontes={fontes} /></div>
       {p.navegacao_pendente ? (
-        <form className="as-localizacao" onSubmit={async (e) => {
+        <form className="as-localizacao" onSubmit={(e) => {
           e.preventDefault();
-          if (!escolha || !p.navegacao_pendente || calculando) return;
-          setCalculando(true);
-          try {
-            setParte(await prepararNavegacao(p, {...p.navegacao_escolhas, [p.navegacao_pendente.tipo]: escolha}));
-            setEscolha('');
-          } catch { setParte({...p, resposta: 'Não consegui calcular o caminho. Escolha a origem e tente novamente.'}); }
-          finally { setCalculando(false); }
+          void continuar(escolha);
         }}>
+          {p.navegacao_pendente.tipo === 'origem' ? (
+            <button className="u-btn u-btn--principal" type="button" disabled={calculando}
+                    onClick={() => { void continuar(ORIGEM_GPS); }}>
+              {usandoGps ? 'Obtendo sua localização…' : 'Usar minha localização'}
+            </button>
+          ) : null}
           <label>
             {p.navegacao_pendente.tipo === 'origem' ? 'De onde você vai sair?' : 'Para qual ambiente você quer ir?'}
             <select value={escolha} onChange={(e) => setEscolha(e.target.value)} disabled={calculando}>
@@ -183,7 +194,7 @@ function CartaoParte({p: inicial}: {p: Parte}) {
           <button className="u-btn u-btn--principal" type="submit" disabled={!escolha || calculando}>
             {calculando ? 'Calculando caminhos…' : 'Continuar e calcular rota'}
           </button>
-          <span role="status" aria-live="polite">{calculando ? 'Comparando os caminhos nas plantas do campus.' : ''}</span>
+          <span role="status" aria-live="polite">{calculando ? usandoGps ? 'Aguardando a localização autorizada no navegador.' : 'Comparando os caminhos nas plantas do campus.' : ''}</span>
         </form>
       ) : null}
       {alertas.length ? (
