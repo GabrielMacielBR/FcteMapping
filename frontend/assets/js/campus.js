@@ -2094,6 +2094,18 @@ async function iniciar() {
   });
   addEventListener('resize', posicionarMira);
   instalarToqueAnimado();
+  // Versão nova publicada: o service worker novo assume e a página recarrega uma vez, para
+  // não continuar rodando o código antigo (o motor de rotas antigo saía pela rampa da UED).
+  if (navigator.serviceWorker) {
+    const tinha = !!navigator.serviceWorker.controller;
+    let recarregou = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!tinha || recarregou || navegando) return;
+      recarregou = true;
+      location.reload();
+    });
+    navigator.serviceWorker.getRegistration().then((reg) => reg?.update()).catch(() => {});
+  }
   $('r-para').addEventListener('click', () => escolherPonta('destino'));
   $('r-trocar').addEventListener('click', () => { [rotaAtual.origem, rotaAtual.destino] = [rotaAtual.destino, rotaAtual.origem]; atualizarCamposRota(); calcularRota(); });
   $('r-acessivel').addEventListener('click', () => { rotaAtual.acessivel = !rotaAtual.acessivel; atualizarCamposRota(); calcularRota(); });

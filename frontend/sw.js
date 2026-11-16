@@ -148,6 +148,12 @@ async function networkFirst(event, request, key = request) {
   }).catch(() => null));
   const hit = await caches.open(SHELL).then((cache) => cache.match(key, {ignoreSearch: true}));
   if (!hit) return fresh.catch(() => offline());
+  // Código do app (JS/CSS) nunca sai do cache só porque o servidor está lento: misturar
+  // versões rodava o motor de rotas antigo com a página nova. Só sem rede nenhuma.
+  if (/\.(js|mjs|css|geojson)$/.test(new URL(request.url || key, self.location.href).pathname)) {
+    try { const r = await fresh; if (r.status < 500) return r; } catch { /* sem rede */ }
+    return hit;
+  }
   let timer;
   const slow = new Promise((resolve) => { timer = setTimeout(() => resolve(null), NETWORK_TIMEOUT); });
   try {
