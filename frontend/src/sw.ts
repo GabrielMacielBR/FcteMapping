@@ -248,14 +248,15 @@ function tx<T>(db: IDBDatabase, store: string, mode: IDBTransactionMode, action:
 
 async function backgroundFlush(): Promise<number> {
   const db = await idb();
-  const items = (await tx<ItemFila[]>(db, 'queue', 'readonly', (store) => store.index('createdAt').getAll()))
-    .filter((item) => item.state !== 'done' && !item.permanent && item.photo
-      && !(item.state === 'sending' && Date.now() - (item.startedAt || 0) < 120000)
-      && (!item.nextAttempt || item.nextAttempt <= Date.now())
-      // Coleta com mais fotos do que cabe num envio, ou já meio enviada: fica para a página (sync.ts).
-      && !item.savedId && (item.extraPhotos || []).length <= Math.max(0, (item.maxPerRequest ?? 4) - 1));
+  const ids = await tx(db, 'queue', 'readonly', (store) => store.index('createdAt').getAllKeys());
   let sent = 0;
-  for (const item of items) {
+  for (const id of ids) {
+    const item = await tx<ItemFila | undefined>(db, 'queue', 'readonly', (store) => store.get(id));
+    if (!item || item.state === 'done' || item.permanent || !item.photo
+      || (item.state === 'sending' && Date.now() - (item.startedAt || 0) < 120000)
+      || (item.nextAttempt && item.nextAttempt > Date.now())
+      // Coleta com mais fotos do que cabe num envio, ou já meio enviada: fica para a página (sync.ts).
+      || item.savedId || (item.extraPhotos || []).length > Math.max(0, (item.maxPerRequest ?? 4) - 1)) continue;
     const body = new FormData();
     body.append('image', item.photo!, item.photoName || 'coleta.jpg');
     for (const [index, extra] of (item.extraPhotos || []).entries()) body.append('extra_images', extra, `extra-${index + 1}.jpg`);

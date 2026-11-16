@@ -134,17 +134,19 @@ export async function flush({force = false} = {}): Promise<SyncReport> {
 
 async function run(force: boolean): Promise<void> {
   let sent = 0, failed = 0;
-  const items = (await db.all()).filter((item) => ready(item, force));
-  if (!items.length) {
+  const ids = await db.ids(true);
+  if (!ids.length) {
     await announce({state: 'idle', sent: 0, failed: 0, message: ''});
     return;
   }
-  await announce({state: 'sending', sent: 0, failed: 0, remaining: items.length, message: `Enviando ${items.length} coleta(s)…`});
-  for (const [index, original] of items.entries()) {
+  await announce({state: 'sending', sent: 0, failed: 0, remaining: ids.length, message: `Conferindo ${ids.length} coleta(s) na fila…`});
+  for (const [index, id] of ids.entries()) {
+    const original = await db.get(id);
+    if (!original || !ready(original, force)) continue;
     let item = original;
     await db.put({...item, state: db.STATES.sending, startedAt: Date.now(), lastError: ''});
-    await announce({state: 'sending', remaining: items.length - index,
-                    message: `Enviando ${index + 1} de ${items.length}: ${item.record.name}`});
+    await announce({state: 'sending', remaining: ids.length - index,
+                    message: `Enviando ${index + 1} de ${ids.length}: ${item.record.name}`});
     try {
       let {response, data}: {response: Resp; data: Json} = item.savedId
         ? {response: {ok: true, status: 200, headers: new Headers()}, data: {id: item.savedId}} : await send(item);
@@ -211,16 +213,18 @@ export async function retry(clientId: string): Promise<SyncReport | undefined> {
 
 /* Pergunta ao servidor quais coletas da fila ele já tem (OFF-06). */
 export async function checkServer() {
-  const items = await db.all();
-  if (!items.length) return {checked: 0, confirmed: 0, recovered: 0, missing: 0};
+  const ids = await db.ids();
+  if (!ids.length) return {checked: 0, confirmed: 0, recovered: 0, missing: 0};
   const response = await fetch('/api/records/status', {
     method: 'POST', headers: {'Content-Type': 'application/json'}, credentials: 'same-origin',
-    body: JSON.stringify({client_ids: items.map((item) => item.client_id)}), signal: AbortSignal.timeout(TIMEOUT_MS),
+    body: JSON.stringify({client_ids: ids}), signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!response.ok) throw new Error(`O servidor respondeu ${response.status}.`);
   const {found, checked_at: checkedAt} = await response.json();
   let confirmed = 0, recovered = 0, missing = 0;
-  for (const item of items) {
+  for (const id of ids) {
+    const item = await db.get(id);
+    if (!item) continue;
     const serverId = found[item.client_id];
     if (serverId && item.state !== db.STATES.done) {
       // Chegou ao servidor mas o celular não soube (envio interrompido): marca como enviada.
@@ -237,7 +241,7 @@ export async function checkServer() {
     }
   }
   await db.setting('lastCheck', checkedAt);
-  return {checked: items.length, confirmed, recovered, missing};
+  return {checked: ids.length, confirmed, recovered, missing};
 }
 
 export async function registerBackgroundSync() {

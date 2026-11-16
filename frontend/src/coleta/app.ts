@@ -210,6 +210,11 @@ function showStep(step: number, focus = true): void {
 async function showView(view: string): Promise<void> {
   if (busy || saving || preparingBuilding) return;
   currentView = view;
+  if (view !== 'queue') {
+    $('queue-list').replaceChildren();
+    for (const url of queueObjectUrls) URL.revokeObjectURL(url);
+    queueObjectUrls = [];
+  }
   $('collect-view').hidden = view !== 'collect';
   $('queue-view').hidden = view !== 'queue';
   $('records-view').hidden = view !== 'records';
@@ -842,7 +847,7 @@ async function enqueueRecord(name: string): Promise<Json> {
     createdAt: record.queued_at,
     lastError: '',
   });
-  await refreshQueueBadge();
+  await refreshQueueBadge().catch(() => {});
   lastFields = {name, nameEdited: Boolean($('place-name').dataset.edited || $('quick-name').dataset.edited),
     building: currentBuilding(), floor: $('floor').value, floorOther: $('floor-other').value,
     category: $('final-category').value, tags: [...selectedTags], notes: $('notes').value,
@@ -890,6 +895,7 @@ async function saveRecord(event?: Event): Promise<void> {
   try {
     const record = await enqueueRecord(name);
     savedId = record.client_id;
+    releasePhotos();
     rememberContext();
     $('success-message').textContent = online()
       ? `${name} entrou na fila e está sendo enviada. O servidor borra os rostos e salva tudo.`
@@ -897,7 +903,8 @@ async function saveRecord(event?: Event): Promise<void> {
     $('save-status').textContent = 'Coleta na fila do celular.';
     showStep(5);
   } catch (error) {
-    showError(`Não foi possível guardar a coleta no celular: ${msg(error)}. Confira o espaço livre do aparelho.`);
+    errors.report({message: `Falha ao guardar coleta: ${error instanceof Error ? error.name : 'erro sem causa'}`, source: 'coleta/guardar'});
+    showError(`Não foi possível guardar a coleta no celular. ${db.storageError(error)}`);
     $('save-status').textContent = 'O formulário foi preservado.';
   } finally {
     saving = false;
@@ -919,25 +926,33 @@ async function quickSave(takeNext: boolean): Promise<void> {
     resetDraft(true);
     if (takeNext) { $('camera').value = ''; $('camera').click(); }
   } catch (error) {
-    $('quick-status').textContent = `Não foi possível guardar: ${msg(error)}`;
+    errors.report({message: `Falha ao guardar coleta: ${error instanceof Error ? error.name : 'erro sem causa'}`, source: 'coleta/guardar-rapido'});
+    $('quick-status').textContent = `Não foi possível guardar. ${db.storageError(error)}`;
   } finally {
     saving = false;
     updateControls();
   }
 }
 
-function resetDraft(keepContext: boolean): void {
-  selectedFile = null; savedId = null; analysis = null; photoSource = 'gallery';
-  buildingEdited = false;
+/* O IndexedDB já confirmou a gravação: não reter imagens decodificadas na tela de sucesso. */
+function releasePhotos(): void {
+  selectedFile = null;
   extraFiles = [];
   paintExtras();
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = null;
+  for (const id of ['preview', 'analysis-preview', 'review-preview', 'quick-preview']) $(id).removeAttribute('src');
+  for (const id of ['image', 'camera', 'extra-camera']) $(id).value = '';
+}
+
+function resetDraft(keepContext: boolean): void {
+  releasePhotos();
+  savedId = null; analysis = null; photoSource = 'gallery';
+  buildingEdited = false;
   $('code').value = '';
   $('exif-note').hidden = true;
   $('nearby-warning').hidden = true;
   clearLocation();
-  if (previewUrl) URL.revokeObjectURL(previewUrl);
-  previewUrl = null;
-  for (const id of ['preview', 'analysis-preview', 'review-preview', 'quick-preview']) $(id).removeAttribute('src');
   for (const id of ['image', 'camera', 'notes', 'final-description']) $(id).value = '';
   $('reviewed').checked = false;
   $('result').hidden = true; $('preview-wrap').hidden = true; $('photo-picker').hidden = false;

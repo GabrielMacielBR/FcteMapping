@@ -51,7 +51,7 @@ function open(): Promise<IDBDatabase> {
       request.result.onversionchange = () => { request.result.close(); connection = null; };
       resolve(request.result);
     };
-    request.onerror = () => reject(request.error);
+    request.onerror = () => reject(request.error || new Error('Não foi possível abrir o armazenamento local.'));
     request.onblocked = () => reject(new Error('Outra aba está atualizando o banco local. Feche as demais abas.'));
   }).catch((error) => { connection = null; throw error; });
   return connection;
@@ -61,10 +61,18 @@ async function run<T>(store: string, mode: IDBTransactionMode, action: (s: IDBOb
   const db = await open();
   return new Promise<T>((resolve, reject) => {
     const transaction = db.transaction(store, mode);
-    const result = action(transaction.objectStore(store));
+    let requestError: DOMException | null = null;
+    // O erro da requisição propaga até a transação antes de transaction.error existir.
+    // Esperar onabort preserva a causa original e evita rejeitar com null.
+    transaction.onerror = (event) => {
+      const target = event.target;
+      if (target instanceof IDBRequest) requestError = target.error;
+    };
+    transaction.onabort = () => reject(transaction.error || requestError || new Error('Transação cancelada no armazenamento local.'));
+    let result: IDBRequest<T> | T;
+    try { result = action(transaction.objectStore(store)); }
+    catch (error) { transaction.abort(); reject(error); return; }
     transaction.oncomplete = () => resolve(result instanceof IDBRequest ? result.result : result);
-    transaction.onerror = () => reject(transaction.error);
-    transaction.onabort = () => reject(transaction.error || new Error('Transação cancelada.'));
   });
 }
 
@@ -75,8 +83,26 @@ export async function available() {
   try { await open(); return true; } catch { return false; }
 }
 
-export function enqueue(item: QueueItem): Promise<IDBValidKey> {
-  return run('queue', 'readwrite', (store) => store.put(item));
+export async function enqueue(item: QueueItem): Promise<IDBValidKey> {
+  // File do Android pode depender de um provedor temporário da câmera/galeria.
+  // Copiar os bytes antes de abrir a transação produz um Blob independente.
+  // Uma foto por vez, sem base64, sem decodificar pixels e sem mudar o conteúdo.
+  const copy = async (photo: Blob) => new Blob([await photo.arrayBuffer()], {type: photo.type});
+  const photo = item.photo ? await copy(item.photo) : undefined;
+  const extraPhotos: Blob[] = [];
+  for (const extra of item.extraPhotos || []) extraPhotos.push(await copy(extra));
+  return put({...item, photo, extraPhotos});
+}
+
+export function storageError(error: unknown): string {
+  const name = error && typeof error === 'object' && 'name' in error ? String(error.name) : '';
+  if (name === 'QuotaExceededError') return 'O armazenamento reservado ao site está cheio (QuotaExceededError). Envie a fila ou exporte uma cópia antes de liberar espaço.';
+  if (name === 'NotReadableError' || name === 'NotFoundError') return `O navegador perdeu o acesso à foto (${name}). Escolha a foto novamente na galeria; os dados do formulário foram mantidos.`;
+  if (name === 'InvalidStateError' || name === 'UnknownError' || name === 'AbortError') {
+    return `O navegador não concluiu a gravação local (${name}). A coleta ainda não foi confirmada; tente salvar novamente. Se persistir, feche outras abas e reabra o app sem apagar os dados do site.`;
+  }
+  if (name === 'DataCloneError') return 'O navegador não conseguiu gravar a foto ou os dados no armazenamento local (DataCloneError). Escolha a foto novamente e tente salvar.';
+  return error instanceof Error ? `${name || 'Erro'}: ${error.message}` : 'Falha no armazenamento local sem detalhes fornecidos pelo navegador. Tente salvar novamente sem apagar os dados do site.';
 }
 
 export function put(item: QueueItem): Promise<IDBValidKey> {
@@ -95,11 +121,26 @@ export function all(): Promise<QueueItem[]> {
   return run('queue', 'readonly', (store) => store.index('createdAt').getAll());
 }
 
+/* Percorre a fila por chave; só a coleta em envio precisa trazer os Blobs. */
+export async function ids(waitingOnly = false): Promise<string[]> {
+  const requests = await run('queue', 'readonly', (store) => ({
+    ordered: store.index('createdAt').getAllKeys(),
+    waiting: waitingOnly ? [STATES.pending, STATES.sending, STATES.failed]
+      .map((state) => store.index('state').getAllKeys(state)) : [],
+  }));
+  if (!waitingOnly) return requests.ordered.result.map(String);
+  const waiting = new Set(requests.waiting.flatMap((request) => request.result));
+  return requests.ordered.result.filter((id) => waiting.has(id)).map(String);
+}
+
 export async function counts(): Promise<Counts> {
-  const items = await all();
-  const tally: Counts = {pending: 0, sending: 0, failed: 0, done: 0, total: items.length, waiting: 0};
-  for (const item of items) tally[item.state] = (tally[item.state] || 0) + 1;
+  const requests = await run('queue', 'readonly', (store) => Object.fromEntries(
+    Object.values(STATES).map((state) => [state, store.index('state').count(state)]),
+  ) as Record<State, IDBRequest<number>>);
+  const tally: Counts = {pending: 0, sending: 0, failed: 0, done: 0, total: 0, waiting: 0};
+  for (const state of Object.values(STATES)) tally[state] = requests[state].result;
   tally.waiting = tally.pending + tally.sending + tally.failed;
+  tally.total = tally.waiting + tally.done;
   return tally;
 }
 

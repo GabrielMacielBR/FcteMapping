@@ -184,6 +184,8 @@ GPS no celular exige HTTPS com certificado válido; `http://IP-DO-PC:8000` norma
 
 Antes de levar a campo, siga o roteiro de [docs/teste-celular.md](docs/teste-celular.md): câmera, GPS, instalação, mapa offline, envio em segundo plano, leitor de código, ditado e leitor de tela só podem ser confirmados num aparelho real.
 
+Ao salvar, a fila copia os bytes da foto para um Blob independente da câmera/galeria e só confirma após a transação do IndexedDB terminar. Contagens usam os índices sem carregar fotos; o envio da página e do service worker lê uma coleta por vez. As prévias são liberadas após salvar ou sair da fila. Falhas mostram o tipo de erro do armazenamento, como `QuotaExceededError` ou `NotReadableError`, em vez de `null`. Falha local não comprova falta de RAM nem erro do Gemini. Não apague os dados do site para tentar corrigir: isso remove as coletas ainda não enviadas.
+
 ## Mapa interno dos prédios
 
 `/planta` mostra cada prédio em 3D, andar por andar, no estilo de mapa de shopping: salas, laboratórios, banheiros, escadas e elevador com cor e ícone. Ao tocar numa sala, **Fotografar este ambiente** abre a coleta já preenchida (prédio, andar, nome, código da sala e o ponto da sala no lugar do GPS). Depois de salvar, **Escolher a próxima sala no mapa** volta ao mapa, que marca com ✓ as salas já fotografadas e mostra quantas faltam no andar.
