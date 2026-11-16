@@ -64,6 +64,7 @@ let marcasPredio = [], marcasSala = [];
 let tresD = true;
 let historico = [];           // pilha de vistas do painel
 let rotaAtual = null;         // {origem, destino, acessivel, resultado}
+let mirando = null;           // 'origem' | 'destino' enquanto escolhe com o pino fixo no centro
 let escolhendo = null;        // 'origem' | 'destino' enquanto escolhe na busca ou no mapa
 let meuPonto = null;          // [lng, lat]
 let marcaEu = null, vigia = null, navegando = false;
@@ -540,7 +541,7 @@ const saiDe = (id, c, z) => z < ZOOM_SAI || (!dentroDe(c, anelExterno(plantas.ge
 
 function conferirDentro() {
   // Animação da rota (ou de "ver por dentro") já decidiu o prédio e o andar: não brigar com ela.
-  if (travado) return;
+  if (travado || mirando) return;
   const z = mapa.getZoom(), c = centroVisivel();
   if (dentro) {
     if (saiDe(dentro, c, z)) sair(false);
@@ -704,6 +705,7 @@ const ALTURAS = {baixo: () => 178, meio: () => Math.round(innerHeight * 0.5), al
 function altura(nome) {
   const painel = $('painel');
   painel.dataset.altura = nome;
+  if (mirando) setTimeout(posicionarMira, 280);
   if (largo()) {
     painel.style.height = '';
     document.documentElement.style.setProperty('--folha', '0px');
@@ -747,7 +749,7 @@ function arrastavel() {
   alca.addEventListener('pointercancel', fim);
 }
 
-const VISTAS = ['v-inicio', 'v-lista', 'v-detalhe', 'v-rota'];
+const VISTAS = ['v-inicio', 'v-lista', 'v-detalhe', 'v-rota', 'v-mira'];
 
 function mostrarVista(id, {empilhar = true, alt} = {}) {
   const atual = VISTAS.find((v) => !$(v).hidden);
@@ -767,6 +769,7 @@ function voltar() {
 }
 
 function inicio() {
+  fecharMira();
   historico = [];
   limparSelecao();
   limparRota();
@@ -1152,6 +1155,12 @@ function atualizarCamposRota() {
   $('r-para').querySelector('.rotulo').textContent = textoPonta(destino) || 'Escolha o destino';
   $('r-para').classList.toggle('vazio', !destino);
   $('r-acessivel').setAttribute('aria-pressed', String(acessivel));
+  $('r-aqui').hidden = origem?.nome === 'Sua localização';
+  // O campo que mudou dá um "pulo" (Waze): fica claro o que foi escolhido.
+  for (const [id, x] of [['r-de', origem], ['r-para', destino]]) {
+    const el = $(id), chave = x ? JSON.stringify([x.tipo, x.id, x.lngLat, x.nome]) : '';
+    if (el.dataset.chave !== chave) { el.dataset.chave = chave; if (x) { el.classList.remove('mudou'); void el.offsetWidth; el.classList.add('mudou'); } }
+  }
 }
 
 function definirPonta(x) {
@@ -1177,9 +1186,139 @@ function escolherPonta(qual) {
 function escolherNoMapa() {
   $('busca').value = '';
   $('busca').blur();
-  altura('baixo');
-  aviso(escolhendo === 'origem' ? 'Toque no mapa onde você está' : 'Toque no mapa para onde quer ir', 0);
+  abrirMira(escolhendo || 'destino');
 }
+
+/* ---------- escolher no mapa com o pino fixo (como no Waze) ----------
+   O pino fica parado no meio da parte livre do mapa e o mapa anda por baixo: arrastar
+   ajusta, tocar num lugar leva o mapa até lá, e "Confirmar" usa o ponto sob o pino. Nada
+   de entrar/sair de prédio sozinho nem de câmera pulando enquanto se escolhe. */
+function pontoDaMira() {
+  const m = margem(), tela = mapa.getContainer();
+  return [(m.left + tela.clientWidth - m.right) / 2, (m.top + tela.clientHeight - m.bottom) / 2];
+}
+
+function posicionarMira() {
+  if (!mirando) return;
+  const [x, y] = pontoDaMira();
+  const el = $('mira');
+  el.style.left = `${x}px`;
+  el.style.top = `${y}px`;
+}
+
+function alvoNaMira() {
+  let ll;
+  try { ll = mapa.unproject(pontoDaMira()).toArray(); } catch { ll = mapa.getCenter().toArray(); }
+  // Dentro do prédio aberto: a sala sob o pino (rota até a porta dela, não até um ponto solto).
+  const p = dentro && plantas.get(dentro);
+  if (p) {
+    const sala = p.doc.features.find((f) => f.properties.tipo === 'ambiente' && f.properties.andar === p.andar
+      && f.properties.nomeado && dentroDe(ll, f.geometry.coordinates[0]));
+    if (sala) return {tipo: 'sala', predio: p.id, id: sala.properties.id, nome: `${sala.properties.nome} (${p.nome})`};
+  }
+  const pr = motor.predioEm(ll);
+  return {tipo: 'ponto', lngLat: ll, nome: pr?.nome ? `Ponto ${femininoPredio(pr.nome) ? 'na' : 'no'} ${pr.nome}` : 'Ponto no mapa'};
+}
+
+let miraQuadro = null;
+function atualizarNomeMira() {
+  if (!mirando || miraQuadro) return;
+  miraQuadro = requestAnimationFrame(() => {
+    miraQuadro = null;
+    if (!mirando) return;
+    const bruto = alvoNaMira().nome, nome = bruto === 'Ponto no mapa' ? bruto : bruto.replace(/^Ponto (no|na) /, '');
+    const el = $('mira-nome');
+    if (el.textContent !== nome) { el.textContent = nome; el.parentElement.classList.remove('troca'); void el.offsetWidth; el.parentElement.classList.add('troca'); }
+  });
+}
+
+function abrirMira(qual) {
+  escolhendo = null;
+  mirando = qual;
+  sairDaBusca();
+  $('aviso').hidden = true;
+  $('mira-titulo').textContent = qual === 'origem' ? 'Arraste o mapa até de onde você sai' : 'Arraste o mapa até para onde você vai';
+  $('mira-confirmar').textContent = qual === 'origem' ? 'Confirmar partida' : 'Confirmar destino';
+  mostrarVista('v-mira', {alt: 'baixo'});
+  document.body.classList.add('mirando');
+  const el = $('mira');
+  el.classList.toggle('destino', qual === 'destino');
+  el.hidden = false;
+  el.classList.remove('cai'); void el.offsetWidth; el.classList.add('cai');
+  posicionarMira();
+  setTimeout(posicionarMira, 320);   // depois da folha baixar
+  // Começa onde faz sentido (a ponta já escolhida ou você), sem pular se já está perto.
+  const atual = rotaAtual?.[qual];
+  const centroIni = atual?.lngLat || (qual === 'origem' && meuPonto && motor.dentroDoCampus(meuPonto) ? meuPonto : null);
+  if (centroIni || mapa.getZoom() < 17) {
+    const [x, y] = pontoDaMira(), tela = mapa.getContainer();
+    mapa.easeTo({center: centroIni || mapa.getCenter(), zoom: Math.max(mapa.getZoom(), 17.6),
+      offset: [x - tela.clientWidth / 2, y - tela.clientHeight / 2], duration: reduzMovimento ? 0 : 700, essential: true});
+  }
+  atualizarNomeMira();
+}
+
+function fecharMira() {
+  mirando = null;
+  document.body.classList.remove('mirando');
+  $('mira').hidden = true;
+}
+
+function confirmarMira() {
+  if (!mirando) return;
+  const qual = mirando, alvo = alvoNaMira();
+  const el = $('mira');
+  el.classList.add('fixa');
+  vibrar(15);
+  setTimeout(() => {
+    el.classList.remove('fixa');
+    fecharMira();
+    escolhendo = qual;
+    definirPonta(alvo);
+  }, reduzMovimento ? 0 : 260);
+}
+
+function cancelarMira() {
+  fecharMira();
+  if (rotaAtual) mostrarVista('v-rota', {empilhar: false, alt: 'meio'});
+  else inicio();
+}
+
+/* Todo botão do sistema afunda ao apertar, volta com mola e solta uma onda do ponto do
+   toque (como no Waze). Delegado no documento: vale também para botões criados depois. */
+function instalarToqueAnimado() {
+  if (reduzMovimento) return;
+  const ALVO = 'button, .u-btn, .u-chip, [role=button], [role=option]';
+  let apertado = null;
+  const soltar = () => {
+    if (!apertado) return;
+    const b = apertado;
+    apertado = null;
+    b.classList.remove('aperta');
+    b.classList.remove('solta'); void b.offsetWidth; b.classList.add('solta');
+    setTimeout(() => b.classList.remove('solta'), 400);
+  };
+  document.addEventListener('pointerdown', (ev) => {
+    const b = ev.target.closest(ALVO);
+    if (!b || b.disabled || b.closest('.maplibregl-ctrl')) return;
+    apertado = b;
+    b.classList.add('aperta');
+    if (getComputedStyle(b).overflow === 'hidden') {
+      const r = b.getBoundingClientRect(), d = Math.hypot(r.width, r.height) * 2;
+      const onda = document.createElement('span');
+      onda.className = 'cp-onda';
+      onda.style.left = `${ev.clientX - r.left}px`;
+      onda.style.top = `${ev.clientY - r.top}px`;
+      onda.style.setProperty('--d', `${d}px`);
+      b.append(onda);
+      setTimeout(() => onda.remove(), 600);
+    }
+  }, {passive: true});
+  for (const t of ['pointerup', 'pointercancel', 'pointerleave', 'dragstart']) document.addEventListener(t, soltar, {passive: true});
+}
+
+// Toque curto no aparelho (Android); iPhone ignora.
+function vibrar(ms = 10) { try { navigator.vibrate?.(ms); } catch { /* sem vibração */ } }
 
 function rotaPorFrase(frase) {
   const achar = (t) => {
@@ -1626,6 +1765,7 @@ function usarGps(automatico = false) {
       escolhendo = null;
       mostrarVista('v-rota', {empilhar: false, alt: 'meio'});
       atualizarCamposRota();
+      $('r-rapidos').classList.add('chama');   // o próximo passo pisca: marcar no mapa
       return;
     }
     escolhendo = 'origem';
@@ -1881,6 +2021,11 @@ async function iniciar() {
     mapa.on('rotate', () => { $('bussola').querySelector('svg').style.transform = `rotate(${-mapa.getBearing()}deg)`; });
 
     mapa.on('click', (ev) => {
+      if (mirando) {
+        const [x, y] = pontoDaMira();
+        mapa.panBy([ev.point.x - x, ev.point.y - y], {duration: reduzMovimento ? 0 : 450, essential: true});
+        return;
+      }
       if (escolhendo) { definirPonta({tipo: 'ponto', lngLat: ev.lngLat.toArray(), nome: motor.predioEm(ev.lngLat.toArray())?.nome ? `Ponto ${femininoPredio(motor.predioEm(ev.lngLat.toArray()).nome) ? 'na' : 'no'} ${motor.predioEm(ev.lngLat.toArray()).nome}` : 'Ponto no mapa'}); return; }
       if (dentro) {
         const detalhe = mapa.queryRenderedFeatures(ev.point, {layers: [`${dentro}-detalhes`, `${dentro}-degraus`]})[0];
@@ -1926,6 +2071,29 @@ async function iniciar() {
   });
   $('d-compartilhar').addEventListener('click', compartilharSelecao);
   $('r-de').addEventListener('click', () => escolherPonta('origem'));
+  $('r-aqui').addEventListener('click', () => { vibrar(); usarGps(); });
+  $('r-no-mapa').addEventListener('click', () => { vibrar(); $('r-rapidos').classList.remove('chama'); abrirMira('origem'); });
+  $('mira-confirmar').addEventListener('click', confirmarMira);
+  $('mira-cancelar').addEventListener('click', cancelarMira);
+  $('mira-gps').addEventListener('click', () => {
+    vibrar();
+    vigiar((p) => {
+      if (!p || !mirando) { if (!p) aviso('Não deu para pegar a localização.'); return; }
+      if (!motor.dentroDoCampus(p)) { aviso('Você está fora do campus.'); return; }
+      const [x, y] = pontoDaMira(), tela = mapa.getContainer();
+      mapa.easeTo({center: p, zoom: Math.max(mapa.getZoom(), 18), offset: [x - tela.clientWidth / 2, y - tela.clientHeight / 2], duration: reduzMovimento ? 0 : 700});
+    });
+  });
+  mapa.on('movestart', () => { if (mirando) $('mira').classList.add('levanta'); });
+  mapa.on('move', atualizarNomeMira);
+  mapa.on('moveend', () => {
+    if (!mirando) return;
+    const el = $('mira');
+    el.classList.remove('levanta', 'cai'); void el.offsetWidth; el.classList.add('cai');
+    atualizarNomeMira();
+  });
+  addEventListener('resize', posicionarMira);
+  instalarToqueAnimado();
   $('r-para').addEventListener('click', () => escolherPonta('destino'));
   $('r-trocar').addEventListener('click', () => { [rotaAtual.origem, rotaAtual.destino] = [rotaAtual.destino, rotaAtual.origem]; atualizarCamposRota(); calcularRota(); });
   $('r-acessivel').addEventListener('click', () => { rotaAtual.acessivel = !rotaAtual.acessivel; atualizarCamposRota(); calcularRota(); });
