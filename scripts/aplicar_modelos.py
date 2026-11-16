@@ -1,7 +1,7 @@
 """Reaplica só os modelos de acabamento num mapa interno já gerado, sem reler o PDF.
 
 Uso:
-    python -m scripts.aplicar_modelos config/plantas/ued.json frontend/assets/data/ued.geojson
+    python -m scripts.aplicar_modelos config/plantas/ued.json frontend/public/assets/data/ued.geojson
 
 Na mesma ordem do scripts/planta_para_geojson.py: escadas por lances
 ('escadas_modeladas'), poços das escadas ('acessos_verticais'), guarda-corpo do

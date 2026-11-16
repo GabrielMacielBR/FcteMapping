@@ -1,7 +1,7 @@
 """Chão do campus em 3D: lote, gramados, ruas na largura real, vagas, calçadas e árvores.
 
 Uso:
-    python -m scripts.campus_chao [--saida frontend/assets/data/chao.geojson] [--osm map.json]
+    python -m scripts.campus_chao [--saida frontend/public/assets/data/chao.geojson] [--osm map.json]
                                   [--mosaicos URL] [--conferencia pasta]
 
 Fontes:
@@ -404,7 +404,7 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
     # Prédios: o campus.geojson já junta os multipolígonos do OSM (a UED é uma relação),
     # e os exteriores modelados cobrem pórticos, rampas e pátios fora do contorno do OSM.
     for nome in ('campus.geojson', 'exteriores.geojson'):
-        caminho = RAIZ / 'frontend/assets/data' / nome
+        caminho = RAIZ / 'frontend/public/assets/data' / nome
         if not caminho.exists():
             continue
         for f in json.loads(caminho.read_text(encoding='utf-8'))['features']:
@@ -413,7 +413,7 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
                 cv2.fillPoly(m_predio, [q.px(f['geometry']['coordinates'][0])], 1)
     # Laje do térreo dos mapas internos: cobre pátios e jardins internos (já paisagísticos).
     for nome in ('uac.geojson', 'ued.geojson'):
-        caminho = RAIZ / 'frontend/assets/data' / nome
+        caminho = RAIZ / 'frontend/public/assets/data' / nome
         if caminho.exists():
             for f in json.loads(caminho.read_text(encoding='utf-8'))['features']:
                 if f['properties'].get('tipo') == 'piso' and f['properties'].get('andar') == 0:
@@ -618,7 +618,7 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--saida', default=str(RAIZ / 'frontend/assets/data/chao.geojson'))
+    ap.add_argument('--saida', default=str(RAIZ / 'frontend/public/assets/data/chao.geojson'))
     ap.add_argument('--osm', help='JSON da API do OSM já baixado (map.json); sem ele, baixa o recorte do campus')
     ap.add_argument('--mosaicos', default='http://127.0.0.1:8000/tiles/sat/{z}/{x}/{y}.jpg',
                     help='URL dos mosaicos de satélite ({z}/{x}/{y}); "" para não usar a foto')

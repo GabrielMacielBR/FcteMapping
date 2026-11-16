@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from backend.main import create_app
 
-from .conftest import make_settings
+from .conftest import make_settings, pagina_de, script_da_pagina
 
 RAIZ = Path(__file__).resolve().parents[1]
 
@@ -23,9 +23,9 @@ def mosaico(lat, lon, z):
 def test_inicio_e_o_mapa_do_campus_e_a_coleta_fica_em_coleta(tmp_path):
     with TestClient(create_app(make_settings(tmp_path))) as client:
         inicio = client.get('/')
-        assert inicio.status_code == 200 and 'campus.js' in inicio.text
+        assert inicio.status_code == 200 and pagina_de(inicio.text) == 'campus'
         coleta = client.get('/coleta')
-        assert coleta.status_code == 200 and 'app.js' in coleta.text
+        assert coleta.status_code == 200 and pagina_de(coleta.text) == 'coleta'
         # Link antigo da coleta guiada pela planta continua funcionando.
         antigo = client.get('/?predio=ued&sala=T-012', follow_redirects=False)
         assert antigo.status_code == 307 and antigo.headers['location'] == '/coleta?predio=ued&sala=T-012'
@@ -50,7 +50,7 @@ def test_satelite_busca_uma_vez_e_so_no_campus(tmp_path):
 
 
 def test_mapa_do_campus_liga_predios_aos_mapas_internos():
-    campus = json.loads((RAIZ / 'frontend/assets/data/campus.geojson').read_text(encoding='utf-8'))
+    campus = json.loads((RAIZ / 'frontend/public/assets/data/campus.geojson').read_text(encoding='utf-8'))
     predios = {f['properties'].get('predio') for f in campus['features'] if f['properties']['tipo'] == 'predio'}
     assert {'ued', 'uac'} <= predios
     assert all(f['properties']['altura'] > 0 for f in campus['features'] if f['properties']['tipo'] == 'predio')
@@ -59,7 +59,10 @@ def test_mapa_do_campus_liga_predios_aos_mapas_internos():
 
 def test_mapa_inicial_abre_sem_login_e_o_resto_continua_protegido(tmp_path):
     with TestClient(create_app(make_settings(tmp_path, app_password='senha-bem-comprida-123'))) as client:
-        for caminho in ('/', '/assets/js/campus.js', '/assets/data/campus.geojson', '/health',
+        # Com build, o bundle do mapa (/static/...) também abre sem login.
+        script = script_da_pagina(client.get('/').text)
+        bundle = (script,) if script.startswith('/static/') else ()
+        for caminho in ('/', *bundle, '/assets/data/campus.geojson', '/health',
                         '/api/plantas', '/api/plantas/ued', '/sw.js'):
             assert client.get(caminho).status_code == 200, caminho
         for caminho in ('/coleta', '/api/records', '/api/export.csv', '/planta/editar', '/api/plantas/ued/fundos/0'):

@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 from uuid import UUID
 
 from fastapi import Body, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.concurrency import run_in_threadpool
@@ -134,6 +135,8 @@ def create_app(settings: Settings | None = None, *, tile_transport=None, chat_tr
         yield
 
     app = FastAPI(title='Coleta FCTE', version='0.4.0', lifespan=lifespan)
+    # GeoJSON do campus (~5 MB) e bundles do Vite caem para ~1/8 comprimidos.
+    app.add_middleware(GZipMiddleware, minimum_size=1024)
     provider = get_provider(settings)
     buildings = BuildingCatalog(settings.building_catalog_path)
     tiles = TileCache(settings, tile_transport)
@@ -215,7 +218,7 @@ def create_app(settings: Settings | None = None, *, tile_transport=None, chat_tr
         return JSONResponse({'detail': str(exc)}, status_code=503)
 
     # Mapa público (PUBLIC_MAP): só leitura do que a página inicial carrega.
-    mapa_publico = re.compile(r'^(/|/sw\.js|/manifest\.webmanifest|/health|/assets/.*|/tiles/.*|/api/plantas(/[^/]+)?)$')
+    mapa_publico = re.compile(r'^(/|/sw\.js|/manifest\.webmanifest|/health|/assets/.*|/static/.*|/tiles/.*|/api/plantas(/[^/]+)?)$')
 
     # O assistente fica na mesma página e só lê o que já é público (mapas e documentos da UnB).
     # O limite por IP (RATE_LIMIT_CHAT) segura abuso.

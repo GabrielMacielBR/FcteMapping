@@ -1,7 +1,7 @@
 """Exterior dos prédios com mapa interno: fachadas, telhado e pátios vistos de fora.
 
 Uso:
-    python -m scripts.modelos_exterior --saida frontend/assets/data/exteriores.geojson
+    python -m scripts.modelos_exterior --saida frontend/public/assets/data/exteriores.geojson
 
 Lê a seção "exterior" de cada config/plantas/<id>.json listado em
 config/plantas/predios.json e desenha, em metros da planta (mesma âncora do mapa
@@ -322,7 +322,7 @@ def gerar(predios_json=RAIZ / 'config/plantas/predios.json'):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--saida', default=str(RAIZ / 'frontend/assets/data/exteriores.geojson'))
+    ap.add_argument('--saida', default=str(RAIZ / 'frontend/public/assets/data/exteriores.geojson'))
     args = ap.parse_args()
     geo = gerar()
     Path(args.saida).write_text(json.dumps(geo, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')

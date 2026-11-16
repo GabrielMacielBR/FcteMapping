@@ -44,3 +44,23 @@ def basic(user, password):
 def client(tmp_path):
     with TestClient(create_app(make_settings(tmp_path))) as test_client:
         yield test_client
+
+
+# Páginas do Vite: com build (frontend/dist) o HTML aponta para /static/<entrada>-<hash>.js;
+# sem build, para o fonte em /src/. Os testes aceitam os dois.
+ENTRADAS = {'campus': ('/src/campus/main.tsx', '/static/campus-'), 'coleta': ('/src/coleta/main.ts', '/static/coleta-'),
+            'planta': ('/src/planta/main-planta.ts', '/static/planta-'), 'editor': ('/src/planta/main-editor.ts', '/static/editor-')}
+
+
+def script_da_pagina(html: str) -> str:
+    """Endereço do script de entrada (type=module) da página."""
+    import re
+    achado = re.search(r'<script type="module"[^>]*src="([^"]+)"', html)
+    assert achado, 'página sem script de entrada'
+    return achado.group(1)
+
+
+def pagina_de(html: str) -> str | None:
+    """Qual página do frontend (campus, coleta, planta, editor) este HTML carrega."""
+    script = script_da_pagina(html)
+    return next((nome for nome, (fonte, build) in ENTRADAS.items() if script == fonte or script.startswith(build)), None)

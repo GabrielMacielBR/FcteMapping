@@ -8,7 +8,7 @@ from PIL import Image
 from PIL.TiffImagePlugin import IFDRational as R
 import pytest
 
-JS = Path(__file__).resolve().parents[1] / 'frontend' / 'assets' / 'js'
+JS = Path(__file__).resolve().parents[1] / 'frontend' / 'src' / 'coleta'
 node = shutil.which('node')
 pytestmark = pytest.mark.skipif(node is None, reason='Node não instalado')
 
@@ -22,7 +22,7 @@ def run(script: str) -> object:
 def read_gps(path: Path):
     return run(f'''
 import {{readFileSync}} from 'node:fs';
-const {{readGps}} = await import({json.dumps((JS / 'exif.js').as_uri())});
+const {{readGps}} = await import({json.dumps((JS / 'exif.ts').as_uri())});
 const file = new File([readFileSync({json.dumps(str(path))})], 'f.jpg', {{type: 'image/jpeg', lastModified: 0}});
 console.log(JSON.stringify(await readGps(file)));
 ''')
@@ -48,7 +48,7 @@ def test_offline_building_suggestion_matches_server_rule():
     catalog = {'type': 'FeatureCollection', 'features': [
         {'type': 'Feature', 'properties': {'id': 'uac', 'name': 'UAC'}, 'geometry': {'type': 'Polygon', 'coordinates': [square]}}]}
     result = run(f'''
-const geo = await import({json.dumps((JS / 'geo.js').as_uri())});
+const geo = await import({json.dumps((JS / 'geo.ts').as_uri())});
 const catalog = {json.dumps(catalog)};
 console.log(JSON.stringify([
   geo.suggest(catalog, {{latitude: -15.99, longitude: -48.04, accuracy: 10}}).status,

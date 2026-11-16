@@ -8,3 +8,5 @@
 !requirements.lock.txt
 !Dockerfile
 backend/**/__pycache__/
+frontend/node_modules/
+frontend/dist/

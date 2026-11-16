@@ -1,0 +1,182 @@
+/* Fila local: as coletas vivem aqui até o servidor confirmar o salvamento.
+   A foto fica como Blob no IndexedDB, que sobrevive a fechar o app e ficar sem bateria. */
+/* Uma coleta na fila. `record` é o JSON que vai para /api/records. */
+export interface QueueItem {
+  client_id: string;
+  state: State;
+  createdAt: string;
+  record: Record<string, any>;
+  photo?: Blob;
+  photoName?: string;
+  extraPhotos?: Blob[];
+  photoKeys?: string[];
+  analyzeOnSync?: boolean;
+  maxPerRequest?: number;
+  attempts?: number;
+  nextAttempt?: number;
+  startedAt?: number;
+  permanent?: boolean;
+  lastError?: string;
+  savedId?: string | null;
+  extrasSent?: number;
+  duplicate?: boolean;
+  privacy?: unknown;
+  analysisError?: string;
+  sentAt?: string;
+  sentBy?: string;
+  serverChecked?: string;
+  serverMissing?: string;
+}
+
+export interface Counts {pending: number; sending: number; failed: number; done: number; total: number; waiting: number}
+
+const NAME = 'coleta-fcte';
+const VERSION = 1;
+let connection: Promise<IDBDatabase> | null = null;
+
+function open(): Promise<IDBDatabase> {
+  if (connection) return connection;
+  connection = new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open(NAME, VERSION);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains('queue')) {
+        const queue = db.createObjectStore('queue', {keyPath: 'client_id'});
+        queue.createIndex('state', 'state');
+        queue.createIndex('createdAt', 'createdAt');
+      }
+      if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv', {keyPath: 'key'});
+    };
+    request.onsuccess = () => {
+      request.result.onversionchange = () => { request.result.close(); connection = null; };
+      resolve(request.result);
+    };
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error('Outra aba está atualizando o banco local. Feche as demais abas.'));
+  }).catch((error) => { connection = null; throw error; });
+  return connection;
+}
+
+async function run<T>(store: string, mode: IDBTransactionMode, action: (s: IDBObjectStore) => IDBRequest<T> | T): Promise<T> {
+  const db = await open();
+  return new Promise<T>((resolve, reject) => {
+    const transaction = db.transaction(store, mode);
+    const result = action(transaction.objectStore(store));
+    transaction.oncomplete = () => resolve(result instanceof IDBRequest ? result.result : result);
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error || new Error('Transação cancelada.'));
+  });
+}
+
+export const STATES = {pending: 'pending', sending: 'sending', failed: 'failed', done: 'done'} as const;
+export type State = typeof STATES[keyof typeof STATES];
+
+export async function available() {
+  try { await open(); return true; } catch { return false; }
+}
+
+export function enqueue(item: QueueItem): Promise<IDBValidKey> {
+  return run('queue', 'readwrite', (store) => store.put(item));
+}
+
+export function put(item: QueueItem): Promise<IDBValidKey> {
+  return run('queue', 'readwrite', (store) => store.put(item));
+}
+
+export function get(clientId: string): Promise<QueueItem | undefined> {
+  return run('queue', 'readonly', (store) => store.get(clientId));
+}
+
+export function remove(clientId: string): Promise<undefined> {
+  return run('queue', 'readwrite', (store) => store.delete(clientId));
+}
+
+export function all(): Promise<QueueItem[]> {
+  return run('queue', 'readonly', (store) => store.index('createdAt').getAll());
+}
+
+export async function counts(): Promise<Counts> {
+  const items = await all();
+  const tally: Counts = {pending: 0, sending: 0, failed: 0, done: 0, total: items.length, waiting: 0};
+  for (const item of items) tally[item.state] = (tally[item.state] || 0) + 1;
+  tally.waiting = tally.pending + tally.sending + tally.failed;
+  return tally;
+}
+
+export async function clearDone() {
+  const items = await all();
+  await Promise.all(items.filter((item) => item.state === STATES.done).map((item) => remove(item.client_id)));
+  return items.filter((item) => item.state === STATES.done).length;
+}
+
+export async function setting(key: string, value?: any): Promise<any> {
+  if (value === undefined) {
+    const row = await run<{value: unknown} | undefined>('kv', 'readonly', (store) => store.get(key));
+    return row ? row.value : undefined;
+  }
+  await run('kv', 'readwrite', (store) => store.put({key, value}));
+  return value;
+}
+
+/* ---------- espaço no aparelho ---------- */
+
+/* Pede ao navegador para não apagar a fila sozinho quando faltar espaço. */
+export async function persist() {
+  try { return await navigator.storage?.persist?.() ?? false; } catch { return false; }
+}
+
+/* {usage, quota, free, ratio, persisted} em bytes, ou null sem suporte. */
+export async function storage() {
+  try {
+    const estimate = await navigator.storage?.estimate?.();
+    if (!estimate?.quota) return null;
+    const persisted = await navigator.storage.persisted?.().catch(() => false);
+    return {usage: estimate.usage || 0, quota: estimate.quota, free: estimate.quota - (estimate.usage || 0),
+            ratio: (estimate.usage || 0) / estimate.quota, persisted: Boolean(persisted)};
+  } catch { return null; }
+}
+
+/* ---------- cópia de segurança da fila ---------- */
+
+function toDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function fromDataUrl(url: string): Promise<Blob> {
+  const response = await fetch(url);
+  return response.blob();
+}
+
+/* Arquivo JSON com as coletas ainda não enviadas, fotos incluídas. */
+export async function exportQueue() {
+  const items = (await all()).filter((item) => item.state !== STATES.done && item.photo);
+  const packed: Record<string, unknown>[] = [];
+  for (const item of items) {
+    packed.push({...item, state: STATES.pending, permanent: false, nextAttempt: 0,
+                 photo: await toDataUrl(item.photo!),
+                 extraPhotos: await Promise.all((item.extraPhotos || []).map(toDataUrl))});
+  }
+  const body = JSON.stringify({format: 'coleta-fcte-fila', version: 1, exported_at: new Date().toISOString(), items: packed});
+  return {blob: new Blob([body], {type: 'application/json'}), count: packed.length};
+}
+
+/* Junta um arquivo exportado à fila. Coleta que já existe aqui não é duplicada. */
+export async function importQueue(file: File): Promise<{added: number; skipped: number}> {
+  const data = JSON.parse(await file.text());
+  if (data?.format !== 'coleta-fcte-fila' || !Array.isArray(data.items)) throw new Error('Arquivo não é uma cópia da fila da Coleta FCTE.');
+  let added = 0, skipped = 0;
+  for (const item of data.items) {
+    if (!item?.client_id || !item.record || typeof item.photo !== 'string' || !item.photo.startsWith('data:image/')) { skipped++; continue; }
+    if (await get(item.client_id)) { skipped++; continue; }
+    await put({...item, photo: await fromDataUrl(item.photo),
+               extraPhotos: await Promise.all((item.extraPhotos || []).filter((u: unknown): u is string => typeof u === 'string' && u.startsWith('data:image/')).map(fromDataUrl)),
+               state: STATES.pending, attempts: 0, lastError: ''});
+    added++;
+  }
+  return {added, skipped};
+}

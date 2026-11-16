@@ -1,4 +1,4 @@
-// Roda o motor de rotas (frontend/assets/js/rotas.js) no Node, sem navegador: a grade é
+// Roda o motor de rotas (frontend/src/campus/rotas.ts) no Node, sem navegador: a grade é
 // pintada pelo rasterizador próprio do motor. Lê os mesmos arquivos que o servidor entrega.
 // Uso: node tests/rotas_node.mjs '<casos JSON>'  -> imprime o resultado de cada caso em JSON.
 import {readFileSync} from 'node:fs';
@@ -7,10 +7,10 @@ import path from 'node:path';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ler = (p) => JSON.parse(readFileSync(path.join(RAIZ, p), 'utf8'));
-const {criarMotor} = await import(path.join(RAIZ, 'frontend/assets/js/rotas.js'));
+const {criarMotor} = await import(path.join(RAIZ, 'frontend/src/campus/rotas.ts'));
 
-const campus = ler('frontend/assets/data/campus.geojson');
-const chao = ler('frontend/assets/data/chao.geojson');
+const campus = ler('frontend/public/assets/data/campus.geojson');
+const chao = ler('frontend/public/assets/data/chao.geojson');
 const plantas = new Map();
 for (const item of ler('config/plantas/predios.json').predios) {
   if (!item.geojson) continue;

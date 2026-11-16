@@ -2,7 +2,7 @@
 
 Uso:
     python -m scripts.planta_para_geojson config/plantas/ued.json \
-        --saida frontend/assets/data/ued.geojson [--conferencia PASTA]
+        --saida frontend/public/assets/data/ued.geojson [--conferencia PASTA]
 
 Precisa de PyMuPDF só na hora de gerar (pip install pymupdf); o app não usa.
 

@@ -15,3 +15,7 @@ data/
 coletas*.zip
 coletas*.zip.partial
 exports/
+# Frontend (Vite)
+frontend/node_modules/
+frontend/dist/
+frontend/*.tsbuildinfo

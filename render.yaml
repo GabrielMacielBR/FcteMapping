@@ -5,7 +5,8 @@ services:
     name: coleta-fcte
     runtime: python
     plan: free
-    buildCommand: pip install -r requirements.lock.txt
+    # O runtime Python do Render também traz Node: o build do frontend (Vite) roda aqui.
+    buildCommand: pip install -r requirements.lock.txt && cd frontend && npm ci --no-audit --no-fund && npm run build
     startCommand: python -m uvicorn backend.main:app --host 0.0.0.0 --port $PORT --no-access-log --proxy-headers --forwarded-allow-ips '*'
     healthCheckPath: /ping
     envVars:
@@ -42,7 +43,8 @@ services:
       # Contas individuais "nome:senha,nome:senha". Substitui APP_PASSWORD quando definido.
       - key: APP_USERS
         sync: false
-      # Altere a cada deploy para o app offline buscar a versão nova.
+      # O app offline já troca de versão sozinho a cada build (lista de arquivos do Vite).
+      # Mude só para descartar as respostas de API guardadas no celular (/health, /api/form...).
       - key: APP_VERSION
         value: "10"
       # Caixa do campus (oeste,sul,leste,norte): fora dela o servidor não busca mosaicos.

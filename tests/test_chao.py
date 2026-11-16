@@ -10,7 +10,7 @@ from scripts.campus_chao import anel_simples
 from scripts.campus_osm import dentro
 
 RAIZ = Path(__file__).resolve().parents[1]
-CHAO = RAIZ / 'frontend/assets/data/chao.geojson'
+CHAO = RAIZ / 'frontend/public/assets/data/chao.geojson'
 
 
 def area_m2(anel):
@@ -54,7 +54,7 @@ def test_nada_do_chao_dentro_dos_predios(chao):
     """Pergolado, árvore, poste, banco e carro ficam fora dos prédios (o bug do painel solar
     do telhado da UAC virando placa azul dentro do prédio)."""
     from shapely.geometry import Point, shape
-    campus = json.loads((RAIZ / 'frontend/assets/data/campus.geojson').read_text(encoding='utf-8'))
+    campus = json.loads((RAIZ / 'frontend/public/assets/data/campus.geojson').read_text(encoding='utf-8'))
     predios = [shape(f['geometry']).buffer(0) for f in campus['features'] if f['properties']['tipo'] == 'predio']
     dentro_predio = []
     for f in chao['features']:

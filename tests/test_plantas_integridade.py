@@ -14,7 +14,7 @@ from shapely.geometry import Point, shape
 from backend.plantas import CATEGORIAS, Feicao
 
 RAIZ = Path(__file__).resolve().parents[1]
-DADOS = RAIZ / 'frontend/assets/data'
+DADOS = RAIZ / 'frontend/public/assets/data'
 PLANTAS = ['ued', 'uac']
 
 

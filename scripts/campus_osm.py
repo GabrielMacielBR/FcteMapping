@@ -1,7 +1,7 @@
 """Gera o mapa do campus (prédios em 3D, estacionamentos, quadra, caminhos) a partir do OpenStreetMap.
 
 Uso:
-    python -m scripts.campus_osm --saida frontend/assets/data/campus.geojson [--entrada osm.json]
+    python -m scripts.campus_osm --saida frontend/public/assets/data/campus.geojson [--entrada osm.json]
 
 Sem --entrada, baixa o recorte do campus pela API do OSM (uma chamada, caixa pequena).
 Os dados são do OpenStreetMap (© colaboradores do OpenStreetMap, licença ODbL): a
