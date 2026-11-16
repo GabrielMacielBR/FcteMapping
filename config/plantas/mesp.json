@@ -28,7 +28,7 @@
    24.4
   ]
  ],
- "saida": "frontend/assets/data/mesp.geojson",
+ "saida": "frontend/public/assets/data/mesp.geojson",
  "fontes": [
   "Contorno e âncora: OSM way 302367610 (campus.geojson, predio 'mesp') e config/exteriores/mesp.json (x ao longo da fachada maior, y para o gramado da UAC)",
   "Fotos aéreas UnB Imagens (2023), já usadas no exterior: nave central mais alta com faixa de janelas, varanda coberta de refeições voltada ao gramado (x 14-36 m, y 19,6-24,4 m)",

@@ -10,7 +10,7 @@
  },
  "pe_direito_m": 3.0,
  "parede_m": 0.15,
- "saida": "frontend/assets/data/lab-anexo-2.geojson",
+ "saida": "frontend/public/assets/data/lab-anexo-2.geojson",
  "fontes": [
   "OpenStreetMap way 1107122545 (contorno do GDF, ref:GDF_CIU 199III5A0004, name=laboratório)",
   "Satélite Google 2025/26 (forma do telhado e lado de acesso)"

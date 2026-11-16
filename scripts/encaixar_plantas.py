@@ -2,7 +2,7 @@
 
 Uso:
     python -m scripts.encaixar_plantas config/plantas/ued.json --predio ued \
-        --mapa frontend/assets/data/ued.geojson --campus frontend/assets/data/campus.geojson
+        --mapa frontend/public/assets/data/ued.geojson --campus frontend/public/assets/data/campus.geojson
 
 Procura o giro e o deslocamento (sem mudar a escala, que vem da planta) que mais
 sobrepõem o que é construído no térreo (salas e paredes) ao contorno do prédio no OpenStreetMap e grava a nova

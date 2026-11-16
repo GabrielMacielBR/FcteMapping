@@ -8,16 +8,32 @@ O app funciona **offline**: instalado no celular, ele abre sem rede, guarda cada
 
 ## Executar localmente
 
-Requer Python 3.11+. No PowerShell, na raiz do projeto:
+Requer Python 3.11+ e Node 22.18+ (ou 24). No PowerShell, na raiz do projeto:
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.lock.txt
 Copy-Item .env.example .env
+cd frontend; npm ci; npm run build; cd ..
 .\.venv\Scripts\python.exe -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
 Não sobrescreva seu `.env` existente. Abra http://127.0.0.1:8000 (mapa e assistente) ou http://127.0.0.1:8000/coleta (coleta). Documentação da API em `/docs`.
+
+**Desenvolvendo o frontend.** Com o backend rodando na porta 8000, `cd frontend; npm run dev` abre http://localhost:5173 com recarga instantânea (`/api`, `/health` e `/tiles` vão para o backend). `npm run typecheck` confere os tipos. Depois de mudar o frontend, `npm run build` para o backend (porta 8000) servir a versão nova.
+
+## Frontend
+
+Vite + TypeScript (estrito) + React, em `frontend/`:
+
+| Página | Entrada | Como é feita |
+|---|---|---|
+| `/` mapa do campus | `src/campus/main.ts` | Mapa 3D (MapLibre) em `campus.ts`, imperativo; o painel do Milton é React (`chat.tsx`) |
+| `/entrar` | `src/entrar/main.ts` | Tela de login |
+| `/coleta` | `src/coleta/main.ts` | Coleta, fila offline e registros (Leaflet do npm) |
+| `/planta`, `/planta/editar` | `src/planta/main-planta.ts`, `main-editor.ts` | Mapa interno e editor; o pdf.js só baixa ao escolher um PDF |
+
+MapLibre, React e Leaflet saem em arquivos separados com hash no nome (`/static/`, cache de um ano); a rota a pé roda num Web Worker (`src/campus/rotas_worker.ts`). O service worker (`src/sw.ts`) recebe do build a lista de arquivos. Dados, ícones, fonte e os scripts de tema e teclado (que rodam antes de pintar) ficam em `frontend/public/assets/`, servidos em `/assets/` sem hash, porque os scripts Python os geram. O build vai para `frontend/dist`, que o FastAPI entrega (`backend/web.py`); `node_modules` e `dist` ficam fora do Git.
 
 Testes: `python -m pip install pytest` e `python -m pytest`. Cobrem gravação, idempotência, várias fotos, contas, revisão, edição com histórico, censura obrigatória e manual, limite de envios, filtros, exportação, expurgo, mosaicos, Supabase (simulado), mapas internos, integridade dos mapas gerados e, com Node instalado, a leitura de GPS da foto, a sugestão de prédio offline, as rotas, o sol e o tempo e o service worker (rede e cache simulados). `tests/test_fuzz_api.py` manda entradas estranhas para a API (JSON quebrado, NaN, ids com `..`, imagens em modos de cor raros, envio sem tamanho) e confere que nada vira erro 500 nem estraga o que está salvo.
 
@@ -53,7 +69,7 @@ Com `PUBLIC_MAP=true` (padrão), o assistente abre sem login, como o mapa: ele s
 
 ## Identidade visual
 
-Todas as telas usam o design system de `frontend/assets/css/tokens.css`: azul UnB `#003366`, verde UnB `#006633`, neutros levemente azulados e componentes `u-btn`, `u-fab`, `u-chip` e `u-tag`. O assistente (`chat.css`, prefixo `as-`) usa só esses tokens. O alto contraste (☀) da coleta continua valendo por cima de tudo.
+Todas as telas usam o design system de `frontend/src/styles/tokens.css`: azul UnB `#003366`, verde UnB `#006633`, neutros levemente azulados e componentes `u-btn`, `u-fab`, `u-chip` e `u-tag`. O assistente (`chat.css`, prefixo `as-`) usa só esses tokens. O alto contraste (☀) da coleta continua valendo por cima de tudo.
 
 ## Contas, revisão e prazo de guarda
 
@@ -174,11 +190,11 @@ Antes de levar a campo, siga o roteiro de [docs/teste-celular.md](docs/teste-cel
 
 Os prédios iniciais estão em `config/plantas/predios.json` (UED, UAC, RU, LDTEA, Quadra, Praça dos Containers Norte e Sul, Praça Salar). UED e UAC vêm com as salas geradas da planta em PDF; o RU (`mesp`), sem planta oficial, é montado à mão por `python -m scripts.planta_manual config/plantas/mesp.json` a partir de fotos e medidas no satélite. Os outros começam vazios.
 
-Categoria de sala nova vinda dos mapas gerados (por exemplo, `auditorio`) não trava nada: o servidor aceita as categorias que já aparecem nos arquivos de `config/plantas`, o editor mostra o valor como "não listada" e o mapa desenha a sala como "a validar" até ela ganhar cor e ícone em `frontend/assets/js/ambientes.js`.
+Categoria de sala nova vinda dos mapas gerados (por exemplo, `auditorio`) não trava nada: o servidor aceita as categorias que já aparecem nos arquivos de `config/plantas`, o editor mostra o valor como "não listada" e o mapa desenha a sala como "a validar" até ela ganhar cor e ícone em `frontend/src/shared/ambientes.ts`.
 
 `/planta/editar` é o editor. Nele dá para subir a planta do andar (PDF, PNG ou JPG) e encaixá-la sobre o mapa da rua, desenhar salas arrastando, renomear, trocar o tipo, mover, redimensionar e excluir. Também dá para criar andares e prédios novos e mover ou girar o prédio inteiro. Tudo fica no servidor (SQLite local ou tabela `plantas` do Supabase; rode de novo o `supabase/setup.sql`). Com `APP_REVIEWERS` definido, só essas contas editam. Se duas pessoas editarem o mesmo prédio, a segunda a salvar recebe aviso em vez de apagar o trabalho da primeira.
 
-Para gerar um rascunho a partir de um PDF vetorial de arquitetura: `python -m scripts.planta_para_geojson config/plantas/ued.json --saida frontend/assets/data/ued.geojson` (precisa de `pip install pymupdf`; veja o cabeçalho do script).
+Para gerar um rascunho a partir de um PDF vetorial de arquitetura: `python -m scripts.planta_para_geojson config/plantas/ued.json --saida frontend/public/assets/data/ued.geojson` (precisa de `pip install pymupdf`; veja o cabeçalho do script).
 
 ## Nome do prédio: catálogo local
 
@@ -203,23 +219,23 @@ Um prédio só é sugerido se o ponto estiver inequivocamente dentro da área e 
 - `backend/assistente.py`: chat (`/api/chat`), roteamento entre Grupo 09 e RUmo, busca nos mapas internos, LLM opcional e contrato `/perguntar`.
 - `scripts/export_dataset.py`: exportação ZIP com registros, fotos e hashes.
 - `scripts/medir_censura.py`: medição do acerto da censura.
-- `frontend/assets/js/chat.js`, `frontend/assets/css/chat.css`: assistente (painel sobre o mapa do campus).
-- `frontend/index.html`, `frontend/assets/css/style.css`: telas e estilos da coleta (`/coleta`).
+- `frontend/src/campus/chat.tsx`, `frontend/src/styles/chat.css`: assistente (painel React sobre o mapa do campus).
+- `frontend/coleta.html`, `frontend/src/styles/style.css`: telas e estilos da coleta (`/coleta`).
 - `integracoes/openclaw/`: skill e guia para usar o assistente no OpenClaw.
-- `frontend/assets/js/app.js`: coleta, fila e navegação.
-- `frontend/assets/js/records.js`: coletas salvas, revisão, edição, cobertura e censura manual.
-- `frontend/assets/js/db.js`, `sync.js`: fila no IndexedDB, cópia de segurança e envio.
-- `frontend/assets/js/exif.js`, `geo.js`, `tools.js`, `errors.js`: GPS da foto, prédio offline, ditado/leitor de código, erros do celular.
-- `frontend/campus.html`, `frontend/assets/js/campus.js`: mapa 3D do campus (página inicial); `rotas.js` e `rotavista.js` (rotas a pé e como aparecem), `clima.js` e `sol.js` (tempo e luz), `chao3d.js` (chão modelado).
-- `frontend/planta.html`, `planta.js`, `editor.html`, `editor.js`: mapa interno e editor; `ambientes.js` (tipos de sala, cores e ícones, usados também pelo campus), `geoplanta.js`, `rotulos3d.js`.
+- `frontend/src/coleta/app.ts`: coleta, fila e navegação.
+- `frontend/src/coleta/records.ts`: coletas salvas, revisão, edição, cobertura e censura manual.
+- `frontend/src/coleta/db.ts`, `sync.ts`: fila no IndexedDB, cópia de segurança e envio.
+- `frontend/src/coleta/exif.ts`, `geo.ts`, `tools.ts`, `frontend/src/shared/errors.ts`: GPS da foto, prédio offline, ditado/leitor de código, erros do celular.
+- `frontend/index.html`, `frontend/src/campus/campus.ts`: mapa 3D do campus (página inicial); `rotas.ts`, `rotas_worker.ts` e `rotavista.ts` (rotas a pé e como aparecem), `clima.ts` e `sol.ts` (tempo e luz), `chao3d.ts` (chão modelado).
+- `frontend/planta.html`, `editor.html`, `frontend/src/planta/`: mapa interno e editor; `src/shared/ambientes.ts` (tipos de sala, cores e ícones, usados também pelo campus), `geoplanta.ts`, `src/campus/rotulos3d.ts`.
 - `backend/plantas.py`, `backend/propostas.py`: mapas internos editáveis e propostas por sala.
-- `frontend/sw.js`, `frontend/manifest.webmanifest`: app instalável, cache offline e envio em segundo plano.
-- `frontend/assets/vendor/`: Leaflet 1.9.4, MapLibre (build CSP) e pdf.js locais.
+- `frontend/src/sw.ts`, `frontend/public/manifest.webmanifest`: app instalável, cache offline e envio em segundo plano.
+- `frontend/package.json`: MapLibre 4.7.1 (build CSP), Leaflet 1.9.4, pdf.js 3.11 e React 19 vêm do npm; `frontend/src/vendor/open-bot-avatar`: avatar do Milton.
 - `supabase/setup.sql`: estrutura e permissões.
 - `Dockerfile`, `compose.yaml`, `deploy/Caddyfile`, `render.yaml`: deploy.
 - `tests/`: testes (`python -m pytest`).
 
-O Dockerfile copia `backend`, `frontend` e `config`. Inclua as três pastas no GitHub; dados privados continuam fora do repositório.
+O Dockerfile faz o build do frontend num estágio Node e copia `backend`, `config`, `frontend/public` e `frontend/dist` para a imagem final. No Render (runtime Python), o `buildCommand` do `render.yaml` roda `npm ci && npm run build`. Dados privados continuam fora do repositório.
 
 ## Limitações
 
@@ -237,17 +253,17 @@ O Dockerfile copia `backend`, `frontend` e `config`. Inclua as três pastas no G
 
 O mapa abre sem login mesmo com senha configurada (`PUBLIC_MAP=true`, padrão): só leitura do mapa, das plantas e dos mosaicos. Coleta, fotos, registros, exportação e edição continuam pedindo senha; `PUBLIC_MAP=false` fecha o mapa também.
 
-**Tempo e luz** (`frontend/assets/js/clima.js`, contas em `sol.js`): sol e lua na posição real da hora (sombra dos blocos, cor do céu e do chão), luzes acesas à noite, e tempo atual e previsão de 7 dias do [Open-Meteo](https://open-meteo.com/) (sem chave), renovados a cada 10 minutos e guardados no aparelho. Chuva, garoa, neblina e trovoada viram efeito no mapa. O navegador busca a previsão direto no Open-Meteo (liberado no `connect-src` da CSP); o service worker nunca guarda essa resposta. Para ver um efeito sem esperar o tempo: `/?clima=chuva&hora=19:30`.
+**Tempo e luz** (`frontend/src/campus/clima.ts`, contas em `sol.ts`): sol e lua na posição real da hora (sombra dos blocos, cor do céu e do chão), luzes acesas à noite, e tempo atual e previsão de 7 dias do [Open-Meteo](https://open-meteo.com/) (sem chave), renovados a cada 10 minutos e guardados no aparelho. Chuva, garoa, neblina e trovoada viram efeito no mapa. O navegador busca a previsão direto no Open-Meteo (liberado no `connect-src` da CSP); o service worker nunca guarda essa resposta. Para ver um efeito sem esperar o tempo: `/?clima=chuva&hora=19:30`.
 
-**Rota no mapa** (`frontend/assets/js/rotavista.js`): a câmera enquadra a rota inteira já inclinada, o andar aberto fica em destaque e os outros apagados, trechos no andar de cima e escadas/rampas aparecem como faixas 3D, e a rota vai no link (`#rota=...`) para compartilhar.
+**Rota no mapa** (`frontend/src/campus/rotavista.ts`): a câmera enquadra a rota inteira já inclinada, o andar aberto fica em destaque e os outros apagados, trechos no andar de cima e escadas/rampas aparecem como faixas 3D, e a rota vai no link (`#rota=...`) para compartilhar.
 
-Rotas a pé (`frontend/assets/js/rotas.js`): grade de 50 cm sobre o lote inteiro com o chão modelado. Calçada e caminho custam menos, brita e estacionamento um pouco mais, rua mais ainda (a rota usa a calçada e atravessa quando compensa), grama, barro e mata mais caro; canteiro, quadra e prédio sem planta bloqueiam. As instruções dizem quando atravessar a rua ou o estacionamento, seguir pela calçada, entrar e sair dos prédios, e quantos degraus tem a escada. No modo acessível só rampa e elevador.
+Rotas a pé (`frontend/src/campus/rotas.ts`, num Web Worker): grade de 50 cm sobre o lote inteiro com o chão modelado. Calçada e caminho custam menos, brita e estacionamento um pouco mais, rua mais ainda (a rota usa a calçada e atravessa quando compensa), grama, barro e mata mais caro; canteiro, quadra e prédio sem planta bloqueiam. As instruções dizem quando atravessar a rua ou o estacionamento, seguir pela calçada, entrar e sair dos prédios, e quantos degraus tem a escada. No modo acessível só rampa e elevador.
 
 **Abertura e desempenho.** A logo aparece na hora (só CSS) e some quando o mapa desenhou; a câmera desce até a vista 3D centrada nos prédios. Os arquivos carregam em paralelo, as camadas internas de cada prédio só são montadas quando ele abre pela primeira vez, as fontes grandes (chão, exteriores) são recortadas só até o zoom 16 e o motor de rotas roda num Web Worker (`rotas_worker.js`), aquecido em segundo plano. No celular o mapa usa no máximo 1,5x de resolução e sem antialias.
 
 **Controles.** Coluna à direita: zoom, bússola, 3D/2D, interior dos prédios ao aproximar (desligável: mais leve), modo escuro (`tema.js`, segue o aparelho) e onde estou. Cada prédio tem uma badge com o ícone do tipo (`predios_icones.js`) que leva até ele. Créditos do mapa num "i".
 
-**Milton** (`chat.js`, `milton.js`): o assistente é o Milton, avatar animado do [open-bot-avatar](https://github.com/DominikScholz/open-bot-avatar) (MIT, vendorizado em `frontend/assets/vendor/open-bot-avatar`): olha para o cursor, "pensa" enquanto espera e fica feliz com a resposta. A conversa segue o estilo do Waze (balões, sugestões em pílulas). Pergunta escrita ou falada na busca ("quanto custa o RU?") vai para o Milton.
+**Milton** (`chat.tsx`, `milton.ts`): o assistente é o Milton, avatar animado do [open-bot-avatar](https://github.com/DominikScholz/open-bot-avatar) (MIT, vendorizado em `frontend/src/vendor/open-bot-avatar`): olha para o cursor, "pensa" enquanto espera e fica feliz com a resposta. A conversa segue o estilo do Waze (balões, sugestões em pílulas). Pergunta escrita ou falada na busca ("quanto custa o RU?") vai para o Milton.
 
 **Tempo simulado.** No painel do tempo dá para escolher outra hora e outro tempo (para mostrar como o campus reage) e desligar a reação do mapa ao tempo ("O mapa reage ao tempo e à hora").
 
@@ -261,11 +277,11 @@ Rotas a pé (`frontend/assets/js/rotas.js`): grade de 50 cm sobre o lote inteiro
 
 **Login.** Coleta, revisão e edição pedem login numa página própria (`/entrar`, cookie de sessão assinado; `SESSION_SECRET` opcional) em vez da janela de senha do navegador. O cabeçalho Basic continua aceito para scripts.
 
-- Dados do campus: `python -m scripts.campus_osm --saida frontend/assets/data/campus.geojson` (© colaboradores do OpenStreetMap, ODbL).
+- Dados do campus: `python -m scripts.campus_osm --saida frontend/public/assets/data/campus.geojson` (© colaboradores do OpenStreetMap, ODbL).
 - Satélite: servido e guardado pelo backend em `/tiles/sat/{z}/{x}/{y}.jpg`, só dentro de `SATELLITE_BBOX` (padrão: Esri World Imagery, com atribuição no mapa).
 - Perímetro: poligonal oficial do lote (CONPLAN 2023, 35,3 ha) em `config/campus_poligonal.json`, usada pelo `campus_osm`.
-- Chão 3D: `python -m scripts.campus_chao --mosaicos 'http://127.0.0.1:8000/tiles/sat/{z}/{x}/{y}.jpg'` (com o app rodando) gera `frontend/assets/data/chao.geojson`. Vias e mobiliário vêm do OSM; estacionamentos e caminhos digitalizados em `config/campus_estacionamentos.json` e `config/campus_caminhos.json`, com fileiras e carros posicionados pelos carros da foto (zoom 19); gramados, barro e árvores lidos da foto.
-- Relevo: `python -m scripts.relevo --dem Copernicus_DSM_COG_10_S16_00_W049_00_DEM.tif` gera `frontend/assets/data/relevo/` (blocos terrarium do terreno 3D) a partir do Copernicus DEM GLO-30, sem prédios, viaduto e copas e com patamar plano sob cada prédio (`pip install tifffile imagecodecs scipy`). Detalhes vistos nos vídeos (mesas, totens, placas, bancos) ficam em `config/campus_detalhes.json`.
-- Exterior dos prédios: `python -m scripts.modelos_exterior` gera `frontend/assets/data/exteriores.geojson` a partir da seção `exterior` de `config/plantas/*.json` (UED, UAC) e de `config/exteriores/*.json` (RU, LDTEA). Prédios pequenos (contêineres, galpões, oficinas, garagem) vêm de `config/exteriores/anexos.json`, montados por `scripts/modelos_anexos.py` sobre o contorno do OSM. Fontes das fachadas: fotos do ArchDaily (UED), FCTE, UnB Imagens e Secom UnB.
-- Acabamentos dos mapas internos (escadas por lances, rampas com patamares e guarda-corpo, jardins rebaixados, paisagismo): `python -m scripts.aplicar_modelos config/plantas/ued.json frontend/assets/data/ued.geojson`, sem reler o PDF.
-- Planta encaixada no prédio do OSM: `python -m scripts.encaixar_plantas config/plantas/ued.json --predio ued --mapa frontend/assets/data/ued.geojson --campus frontend/assets/data/campus.geojson` e depois gere o mapa interno de novo. Os códigos das salas são mantidos.
+- Chão 3D: `python -m scripts.campus_chao --mosaicos 'http://127.0.0.1:8000/tiles/sat/{z}/{x}/{y}.jpg'` (com o app rodando) gera `frontend/public/assets/data/chao.geojson`. Vias e mobiliário vêm do OSM; estacionamentos e caminhos digitalizados em `config/campus_estacionamentos.json` e `config/campus_caminhos.json`, com fileiras e carros posicionados pelos carros da foto (zoom 19); gramados, barro e árvores lidos da foto.
+- Relevo: `python -m scripts.relevo --dem Copernicus_DSM_COG_10_S16_00_W049_00_DEM.tif` gera `frontend/public/assets/data/relevo/` (blocos terrarium do terreno 3D) a partir do Copernicus DEM GLO-30, sem prédios, viaduto e copas e com patamar plano sob cada prédio (`pip install tifffile imagecodecs scipy`). Detalhes vistos nos vídeos (mesas, totens, placas, bancos) ficam em `config/campus_detalhes.json`.
+- Exterior dos prédios: `python -m scripts.modelos_exterior` gera `frontend/public/assets/data/exteriores.geojson` a partir da seção `exterior` de `config/plantas/*.json` (UED, UAC) e de `config/exteriores/*.json` (RU, LDTEA). Prédios pequenos (contêineres, galpões, oficinas, garagem) vêm de `config/exteriores/anexos.json`, montados por `scripts/modelos_anexos.py` sobre o contorno do OSM. Fontes das fachadas: fotos do ArchDaily (UED), FCTE, UnB Imagens e Secom UnB.
+- Acabamentos dos mapas internos (escadas por lances, rampas com patamares e guarda-corpo, jardins rebaixados, paisagismo): `python -m scripts.aplicar_modelos config/plantas/ued.json frontend/public/assets/data/ued.geojson`, sem reler o PDF.
+- Planta encaixada no prédio do OSM: `python -m scripts.encaixar_plantas config/plantas/ued.json --predio ued --mapa frontend/public/assets/data/ued.geojson --campus frontend/public/assets/data/campus.geojson` e depois gere o mapa interno de novo. Os códigos das salas são mantidos.

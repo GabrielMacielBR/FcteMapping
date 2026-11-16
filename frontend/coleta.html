@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#003366">
+  <title>Coleta FCTE</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/assets/icons/icon-192.png" sizes="192x192">
+  <link rel="apple-touch-icon" href="/assets/icons/icon-192.png">
+  <script src="/assets/js/teclado.js" defer></script>
+  <script type="module" src="/src/coleta/main.ts"></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand"><span class="brand-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="12" r="5"/><path d="M12 3v18M3 12h18"/></svg></span><div><strong>Coleta FCTE</strong><span>Mapeando o campus, juntos.</span></div></div>
+    <div class="header-tools">
+      <a class="icon-button header-link" href="/" aria-label="Mapa do campus" title="Mapa do campus"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg></a>
+      <button id="open-guide" class="icon-button" type="button" aria-label="Como coletar">?</button>
+      <button id="toggle-sun" class="icon-button" type="button" aria-pressed="false" aria-label="Alto contraste para sol forte">☀</button>
+      <span id="net-state" class="pilot" role="status">PILOTO</span>
+    </div>
+  </header>
+  <nav class="view-nav" aria-label="Seções do aplicativo">
+    <button id="nav-collect" class="nav-item active" type="button" aria-current="page">Nova coleta</button>
+    <button id="nav-queue" class="nav-item" type="button">Fila <span id="queue-badge" class="badge" hidden>0</span></button>
+    <button id="nav-records" class="nav-item" type="button">Salvas</button>
+  </nav>
+  <p id="sync-bar" class="sync-bar" role="status" hidden></p>
+  <main>
+    <div id="collect-view">
+      <div id="room-banner" class="room-banner" hidden>
+        <div><span class="eyebrow">COLETANDO PELO MAPA INTERNO</span><strong id="room-name"></strong><span id="room-info" class="note"></span></div>
+        <a id="room-change" class="secondary room-change" href="/planta">Trocar sala</a>
+        <button id="room-exit" class="text-button" type="button">Coletar sem a planta</button>
+      </div>
+      <label class="mode-switch"><input id="quick-mode" type="checkbox"><span><strong>Modo rápido</strong>Uma tela só: foto, ponto e dois toques para salvar.</span></label>
+
+      <div id="progress-wrap" class="progress-wrap">
+        <div class="progress-caption"><span id="step-caption" role="status">ETAPA 1 DE 4</span><button id="reset-draft" class="text-button" type="button" hidden>Recomeçar</button></div>
+        <ol class="progress" aria-label="Etapas da coleta">
+          <li id="progress-1" class="current" aria-current="step"><span>1</span>Foto</li>
+          <li id="progress-2"><span>2</span>Local</li>
+          <li id="progress-3"><span>3</span>Análise</li>
+          <li id="progress-4"><span>4</span>Revisão</li>
+        </ol>
+      </div>
+      <p id="error" class="error" role="alert" hidden></p>
+      <p id="building-progress" class="status" role="status"></p>
+      <div id="nearby-warning" class="nearby-warning" role="status" hidden></div>
+
+      <section id="step-1" class="step-panel" aria-labelledby="heading-1">
+        <p class="eyebrow">COMECE PELO QUE VOCÊ VÊ</p>
+        <h1 id="heading-1" tabindex="-1">Um novo olhar<br>sobre o campus.</h1>
+        <p class="intro">Registre uma foto do espaço que você quer mapear.</p>
+        <input id="image" type="file" accept=".jpg,.jpeg,.jfif,.png,.webp,image/jpeg,image/png,image/webp" hidden>
+        <input id="camera" type="file" accept=".jpg,.jpeg,.jfif,.png,.webp,image/jpeg,image/png,image/webp" capture="environment" hidden>
+        <div id="photo-picker" class="photo-picker">
+          <div class="camera-art" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none"><path d="M22 18l4-6h12l4 6h10a5 5 0 015 5v25a5 5 0 01-5 5H12a5 5 0 01-5-5V23a5 5 0 015-5h10z" stroke="currentColor" stroke-width="3"/><circle cx="32" cy="35" r="11" stroke="currentColor" stroke-width="3"/></svg></div>
+          <h2>Qual espaço vamos conhecer?</h2>
+          <p>Use a câmera ou escolha uma foto do celular.</p>
+          <button id="take-photo" type="button" class="primary">Tirar foto</button>
+          <button id="choose-photo" type="button" class="secondary">Escolher da galeria</button>
+          <span id="file-hint" class="file-hint">JPEG, PNG ou WebP · até 10 MiB</span>
+        </div>
+        <figure id="preview-wrap" class="photo-preview" hidden>
+          <img id="preview" alt="Prévia da foto escolhida">
+          <figcaption><span id="filename"></span><button id="change-photo" class="text-button" type="button">Trocar foto</button></figcaption>
+        </figure>
+        <p class="privacy-note"><span aria-hidden="true">◈</span> Evite fotografar pessoas, documentos e telas com dados pessoais. A foto só sai do celular quando a fila for enviada, e o servidor borra os rostos e placas que encontrar antes de guardar ou analisar. A cópia original fica na galeria do seu celular: apague-a se aparecer alguém.</p>
+      </section>
+
+      <section id="step-2" class="step-panel" aria-labelledby="heading-2" hidden>
+        <p class="eyebrow">MARQUE O PONTO</p>
+        <h1 id="heading-2" tabindex="-1">Onde fica esse espaço?</h1>
+        <p class="intro">Use o GPS ou toque no mapa. A localização é obrigatória.</p>
+        <button type="button" id="get-location" class="primary location-button">⌖ Usar minha localização</button>
+        <p id="gps-status" class="status" role="status">Localização ainda não solicitada.</p>
+        <div id="map" class="map" aria-label="Mapa: toque para marcar o local"></div>
+        <p id="point-summary" class="point-summary" role="status">Nenhum ponto selecionado</p>
+        <p id="exif-note" class="note" role="status" hidden></p>
+        <p id="map-status" class="note">Toque para marcar ou arraste o ponto para corrigir.</p>
+        <div class="offline-tiles">
+          <button id="save-tiles" class="secondary" type="button">Baixar este pedaço do mapa para uso offline</button>
+          <p id="tiles-status" class="note">Guarda os mosaicos desta área no celular para coletar sem internet.</p>
+          <button id="clear-tiles" class="text-button" type="button">Apagar mapas offline</button>
+        </div>
+        <p class="note">Ao confirmar, consultamos apenas o catálogo local de prédios, sem chamada de IA. Sem internet, a consulta é adiada e você informa o prédio na revisão.</p>
+        <details id="coordinate-fields"><summary>Informar coordenadas manualmente</summary><div class="field-row">
+          <label for="latitude">Latitude<input id="latitude" type="number" inputmode="decimal" step="any" min="-90" max="90" placeholder="Ex.: -15.000000"></label>
+          <label for="longitude">Longitude<input id="longitude" type="number" inputmode="decimal" step="any" min="-180" max="180" placeholder="Ex.: -47.000000"></label>
+        </div></details>
+        <label class="check-row"><input id="auto-gps" type="checkbox" checked><span>Obter GPS automaticamente nas próximas fotos feitas pela câmera.</span></label>
+        <label class="check-row"><input id="watch-gps" type="checkbox"><span>GPS contínuo enquanto eu coleto (gasta mais bateria, mas o ponto já fica pronto).</span></label>
+        <p class="note">Ao continuar, você confirma o ponto como local da foto. O GPS é aproximado e não identifica sala ou andar.</p>
+      </section>
+
+      <section id="step-3" class="step-panel" aria-labelledby="heading-3" hidden>
+        <p class="eyebrow">UM APOIO PARA SUA COLETA</p>
+        <h1 id="heading-3" tabindex="-1">Deixe a IA dar uma olhada.</h1>
+        <p class="intro">Receba uma descrição e sugestões do que aparece na foto.</p>
+        <div class="analysis-card"><img id="analysis-preview" alt="Foto que será analisada"><div><span class="eyebrow">PROVEDOR ATIVO</span><p id="provider" class="provider" role="status">Verificando…</p><p id="analysis-notice" class="note">A análise é opcional.</p></div></div>
+        <button id="submit" type="button" class="primary">Analisar foto</button>
+        <label class="check-row"><input id="analyze-on-sync" type="checkbox"><span>Sem internet agora: analisar automaticamente quando esta coleta for enviada.</span></label>
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+        <div id="result" class="analysis-result" aria-busy="false" hidden>
+          <p id="result-meta" class="badge"></p><h2 id="category"></h2><p id="description"></p>
+          <details><summary>Objetos, textos e limitações</summary><h3>Objetos</h3><ul id="objects"></ul><h3>Textos visíveis</h3><ul id="texts"></ul><h3>Limitações</h3><ul id="limitations"></ul></details>
+          <details><summary>Detalhes técnicos da análise</summary><p id="usage" class="note"></p><pre id="json"></pre></details>
+        </div>
+        <p class="note">Sugestões da IA precisam de revisão humana. Você também pode continuar e preencher os dados sem enviar a foto para análise.</p>
+      </section>
+
+      <section id="step-4" class="step-panel" aria-labelledby="heading-4" hidden>
+        <p class="eyebrow">ÚLTIMO PASSO</p>
+        <h1 id="heading-4" tabindex="-1">Dê um nome a esse lugar.</h1>
+        <p class="intro">Confira os detalhes antes de adicionar ao mapeamento.</p>
+        <div class="review-summary"><img id="review-preview" alt="Foto da coleta"><div><strong>Localização confirmada</strong><p id="review-location"></p><span id="review-analysis" class="note"></span></div></div>
+        <form id="details-form">
+          <label for="place-name">Nome do local <span class="required">*</span>
+            <input id="place-name" maxlength="160" required placeholder="Ex.: Espaço de estudo do térreo" autocomplete="off" list="name-options">
+          </label>
+          <datalist id="name-options"></datalist>
+          <button id="suggest-name" class="text-button" type="button">Usar nome sugerido pelo prédio, andar e categoria</button>
+          <label for="building">Prédio
+            <input id="building" maxlength="100" placeholder="Nome ou sigla" aria-describedby="building-status" list="building-options">
+          </label>
+          <datalist id="building-options"></datalist>
+          <datalist id="floor-options"></datalist>
+          <fieldset class="chip-field"><legend>Andar</legend>
+            <div id="floor-chips" class="chips" role="radiogroup" aria-label="Andar"></div>
+            <input id="floor" type="hidden" value="">
+          </fieldset>
+          <label id="floor-other-wrap" for="floor-other" hidden>Outro andar<input id="floor-other" maxlength="50" placeholder="Ex.: Mezanino ou 2º subsolo"></label>
+          <p id="building-status" class="note" role="status">O nome pode ser sugerido quando o prédio estiver no catálogo do campus. O GPS não informa o andar.</p>
+          <fieldset class="chip-field"><legend>Categoria</legend>
+            <div id="category-chips" class="chips" role="radiogroup" aria-label="Categoria"></div>
+            <input id="final-category" type="hidden" value="desconhecido">
+          </fieldset>
+          <fieldset class="chip-field"><legend>Etiquetas rápidas <span class="optional">toque para marcar</span></legend>
+            <div id="tag-chips" class="chips" role="group" aria-label="Etiquetas"></div>
+          </fieldset>
+          <div class="code-row">
+            <label for="code">Código da sala ou patrimônio <span class="optional">opcional</span><input id="code" maxlength="100" autocomplete="off" placeholder="Ex.: S1-104 ou 0012345"></label>
+            <button id="scan-code" class="secondary scan-button" type="button" hidden>Ler QR/código</button>
+          </div>
+          <label for="final-description">Descrição<textarea id="final-description" maxlength="2000" rows="3" placeholder="Descreva o que você observou."></textarea></label>
+          <button class="text-button dictate" type="button" data-target="final-description" aria-pressed="false" hidden>🎤 Ditar</button>
+          <label for="notes">Observações <span class="optional">opcional</span><textarea id="notes" maxlength="3000" rows="2" placeholder="Algo que vale registrar sobre este espaço?"></textarea></label>
+          <button class="text-button dictate" type="button" data-target="notes" aria-pressed="false" hidden>🎤 Ditar</button>
+          <p id="dictate-status" class="note" role="status"></p>
+          <fieldset class="chip-field"><legend>Mais fotos <span class="optional" id="extra-limit">opcional</span></legend>
+            <div id="extra-list" class="extra-list"></div>
+            <button id="add-photo" class="secondary" type="button">+ Adicionar outra foto</button>
+          </fieldset>
+          <label class="check-row"><input id="reviewed" type="checkbox"><span>Revisei os dados e confirmo esta coleta. Os objetos e textos sugeridos pela IA continuam identificados como sugestões.</span></label>
+          <label class="check-row"><input id="keep-context" type="checkbox" checked><span>Guardar prédio, andar e categoria para a próxima coleta.</span></label>
+        </form>
+        <p id="save-status" class="status" role="status" aria-live="polite">A coleta ainda não foi salva.</p>
+      </section>
+
+      <section id="quick-panel" class="step-panel quick-panel" aria-labelledby="quick-heading" hidden>
+        <div class="quick-top">
+          <img id="quick-preview" class="quick-photo" alt="Prévia da foto desta coleta">
+          <div class="quick-top-text">
+            <p class="eyebrow">MODO RÁPIDO</p>
+            <h1 id="quick-heading" tabindex="-1">Foto, ponto, salvar.</h1>
+            <p id="quick-gps" class="quick-gps" role="status">GPS aguardando.</p>
+          </div>
+        </div>
+        <div id="quick-extra-list" class="extra-list"></div>
+        <button id="quick-add-photo" class="text-button" type="button">+ Mais uma foto deste espaço</button>
+        <label for="quick-building">Prédio<input id="quick-building" maxlength="100" autocomplete="off" list="building-options" placeholder="Nome ou sigla do prédio"></label>
+        <div class="quick-grid">
+          <fieldset class="chip-field"><legend>Andar</legend><div id="quick-floor-chips" class="chips" role="radiogroup" aria-label="Andar"></div></fieldset>
+          <fieldset class="chip-field"><legend>Categoria</legend><div id="quick-category-chips" class="chips" role="radiogroup" aria-label="Categoria"></div></fieldset>
+          <details class="quick-tags"><summary>Etiquetas <span class="optional">opcional</span></summary>
+            <div id="quick-tag-chips" class="chips" role="group" aria-label="Etiquetas"></div>
+          </details>
+        </div>
+        <label for="quick-name">Nome <span class="required">*</span><input id="quick-name" maxlength="160" autocomplete="off" list="name-options" placeholder="Preenchido sozinho; ajuste se quiser"></label>
+        <label class="check-row"><input id="same-point" type="checkbox"><span>Rajada: usar o mesmo ponto nas próximas fotos (não espera o GPS de novo).</span></label>
+        <p id="quick-status" class="status" role="status" aria-live="polite"></p>
+        <button id="quick-detail" class="text-button" type="button">Abrir formulário completo</button>
+        <p class="note">Cada coleta entra na fila do celular. Nada depende de internet até você enviar.</p>
+        <div class="quick-actions">
+          <button id="quick-save" class="secondary" type="button">Salvar e parar</button>
+          <button id="quick-save-next" class="primary" type="button">Salvar e próxima foto →</button>
+        </div>
+      </section>
+
+      <section id="success-panel" class="success-panel" aria-labelledby="success-heading" hidden>
+        <span class="success-icon" aria-hidden="true">✓</span><p class="eyebrow">MAIS UM PONTO NO MAPA</p>
+        <h1 id="success-heading" tabindex="-1">Coleta na fila!</h1><p id="success-message" class="intro"></p>
+        <a id="next-room" class="primary next-room" href="/planta" hidden>Escolher a próxima sala no mapa →</a>
+        <button id="new-record" class="primary" type="button">Registrar outro espaço →</button>
+        <button id="duplicate-record" class="secondary" type="button">Duplicar esta coleta com nova foto</button>
+        <button id="see-queue" class="secondary" type="button">Ver a fila</button>
+        <button id="see-records" class="text-button" type="button">Ver coletas salvas no servidor</button>
+      </section>
+    </div>
+
+    <section id="queue-view" aria-labelledby="queue-heading" hidden>
+      <p class="eyebrow">O QUE AINDA NÃO FOI ENVIADO</p><h1 id="queue-heading" tabindex="-1">Fila do celular.</h1>
+      <p class="intro">As coletas ficam aqui mesmo sem internet. Ao enviar, o servidor censura os rostos, analisa (se você pediu) e salva tudo.</p>
+      <div class="records-toolbar">
+        <button id="flush-queue" class="primary" type="button">Enviar tudo agora</button>
+        <button id="clear-sent" class="text-button" type="button">Limpar enviadas</button>
+      </div>
+      <p id="queue-status" class="status" role="status"></p>
+      <p id="sync-info" class="note" role="status"></p>
+      <p id="storage-status" class="note" role="status"></p>
+      <div class="queue-tools">
+        <button id="check-server" class="secondary" type="button">Conferir com o servidor</button>
+        <button id="export-queue" class="secondary" type="button">Salvar cópia da fila</button>
+        <button id="import-queue" class="text-button" type="button">Restaurar cópia da fila</button>
+        <input id="import-file" type="file" accept="application/json,.json" hidden>
+      </div>
+      <div id="queue-list"></div>
+    </section>
+
+    <section id="records-view" aria-labelledby="records-heading" hidden>
+      <p class="eyebrow">O CAMPUS GANHANDO FORMA</p><h1 id="records-heading" tabindex="-1">Nossas coletas.</h1>
+      <div class="records-toolbar exports">
+        <span>Exportar:</span>
+        <a id="export-csv" href="/api/export.csv" download>CSV</a>
+        <a id="export-xlsx" href="/api/export.xlsx" download>Planilha XLSX</a>
+        <a href="/api/export.geojson" download>GeoJSON (conferidas)</a>
+        <button id="refresh-records" class="text-button" type="button">Atualizar</button>
+      </div>
+      <form id="records-filter" class="filter-bar" role="search">
+        <label for="filter-q">Buscar<input id="filter-q" type="search" maxlength="200" placeholder="Nome, código, etiqueta…"></label>
+        <label for="filter-status">Situação<select id="filter-status">
+          <option value="">Todas</option><option value="pending">Pendentes</option><option value="reviewed">Conferidas por quem coletou</option>
+          <option value="approved">Aprovadas</option><option value="returned">Devolvidas</option>
+        </select></label>
+        <label for="filter-building">Prédio<input id="filter-building" maxlength="100" list="building-options" placeholder="Todos"></label>
+        <div class="filter-actions"><button class="primary" type="submit">Filtrar</button><button id="filter-clear" class="text-button" type="button">Limpar</button></div>
+      </form>
+      <details id="coverage-panel" class="coverage-panel"><summary>Cobertura do campus: o que já foi mapeado</summary><div id="coverage"></div></details>
+      <p id="records-status" class="status" role="status"></p><div id="records-map" class="map" aria-label="Mapa das coletas desta página"></div><div id="records-list"></div>
+      <nav id="records-pager" class="pager" aria-label="Páginas" hidden><button id="records-prev" class="secondary" type="button">← Anteriores</button><span id="records-page"></span><button id="records-next" class="secondary" type="button">Próximas →</button></nav>
+    </section>
+    <footer>Protótipo de pesquisa · FCTE <a href="/docs">API ↗</a></footer>
+  </main>
+
+  <dialog id="consent-dialog" aria-labelledby="consent-title">
+    <h2 id="consent-title">Antes de coletar</h2>
+    <p><strong>Para que serve:</strong> <span id="consent-purpose"></span></p>
+    <p class="note"><strong>Base legal:</strong> <span id="consent-legal"></span></p>
+    <ul id="consent-items"></ul>
+    <p id="consent-contact" class="note"></p>
+    <button id="consent-accept" class="primary" type="button">Li e concordo</button>
+  </dialog>
+
+  <dialog id="guide-dialog" aria-labelledby="guide-title">
+    <h2 id="guide-title">Como coletar bem</h2>
+    <ol class="guide">
+      <li><strong>Um espaço por coleta.</strong> Fotografe a sala ou área inteira, da porta, com boa luz. Use “Mais fotos” para detalhes (quadro de tomadas, acesso).</li>
+      <li><strong>Sem pessoas.</strong> Espere o espaço esvaziar ou enquadre sem gente. Evite documentos, crachás, telas e placas de carro.</li>
+      <li><strong>Galeria do celular.</strong> A câmera do sistema guarda uma cópia sem censura na galeria. Se alguém aparecer, apague-a lá depois de enviar.</li>
+      <li><strong>Ponto certo.</strong> Espere o GPS ficar abaixo de ±30 m ou arraste o marcador até o lugar. Dentro de prédio, ative a rajada para reaproveitar o ponto.</li>
+      <li><strong>Andar e prédio.</strong> O GPS não sabe o andar: marque sempre. Confira o prédio sugerido.</li>
+      <li><strong>Sem internet tudo bem.</strong> A coleta fica na fila do celular e sai sozinha quando houver rede. Salve uma cópia da fila ao fim do dia.</li>
+      <li><strong>Revisão.</strong> Outra pessoa da equipe aprova ou devolve sua coleta em “Salvas”. Corrija as devolvidas pelo botão Editar.</li>
+    </ol>
+    <button id="guide-close" class="primary" type="button">Entendi</button>
+  </dialog>
+
+  <dialog id="scan-dialog" aria-labelledby="scan-title">
+    <h2 id="scan-title">Ler código</h2>
+    <video id="scan-video" playsinline muted></video>
+    <p id="scan-status" class="status" role="status"></p>
+    <button id="scan-cancel" class="secondary" type="button">Cancelar</button>
+  </dialog>
+
+  <dialog id="redact-dialog" class="redact-dialog" aria-labelledby="redact-title">
+    <h2 id="redact-title">Borrar áreas da foto</h2>
+    <div id="redact-stage" class="redact-stage"><img id="redact-image" alt="" draggable="false"><div id="redact-boxes" class="redact-boxes"></div></div>
+    <p id="redact-status" class="status" role="status"></p>
+    <p class="note">Não tem volta: a foto salva é substituída pela versão borrada.</p>
+    <div class="record-actions">
+      <button id="redact-apply" class="primary" type="button" disabled>Aplicar censura</button>
+      <button id="redact-undo" class="secondary" type="button" disabled>Desfazer última</button>
+      <button id="redact-cancel" class="text-button" type="button">Cancelar</button>
+    </div>
+  </dialog>
+
+  <input id="extra-camera" type="file" accept=".jpg,.jpeg,.jfif,.png,.webp,image/jpeg,image/png,image/webp" capture="environment" hidden>
+
+  <div id="step-actions" class="step-actions"><div><button id="previous-step" class="secondary" type="button" hidden>← Voltar</button><button id="next-step" class="primary" type="button" disabled>Continuar →</button><button id="save-record" class="primary" type="submit" form="details-form" hidden>Salvar coleta →</button></div></div>
+</body>
+</html>

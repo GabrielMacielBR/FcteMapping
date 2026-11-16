@@ -3634,7 +3634,7 @@
     ]
   },
   "alinhamento_campus": {
-    "fonte": "frontend/assets/data/campus.geojson",
+    "fonte": "frontend/public/assets/data/campus.geojson",
     "id_contorno": "osm-w302367611",
     "pontos_planta_m": [
       [

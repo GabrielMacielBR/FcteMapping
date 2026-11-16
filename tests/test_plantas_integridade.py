@@ -14,7 +14,7 @@ from shapely.geometry import Point, shape
 from backend.plantas import CATEGORIAS, Feicao
 
 RAIZ = Path(__file__).resolve().parents[1]
-DADOS = RAIZ / 'frontend/assets/data'
+DADOS = RAIZ / 'frontend/public/assets/data'
 PREDIOS = json.loads((RAIZ / 'config/plantas/predios.json').read_text(encoding='utf-8'))['predios']
 # Toda planta com mapa gerado (PDF ou planta_manual) passa pelas mesmas regras.
 PLANTAS = [p['id'] for p in PREDIOS if p.get('geojson')]

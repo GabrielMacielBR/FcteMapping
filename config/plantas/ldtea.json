@@ -52,7 +52,7 @@
    22.88
   ]
  ],
- "saida": "frontend/assets/data/ldtea.geojson",
+ "saida": "frontend/public/assets/data/ldtea.geojson",
  "fontes": [
   "https://fcte.unb.br/homologa_laboratorios/ (FCTE, lista de laboratórios: prédio, andar e sala de cada laboratório; LDTEA com salas 101-111 no térreo, 202-208 no 1º andar e 304-313 no 2º andar)",
   "https://labnvh.unb.br/espaco-fisico/ (LabNVH: Prédio LDTEA, sala 109, térreo)",

@@ -1,4 +1,4 @@
-// Teste de força bruta do motor de rotas (frontend/assets/js/rotas.js), no Node.
+// Teste de força bruta do motor de rotas (frontend/src/campus/rotas.ts), no Node.
 //
 // Traça muitas rotas (sala -> sala em prédios e andares diferentes, pontos de fora, modo
 // acessível) e confere cada linha desenhada contra a planta, de forma independente do motor:
@@ -22,13 +22,13 @@ const arg = (nome, padrao) => {
 const N_ROTAS = +arg('n', 400);
 const SEMENTE = +arg('semente', 1);
 const DETALHES = +arg('detalhes', 15);
-const motorArq = path.resolve(RAIZ, arg('motor', 'frontend/assets/js/rotas.js'));
+const motorArq = path.resolve(RAIZ, arg('motor', 'frontend/src/campus/rotas.ts'));
 const {criarMotor} = await import(pathToFileURL(motorArq).href);
 
 /* ---------------------------------------------------------------- dados (igual ao campus.js) */
 
-const campus = ler('frontend/assets/data/campus.geojson');
-const chao = ler('frontend/assets/data/chao.geojson');
+const campus = ler('frontend/public/assets/data/campus.geojson');
+const chao = ler('frontend/public/assets/data/chao.geojson');
 const plantas = new Map();
 for (const item of ler('config/plantas/predios.json').predios) {
   if (!item.geojson) continue;

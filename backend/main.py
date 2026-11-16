@@ -245,7 +245,7 @@ def create_app(settings: Settings | None = None, *, tile_transport=None, chat_tr
     # Mapa público (PUBLIC_MAP): só leitura do que a página inicial carrega.
     # Só o satélite: o mapa de ruas (OSM) é da coleta, que pede senha. Liberar /tiles/ inteiro
     # deixava qualquer pessoa usar o servidor como intermediário de mosaicos do OSM.
-    mapa_publico = re.compile(r'^(/|/sw\.js|/manifest\.webmanifest|/health|/assets/.*|/tiles/sat/.*|/api/plantas(/[^/]+)?)$')
+    mapa_publico = re.compile(r'^(/|/sw\.js|/manifest\.webmanifest|/health|/assets/.*|/static/.*|/tiles/sat/.*|/api/plantas(/[^/]+)?)$')
 
     # O assistente fica na mesma página e só lê o que já é público (mapas e documentos da UnB).
     # O limite por IP (RATE_LIMIT_CHAT) segura abuso.

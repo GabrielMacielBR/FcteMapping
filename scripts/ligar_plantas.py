@@ -4,7 +4,7 @@ Uso:
     python -m scripts.ligar_plantas [--sem-gerar]
 
 Para cada config/plantas/<id>.json sem PDF:
-1. gera frontend/assets/data/<id>.geojson (planta_manual), salvo com --sem-gerar;
+1. gera frontend/public/assets/data/<id>.geojson (planta_manual), salvo com --sem-gerar;
 2. acha o contorno do campus (campus.geojson) que contém o centro da planta e grava o par
    osm -> predio em config/predios_identificados.json (o campus_osm.py usa o mesmo arquivo
    quando o campus é baixado de novo do OSM);
@@ -21,7 +21,7 @@ from shapely.ops import unary_union
 
 RAIZ = Path(__file__).resolve().parents[1]
 PLANTAS = RAIZ / 'config' / 'plantas'
-CAMPUS = RAIZ / 'frontend' / 'assets' / 'data' / 'campus.geojson'
+CAMPUS = RAIZ / 'frontend' / 'public' / 'assets' / 'data' / 'campus.geojson'
 IDENTIFICADOS = RAIZ / 'config' / 'predios_identificados.json'
 REGISTRO = PLANTAS / 'predios.json'
 
@@ -42,7 +42,7 @@ def contorno_da_planta(geo):
     return unary_union(pecas).buffer(0.000002).buffer(-0.000002) if pecas else None
 
 
-EXTERIORES = RAIZ / 'frontend' / 'assets' / 'data' / 'exteriores.geojson'
+EXTERIORES = RAIZ / 'frontend' / 'public' / 'assets' / 'data' / 'exteriores.geojson'
 CORES_CONTAINER = ['#d9dde1', '#3f7cc0', '#e3a33b', '#c9573f', '#5e9a68', '#eceae3', '#7a8794']
 
 
@@ -87,7 +87,7 @@ def main():
     praças = []
     for caminho, cfg in configs_manuais():
         pid = cfg['id']
-        saida = RAIZ / (cfg.get('saida') or f'frontend/assets/data/{pid}.geojson')
+        saida = RAIZ / (cfg.get('saida') or f'frontend/public/assets/data/{pid}.geojson')
         if not args.sem_gerar:
             geo, _ = planta_manual.Gerador(cfg).gerar()
             saida.write_text(json.dumps(geo, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')

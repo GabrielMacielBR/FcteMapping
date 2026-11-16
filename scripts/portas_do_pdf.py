@@ -174,7 +174,7 @@ def main():
     ids = sys.argv[1:] or ['ued', 'uac']
     for pid in ids:
         cfg = json.loads((RAIZ / f'config/plantas/{pid}.json').read_text(encoding='utf-8'))
-        destino = RAIZ / f'frontend/assets/data/{pid}.geojson'
+        destino = RAIZ / f'frontend/public/assets/data/{pid}.geojson'
         geo = json.loads(destino.read_text(encoding='utf-8'))
         # Refazer não duplica: tira as portas que vieram daqui antes.
         geo['features'] = [f for f in geo['features'] if f['properties'].get('origem') != 'pdf']

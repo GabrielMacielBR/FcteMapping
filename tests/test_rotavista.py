@@ -1,4 +1,4 @@
-"""Exibição da rota no mapa do campus (frontend/assets/js/rotavista.js), rodada no Node."""
+"""Exibição da rota no mapa do campus (frontend/src/campus/rotavista.ts), rodada no Node."""
 import json
 import shutil
 import subprocess
@@ -6,13 +6,13 @@ from pathlib import Path
 
 import pytest
 
-JS = Path(__file__).resolve().parents[1] / 'frontend' / 'assets' / 'js'
+JS = Path(__file__).resolve().parents[1] / 'frontend' / 'src' / 'campus'
 node = shutil.which('node')
 pytestmark = pytest.mark.skipif(node is None, reason='Node não instalado')
 
 
 def run(corpo: str):
-    script = f"const m = await import({json.dumps((JS / 'rotavista.js').as_uri())});\n{corpo}"
+    script = f"const m = await import({json.dumps((JS / 'rotavista.ts').as_uri())});\n{corpo}"
     r = subprocess.run([node, '--input-type=module', '-e', script], capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stderr
     return json.loads(r.stdout)
@@ -173,9 +173,9 @@ def test_link_da_rota_robusto():
 def test_campus_importa_so_o_que_existe():
     """Nome importado errado em campus.js derruba a página inteira (módulo não carrega)."""
     import re
-    fonte = (JS / 'campus.js').read_text(encoding='utf-8')
-    bloco = re.search(r"import \{([^}]*)\} from './rotavista.js'", fonte)
-    assert bloco, 'campus.js deveria importar rotavista.js'
+    fonte = (JS / 'campus.ts').read_text(encoding='utf-8')
+    bloco = re.search(r"import \{([^}]*)\} from './rotavista.ts'", fonte)
+    assert bloco, 'campus.ts deveria importar rotavista.ts'
     nomes = [n.strip() for n in bloco.group(1).split(',') if n.strip()]
     r = run(f'console.log(JSON.stringify({json.dumps(nomes)}.filter((n) => !(n in m))));')
     assert r == []

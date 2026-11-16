@@ -10,7 +10,7 @@
  },
  "pe_direito_m": 3.0,
  "parede_m": 0.15,
- "saida": "frontend/assets/data/lab-foguetes.geojson",
+ "saida": "frontend/public/assets/data/lab-foguetes.geojson",
  "fontes": [
   "OpenStreetMap way 1426458286 (name=Lab foguetes)",
   "https://fcte.unb.br/wp-content/uploads/2024/07/235__Conselho_FGA.pdf (ata da 235ª reunião do Conselho: \"três galpões situados na lateral esquerda ao prédio UEP - LDTEA\", onde funcionam os laboratórios de Biogás e Hidrogênio, Soldagem e Fundição; pedido de ampliação e de um galpão de 6 x 6 m para as equipes de competição)",

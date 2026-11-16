@@ -37,7 +37,7 @@ def main():
         cfg = json.loads(cfg_path.read_text(encoding='utf-8'))
         if not cfg.get('entradas'):
             continue
-        destino = RAIZ / f"frontend/assets/data/{cfg_path.stem}.geojson"
+        destino = RAIZ / f"frontend/public/assets/data/{cfg_path.stem}.geojson"
         geo = json.loads(destino.read_text(encoding='utf-8'))
         faltando = aplicar(geo, [e['id'] for e in cfg['entradas']], bool(cfg.get('entradas_somente')))
         destino.write_text(json.dumps(geo, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')

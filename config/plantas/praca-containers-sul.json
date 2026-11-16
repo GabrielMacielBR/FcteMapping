@@ -10,7 +10,7 @@
  },
  "pe_direito_m": 2.9,
  "parede_m": 0.12,
- "saida": "frontend/assets/data/praca-containers-sul.geojson",
+ "saida": "frontend/public/assets/data/praca-containers-sul.geojson",
  "fontes": [
   "https://fcte.unb.br/homologa_laboratorios/ (FCTE: laboratórios nos containers 01, 03, 07, 08, 12, 13, 14 e 16)",
   "https://bdm.unb.br/bitstream/10483/36177/1/2023_ArthurDaSilvaAlves_tcc.pdf (TCC 2023: praça de container da FGA ao lado do LDTEA, duas fileiras de 32,5 x 6,5 m, foto dos módulos com cobertura metálica)",

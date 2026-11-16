@@ -1,7 +1,7 @@
 """Viaduto da DF-480 ao lado do campus em 3D: as alças que passam por cima da rodovia.
 
 Uso:
-    python -m scripts.modelos_viaduto [--saida frontend/assets/data/viaduto.geojson]
+    python -m scripts.modelos_viaduto [--saida frontend/public/assets/data/viaduto.geojson]
 
 Lê config/viaduto.json (geometria das vias do OpenStreetMap). As vias com bridge=yes ficam na
 altura do tabuleiro; as rampas descem até o chão ao longo das vias ligadas a elas, por
@@ -199,7 +199,7 @@ def gerar(cfg):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--config', default=str(RAIZ / 'config/viaduto.json'))
-    ap.add_argument('--saida', default=str(RAIZ / 'frontend/assets/data/viaduto.geojson'))
+    ap.add_argument('--saida', default=str(RAIZ / 'frontend/public/assets/data/viaduto.geojson'))
     args = ap.parse_args()
     geo = gerar(json.loads(Path(args.config).read_text(encoding='utf-8')))
     Path(args.saida).write_text(json.dumps(geo, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')

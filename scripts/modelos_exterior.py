@@ -1,7 +1,7 @@
 """Exterior dos prédios com mapa interno: fachadas, telhado e pátios vistos de fora.
 
 Uso:
-    python -m scripts.modelos_exterior --saida frontend/assets/data/exteriores.geojson
+    python -m scripts.modelos_exterior --saida frontend/public/assets/data/exteriores.geojson
 
 Lê a seção "exterior" de cada config/plantas/<id>.json listado em
 config/plantas/predios.json e desenha, em metros da planta (mesma âncora do mapa
@@ -49,7 +49,7 @@ else:
     from modelos_patio import identidade_da_caixa, faixas_do_texto
 
 RAIZ = Path(__file__).resolve().parents[1]
-CAMPUS = RAIZ / 'frontend/assets/data/campus.geojson'
+CAMPUS = RAIZ / 'frontend/public/assets/data/campus.geojson'
 ESPESSURA_PISO = 0.12  # mesma folga do campus.js
 # Cores de chão vistas de fora: mais sóbrias que as do mapa interno.
 CHAO = {'jardim': ('#86ad62', .45), 'patio': ('#d6cfbf', .2), 'circulacao': ('#e2ded4', .2),
@@ -537,7 +537,7 @@ def gerar(predios_json=RAIZ / 'config/plantas/predios.json'):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--saida', default=str(RAIZ / 'frontend/assets/data/exteriores.geojson'))
+    ap.add_argument('--saida', default=str(RAIZ / 'frontend/public/assets/data/exteriores.geojson'))
     ap.add_argument('--predio', help='Regenera somente este prédio, preservando os demais modelos já publicados.')
     args = ap.parse_args()
     geo = gerar()

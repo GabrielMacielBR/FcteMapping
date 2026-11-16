@@ -7,7 +7,7 @@ import pytest
 
 from backend.assistente import buscar_no_mapa, rotear_por_regras
 from backend.main import create_app
-from tests.conftest import make_settings
+from tests.conftest import make_settings, pagina_de
 
 
 def predio(pid, nome, salas, andares=((0, 'Térreo', 'T'),)):
@@ -236,14 +236,14 @@ def test_chat_valida_entrada_e_limita(chat):
 
 
 def test_paginas(client):
+    # O assistente é um componente React da página do mapa (frontend/src/campus/chat.tsx).
     inicio = client.get('/').text
-    assert 'campus.js' in inicio and 'chat.js' in inicio and 'id="assistente"' in inicio
-    assert 'app.js' in client.get('/coleta').text
+    assert pagina_de(inicio) == 'campus' and 'id="assistente-raiz"' in inicio
+    assert pagina_de(client.get('/coleta').text) == 'coleta'
     # link antigo da coleta vai para /coleta; /?pergunta= fica no mapa e abre o assistente
     antigo = client.get('/?predio=ued&sala=T-004', follow_redirects=False)
     assert antigo.status_code == 307 and antigo.headers['location'] == '/coleta?predio=ued&sala=T-004'
-    assert 'chat.js' in client.get('/?pergunta=onde+fica+o+RU').text
-    assert client.get('/assets/css/chat.css').status_code == 200
+    assert pagina_de(client.get('/?pergunta=onde+fica+o+RU').text) == 'campus'
 
 
 def test_chat_publico_junto_com_o_mapa(tmp_path):

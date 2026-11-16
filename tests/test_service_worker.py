@@ -1,4 +1,4 @@
-"""Service worker (frontend/sw.js) rodado no Node com cache e rede simulados.
+"""Service worker (frontend/src/sw.ts, sem os tipos) rodado no Node com cache e rede simulados.
 
 O problema que motivou: arquivos velhos ficavam no cache e só uma aba anônima
 mostrava o deploy novo. Aqui a regra é: rede primeiro, cópia só sem rede.
@@ -10,15 +10,17 @@ import subprocess
 
 import pytest
 
-SW = Path(__file__).resolve().parents[1] / 'frontend' / 'sw.js'
+FRONTEND = Path(__file__).resolve().parents[1] / 'frontend'
+SW = FRONTEND / 'src' / 'sw.ts'
 node = shutil.which('node')
 pytestmark = pytest.mark.skipif(node is None, reason='Node não instalado')
 
 HARNESS = r'''
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
+import {stripTypeScriptTypes} from 'node:module';
 const ORIGIN = 'https://app.test';
-const source = readFileSync(process.argv[2], 'utf8').replace('__APP_VERSION__', 'v1');
+const source = stripTypeScriptTypes(readFileSync(process.argv[2], 'utf8')).replace('__APP_VERSION__', 'v1');
 
 function makeCaches() {
   const stores = new Map();
@@ -60,6 +62,8 @@ const handlers = {};
 const caches = makeCaches();
 const self = {
   location: new URL(ORIGIN + '/sw.js'),
+  // O que o build (vite-plugin-pwa) injeta: os arquivos com hash.
+  __WB_MANIFEST: [{url: 'static/campus-abc.js', revision: null}, {url: 'static/rotas_worker-def.js', revision: null}],
   addEventListener: (t, f) => { handlers[t] = f; },
   skipWaiting: async () => {}, clients: {claim: async () => {}, matchAll: async () => []},
 };
@@ -93,26 +97,26 @@ async function install() {
 }
 
 const out = {};
-net.files = {'/': 'campus-v1', '/coleta': 'coleta-v1', '/assets/js/campus.js': 'js-v1',
-             '/assets/js/rotas.js': 'rotas-v1', '/assets/data/chao.geojson': '{"v":1}'};
+net.files = {'/': 'campus-v1', '/coleta': 'coleta-v1', '/static/campus-abc.js': 'js-v1',
+             '/static/rotas_worker-def.js': 'rotas-v1', '/assets/data/chao.geojson': '{"v":1}'};
 await caches.open('coleta-shell-velho');  // cache de uma versão anterior
 await install();
 out.cachesDepois = await caches.keys();
 out.precache = [...caches.stores.get('coleta-shell-v1').keys()].map((u) => new URL(u).pathname);
 
-net.files['/assets/js/campus.js'] = 'js-v2';
+net.files['/static/campus-abc.js'] = 'js-v2';
 net.files['/'] = 'campus-v2';
-out.jsNovo = (await dispatch('/assets/js/campus.js')).text;
+out.jsNovo = (await dispatch('/static/campus-abc.js')).text;
 out.paginaNova = (await dispatch('/', {mode: 'navigate'})).text;
 out.paginaComPredio = (await dispatch('/planta?predio=ued', {mode: 'navigate'}));
 net.files['/planta'] = 'planta-v1';
 out.paginaComPredio2 = (await dispatch('/planta?predio=ued', {mode: 'navigate'})).text;
 
 net.online = false;
-out.jsOffline = (await dispatch('/assets/js/campus.js')).text;
+out.jsOffline = (await dispatch('/static/campus-abc.js')).text;
 out.paginaOffline = (await dispatch('/', {mode: 'navigate'})).text;
 out.plantaOffline = (await dispatch('/planta?predio=uac', {mode: 'navigate'})).text;
-out.semCopiaOffline = (await dispatch('/assets/js/inexistente.js')).status;
+out.semCopiaOffline = (await dispatch('/static/inexistente.js')).status;
 out.linkAntigoOffline = await dispatch('/?predio=ued&sala=T-001', {mode: 'navigate'});
 out.previaClimaOffline = (await dispatch('/?clima=chuva', {mode: 'navigate'})).text;
 net.online = true;
@@ -127,7 +131,7 @@ out.api = (await dispatch('/api/records')).intercepted;
 out.clima = (await dispatch('/v1/forecast?latitude=-16', {origin: 'https://api.open-meteo.com'})).intercepted;
 
 net.delay = 50;
-out.rotas = (await dispatch('/assets/js/rotas.js')).text;
+out.rotas = (await dispatch('/static/rotas_worker-def.js')).text;
 console.log(JSON.stringify(out));
 '''
 
@@ -140,7 +144,7 @@ def test_service_worker_rede_primeiro_e_offline(tmp_path):
     out = json.loads(result.stdout)
     # Instalação: caches de versões antigas apagados; arquivos essenciais guardados.
     assert 'coleta-shell-velho' not in out['cachesDepois']
-    assert {'/', '/coleta', '/assets/js/campus.js', '/assets/js/rotas.js', '/assets/data/chao.geojson'} <= set(out['precache'])
+    assert {'/', '/coleta', '/static/campus-abc.js', '/static/rotas_worker-def.js', '/assets/data/chao.geojson'} <= set(out['precache'])
     # Com rede, o deploy novo aparece na hora (antes vinha a cópia velha).
     assert out['jsNovo'] == 'js-v2' and out['paginaNova'] == 'campus-v2'
     assert out['paginaComPredio2'] == 'planta-v1'
@@ -161,26 +165,23 @@ def test_service_worker_rede_primeiro_e_offline(tmp_path):
 
 
 def test_tudo_que_as_paginas_carregam_esta_no_cache_offline():
-    """Módulo novo esquecido na lista = página quebrada sem rede (o import falha inteiro)."""
+    """Arquivo esquecido na lista = página quebrada sem rede. O que passa pelo Vite (JS, CSS,
+    imagens importadas) entra sozinho pela lista do build; o que as páginas pedem direto de
+    public/ (/assets/...) precisa estar em PUBLICOS no sw.ts."""
     import re
     texto = SW.read_text(encoding='utf-8')
-    lista = set(re.findall(r"'(/[^']*)'", texto.split('const SHELL_FILES = [')[1].split('];')[0]))
-    frontend = SW.parent
-    faltando, vistos = [], set()
-
-    def modulo(caminho):
-        if caminho in vistos:
-            return
-        vistos.add(caminho)
-        if caminho not in lista:
-            faltando.append(caminho)
-        arquivo = frontend / caminho.lstrip('/')
-        if caminho.endswith('.js') and arquivo.exists():
-            for importado in re.findall(r"^\s*import\b[^'\"]*['\"](\./[^'\"]+)['\"]", arquivo.read_text(encoding='utf-8'), re.M):
-                modulo('/assets/js/' + importado[2:])
-
-    for pagina in ('campus.html', 'index.html', 'planta.html', 'editor.html'):
-        html = (frontend / pagina).read_text(encoding='utf-8')
-        for recurso in re.findall(r'(?:src|href)="(/assets/[^"]+\.(?:js|css))"', html):
-            modulo(recurso)
-    assert not faltando, f'Fora do SHELL_FILES do sw.js: {faltando}'
+    lista = set(re.findall(r"'(/[^']*)'", texto.split('const PUBLICOS = [')[1].split('];')[0]))
+    faltando = []
+    for pagina in ('index.html', 'coleta.html', 'entrar.html', 'planta.html', 'editor.html'):
+        html = (FRONTEND / pagina).read_text(encoding='utf-8')
+        for recurso in re.findall(r'(?:src|href)="(/assets/[^"]+\.(?:js|css|woff2))"', html):
+            if recurso not in lista:
+                faltando.append((pagina, recurso))
+    for css in (FRONTEND / 'src' / 'styles').glob('*.css'):
+        for recurso in re.findall(r'url\("?(/assets/[^")]+\.woff2)"?\)', css.read_text(encoding='utf-8')):
+            if recurso not in lista:
+                faltando.append((css.name, recurso))
+    assert not faltando, f'Fora de PUBLICOS no sw.ts: {faltando}'
+    # O build precisa mandar para o cache offline o JS e o CSS das páginas.
+    config = (FRONTEND / 'vite.config.ts').read_text(encoding='utf-8')
+    assert "static/**/*.{js,css" in config

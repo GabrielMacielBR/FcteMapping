@@ -6,7 +6,7 @@ if __package__:
 else:
     from modelos_patio import faixa, ponto_no_anel
 
-# Topo de cada categoria quando o ambiente não tem altura própria (ambientes.js).
+# Topo de cada categoria quando o ambiente não tem altura própria (frontend/src/shared/ambientes.ts).
 ALTURA_CATEGORIA = {'jardim': .45, 'patio': .2, 'circulacao': .2, 'rampa': .7}
 
 

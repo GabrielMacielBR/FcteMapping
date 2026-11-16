@@ -1,7 +1,7 @@
 """Gera o mapa do campus (prédios em 3D, estacionamentos, quadra, caminhos) a partir do OpenStreetMap.
 
 Uso:
-    python -m scripts.campus_osm --saida frontend/assets/data/campus.geojson [--entrada osm.json]
+    python -m scripts.campus_osm --saida frontend/public/assets/data/campus.geojson [--entrada osm.json]
 
 Sem --entrada, baixa o recorte do campus pela API do OSM (uma chamada, caixa pequena).
 Os dados são do OpenStreetMap (© colaboradores do OpenStreetMap, licença ODbL): a
@@ -37,7 +37,7 @@ NOMES = {'mesp': 'RU - Restaurante Universitário (MESP)'}
 POLIGONAL = RAIZ / 'config' / 'campus_poligonal.json'
 
 IDENTIFICADOS = RAIZ / 'config' / 'predios_identificados.json'
-EXTERIORES = RAIZ / 'frontend' / 'assets' / 'data' / 'exteriores.geojson'
+EXTERIORES = RAIZ / 'frontend' / 'public' / 'assets' / 'data' / 'exteriores.geojson'
 # Partes do exterior que formam o volume principal (sem torres, caixas d'água e painéis).
 PARTES_CORPO = ('corpo', 'cobertura', 'laje', 'nave', 'balanco', 'auditorio', 'base')
 

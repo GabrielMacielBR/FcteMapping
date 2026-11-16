@@ -16,7 +16,7 @@ from backend import plantas
 from backend.main import create_app
 from backend.web import versao_frontend
 
-from .conftest import make_settings, photo, save
+from .conftest import make_settings, pagina_de, photo, save
 
 
 @pytest.fixture
@@ -171,8 +171,8 @@ def test_mapas_grandes_vao_comprimidos_e_revalidam(client):
 def test_service_worker_muda_quando_o_frontend_muda(client, monkeypatch, tmp_path):
     sw = client.get('/sw.js')
     assert sw.headers['cache-control'] == 'no-store'
-    versao = re.search(r"const VERSION = '([^']+)'", sw.text).group(1)
-    assert versao.startswith('40-') and '__APP_VERSION__' not in sw.text
+    # APP_VERSION (40) + impressão dos arquivos; o build minificado não guarda o nome da constante.
+    assert re.search(r"\b40-[0-9a-f]{10}\b", sw.text) and '__APP_VERSION__' not in sw.text
     falso = tmp_path / 'frontend'
     (falso / 'assets').mkdir(parents=True)
     (falso / 'assets' / 'a.js').write_text('1')
@@ -183,7 +183,7 @@ def test_service_worker_muda_quando_o_frontend_muda(client, monkeypatch, tmp_pat
 
 
 def test_cabecalhos_de_seguranca_em_todas_as_paginas(client):
-    for caminho in ('/', '/coleta', '/planta', '/planta/editar', '/api/plantas', '/assets/js/app.js', '/sw.js'):
+    for caminho in ('/', '/coleta', '/planta', '/planta/editar', '/api/plantas', '/assets/js/tema.js', '/sw.js'):
         r = client.get(caminho)
         assert r.headers['x-content-type-options'] == 'nosniff'
         csp = r.headers['content-security-policy']
@@ -204,7 +204,7 @@ def test_paginas_nao_tem_script_inline():
 def test_gzip_nao_quebra_resposta_pequena(client):
     r = client.get('/health', headers={'Accept-Encoding': 'gzip'})
     assert r.status_code == 200 and r.json()['status'] == 'ok'
-    corpo_gz = client.get('/assets/js/app.js', headers={'Accept-Encoding': 'gzip'})
+    corpo_gz = client.get('/assets/data/campus.geojson', headers={'Accept-Encoding': 'gzip'})
     assert corpo_gz.headers.get('content-encoding') == 'gzip'
     assert gzip.compress(corpo_gz.content)  # conteúdo íntegro após descompressão
 
@@ -249,6 +249,6 @@ def test_mapa_publico_nao_vira_intermediario_do_osm(tmp_path):
 
 def test_previa_do_tempo_fica_no_mapa_e_link_antigo_vai_para_a_coleta(client):
     previa = client.get('/?clima=chuva&hora=19:30', follow_redirects=False)
-    assert previa.status_code == 200 and 'campus.js' in previa.text
+    assert previa.status_code == 200 and pagina_de(previa.text) == 'campus'
     antigo = client.get('/?sala=T-012', follow_redirects=False)
     assert antigo.status_code == 307 and antigo.headers['location'] == '/coleta?sala=T-012'

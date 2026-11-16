@@ -2,12 +2,12 @@
 escrito à mão (fotos, notícias, medidas no satélite).
 
 Uso:
-    python -m scripts.planta_manual config/plantas/mesp.json [--saida frontend/assets/data/mesp.geojson]
+    python -m scripts.planta_manual config/plantas/mesp.json [--saida frontend/public/assets/data/mesp.geojson]
 
 A saída tem o mesmo formato do scripts/planta_para_geojson.py (ued.geojson, uac.geojson),
 que o mapa do campus (campus.js), o motor de rotas (rotas.js) e o servidor
 (backend/plantas.py) já leem. Para o prédio aparecer, registre em config/plantas/predios.json:
-    {"id": "<id>", "nome": "...", "titulo": "...", "geojson": "frontend/assets/data/<id>.geojson"}
+    {"id": "<id>", "nome": "...", "titulo": "...", "geojson": "frontend/public/assets/data/<id>.geojson"}
 com o mesmo "id" do prédio no campus.geojson (propriedade "predio").
 
 Estilo (regra do mapa interno): cada ambiente é um bloco maciço com a forma e a área
@@ -32,7 +32,7 @@ para_lonlat de modelos_exterior.py / planta_para_geojson.py).
   "contorno": [[x, y], ...],           (opcional) contorno externo do prédio: laje do piso
                                        e limite dos ambientes; sem ele, vale a união dos
                                        ambientes de cada andar
-  "saida": "frontend/assets/data/mesp.geojson",   (opcional) padrão: frontend/assets/data/<id>.geojson
+  "saida": "frontend/public/assets/data/mesp.geojson",   (opcional) padrão: frontend/public/assets/data/<id>.geojson
   "fontes": ["url ou descrição", ...],
   "observacao": "o que foi medido e o que foi inferido",
   "andares": [
@@ -469,7 +469,7 @@ class Gerador:
 def conferir_campus(geo, cfg):
     """Quanto de cada ambiente sai do contorno do prédio no campus.geojson (OSM)."""
     try:
-        campus = json.loads((RAIZ / 'frontend/assets/data/campus.geojson').read_text(encoding='utf-8'))
+        campus = json.loads((RAIZ / 'frontend/public/assets/data/campus.geojson').read_text(encoding='utf-8'))
     except OSError:
         return []
     predio = next((f for f in campus['features'] if f['properties'].get('tipo') in ('predio', 'quadra')
@@ -497,7 +497,7 @@ def main():
     ap.add_argument('--saida')
     args = ap.parse_args()
     cfg = json.loads(Path(args.config).read_text(encoding='utf-8'))
-    saida = Path(args.saida or cfg.get('saida') or f"frontend/assets/data/{cfg['id']}.geojson")
+    saida = Path(args.saida or cfg.get('saida') or f"frontend/public/assets/data/{cfg['id']}.geojson")
     try:
         geo, rel = Gerador(cfg).gerar()
     except ErroPlanta as e:

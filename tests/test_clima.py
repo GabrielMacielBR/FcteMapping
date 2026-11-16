@@ -1,4 +1,4 @@
-"""Sol, lua e tempo do mapa do campus (frontend/assets/js/sol.js e clima.js), rodados no Node.
+"""Sol, lua e tempo do mapa do campus (frontend/src/campus/sol.ts e clima.ts), rodados no Node.
 A posição do sol é conferida contra uma implementação independente (planilha da NOAA) e
 contra valores conhecidos de Brasília nos solstícios e no equinócio."""
 from datetime import datetime, timedelta, timezone
@@ -15,7 +15,7 @@ from backend.main import content_security_policy
 from .conftest import make_settings
 
 RAIZ = Path(__file__).resolve().parents[1]
-JS = RAIZ / 'frontend' / 'assets' / 'js'
+JS = RAIZ / 'frontend' / 'src' / 'campus'
 node = shutil.which('node')
 precisa_node = pytest.mark.skipif(node is None, reason='Node não instalado')
 
@@ -25,8 +25,8 @@ CAMPUS = (-15.989, -48.044)
 
 def rodar(corpo: str):
     script = f'''
-const sol = await import({json.dumps((JS / 'sol.js').as_uri())});
-const clima = await import({json.dumps((JS / 'clima.js').as_uri())});
+const sol = await import({json.dumps((JS / 'sol.ts').as_uri())});
+const clima = await import({json.dumps((JS / 'clima.ts').as_uri())});
 {corpo}
 '''
     r = subprocess.run([node, '--input-type=module', '-e', script], capture_output=True, text=True, timeout=60, cwd=RAIZ)
@@ -183,7 +183,7 @@ def test_luzes_do_campus_e_cor_dos_blocos():
     r = rodar('''
 import('node:fs').then(({readFileSync}) => {
   const ler = (p) => JSON.parse(readFileSync(p, 'utf8'));
-  const luzes = clima.pontosDeLuz(ler('frontend/assets/data/chao.geojson'), ler('frontend/assets/data/exteriores.geojson'));
+  const luzes = clima.pontosDeLuz(ler('frontend/public/assets/data/chao.geojson'), ler('frontend/public/assets/data/exteriores.geojson'));
   const t = sol.horaHoje('23:00', new Date('2026-11-13T12:00:00Z'));
   const noite = sol.ambiente({sol: sol.posicaoSol(t, -15.989, -48.044), tempo: null});
   const dia = sol.ambiente({sol: sol.posicaoSol(sol.horaHoje('12:00', t), -15.989, -48.044), tempo: null});
@@ -207,16 +207,16 @@ def test_csp_libera_o_open_meteo_e_a_pagina_carrega_o_clima(tmp_path):
     politica = content_security_policy(make_settings(tmp_path))
     conectar = next(p for p in politica.split('; ') if p.startswith('connect-src'))
     assert 'https://api.open-meteo.com' in conectar and "'self'" in conectar and '  ' not in conectar
-    assert 'clima.css' in (RAIZ / 'frontend/campus.html').read_text(encoding='utf-8')
-    assert "import('./clima.js')" in (JS / 'campus.js').read_text(encoding='utf-8')
-    fonte = (JS / 'clima.js').read_text(encoding='utf-8')
+    assert 'clima.css' in (JS / 'main.ts').read_text(encoding='utf-8')
+    assert "import('./clima.ts')" in (JS / 'campus.ts').read_text(encoding='utf-8')
+    fonte = (JS / 'clima.ts').read_text(encoding='utf-8')
     assert 'https://api.open-meteo.com/v1/forecast?latitude=-15.989&longitude=-48.044' in fonte
 
 
 def test_estacao_seca_do_df():
     """Seca de maio a setembro (capim amarelo no auge em julho e agosto); chuvas de novembro a março."""
     r = subprocess.run([node, '--input-type=module', '-e', f'''
-const m = await import({json.dumps((JS / 'clima.js').as_uri())});
+const m = await import({json.dumps((JS / 'clima.ts').as_uri())});
 const v = ['2026-01-15', '2026-05-15', '2026-07-20', '2026-08-10', '2026-10-15', '2026-12-10'].map((d) => m.secaDoMes(d + 'T12:00:00-03:00'));
 console.log(JSON.stringify(v));
 '''], capture_output=True, text=True, timeout=30)

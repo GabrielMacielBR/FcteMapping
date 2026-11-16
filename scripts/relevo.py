@@ -17,7 +17,7 @@ script tira tudo isso para sobrar o chão:
    bloco 3D pela altura do terreno no centro dele, e um piso inclinado separaria as salas.
 
 As alturas saem relativas a REFERENCIA_M (o MapLibre aceita negativas). Saída em
-frontend/assets/data/relevo/{z}/{x}/{y}.png e o resumo em relevo/info.json.
+frontend/public/assets/data/relevo/{z}/{x}/{y}.png e o resumo em relevo/info.json.
 """
 import argparse
 import json
@@ -65,7 +65,7 @@ def gerar(args):
     jj, ii = px(LON, LAT)
 
     # 1) Máscara de prédios e viaduto, desenhada na grade do DEM (30 m), e preenchimento pelo entorno.
-    campus = json.loads((RAIZ / 'frontend/assets/data/campus.geojson').read_text(encoding='utf-8'))
+    campus = json.loads((RAIZ / 'frontend/public/assets/data/campus.geojson').read_text(encoding='utf-8'))
     viad = json.loads((RAIZ / 'config/viaduto.json').read_text(encoding='utf-8'))
     predios = [shape(f['geometry']) for f in campus['features']
                if f['properties'].get('tipo') in ('predio', 'quadra') and f['geometry']['type'] in ('Polygon', 'MultiPolygon')]
@@ -171,7 +171,7 @@ def gerar(args):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--dem', required=True)
-    ap.add_argument('--saida', default=str(RAIZ / 'frontend/assets/data/relevo'))
+    ap.add_argument('--saida', default=str(RAIZ / 'frontend/public/assets/data/relevo'))
     gerar(ap.parse_args())
 
 

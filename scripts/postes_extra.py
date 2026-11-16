@@ -20,8 +20,8 @@ from shapely.ops import unary_union
 from shapely.strtree import STRtree
 
 RAIZ = Path(__file__).resolve().parents[1]
-CHAO = RAIZ / 'frontend/assets/data/chao.geojson'
-CAMPUS = RAIZ / 'frontend/assets/data/campus.geojson'
+CHAO = RAIZ / 'frontend/public/assets/data/chao.geojson'
+CAMPUS = RAIZ / 'frontend/public/assets/data/campus.geojson'
 LAT0 = -15.989
 MY = 110574
 MX = 111320 * math.cos(math.radians(LAT0))

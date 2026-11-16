@@ -10,7 +10,7 @@
  },
  "pe_direito_m": 3.0,
  "parede_m": 0.1,
- "saida": "frontend/assets/data/quadra.geojson",
+ "saida": "frontend/public/assets/data/quadra.geojson",
  "fontes": [
   "OpenStreetMap way 201928238 (leisure=pitch, sport=multi, name=Quadra Poliesportiva)",
   "Satélite Google 2025/26: quadra descoberta com alambrado, piso pintado (área de jogo ~19 x 28,7 m)",

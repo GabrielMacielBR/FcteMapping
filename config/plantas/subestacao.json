@@ -10,7 +10,7 @@
  },
  "pe_direito_m": 3.0,
  "parede_m": 0.15,
- "saida": "frontend/assets/data/subestacao.geojson",
+ "saida": "frontend/public/assets/data/subestacao.geojson",
  "fontes": [
   "OpenStreetMap way 1509170951 (contorno do GDF, ref:GDF_CIU 199III5A0004)",
   "OpenStreetMap node power=transformer (500 kVA, trifásico) e way 900511458 (power=generator) no mesmo lugar"
