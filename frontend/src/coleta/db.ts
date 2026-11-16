@@ -49,6 +49,7 @@ function open(): Promise<IDBDatabase> {
     };
     request.onsuccess = () => {
       request.result.onversionchange = () => { request.result.close(); connection = null; };
+      request.result.onclose = () => { connection = null; };
       resolve(request.result);
     };
     request.onerror = () => reject(request.error || new Error('Não foi possível abrir o armazenamento local.'));

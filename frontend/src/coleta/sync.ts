@@ -68,7 +68,7 @@ export function extrasNoEnvio(item: QueueItem): number {
   return Math.max(0, (item.maxPerRequest ?? 4) - 1);
 }
 
-async function send(item: QueueItem): Promise<{response: Resp; data: Json}> {
+async function send(item: QueueItem, informar = announce): Promise<{response: Resp; data: Json}> {
   const body = new FormData();
   body.append('image', item.photo!, item.photoName || 'coleta.jpg');
   for (const [index, extra] of (item.extraPhotos || []).slice(0, extrasNoEnvio(item)).entries()) {
@@ -77,7 +77,7 @@ async function send(item: QueueItem): Promise<{response: Resp; data: Json}> {
   body.append('data', JSON.stringify(item.record));
   body.append('analyze', item.analyzeOnSync ? 'true' : 'false');
   const slow = setTimeout(() => {
-    announce({state: 'waking', message: 'O servidor estava dormindo e está acordando. Pode levar até 1 minuto; a coleta continua guardada.'});
+    void informar({state: 'waking', message: 'O servidor está demorando para responder. Aguarde e mantenha esta tela aberta.'});
   }, SLOW_MS);
   try {
     const response = await fetch('/api/records', {method: 'POST', body, credentials: 'same-origin', signal: AbortSignal.timeout(TIMEOUT_MS)});
@@ -91,12 +91,13 @@ async function send(item: QueueItem): Promise<{response: Resp; data: Json}> {
 
 /* Fotos que não couberam no envio da coleta: uma por requisição, guardando o progresso.
    Devolve null quando todas chegaram, ou {response, data} da que falhou. */
-async function sendRest(item: QueueItem): Promise<{response: Resp | null; data: Json; item: QueueItem}> {
+async function sendRest(item: QueueItem, atualizar: (item: QueueItem) => Promise<unknown> = db.put,
+                        informar = announce): Promise<{response: Resp | null; data: Json; item: QueueItem}> {
   const extras = item.extraPhotos || [];
   let current = item;
   while ((current.extrasSent || 0) < extras.length) {
     const index = current.extrasSent || 0;
-    await announce({state: 'sending', message: `Enviando foto ${index + 2} de ${extras.length + 1}: ${item.record.name}`});
+    await informar({state: 'sending', message: `Enviando foto ${index + 2} de ${extras.length + 1}: ${item.record.name}`});
     const body = new FormData();
     body.append('image', extras[index], `extra-${index + 1}.jpg`);
     body.append('key', current.photoKeys?.[index] || `${item.client_id}-${index}`);
@@ -106,9 +107,27 @@ async function sendRest(item: QueueItem): Promise<{response: Resp | null; data: 
     try { data = await response.json(); } catch { data = null; }
     if (!response.ok) return {response, data, item: current};
     current = {...current, extrasSent: index + 1};
-    await db.put(current);
+    await atualizar(current);
   }
   return {response: null, data: null, item: current};
+}
+
+/* Alternativa online quando o celular recusa a fila local. Não consulta nem grava
+   IndexedDB. O chamador mantém item em memória entre tentativas: IDs e progresso
+   das fotos extras são os mesmos, inclusive após resposta perdida. */
+export async function sendDirect(item: QueueItem, progresso: (texto: string) => void): Promise<void> {
+  if (!navigator.onLine) throw new Error('Sem conexão para enviar diretamente.');
+  const informar = async (patch: Partial<SyncReport>) => { if (patch.message) progresso(patch.message); };
+  if (!item.savedId) {
+    const {response, data} = await send(item, informar);
+    if (!response.ok) throw new Error(motivo(data) || `O servidor recusou o envio (${response.status}).`);
+    if (typeof data?.id !== 'string' || !data.id) throw new Error('O servidor não confirmou o identificador da coleta.');
+    Object.assign(item, {savedId: data.id, duplicate: Boolean(data.duplicate), privacy: data.privacy || null,
+      analysisError: data.analysis_error || '', extrasSent: Math.min(extrasNoEnvio(item), (item.extraPhotos || []).length)});
+  }
+  const rest = await sendRest(item, async (next) => { Object.assign(item, next); }, informar);
+  if (rest.response) throw new Error(motivo(rest.data) || `O servidor recusou uma foto adicional (${rest.response.status}).`);
+  item.state = db.STATES.done;
 }
 
 /* Roda com a trava: se outra aba ou o service worker já está enviando, não faz nada. */
