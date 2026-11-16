@@ -28,6 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .config import Settings
 from .consultas_rag import perguntar_grupo09, perguntar_rumo, indisponivel
+from .navegacao import pedido_navegacao
 
 log = logging.getLogger('coleta.assistente')
 FUSO = ZoneInfo('America/Sao_Paulo')
@@ -183,6 +184,7 @@ onde fica ficam fico esta estao e tem ha qual quais como chego chegar ir vou ach
 localizacao local lugar fcte unb campus gama predio predios andar andares piso me voce sabe dizer mostra mostrar
 mapa porfavor favor por favor quero preciso saber existe existem algum alguma perto daqui aqui ali eu
 fala fale falar conte contar sobre descreva descrever informacoes info estou estamos sou""".split())
+VAZIAS.update({'mais', 'proximo', 'proxima', 'proximos', 'proximas', 'quantos', 'quantas', 'quantidade', 'total'})
 ANDAR_PALAVRAS = {'terreo': 0, 'superior': 1, 'primeiro': 1, '1': 1, '1o': 1, 'segundo': 2, '2o': 2, 'subsolo': -1}
 
 
@@ -448,6 +450,17 @@ def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=Non
                 'dominio': 'mapa', 'rotulo': 'Mapa da FCTE', 'fontes': fontes_mapa(achado), 'acoes': acoes, 'resumo': resumo}
 
     async def parte_grupo09(pergunta, contexto, origem, max_trechos=5):
+        navegacao = pedido_navegacao(pergunta)
+        if navegacao and settings.g09_api_url.strip():
+            destino, atual = urlsplit(settings.g09_api_url), urlsplit(origem)
+            if destino.hostname == atual.hostname and (destino.hostname not in {'127.0.0.1', 'localhost', '::1'} or destino.port == atual.port):
+                return indisponivel('grupo09', 'G09_API_URL aponta para o próprio orquestrador.')
+            resultado = await perguntar_grupo09(settings, pergunta, contexto | {'navegacao': navegacao}, max_trechos, transport)
+            if resultado.get('navegacao', {}).get('locais') or navegacao['operacao'] == 'contar':
+                return resultado
+            # Servidor antigo/ambiente não curado: localização simples ainda usa o mapa.
+            if navegacao['operacao'] in ('proximidade', 'rota') and resultado.get('navegacao'):
+                return resultado
         # Mapa fornece ambientes e ações. Conteúdo documental sempre vai ao RAG.
         if re.search(MAPA, normalizar(pergunta)) and not re.search(CONTEUDO_SERVICO, normalizar(pergunta)):
             mapa = await parte_mapa(pergunta, max_trechos)
@@ -482,6 +495,9 @@ def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=Non
                     rotas, roteamento = rotas_llm, 'llm'
             except LLMError as exc:
                 log.info('Roteador por regras (LLM falhou): %s', exc)
+        if pedido_navegacao(entrada.mensagem) and 'grupo04' not in rotas:
+            # O roteador LLM pode reescrever "mais perto"; preserve a intenção original.
+            rotas['grupo09'] = entrada.mensagem
         if not rotas:
             return {'partes': [{'grupo': 'assistente', 'rotulo': ROTULOS['assistente'],
                                 'resposta': conversa or APRESENTACAO, 'encontrou_base': True, 'fontes': [], 'acoes': []}],

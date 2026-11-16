@@ -19,6 +19,7 @@ import {enquadrar, margemDaTela, estadosDasPernas, andaresDasPernas, pernaEm3D, 
 import {$, type Json} from '../shared/dom.ts';
 import maplibregl, {type MapLibre} from '../shared/maplibre.ts';
 import type {Alvo, Linha, ResultadoRota, Rota} from './rotas.ts';
+import {registrarNavegacaoChat} from './navegacao_chat.ts';
 import type {Anel, Caixa, Colecao, Feicao, LngLat, Planta, Props} from '../shared/tipos.ts';
 
 // Expressões e camadas do MapLibre montadas em código: o tipo exato não ajuda aqui.
@@ -106,6 +107,7 @@ let rotaAtual: EstadoRota | null = null;
 let mirando: Escolha | null = null;   // enquanto escolhe com o pino fixo no centro
 let escolhendo: Escolha | null = null; // enquanto escolhe na busca ou no mapa
 let meuPonto: LngLat | null = null;
+let leituraGps: {ponto: LngLat; precisao: number; instante: number} | null = null;
 let marcaEu: MapLibre.Marker | null = null, vigia: number | null = null, navegando = false;
 let marcasRota: MarcaRota[] = [];
 let indice: Item[] = [];
@@ -1238,15 +1240,20 @@ function sairDaBusca() {
 
 const textoPonta = (x: Ponta | null | undefined) => (x ? x.nome : '');
 
-function abrirRota(destino: Ponta, origem: Ponta | null = null): void {
+function abrirRota(destino: Ponta, origem: Ponta | null = null, calculada?: {rota: Rota; acessivel: boolean}): void {
   sairDaBusca();
   limparSelecao();
   // Para a navegação e apaga a rota anterior (ficava no mapa se o GPS não respondesse).
   limparRota();
-  const acessivel = rotaAtual?.acessivel || false;
+  const acessivel = calculada?.acessivel ?? rotaAtual?.acessivel ?? false;
   rotaAtual = {origem: origem || (meuPonto && motor.dentroDoCampus(meuPonto) ? {tipo: 'ponto', lngLat: meuPonto, nome: 'Sua localização'} : null), destino, acessivel};
   mostrarVista('v-rota', {alt: 'meio'});
   atualizarCamposRota();
+  if (calculada) {
+    rotaAtual.resultado = calculada.rota;
+    mostrarResultado(calculada.rota);
+    return;
+  }
   if (!rotaAtual.origem) usarGps(true);
   else calcularRota();
 }
@@ -1853,11 +1860,12 @@ let esperando: ((p: LngLat | null) => void)[] = [];
 
 function vigiar(quandoAchar?: (p: LngLat | null) => void): void {
   if (quandoAchar) esperando.push(quandoAchar);
-  if (meuPonto && quandoAchar) { esperando = []; quandoAchar(meuPonto); return; }
+  if (leituraGps && Date.now() - leituraGps.instante <= 30000 && quandoAchar) { esperando = []; quandoAchar(leituraGps.ponto); return; }
   if (vigia !== null || !navigator.geolocation) { if (!navigator.geolocation) { esperando.forEach((f) => f(null)); esperando = []; } return; }
   vigia = navigator.geolocation.watchPosition((pos) => {
     const ponto: LngLat = [pos.coords.longitude, pos.coords.latitude];
     meuPonto = ponto;
+    leituraGps = {ponto, precisao: pos.coords.accuracy, instante: pos.timestamp || Date.now()};
     if (!marcaEu) {
       const el = document.createElement('div');
       el.className = 'cp-eu';
@@ -2130,6 +2138,38 @@ async function iniciar() {
   arrastavel();
 
   mapa.on('load', () => {
+    registrarNavegacaoChat({
+      existe: (local) => {
+        const f = ambienteDe(plantas.get(local.predio_id), local.ambiente_id);
+        return Boolean(f && f.properties.andar === local.andar && f.properties.nome === local.nome);
+      },
+      origens: () => [...plantas.values()].flatMap((p) => p.doc.features
+        .filter((f) => f.properties.tipo === 'ambiente' && f.properties.nomeado && f.properties.id
+          && !['jardim', 'outro'].includes(f.properties.categoria))
+        .map((f) => ({chave: `${p.id}/${f.properties.id}`, predio: p.id,
+          rotulo: `${p.nome} · ${nomeAndar(p, f.properties.andar)} · ${f.properties.nome} (${f.properties.id})`})))
+        .sort((a, b) => a.rotulo.localeCompare(b.rotulo)),
+      gps: async () => {
+        if (leituraGps && Date.now() - leituraGps.instante <= 30000) return leituraGps;
+        return new Promise((resolve) => {
+          const limite = setTimeout(() => resolve(null), 16000);
+          vigiar((p) => { clearTimeout(limite); resolve(p ? leituraGps : null); });
+        });
+      },
+      dentroDoCampus: (p) => motor.dentroDoCampus(p),
+      predioEm: (p) => motor.predioEm(p),
+      rota: async (origem, destino, acessivel) => {
+        const de: Ponta = {...origem, nome: origem.nome || 'Partida'};
+        const para: Ponta = {...destino, nome: destino.nome || 'Destino'};
+        if (rotasWorker.pronto) return pedirRota({origem: de, destino: para, acessivel});
+        return new Promise((resolve) => setTimeout(() => {
+          try { resolve(motor.rota(de, para, {acessivel})); }
+          catch { resolve({erro: 'Não foi possível calcular a rota.'}); }
+        }, 20));
+      },
+      exibir: (origem, destino, rota, acessivel) => abrirRota(
+        {...destino, nome: destino.nome || 'Destino'}, {...origem, nome: origem.nome || 'Partida'}, {rota, acessivel}),
+    });
     montarCampus();
     instalarRotulosElevados(mapa, {
       id: 'rotulos-elevados', marcadores: () => marcasSala,

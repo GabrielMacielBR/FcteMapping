@@ -12,6 +12,7 @@ import {createRoot} from 'react-dom/client';
 import {miltonSvg, montarMilton, type Milton} from './milton.ts';
 import {Loja, useLoja} from './loja.ts';
 import {$} from '../shared/dom.ts';
+import {resolverNavegacao, type PlanoNavegacao, type EscolhasNavegacao, type ResolucaoNavegacao} from './navegacao_chat.ts';
 
 const CHAVE = 'campus-fcte-chat-v1';
 const MAX_TURNOS = 30;
@@ -25,6 +26,9 @@ interface Parte {
   grupo?: string; dominio?: string; rotulo?: string; resposta?: string; encontrou_base?: boolean; indisponivel?: boolean;
   fontes?: Fonte[]; alertas?: string[]; acoes?: {url: string; rotulo: string}[];
   request_id?: string; base_version?: string; modelo?: string; backend?: string;
+  navegacao?: PlanoNavegacao;
+  navegacao_pendente?: ResolucaoNavegacao['pendencia'];
+  navegacao_escolhas?: EscolhasNavegacao;
 }
 interface Resposta {partes?: Parte[]; milton?: {fala: string; humor: string}; erro?: string; offline?: boolean}
 interface Turno {pergunta: string; resposta: Resposta | null}
@@ -130,7 +134,18 @@ function Avatar() {
   return <span className="as-av" aria-hidden="true" dangerouslySetInnerHTML={{__html: rostinho}} />;
 }
 
-function CartaoParte({p}: {p: Parte}) {
+async function prepararNavegacao(p: Parte, escolhas: EscolhasNavegacao = {}): Promise<Parte> {
+  if (!p.navegacao || p.navegacao.operacao === 'contar') return p;
+  const resultado = await resolverNavegacao(p.navegacao, escolhas);
+  return {...p, resposta: resultado.texto, acoes: resultado.acoes || [],
+    navegacao_pendente: resultado.pendencia, navegacao_escolhas: escolhas};
+}
+
+function CartaoParte({p: inicial}: {p: Parte}) {
+  const [p, setParte] = useState(inicial);
+  const [escolha, setEscolha] = useState('');
+  const [calculando, setCalculando] = useState(false);
+  useEffect(() => { setParte(inicial); setEscolha(''); }, [inicial]);
   const fontes = Array.isArray(p.fontes) ? p.fontes : [];
   const classes = ['as-parte', p.grupo];
   if (p.indisponivel) classes.push('fora');
@@ -147,6 +162,30 @@ function CartaoParte({p}: {p: Parte}) {
         {sub ? <span className="as-sub">{sub}</span> : null}
       </div>
       <div className="as-texto"><Blocos texto={p.resposta} fontes={fontes} /></div>
+      {p.navegacao_pendente ? (
+        <form className="as-localizacao" onSubmit={async (e) => {
+          e.preventDefault();
+          if (!escolha || !p.navegacao_pendente || calculando) return;
+          setCalculando(true);
+          try {
+            setParte(await prepararNavegacao(p, {...p.navegacao_escolhas, [p.navegacao_pendente.tipo]: escolha}));
+            setEscolha('');
+          } catch { setParte({...p, resposta: 'Não consegui calcular o caminho. Escolha a origem e tente novamente.'}); }
+          finally { setCalculando(false); }
+        }}>
+          <label>
+            {p.navegacao_pendente.tipo === 'origem' ? 'De onde você vai sair?' : 'Para qual ambiente você quer ir?'}
+            <select value={escolha} onChange={(e) => setEscolha(e.target.value)} disabled={calculando}>
+              <option value="">Selecione o prédio, andar e ambiente</option>
+              {p.navegacao_pendente.opcoes.map((o) => <option key={o.chave} value={o.chave}>{o.rotulo}</option>)}
+            </select>
+          </label>
+          <button className="u-btn u-btn--principal" type="submit" disabled={!escolha || calculando}>
+            {calculando ? 'Calculando caminhos…' : 'Continuar e calcular rota'}
+          </button>
+          <span role="status" aria-live="polite">{calculando ? 'Comparando os caminhos nas plantas do campus.' : ''}</span>
+        </form>
+      ) : null}
       {alertas.length ? (
         <p className="as-alerta">{`Confira na fonte: ${alertas.join(', ')} não aparece${alertas.length > 1 ? 'm' : ''} nos trechos usados.`}</p>
       ) : null}
@@ -220,6 +259,7 @@ async function consultar(texto: string, turnos: Turno[]): Promise<Resposta> {
     // Pergunta de seguimento sobre serviços: o orquestrador continua a mesma consulta.
     const anterior = (turnos.at(-1)?.resposta?.partes || [])
       .find((p) => p.grupo === 'grupo09' && p.dominio === 'servicos_infraestrutura' && p.encontrou_base
+        && !p.navegacao
         && typeof p.request_id === 'string' && /^[a-f0-9-]{36}$/i.test(p.request_id));
     const r = await fetch('/api/chat', {
       method: 'POST', credentials: 'same-origin', signal: controller.signal,
@@ -228,7 +268,10 @@ async function consultar(texto: string, turnos: Turno[]): Promise<Resposta> {
         contexto: anterior ? {previous_request_id: anterior.request_id} : {}}),
     });
     const dados = await r.json().catch(() => ({}));
-    if (r.ok && Array.isArray(dados.partes)) return dados;
+    if (r.ok && Array.isArray(dados.partes)) {
+      dados.partes = await Promise.all(dados.partes.map((p: Parte) => prepararNavegacao(p)));
+      return dados;
+    }
     if (r.status === 429) return {erro: dados.detail || 'Ufa, muitas perguntas seguidas! Me dá uns segundinhos.'};
     if (dados.offline) return {erro: 'Estou sem conexão com o servidor agora.', offline: true};
     return {erro: typeof dados.detail === 'string' ? dados.detail : 'Não consegui responder agora. Tente de novo.'};

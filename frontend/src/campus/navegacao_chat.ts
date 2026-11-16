@@ -1,0 +1,103 @@
+/* Ponte tipada entre o chat e o motor existente. O GPS nunca sai do navegador. */
+import type {Alvo, ResultadoRota, Rota} from './rotas.ts';
+import type {LngLat} from '../shared/tipos.ts';
+import {montarHashRota} from './rotavista.ts';
+
+export interface LocalRag {
+  predio_id: string; predio: string; ambiente_id: string; nome: string;
+  andar: number; andar_nome: string; categoria: string; fonte_n: number;
+}
+export interface PlanoNavegacao {
+  operacao: 'listar' | 'contar' | 'proximidade' | 'rota'; locais: LocalRag[]; total: number; acessivel: boolean;
+}
+export interface EscolhasNavegacao {origem?: string; destino?: string}
+export interface OpcaoOrigem {chave: string; rotulo: string; predio: string}
+export interface ResolucaoNavegacao {
+  texto: string; acoes?: {url: string; rotulo: string}[];
+  pendencia?: {tipo: 'origem' | 'destino'; opcoes: {chave: string; rotulo: string}[]};
+}
+interface MapaNavegacao {
+  existe(local: LocalRag): boolean;
+  origens(): OpcaoOrigem[];
+  gps(): Promise<{ponto: LngLat; precisao: number; instante: number} | null>;
+  dentroDoCampus(p: LngLat): boolean;
+  predioEm(p: LngLat): {id: string; nome: string} | null;
+  rota(origem: Alvo, destino: Alvo, acessivel: boolean): Promise<ResultadoRota | null>;
+  exibir(origem: Alvo, destino: Alvo, rota: Rota, acessivel: boolean): void;
+}
+let mapa: MapaNavegacao | null = null;
+export function registrarNavegacaoChat(adaptador: MapaNavegacao) { mapa = adaptador; }
+const chave = (l: LocalRag) => `${l.predio_id}/${l.ambiente_id}`;
+const alvo = (l: LocalRag): Alvo => ({tipo: 'sala', predio: l.predio_id, id: l.ambiente_id, nome: l.nome});
+const referencia = (l: LocalRag) => `**${l.nome}**, ${l.andar_nome} da ${l.predio} (${l.ambiente_id}) [${l.fonte_n}]`;
+
+export async function resolverNavegacao(plano: PlanoNavegacao, escolhas: EscolhasNavegacao = {}): Promise<ResolucaoNavegacao> {
+  if (!mapa) return {texto: 'O mapa ainda está carregando. Aguarde e envie a pergunta novamente.'};
+  const locais = plano.locais.filter((l) => mapa!.existe(l));
+  if (!locais.length) return {texto: 'Não encontrei um destino compatível entre as fichas e o mapa atual. Informe o prédio e o nome do ambiente.'};
+  // Uma versão diferente do mapa não pode produzir um "mais perto" incompleto.
+  if (plano.operacao === 'proximidade' && locais.length !== plano.locais.length) {
+    return {texto: 'Alguns ambientes do inventário não correspondem ao mapa atual. Não consigo comparar todos os caminhos até a equipe sincronizar os mapas.'};
+  }
+  if (plano.operacao === 'listar') {
+    return {texto: locais.slice(0, 10).map((l) => `- ${referencia(l)}.`).join('\n')
+      + (locais.length > 10 ? `\nMostrando 10 de ${locais.length} ambientes.` : ''),
+      acoes: locais.slice(0, 10).flatMap((l) => [
+        {rotulo: `Ver ${l.nome} no mapa`, url: `/#${chave(l)}`},
+        {rotulo: `Como chegar a ${l.nome}`, url: `/#${montarHashRota('', chave(l), plano.acessivel)}`},
+      ])};
+  }
+  let candidatos = locais;
+  if (escolhas.destino) candidatos = locais.filter((l) => chave(l) === escolhas.destino);
+  if (!candidatos.length) return {texto: 'Esse destino não faz parte dos ambientes encontrados.'};
+  if (plano.operacao === 'rota' && candidatos.length > 1) {
+    return {texto: 'Encontrei mais de um ambiente com esse nome. Para qual deles você quer ir?',
+      pendencia: {tipo: 'destino', opcoes: candidatos.map((l) => ({chave: chave(l), rotulo: `${l.nome} — ${l.predio}, ${l.andar_nome}`}))}};
+  }
+  const origens = mapa.origens();
+  let origem: Alvo | null = null;
+  let filtroPredio: string | null = null;
+  let motivo = 'Escolha de onde você vai sair para eu calcular o caminho.';
+  if (escolhas.origem) {
+    const o = origens.find((o) => o.chave === escolhas.origem);
+    if (o) {
+      const [predio, id] = o.chave.split('/');
+      origem = {tipo: 'sala', predio, id, nome: o.rotulo};
+    }
+  } else {
+    const gps = await mapa.gps();
+    if (gps && Date.now() - gps.instante <= 30000 && gps.precisao <= 35 && mapa.dentroDoCampus(gps.ponto)) {
+      const predio = mapa.predioEm(gps.ponto);
+      if (predio) {
+        filtroPredio = predio.id;
+        motivo = `O GPS aponta para a ${predio.nome}, mas não identifica o andar. Escolha o ambiente onde você está.`;
+      } else origem = {tipo: 'ponto', lngLat: gps.ponto, nome: 'Sua localização'};
+    } else if (gps && !mapa.dentroDoCampus(gps.ponto)) {
+      motivo = 'Sua posição está fora do campus. Escolha um ponto de partida dentro dele.';
+    } else {
+      motivo = 'Não obtive uma localização recente e precisa. Escolha onde você está para calcular a rota.';
+    }
+  }
+  if (!origem) return {texto: motivo, pendencia: {tipo: 'origem',
+    opcoes: origens.filter((o) => !filtroPredio || o.predio === filtroPredio).map(({chave, rotulo}) => ({chave, rotulo}))}};
+  if (candidatos.length > 80) return {texto: 'Há muitos destinos para comparar de uma vez. Informe o tipo de ambiente ou um prédio.'};
+  const resultados = await Promise.all(candidatos.map(async (local) => {
+    const destino = alvo(local);
+    const rota = await mapa!.rota(origem!, destino, plano.acessivel);
+    return {local, destino, rota};
+  }));
+  const completas = resultados.filter((r): r is typeof r & {rota: Rota} =>
+    r.rota !== null && !('erro' in r.rota) && !r.rota.semAcesso && r.rota.linhas.length > 0);
+  completas.sort((a, b) => a.rota.metros - b.rota.metros || chave(a.local).localeCompare(chave(b.local)));
+  const melhor = completas[0];
+  if (!melhor) return {texto: 'Não encontrei um caminho completo nas plantas para essa origem e esses destinos. Escolha outro ponto de partida ou confira o mapa.'};
+  // Uma rota com erro/tempo esgotado não prova que o destino seja mais distante.
+  const incompletas = resultados.filter((r) => !r.rota || 'erro' in r.rota || r.rota.semAcesso);
+  const ressalva = incompletas.length ? '\nNão foi possível comparar todos os destinos; esta é a menor entre as rotas completas calculadas.' : '';
+  const inicio = plano.operacao === 'proximidade' ? 'A opção com menor percurso entre as rotas calculadas é ' : 'O caminho é até ';
+  const origemCodigo = origem.tipo === 'sala' ? `${origem.predio}/${origem.id}` : '';
+  mapa.exibir(origem, melhor.destino, melhor.rota, plano.acessivel);
+  return {texto: `${inicio}${referencia(melhor.local)}.\n\nPercurso de aproximadamente **${melhor.rota.metros} m**, cerca de **${melhor.rota.minutos} min** a pé.`
+      + (plano.acessivel ? ' Opção sem escadas conforme as plantas; não confirma o funcionamento do elevador.' : '') + ressalva,
+    acoes: [{rotulo: 'Ver rota no mapa', url: `/#${montarHashRota(origemCodigo, chave(melhor.local), plano.acessivel)}`} ]};
+}
