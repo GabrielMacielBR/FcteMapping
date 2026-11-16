@@ -979,12 +979,24 @@ function fato(svg: string, texto: string): HTMLLIElement {
   return li;
 }
 
+// Cor clara (luminância alta)? Aceita #rgb e #rrggbb; outras notações contam como escuras.
+function corClara(cor: string): boolean {
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(cor.trim());
+  if (!m) return false;
+  const h = m[1].length === 3 ? [...m[1]].map((c) => c + c).join('') : m[1];
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
+    .map((c) => (c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4));
+  return .2126 * r + .7152 * g + .0722 * b > .4;
+}
+
 const BOTOES = ['d-rota', 'd-entrar', 'd-fotografar', 'd-ficha', 'd-coletar', 'd-compartilhar'];
 
 function detalhe({tipo, nome, fatos, cor, botoes, nota}:
   {tipo: string; nome: string; fatos: HTMLElement[]; cor?: string; botoes: Record<string, {href?: string; texto?: string} | null>; nota?: string}): void {
   $('d-tipo').textContent = tipo;
   $('d-tipo').style.background = cor || '';
+  // Cores de categoria claras (laboratório, sala...) com texto branco não se liam: texto escuro nelas.
+  $('d-tipo').style.color = cor ? (corClara(cor) ? '#14202c' : '#fff') : '';
   $('d-nome').textContent = nome;
   $('d-fatos').replaceChildren(...fatos);
   for (const id of BOTOES) $(id).hidden = !(id in botoes);

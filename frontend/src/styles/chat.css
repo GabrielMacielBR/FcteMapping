@@ -388,7 +388,7 @@ body.mi-offline .mi-avatar { filter:grayscale(1) opacity(.65); }
 .as-av { border-radius:10px; background:var(--mi-creme); box-shadow:inset 0 0 0 1px rgb(91 58 36 / .16); }
 .as-bolha-bot, .as-parte, .as-pensando { background:#fff; color:#2e2016; border:1px solid rgb(91 58 36 / .14);
   box-shadow:0 1px 2px rgb(60 36 18 / .06); }
-.as-fala { background:#fff8e3; border-color:rgb(201 150 0 / .3); }
+.as-fala { background:#fff8e3; }
 .as-selo { background:#f3e6cc; color:#6b4426; }
 .as-parte.grupo04 .as-selo { background:#fbe4cf; color:#9a4c10; }
 .as-sub { color:#8a6c50; }
@@ -432,7 +432,7 @@ body.mi-offline .mi-avatar { filter:grayscale(1) opacity(.65); }
 :root[data-theme=dark] .as-icone:hover { background:rgb(255 255 255 / .16); }
 :root[data-theme=dark] .as-bolha-bot, :root[data-theme=dark] .as-parte, :root[data-theme=dark] .as-pensando {
   background:var(--superficie); color:var(--tinta); border-color:rgb(255 255 255 / .08); box-shadow:none; }
-:root[data-theme=dark] .as-fala { background:var(--superficie); border-color:rgb(255 207 46 / .45); }
+:root[data-theme=dark] .as-fala { background:var(--superficie); }
 :root[data-theme=dark] .as-selo { background:rgb(255 207 46 / .14); color:#ffd95c; }
 :root[data-theme=dark] .as-parte.grupo04 .as-selo { background:rgb(255 150 80 / .14); color:#ffb27a; }
 :root[data-theme=dark] .as-sub, :root[data-theme=dark] .as-fontes, :root[data-theme=dark] .as-fontes a,
@@ -515,3 +515,9 @@ body.mi-offline .mi-avatar { filter:grayscale(1) opacity(.65); }
   @keyframes as-desliza { from { opacity:0; transform:translateX(-14px); } }
 }
 @media (min-width:900px) and (prefers-reduced-motion: reduce) { .as-painel { animation:none; } }
+
+/* Selo "IA" nos botões do Milton (no lugar do rostinho, que ficava pequeno demais para ler). */
+.mi-ia { display:inline-grid; place-items:center; flex:none; min-width:26px; height:20px; padding:0 6px; border-radius:var(--r-pill);
+  background:#2a1c10; color:var(--mi-gravata); font:800 11px/1 var(--fonte); letter-spacing:.06em; }
+.mi-linha .mi-ia { height:24px; min-width:32px; font-size:12px; }
+:root[data-theme=dark] .mi-linha .mi-ia { background:var(--mi-gravata); color:#2a1c10; }
