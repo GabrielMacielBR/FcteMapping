@@ -16,7 +16,7 @@
 }
 .mi-fab-area > * { pointer-events:auto; }
 .mi-fab {
-  order:0; position:relative; display:grid; place-items:center; width:64px; height:64px; padding:6px; border:0; border-radius:50%;
+  order:0; position:relative; display:grid; place-items:center; width:70px; height:70px; padding:6px; border:0; border-radius:50%;
   background:radial-gradient(circle at 35% 30%, #fff 0%, #e9f6ff 60%, #cfeaff 100%); box-shadow:0 8px 22px rgb(0 40 80 / .32), 0 0 0 3px #fff;
   cursor:pointer; transition:transform var(--rapido) var(--curva), box-shadow var(--rapido);
   animation:mi-chega .6s 1.2s cubic-bezier(.3,1.6,.5,1) both;
@@ -26,28 +26,67 @@
 .mi-fab .mi-avatar { width:100%; }
 .mi-fab[aria-expanded=true] { box-shadow:0 8px 22px rgb(0 40 80 / .32), 0 0 0 3px var(--azul-500); }
 @keyframes mi-chega { from { opacity:0; transform:translateY(24px) scale(.6); } }
+/* Anel "respirando" em volta do Milton: chama atenção sem piscar. */
+.mi-fab::before { content:""; position:absolute; inset:-6px; border-radius:50%; pointer-events:none;
+  box-shadow:0 0 0 0 rgb(42 160 224 / .5); animation:mi-respira 2.8s ease-out infinite 2s; }
+@keyframes mi-respira { 0% { box-shadow:0 0 0 0 rgb(42 160 224 / .45); } 80%, 100% { box-shadow:0 0 0 14px rgb(42 160 224 / 0); } }
+.mi-fab-selo { position:absolute; right:-4px; top:-2px; padding:1px 6px; border-radius:var(--r-pill); background:linear-gradient(120deg, #1767b3, #2aa0e0);
+  color:#fff; font:700 10px/1.5 var(--fonte); letter-spacing:.05em; box-shadow:0 0 0 2px #fff; }
+@media (prefers-reduced-motion: reduce) { .mi-fab::before { animation:none; } }
 
 .mi-balao {
   order:1; position:relative; max-width:230px; margin:0 0 10px; padding:10px 14px; border-radius:18px 18px 18px 6px;
   background:var(--superficie); color:var(--tinta); box-shadow:var(--sombra-3); font:var(--peso-medio) var(--t-sm)/1.35 var(--fonte);
   animation:mi-balao .45s 2s cubic-bezier(.3,1.4,.5,1) both; cursor:pointer;
 }
-.mi-balao strong { display:block; color:var(--azul-700); font-weight:var(--peso-titulo); }
+.mi-balao strong { display:block; color:var(--azul-700); font-weight:var(--peso-forte); }
 @keyframes mi-balao { from { opacity:0; transform:translateX(-10px) scale(.9); } }
 body.assistente-aberto .mi-balao { display:none; }
 
 /* Cartão do Milton no painel (início). */
-.mi-cartao {
-  display:flex; align-items:center; gap:var(--e-3); width:100%; margin:0 0 var(--e-3); padding:var(--e-2) var(--e-3) var(--e-2) var(--e-2);
-  border:0; border-radius:var(--r-lg); color:#fff; text-align:left; cursor:pointer;
-  background:linear-gradient(120deg, #0a4a85 0%, #1767b3 55%, #2aa0e0 100%); box-shadow:0 6px 16px rgb(10 74 133 / .28);
-  transition:transform var(--rapido) var(--curva), box-shadow var(--rapido);
+.mi-heroi {
+  position:relative; margin:0 0 var(--e-3); padding:var(--e-3); border-radius:var(--r-xl); overflow:hidden; color:#fff;
+  background:radial-gradient(120% 140% at 0% 0%, #2aa0e0 0%, #1767b3 45%, #003366 100%);
+  box-shadow:0 10px 26px rgb(0 51 102 / .30);
 }
-.mi-cartao:hover { transform:translateY(-1px); box-shadow:0 10px 22px rgb(10 74 133 / .34); }
-.mi-cartao .mi-avatar { flex:none; width:56px; padding:4px; border-radius:50%; background:rgb(255 255 255 / .9); }
-.mi-cartao .txt { display:flex; flex-direction:column; gap:3px; min-width:0; }
-.mi-cartao strong { font-size:var(--t-md); font-weight:var(--peso-titulo); }
-.mi-cartao small { font-size:var(--t-xs); color:#d7ebff; line-height:1.35; }
+/* Brilho que passa devagar: o cartão parece vivo sem distrair. */
+.mi-heroi::after { content:""; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(115deg, transparent 30%, rgb(255 255 255 / .16) 45%, transparent 60%); background-size:250% 100%;
+  animation:mi-brilho 6s ease-in-out infinite; }
+@keyframes mi-brilho { 0%, 55% { background-position:150% 0; } 100% { background-position:-100% 0; } }
+.mi-cartao {
+  position:relative; z-index:1; display:flex; align-items:center; gap:var(--e-3); width:100%; padding:0;
+  border:0; background:none; color:inherit; text-align:left; cursor:pointer;
+}
+.mi-cartao .mi-avatar { flex:none; width:64px; padding:5px; border-radius:50%;
+  background:radial-gradient(circle at 35% 30%, #fff 0%, #e9f6ff 60%, #cfeaff 100%); box-shadow:0 0 0 3px rgb(255 255 255 / .35);
+  animation:mi-flutua 3.6s ease-in-out infinite; }
+@keyframes mi-flutua { 50% { translate:0 -3px; } }
+.mi-cartao .txt { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.mi-cartao strong { font-size:var(--t-lg); font-weight:var(--peso-titulo); letter-spacing:-0.01em; }
+.mi-cartao small { font-size:var(--t-sm); color:#d7ebff; line-height:1.35; }
+.mi-selo { align-self:flex-start; padding:1px 7px; border-radius:var(--r-pill); background:rgb(255 255 255 / .2); color:#fff;
+  font:var(--peso-forte) 11px/1.5 var(--fonte); letter-spacing:.06em; }
+.mi-sugestoes { position:relative; z-index:1; display:flex; gap:var(--e-2); margin-top:var(--e-3); overflow-x:auto; scrollbar-width:none; }
+.mi-sugestoes::-webkit-scrollbar { display:none; }
+.mi-sugestoes button { flex:none; height:34px; padding:0 14px; border:0; border-radius:var(--r-pill); cursor:pointer;
+  background:rgb(255 255 255 / .95); color:var(--unb-azul); font:var(--peso-forte) var(--t-sm)/1 var(--fonte); }
+.mi-sugestoes button:hover { background:#fff; }
+
+/* Rostinho do Milton dentro de botões e linhas. */
+.mi-mini { display:inline-grid; place-items:center; flex:none; width:30px; height:30px; padding:2px; border-radius:50%;
+  background:radial-gradient(circle at 35% 30%, #fff 0%, #e9f6ff 60%, #cfeaff 100%); }
+.mi-mini svg { width:100%; height:100%; }
+.u-btn--milton { background:linear-gradient(120deg, #1767b3, #2aa0e0); border-color:transparent; color:#fff; }
+.u-btn--milton:hover { filter:brightness(1.06); }
+.mi-linha { display:flex; align-items:center; gap:var(--e-3); width:100%; margin:var(--e-3) 0 0; padding:var(--e-2) var(--e-3);
+  border:0; border-radius:var(--r-lg); background:var(--azul-50); color:var(--tinta); text-align:left; cursor:pointer; }
+.mi-linha[hidden] { display:none; }
+.mi-linha .txt { display:flex; flex-direction:column; gap:1px; }
+.mi-linha strong { font-size:var(--t-md); font-weight:var(--peso-forte); color:var(--azul-700); }
+.mi-linha small { font-size:var(--t-sm); color:var(--suave); }
+:root[data-theme=dark] .mi-linha strong { color:#9cc8f2; }
+@media (prefers-reduced-motion: reduce) { .mi-heroi::after, .mi-cartao .mi-avatar { animation:none; } }
 
 /* ---------------------------------------------------------------- painel da conversa */
 .as-painel {
@@ -63,7 +102,7 @@ body.assistente-aberto .mi-balao { display:none; }
 }
 .as-topo-av { flex:none; width:48px; padding:3px; border-radius:50%; background:rgb(255 255 255 / .92); box-shadow:0 2px 8px rgb(0 0 0 / .2); }
 .as-titulo { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
-.as-titulo h2 { margin:0; font-size:var(--t-lg); font-weight:var(--peso-titulo); letter-spacing:-.01em; }
+.as-titulo h2 { margin:0; font-size:var(--t-lg); font-weight:var(--peso-forte); letter-spacing:-.01em; }
 .as-titulo small { font-size:var(--t-xs); color:#d7ebff; }
 .as-icone {
   display:grid; place-items:center; flex:none; width:40px; height:40px; border:0; border-radius:50%;
@@ -110,7 +149,7 @@ body.assistente-aberto .mi-balao { display:none; }
 }
 .as-parte.grupo04 .as-selo { background:#fdebd9; color:#a3540f; }
 :root[data-theme=dark] .as-parte.grupo04 .as-selo { background:#3a2a1a; color:#ffb27a; }
-.as-sub { font-size:11px; color:var(--suave); }
+.as-sub { font-size:var(--t-xs); color:var(--suave); }
 .as-parte.fora { opacity:.85; }
 .as-parte.fora .as-texto { color:var(--suave); }
 .as-alerta { margin:8px 0 0; padding:8px 10px; border-radius:var(--r-md); background:var(--alerta-100); color:var(--alerta-600); font-size:var(--t-sm); }
@@ -167,7 +206,7 @@ body.assistente-aberto .mi-balao { display:none; }
 .as-enviar svg { width:20px; height:20px; transform:translateX(1px); }
 .as-enviar:disabled { opacity:.35; cursor:default; }
 .as-enviar:not(:disabled):active { transform:scale(.92); }
-.as-estado { margin:6px 4px 0; font-size:11px; color:var(--suave); text-align:center; }
+.as-estado { margin:6px 4px 0; font-size:var(--t-xs); color:var(--suave); text-align:center; }
 .as-estado:empty { display:none; }
 .as-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 

@@ -1236,9 +1236,10 @@ def bordas_rampa(regra, passo):
     return bordas, comprimentos
 
 
-def trechos_rampa(regra, andar, conv):
-    """Tabuleiro fino em faixas de até 8 cm, subindo ao longo do trajeto em metros."""
-    bordas, comprimentos = bordas_rampa(regra, .08)
+def trechos_rampa(regra, andar, conv, passo=.6):
+    """Tabuleiro em faixas de até 60 cm subindo ao longo do trajeto (degrau de ~6 cm na
+    inclinação da rampa; antes eram 8 cm de faixa e ~1.300 peças por andar)."""
+    bordas, comprimentos = bordas_rampa(regra, passo)
     total = sum(comprimentos)
     features, percorrido = [], 0
     for i, distancia in enumerate(comprimentos):

@@ -3247,7 +3247,7 @@
     "muretas": {
       "altura_m": 1.05,
       "espessura_m": 0.12,
-      "trecho_m": 0.4,
+      "trecho_m": 1.0,
       "observacao": "Protecao visual opaca nas duas laterais, na mesma cor do tabuleiro. Dimensoes aproximadas pela foto; extremidades abertas para passagem."
     }
   },

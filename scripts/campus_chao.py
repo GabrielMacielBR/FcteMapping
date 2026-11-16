@@ -1004,6 +1004,14 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
                 if d > 5:
                     ponto('banco', x + dx / d * 2.5, y + dy / d * 2.5, rumo=round(math.degrees(math.atan2(-dy, dx)), 1))
 
+    # Alambrado em volta das quadras (vídeos 2 e 3: tela alta com refletores nos cantos).
+    for e in osm['elements']:
+        t = e.get('tags', {})
+        if e['type'] == 'way' and t.get('leisure') == 'pitch':
+            anel = [nos[n] for n in e.get('nodes', []) if n in nos]
+            if len(anel) >= 4 and anel[0] == anel[-1]:
+                feicoes.append({'type': 'Feature', 'properties': {'tipo': 'alambrado', 'altura_m': 4.0},
+                                'geometry': {'type': 'LineString', 'coordinates': [[round(a, 7), round(b, 7)] for a, b in anel]}})
     # Detalhes vistos nos vídeos (config/campus_detalhes.json): mesas, totens, placas, bancos.
     detalhes = RAIZ / 'config/campus_detalhes.json'
     if detalhes.exists():

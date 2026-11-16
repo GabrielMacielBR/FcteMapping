@@ -59,6 +59,7 @@ function desenhar() {
       <h3>Aparência</h3>
       ${grupo('Tema', [['auto', 'Automático'], ['claro', 'Claro'], ['escuro', 'Escuro']], tema, 'data-tema')}
       ${chave('cf-intro', 'Animação de abertura', 'A câmera desce até o campus ao abrir', ler('sem-intro', 'nao') !== 'sim')}
+      ${chave('cf-leve', 'Modo leve', 'Para celular mais fraco: menos detalhe e resolução menor (recarrega o mapa)', Boolean(window.modoLeveFcte))}
 
       <h3>Tempo e hora</h3>
       ${clima ? `
@@ -86,6 +87,7 @@ function desenhar() {
     desenhar();
   }));
   $('cf-intro').addEventListener('change', (e) => gravar('sem-intro', e.target.checked ? 'nao' : 'sim'));
+  $('cf-leve').addEventListener('change', (e) => { gravar('mapa-leve', e.target.checked ? 'sim' : 'nao'); location.reload(); });
   if (clima) {
     $('cf-reativo').addEventListener('change', (e) => clima.definirReativo(e.target.checked));
     $('cf-efeitos').addEventListener('change', (e) => clima.definirEfeitos(e.target.checked));

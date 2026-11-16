@@ -24,6 +24,7 @@ const SHELL_FILES = [
   '/coleta',
   '/entrar',
   '/assets/css/tokens.css',
+  '/assets/fonts/InterVariable.woff2',
   '/assets/css/abertura.css',
   '/assets/css/entrar.css',
   '/assets/js/entrar.js',

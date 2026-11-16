@@ -251,7 +251,8 @@ class Exterior:
         fileira, passo, modulo = e['fileira_m'], e['passo_m'], e['modulo_m']
         espacamento = modulo+e.get('folga_m', .5)
         declive = math.tan(math.radians(e.get('inclinacao_graus', 0)))
-        fatias = max(1, math.ceil(fileira/.085))
+        # 3 faixas por módulo bastam para ler a inclinação (antes uma a cada 8,5 cm: ~2.300 peças só na UAC).
+        fatias = max(1, min(3, math.ceil(fileira/.6)))
         for regiao in e['regioes']:
             limite = rotate(box(*regiao), -angulo, origin=(0, 0))
             u0, v0, u1, v1 = limite.bounds
@@ -272,7 +273,7 @@ class Exterior:
                                     continue
                                 pts = list(rotate(parte, angulo, origin=(0, 0)).exterior.coords)[:-1]
                                 base = z+declive*(w0+w1)/2
-                                cor = '#9aa4ad' if i in (0, fatias-1) else e.get('cor', '#2b3f5c')
+                                cor = e.get('cor', '#2b3f5c')
                                 self.peca(pts, base, base+.035, cor, 'solar')
                     u += espacamento
                 v += passo

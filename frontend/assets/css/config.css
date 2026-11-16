@@ -7,7 +7,7 @@
 }
 @keyframes cf-abre { from { opacity:0; transform:translateY(-8px) scale(.98); } }
 .cf-topo { display:flex; align-items:center; justify-content:space-between; padding:var(--e-4) var(--e-4) var(--e-2) var(--e-5); }
-.cf-topo h2 { margin:0; font-size:var(--t-lg); font-weight:var(--peso-titulo); color:var(--azul-700); }
+.cf-topo h2 { margin:0; font-size:var(--t-lg); font-weight:var(--peso-forte); color:var(--tinta); }
 .cf-fechar { display:grid; place-items:center; width:36px; height:36px; border:0; border-radius:50%; background:var(--superficie-2); color:var(--tinta-2); cursor:pointer; }
 .cf-fechar svg { width:18px; height:18px; }
 .cf-corpo { overflow-y:auto; overscroll-behavior:contain; padding:0 var(--e-5) var(--e-5); }

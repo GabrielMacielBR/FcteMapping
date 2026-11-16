@@ -3,6 +3,11 @@
    Linguagem de navegação inspirada no Waze: mapa em primeiro plano, controles flutuantes
    redondos, uma folha inferior com a busca, cartões bem arredondados e pouca coisa na tela.
    Documentação: docs/design-system.md */
+@font-face {
+  font-family:"Inter"; font-style:normal; font-weight:100 900; font-display:swap;
+  src:url("/assets/fonts/InterVariable.woff2") format("woff2");
+}
+
 :root {
   /* ---------- marca ---------- */
   --unb-azul:#003366;
@@ -41,17 +46,22 @@
   --vidro:rgba(255,255,255,.94);
   --sombra-cor:0 26 51;
 
-  /* ---------- tipografia ---------- */
-  --fonte:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
+  /* ---------- tipografia (escala e pesos do iOS) ----------
+     iPhone/Mac: SF Pro do sistema (-apple-system). A Apple não permite embutir a SF em sites;
+     nos outros aparelhos vale a Inter (SIL OFL, hospedada em /assets/fonts), a mais parecida.
+     Escala do iOS: legenda 12, nota 13, subtítulo 15, corpo 17, título 20/22.
+     Pesos: 400 texto, 500 rótulo, 600 destaque, 700 só título (menos peso = hierarquia clara). */
+  --fonte:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
   --t-xs:12px;
   --t-sm:13px;
   --t-md:15px;
   --t-lg:17px;
   --t-xl:20px;
-  --t-2xl:24px;
+  --t-2xl:22px;
   --peso-medio:500;
-  --peso-forte:650;
-  --peso-titulo:750;
+  --peso-forte:600;
+  --peso-titulo:700;
+  --entreletra-titulo:-0.012em;
 
   /* ---------- espaço, forma, profundidade ---------- */
   --e-1:4px; --e-2:8px; --e-3:12px; --e-4:16px; --e-5:20px; --e-6:24px; --e-8:32px;

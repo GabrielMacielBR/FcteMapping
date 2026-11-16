@@ -2510,7 +2510,7 @@
      "andar_chegada": 1,
      "largura_m": 1.6,
      "espessura_m": 0.16,
-     "passo_m": 0.3,
+     "passo_m": 0.9,
      "nos": [
       [
        7.35,
@@ -2659,7 +2659,7 @@
       ],
       "largura_m": 1.8,
       "espessura_m": 0.16,
-      "passo_m": 0.3,
+      "passo_m": 0.9,
       "nos": [
         [
           60.3,

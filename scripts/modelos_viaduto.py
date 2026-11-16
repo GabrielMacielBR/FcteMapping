@@ -19,7 +19,7 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
 
-COR = {'tabuleiro': '#6b7078', 'viga': '#cfccc4', 'defensa': '#d7d4cc', 'pilar': '#c4c0b6', 'encontro': '#bdb8ad', 'faixa': '#f0e6c8',
+COR = {'guarda': '#aeb5ba', 'tabuleiro': '#6b7078', 'viga': '#cfccc4', 'defensa': '#d7d4cc', 'pilar': '#c4c0b6', 'encontro': '#bdb8ad', 'faixa': '#f0e6c8',
        'letreiro': '#1e7a3e', 'aterro': '#93a56b', 'talude': '#a8735a'}
 
 
@@ -101,7 +101,7 @@ def gerar(cfg):
         for i in range(1, len(m)):
             a, b = m[i - 1], m[i]
             L = math.dist(a, b)
-            n = max(1, math.ceil(L / 3))
+            n = max(1, math.ceil(L / 5))
             for k in range(n):
                 p = (a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n)
                 q = (a[0] + (b[0] - a[0]) * (k + 1) / n, a[1] + (b[1] - a[1]) * (k + 1) / n)
@@ -116,7 +116,7 @@ def gerar(cfg):
                 else:
                     # Rampa em aterro: pavimento por cima e encosta de grama em degraus (talude ~1:1,5).
                     peca('tabuleiro', faixa(p, q, larg, deM), max(0.0, h - 0.25), h, osm=v['osm'])
-                    camadas = max(1, min(4, math.ceil(h / 1.2)))
+                    camadas = max(1, min(2, math.ceil(h / 2.5)))
                     for c_ in range(camadas):
                         topo = h - 0.25 - c_ * (h - 0.25) / camadas
                         base_c = max(0.0, topo - (h - 0.25) / camadas)
@@ -125,6 +125,9 @@ def gerar(cfg):
                             peca('aterro', faixa(p, q, larg + 2 * aba, deM), base_c, topo)
                 for lado in (-1, 1):
                     peca('defensa', faixa(p, q, 0.4, deM, lado * (larg / 2 - 0.2)), h, h + 0.9)
+                    # Nas alças em aterro alto, guard-rail metálico sobre a mureta (vídeo 3, 7:24).
+                    if not ponte and h > 2.0:
+                        peca('guarda', faixa(p, q, 0.12, deM, lado * (larg / 2 - 0.2)), h + 0.9, h + 1.25)
                 # Faixa pintada no meio (tracejada): só um pedaço sim, outro não.
                 if k % 2 == 0:
                     peca('faixa', faixa(p, q, 0.15, deM), h, h + 0.02)

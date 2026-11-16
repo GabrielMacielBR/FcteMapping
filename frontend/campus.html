@@ -44,12 +44,6 @@
 
   <!-- Marca e, dentro de um prédio, o prédio aberto com os andares. -->
   <header class="cp-top">
-    <a class="cp-brand" href="/" aria-label="Campus FCTE, voltar ao início">
-      <span class="cp-mark" aria-hidden="true">
-        <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#003366"/><path d="M9 21.5V12l7-3.8 7 3.8v9.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M13.2 21.5v-5h5.6v5" fill="none" stroke="#7fd3a3" stroke-width="2.4" stroke-linejoin="round"/></svg>
-      </span>
-      <span class="cp-brand-txt"><strong>Campus FCTE</strong><small>UnB · Gama</small></span>
-    </a>
     <nav id="dentro" class="cp-inside" aria-label="Prédio aberto" hidden>
       <button id="sair" class="cp-inside-back" type="button" aria-label="Sair do prédio e voltar ao campus">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
@@ -103,8 +97,9 @@
   <!-- Milton, o guia do campus: botão flutuante com o avatar animado (abre a conversa). -->
   <div class="mi-fab-area">
     <p id="milton-balao" class="mi-balao" hidden><strong>Oi, eu sou o Milton!</strong> Pergunte onde fica uma sala ou o que tem no RU hoje.</p>
-    <button id="abrir-assistente" class="mi-fab" type="button" aria-controls="assistente" aria-expanded="false" aria-label="Falar com o Milton, guia do campus">
+    <button id="abrir-assistente" class="mi-fab" type="button" aria-controls="assistente" aria-expanded="false" aria-label="Falar com o Milton, guia do campus com IA">
       <span id="milton-fab" class="mi-avatar" aria-hidden="true"></span>
+      <span class="mi-fab-selo" aria-hidden="true">IA</span>
     </button>
   </div>
 
@@ -129,10 +124,19 @@
     <div class="cp-sheet-body">
       <!-- Início: atalhos e prédios -->
       <div id="v-inicio" class="cp-view">
-        <button id="abrir-assistente-2" class="mi-cartao" type="button" aria-controls="assistente">
-          <span id="milton-cartao" class="mi-avatar" aria-hidden="true"></span>
-          <span class="txt"><strong>Pergunte pro Milton</strong><small>“Onde fica o Lab. de Hardware?” · “O que tem no RU hoje?”</small></span>
-        </button>
+        <!-- Milton é o protagonista do app (projeto da Residência em IA): cartão de destaque com
+             perguntas prontas que já abrem a conversa. -->
+        <div class="mi-heroi">
+          <button id="abrir-assistente-2" class="mi-cartao" type="button" aria-controls="assistente">
+            <span id="milton-cartao" class="mi-avatar" aria-hidden="true"></span>
+            <span class="txt"><span class="mi-selo">IA</span><strong>Oi! Eu sou o Milton</strong><small>Seu guia do campus. Pergunte qualquer coisa e eu te levo até lá.</small></span>
+          </button>
+          <div class="mi-sugestoes" role="group" aria-label="Perguntas prontas para o Milton">
+            <button type="button" data-pergunta="Onde fica o banheiro mais perto?">Banheiro mais perto</button>
+            <button type="button" data-pergunta="O que tem no RU hoje?">Cardápio do RU</button>
+            <button type="button" data-pergunta="Como chego no Lab. de Hardware?">Achar uma sala</button>
+          </div>
+        </div>
         <div id="atalhos" class="cp-quick" role="group" aria-label="Encontrar no campus"></div>
         <button id="compartilhar-local" class="cp-share-me" type="button">
           <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1"/></svg></span>
@@ -171,6 +175,10 @@
           <button id="d-rota" class="u-btn u-btn--principal u-btn--bloco" type="button" hidden>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 2.6a2 2 0 012.8 0l8 8a2 2 0 010 2.8l-8 8a2 2 0 01-2.8 0l-8-8a2 2 0 010-2.8z" fill="currentColor"/><path d="M9 15v-2.5a2 2 0 012-2h4.5M13.5 8l2.5 2.5-2.5 2.5" fill="none" stroke="var(--azul-700)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <span class="rotulo">Como chegar</span>
+          </button>
+          <button id="d-milton" class="u-btn u-btn--milton u-btn--bloco" type="button">
+            <span class="mi-mini" aria-hidden="true"></span>
+            <span class="rotulo">Perguntar ao Milton</span>
           </button>
           <div class="cp-actions-row">
             <button id="d-entrar" class="u-btn" type="button" hidden>
@@ -223,14 +231,22 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4v16M4 8l4-4 4 4M16 20V4M12 16l4 4 4-4"/></svg>
           </button>
         </div>
-        <div id="r-rapidos" class="cp-rapidos">
-          <button id="r-aqui" class="u-chip" type="button"><span class="bola" style="background:var(--azul-500)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="8.5"/></svg></span>Estou aqui</button>
-          <button id="r-no-mapa" class="u-chip" type="button"><span class="bola" style="background:#5f6e80"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-6.2-6-11a6 6 0 1112 0c0 4.8-6 11-6 11z"/><circle cx="12" cy="10" r="2" fill="currentColor"/></svg></span>Marcar no mapa</button>
+        <div id="r-rapidos" class="cp-partida" hidden>
+          <p class="cp-partida-titulo">De onde você vai sair?</p>
+          <button id="r-aqui" class="cp-opcao" type="button">
+            <span class="ico azul"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="7.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/></svg></span>
+            <span class="txt"><strong>Usar minha localização</strong><small>Pelo GPS do celular</small></span>
+          </button>
+          <button id="r-no-mapa" class="cp-opcao" type="button">
+            <span class="ico cinza"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-6.2-6-11a6 6 0 1112 0c0 4.8-6 11-6 11z"/><circle cx="12" cy="10" r="2" fill="currentColor"/></svg></span>
+            <span class="txt"><strong>Marcar no mapa</strong><small>Arraste o mapa até onde você está</small></span>
+          </button>
         </div>
-        <button id="r-acessivel" class="u-chip cp-route-a11y" type="button" aria-pressed="false">
-          <span class="bola" style="background:#d98a1e"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="4" r="1.8" fill="currentColor"/><path d="M10 7v6h5l3 5"/><path d="M14 17a5 5 0 11-6-6"/></svg></span>
-          Sem escadas
-        </button>
+        <label class="cp-interruptor">
+          <span class="txt"><strong>Rota sem escadas</strong><small>Só rampas e elevadores</small></span>
+          <input id="r-acessivel-chk" type="checkbox" role="switch">
+        </label>
+        <button id="r-acessivel" type="button" hidden aria-pressed="false"></button>
         <div id="r-calculando" class="cp-calculando" role="status" aria-live="polite" hidden>
           <span class="cp-gira" aria-hidden="true"></span>
           <span class="txt"><strong>Calculando a rota…</strong><small>Procurando o caminho pelas calçadas, portas e escadas</small></span>
@@ -261,6 +277,10 @@
           </button>
         </div>
         <ol id="r-passos" class="cp-steps" aria-label="Passo a passo"></ol>
+        <button id="r-milton" class="mi-linha" type="button" hidden>
+          <span class="mi-mini" aria-hidden="true"></span>
+          <span class="txt"><strong>Dúvida no caminho?</strong><small>Pergunte ao Milton sobre esta rota</small></span>
+        </button>
       </div>
     </div>
   </section>

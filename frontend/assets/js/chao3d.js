@@ -63,7 +63,7 @@ function pergolaIntercalada(f, add) {
   const cota=x=>h+declive*x;
   // Toda a cobertura acompanha um único plano, inclusive vigas e molduras.
   const inclinado=(x0,y0,x1,y1,baixo,alto,cor,tipo,extras={})=>{
-    const n=Math.max(1,Math.ceil((x1-x0)/.18));
+    const n=Math.max(1,Math.ceil((x1-x0)/1.0));   // 1 m: degrau de 7 cm na inclinação de 4° (antes 18 cm, 6x mais peças)
     for (let k=0;k<n;k++) {
       const a=x0+(x1-x0)*k/n,b=x0+(x1-x0)*(k+1)/n,z=cota((a+b)/2);
       bloco(a,y0,b,y1,z+baixo,z+alto,cor,tipo,extras);
@@ -94,8 +94,8 @@ function pergolaIntercalada(f, add) {
     for (let i=0;i<cols;i++) {
       const x=inicio+i*passoX, y0=y-profundidade/2, y1=y+profundidade/2;
       const id={modulo_id:`${j}-${i}`,fileira:j,coluna:i};
-      inclinado(x,y0,x+largura,y1,.1,.16,'#b2b9b9','painel-solar-moldura',id);
-      inclinado(x+.045,y0+.045,x+largura-.045,y1-.045,.16,.19,'#536f87','painel-solar',id);
+      // Só o módulo (a moldura à parte dobrava as peças e quase não aparece).
+      inclinado(x,y0,x+largura,y1,.1,.18,'#536f87','painel-solar',id);
     }
   }
 }
@@ -108,21 +108,42 @@ export function pecasDoChao(chao) {
   for (const f of chao.features) {
     const p = f.properties;
     const c = f.geometry.coordinates;
+    if (p.tipo === 'alambrado' && f.geometry.type === 'LineString') {
+      // Tela de alambrado: postes a cada ~3 m, três travessas e a tela (faixa fina) entre postes;
+      // refletor nos cantos. Cada trecho é uma peça curta (acompanha o relevo).
+      const h = p.altura_m || 4;
+      const kx = 111320 * Math.cos(c[0][1] * Math.PI / 180), ky = 110574;
+      for (let i = 1; i < c.length; i++) {
+        const a = c[i - 1], b = c[i];
+        const L = Math.hypot((b[0] - a[0]) * kx, (b[1] - a[1]) * ky), n = Math.max(1, Math.round(L / 3));
+        const rumo = Math.atan2((b[0] - a[0]) * kx, (b[1] - a[1]) * ky) * 180 / Math.PI;
+        add(circulo(a, 0.25, 6), 0, h + 2.5, '#8d9499', 'alambrado');
+        add(retangulo(a, 0.8, 0.4, rumo), h + 2.3, h + 2.6, '#e9e6d8', 'alambrado');
+        for (let k = 0; k < n; k++) {
+          const p0 = [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n];
+          const pm = [a[0] + (b[0] - a[0]) * (k + .5) / n, a[1] + (b[1] - a[1]) * (k + .5) / n];
+          add(circulo(p0, 0.05, 5), 0, h, '#8d9499', 'alambrado');
+          add(retangulo(pm, 0.03, L / n, rumo + 90), 0.1, h, '#6f8c7a', 'alambrado');
+          for (const z of [0.1, h / 2, h - 0.06]) add(retangulo(pm, 0.06, L / n, rumo + 90), z, z + 0.06, '#8d9499', 'alambrado');
+        }
+      }
+      continue;
+    }
     if (p.tipo === 'arvore') {
       const r = Math.max(1.2, p.raio_m);
       const s = semente(c[0], c[1]);
       const h = 2.6 + r * 1.15 + s * 1.5;     // cerrado: árvores baixas e copa larga
       const cor = COPAS[Math.floor(s * COPAS.length)];
+      // Tronco e uma copa (a copa de cima à parte somava mais 1.100 peças no campus).
       add(circulo(c, 0.12 + r * 0.03, 5), 0, h * 0.5, '#6b5844', 'tronco');
-      add(circulo(c, r, 9, s), h * 0.45, h * 0.85, cor, 'copa');
-      add(circulo(c, r * 0.6, 8, s), h * 0.85, h, cor, 'copa');
+      add(circulo(c, r, 8, s), h * 0.45, h, cor, 'copa');
     } else if (p.tipo === 'carro') {
       // Carroceria, cabine e vidros; rumo = direção da frente da vaga.
       const r = p.rumo || 0;
       const cor = CARROS[Math.floor(semente(c[0], c[1]) * CARROS.length)];
       add(retangulo(c, 1.75, 4.3, r - 90), 0.2, 0.85, cor, 'carro');
-      add(retangulo(c, 1.55, 2.3, r - 90, 0, -0.2), 0.85, 1.4, cor, 'carro');
-      add(retangulo(c, 1.6, 2.0, r - 90, 0, -0.2), 0.9, 1.32, '#2e3a44', 'carro');
+      // Cabine escura (lê como vidro): duas peças por carro em vez de três.
+      add(retangulo(c, 1.55, 2.2, r - 90, 0, -0.2), 0.85, 1.38, '#3a4650', 'carro');
     } else if (p.tipo === 'poste') {
       // Nos pátios, a planta já desenha a luminária própria (cuia ou dois globos).
       // O ponto fica no chão apenas para a iluminação, sem outro poste sobreposto.
@@ -210,45 +231,3 @@ export function pecasDoChao(chao) {
   return {type: 'FeatureCollection', features: pecas};
 }
 
-/* Fatia polígonos (lon/lat) numa grade de `passo` metros, recortando cada anel pela célula
-   (Sutherland–Hodgman). Com relevo, cada fatia sobe pela altura do terreno no centro dela. */
-export function fatiarChao(chao, tipos, passo = 8) {
-  const saida = [];
-  const lat0 = -15.989, kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110574;
-  const dx = passo / kx, dy = passo / ky;
-  const recortar = (anel, x0, x1, y0, y1) => {
-    let pts = anel.slice(0, -1);
-    const lados = [[(p) => p[0] >= x0, (a, b) => [x0, a[1] + (b[1] - a[1]) * (x0 - a[0]) / (b[0] - a[0])]],
-      [(p) => p[0] <= x1, (a, b) => [x1, a[1] + (b[1] - a[1]) * (x1 - a[0]) / (b[0] - a[0])]],
-      [(p) => p[1] >= y0, (a, b) => [a[0] + (b[0] - a[0]) * (y0 - a[1]) / (b[1] - a[1]), y0]],
-      [(p) => p[1] <= y1, (a, b) => [a[0] + (b[0] - a[0]) * (y1 - a[1]) / (b[1] - a[1]), y1]]];
-    for (const [dentro, corte] of lados) {
-      if (!pts.length) break;
-      const novo = [];
-      for (let i = 0; i < pts.length; i++) {
-        const a = pts[(i + pts.length - 1) % pts.length], b = pts[i];
-        if (dentro(b)) { if (!dentro(a)) novo.push(corte(a, b)); novo.push(b); }
-        else if (dentro(a)) novo.push(corte(a, b));
-      }
-      pts = novo;
-    }
-    return pts.length >= 3 ? [...pts, pts[0]] : null;
-  };
-  for (const f of chao.features) {
-    if (!tipos.includes(f.properties.tipo) || f.geometry.type !== 'Polygon') continue;
-    const aneis = f.geometry.coordinates;
-    let o = Infinity, l = -Infinity, s = Infinity, n = -Infinity;
-    for (const [x, y] of aneis[0]) { o = Math.min(o, x); l = Math.max(l, x); s = Math.min(s, y); n = Math.max(n, y); }
-    // Peça pequena: inteira.
-    if ((l - o) <= dx * 1.5 && (n - s) <= dy * 1.5) { saida.push(f); continue; }
-    for (let x = Math.floor(o / dx) * dx; x < l; x += dx) {
-      for (let y = Math.floor(s / dy) * dy; y < n; y += dy) {
-        const ext = recortar(aneis[0], x, x + dx, y, y + dy);
-        if (!ext) continue;
-        const furos = aneis.slice(1).map((a) => recortar(a, x, x + dx, y, y + dy)).filter(Boolean);
-        saida.push({type: 'Feature', properties: f.properties, geometry: {type: 'Polygon', coordinates: [ext, ...furos]}});
-      }
-    }
-  }
-  return {type: 'FeatureCollection', features: saida};
-}

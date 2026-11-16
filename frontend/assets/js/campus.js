@@ -10,7 +10,7 @@ import {CATEGORIAS, DISCRETOS, ICONES, infoDe, elevacaoSelecao, alturaDoRotulo} 
 import {instalarRotulosElevados} from './rotulos3d.js';
 import {criarMotor, dentroDe, femininoPredio} from './rotas.js';
 import {alturaNoAndar} from './geoplanta.js';
-import {COR_CHAO, pecasDoChao, fatiarChao} from './chao3d.js';
+import {COR_CHAO, pecasDoChao} from './chao3d.js';
 import {tipoDoPredio} from './predios_icones.js';
 import {miltonSvg} from './milton.js';
 import {enquadrar, margemDaTela, estadosDasPernas, andaresDasPernas, pernaEm3D, pontosComAltura, faixasDaRota,
@@ -20,6 +20,18 @@ import {enquadrar, margemDaTela, estadosDasPernas, andaresDasPernas, pernaEm3D, 
 const $ = (id) => document.getElementById(id);
 const semAcento = (t) => (t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const reduzMovimento = matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* Modo leve (celular fraco): resolução 1x, sem antialias, árvores e carros só de perto e sem
+   chuva/neblina animadas. "auto" liga com até 4 GB de memória, até 4 núcleos ou economia de
+   dados; a pessoa pode forçar nas configurações (localStorage "mapa-leve" = sim/nao/auto). */
+const MODO_LEVE = (() => {
+  let v = 'auto';
+  try { v = localStorage.getItem('mapa-leve') || 'auto'; } catch { /* sem armazenamento */ }
+  if (v === 'sim') return true;
+  if (v === 'nao') return false;
+  const mem = navigator.deviceMemory, nucleos = navigator.hardwareConcurrency;
+  return Boolean((mem && mem <= 4) || (nucleos && nucleos <= 4) || navigator.connection?.saveData);
+})();
+window.modoLeveFcte = MODO_LEVE;
 const largo = () => innerWidth >= 900;
 
 const ZOOM_ENTRA = 18.4;
@@ -174,8 +186,12 @@ function porCategoria(campo, padrao) {
    o satélite e o chão sobre o terreno e levanta cada bloco 3D pela altura no centro dele (sob os
    prédios o relevo é plano, para os andares não ficarem tortos). */
 const RELEVO = {caixa: [-48.0560, -15.9990, -48.0390, -15.9840], zoomMax: 15};
+// Desligado: com o terreno, cada bloco 3D plano fica meio enterrado no declive e o chão vira
+// retalhos com laterais escuras (o MapLibre levanta o bloco inteiro pelo centro). Fica só
+// para teste: localStorage "mapa-relevo" = "sim".
+const COM_RELEVO = (() => { try { return localStorage.getItem('mapa-relevo') === 'sim'; } catch { return false; } })();
 function ligarRelevo() {
-  if (mapa.getSource('relevo')) return;
+  if (!COM_RELEVO || mapa.getSource('relevo')) return;
   try {
     mapa.addSource('relevo', {type: 'raster-dem', tiles: ['/assets/data/relevo/{z}/{x}/{y}.png'], tileSize: 256,
       encoding: 'terrarium', minzoom: 12, maxzoom: RELEVO.zoomMax, bounds: RELEVO.caixa,
@@ -201,15 +217,19 @@ function montarCampus() {
         'grama', COR_CHAO.grama, 'brita', COR_CHAO.brita, COR_CHAO.asfalto]}});
     mapa.addLayer({id: 'chao-marcas', type: 'fill', source: 'chao', filter: chaoTipo('marca'), minzoom: 16.5,
       paint: {'fill-color': ['match', ['get', 'cor'], 'amarela', COR_CHAO.amarela, COR_CHAO.branca]}});
-    // Calçada e canteiros em fatias de ~8 m: cada bloco 3D sobe pela altura do terreno no centro
-    // dele, e uma peça grande ficaria inteira numa altura só (flutuando ou enterrada no declive).
-    mapa.addSource('chao-fatias', {type: 'geojson', data: fatiarChao(chao, ['calcada', 'canteiro', 'canteiro_ponta'], 8), maxzoom: 16, tolerance: 0.1});
-    mapa.addLayer({id: 'chao-calcada', type: 'fill-extrusion', source: 'chao-fatias', filter: chaoTipo('calcada'),
-      paint: {'fill-extrusion-color': COR_CHAO.calcada, 'fill-extrusion-height': 0.15, 'fill-extrusion-base': 0}});
-    // Canteiros do estacionamento: faixa verde e pontas de terra, com meio-fio.
-    mapa.addLayer({id: 'chao-canteiro', type: 'fill-extrusion', source: 'chao-fatias', filter: chaoTipo('canteiro', 'canteiro_ponta'),
-      paint: {'fill-extrusion-color': ['match', ['get', 'tipo'], 'canteiro_ponta', COR_CHAO.barro, COR_CHAO.canteiro],
-        'fill-extrusion-height': ['coalesce', ['get', 'altura_m'], 0.18], 'fill-extrusion-base': 0}});
+    if (COM_RELEVO) {
+      // Com relevo: calçada e canteiros colados no terreno (camada plana), meio-fio como linha.
+      mapa.addLayer({id: 'chao-calcada', type: 'fill', source: 'chao', filter: chaoTipo('calcada'), paint: {'fill-color': COR_CHAO.calcada}});
+      mapa.addLayer({id: 'chao-canteiro', type: 'fill', source: 'chao', filter: chaoTipo('canteiro', 'canteiro_ponta'),
+        paint: {'fill-color': ['match', ['get', 'tipo'], 'canteiro_ponta', COR_CHAO.barro, COR_CHAO.canteiro]}});
+    } else {
+      mapa.addLayer({id: 'chao-calcada', type: 'fill-extrusion', source: 'chao', filter: chaoTipo('calcada'),
+        paint: {'fill-extrusion-color': COR_CHAO.calcada, 'fill-extrusion-height': 0.15, 'fill-extrusion-base': 0}});
+      // Canteiros do estacionamento: faixa verde e pontas de terra, com meio-fio.
+      mapa.addLayer({id: 'chao-canteiro', type: 'fill-extrusion', source: 'chao', filter: chaoTipo('canteiro', 'canteiro_ponta'),
+        paint: {'fill-extrusion-color': ['match', ['get', 'tipo'], 'canteiro_ponta', COR_CHAO.barro, COR_CHAO.canteiro],
+          'fill-extrusion-height': ['coalesce', ['get', 'altura_m'], 0.18], 'fill-extrusion-base': 0}});
+    }
   }
   // Sem o chão modelado, as áreas e linhas do OSM aparecem sobre a foto de satélite.
   if (!modelado) {
@@ -241,7 +261,7 @@ function montarCampus() {
       ['praca-solar-3d',18,.01,pecas.features.filter(solar)],
     ]) {
       mapa.addSource(id,{type:'geojson',data:{type:'FeatureCollection',features},maxzoom,tolerance});
-      mapa.addLayer({id,type:'fill-extrusion',source:id,minzoom:15.5,
+      mapa.addLayer({id,type:'fill-extrusion',source:id,minzoom:MODO_LEVE ? 16.8 : 15.5,
         paint:{'fill-extrusion-color':['get','cor_hex'],'fill-extrusion-base':['get','base_m'],
           'fill-extrusion-height':['get','altura_m'],'fill-extrusion-vertical-gradient':true}});
     }
@@ -595,6 +615,8 @@ function moverCamera(alvo, {duracao = 850, travar = true} = {}) {
 /* ================================================================ rótulos no mapa */
 
 // Badge do prédio no mapa: ícone do tipo (ensino, RU, laboratório...) e nome. Tocar leva até ele.
+const PRINCIPAIS = new Set(['ued', 'uac', 'mesp', 'ldtea']);
+
 function marcaPredio(f) {
   const p = f.properties;
   const planta = p.predio && plantas.get(p.predio);
@@ -614,6 +636,8 @@ function marcaPredio(f) {
   const m = new maplibregl.Marker({element: el, anchor: 'bottom', offset: [0, -6]}).setLngLat(centro(anelExterno(f)));
   m.feicao = f;
   m.importante = Boolean(planta);
+  // Só os prédios principais aparecem de longe (os outros com mapa ocupavam a tela toda).
+  m.principal = PRINCIPAIS.has(p.predio);
   m.generico = !planta && /^(lab|laborat[oó]rio|oficina)$/i.test((p.nome || '').trim());
   return m;
 }
@@ -640,13 +664,14 @@ function atualizarRotulosPredio() {
   nivelRotulos();
   for (const m of marcasPredio) {
     const aberto = dentro && m.feicao.properties.predio === dentro;
-    const minimo = m.importante ? ZOOM_PREDIOS - 1.6 : m.generico ? 17.4 : 17;
-    const mostra = !aberto && z >= minimo;
+    // Secundários só bem de perto; dentro de um prédio, só ele importa (os outros somem).
+    const minimo = m.principal ? ZOOM_PREDIOS - 1.6 : m.importante ? 17.2 : m.generico ? 18.4 : 17.8;
+    const mostra = !aberto && z >= minimo && !(dentro && !m.principal);
     if (mostra && !m._map) m.addTo(mapa);
     if (!mostra && m._map) m.remove();
     m.getElement().classList.toggle('ativo', selecao?.tipo === 'predio' && selecao.id === m.feicao.properties.id);
   }
-  requestAnimationFrame(() => evitarSobreposicao(marcasPredio.filter((m) => m._map), (m) => (m.importante ? 2 : 1)));
+  requestAnimationFrame(() => evitarSobreposicao(marcasPredio.filter((m) => m._map), (m) => (m.principal ? 3 : m.importante ? 2 : 1)));
 }
 
 function marcaSala(p, f) {
@@ -718,7 +743,18 @@ function evitarSobreposicao(marcas, peso, parte = null) {
 
 /* ================================================================ folha inferior */
 
-const ALTURAS = {baixo: () => 178, meio: () => Math.round(innerHeight * 0.5), alto: () => innerHeight - 84};
+// Recolhido: no início, cabe a busca e o cartão inteiro do Milton (protagonista); o cartão
+// cortado ao meio não se lia. Nas outras vistas, 178 px. Nunca mais que 40% da tela.
+function alturaRecolhida() {
+  const heroi = document.querySelector('#v-inicio:not([hidden]) .mi-heroi');
+  const painel = $('painel');
+  if (!heroi || !painel) return 178;
+  const fundo = heroi.offsetTop + heroi.offsetHeight + 14;
+  let alvo = fundo;
+  for (let el = heroi.offsetParent; el && el !== painel; el = el.offsetParent) alvo += el.offsetTop;
+  return Math.max(178, Math.min(Math.round(innerHeight * 0.4), alvo));
+}
+const ALTURAS = {baixo: alturaRecolhida, meio: () => Math.round(innerHeight * 0.5), alto: () => innerHeight - 84};
 
 function altura(nome) {
   const painel = $('painel');
@@ -858,7 +894,11 @@ function botaoItem(it, i, atual) {
   b.className = 'cp-item';
   b.setAttribute('role', 'option');
   if (i !== undefined) b.setAttribute('aria-selected', String(i === atual));
-  b.innerHTML = `<span class="ico" style="background:${it.cor}">${it.icone || SVG.pino}</span>`;
+  // Pastilha clara com o glifo na cor (sem color-mix, o navegador antigo usa a cor cheia).
+  const claro = /^(#|var\()/.test(String(it.cor)) && !String(it.icone || '').includes('viewBox="0 0 100 100"');
+  b.innerHTML = claro
+    ? `<span class="ico" style="--ico-cor:${it.cor};background:${it.cor};background:color-mix(in srgb, ${it.cor} 15%, transparent)">${it.icone || SVG.pino}</span>`
+    : `<span class="ico" style="background:${it.cor}">${it.icone || SVG.pino}</span>`;
   const txt = document.createElement('span');
   txt.className = 'txt';
   const forte = document.createElement('strong');
@@ -954,7 +994,7 @@ function selecionarPredio(f, voar = false) {
 
 function nomeDoPredio(f) {
   const planta = f.properties.predio && plantas.get(f.properties.predio);
-  return planta ? `${planta.nome} · ${planta.titulo}` : (f.properties.nome || 'Prédio sem nome');
+  return planta ? (planta.titulo && planta.titulo !== planta.nome ? `${planta.nome} · ${planta.titulo}` : planta.nome) : (f.properties.nome || 'Prédio sem nome');
 }
 
 function selecionarSala(predioId, salaId, voar = false) {
@@ -1021,7 +1061,10 @@ function montarIndice() {
     if (!p.nome && !planta) continue;
     const nome = nomeDoPredio(f);
     const alvo = {tipo: 'predio', feicao: f, nome};
-    indice.push({rotulo: nome, extra: planta ? 'Prédio · mapa por dentro' : p.tipo === 'quadra' ? 'Área esportiva' : 'Prédio',
+    // Título curto (o nome) e a explicação embaixo: "Laboratório anexo · Laboratório…" repetia e cortava.
+    const titulo = planta ? planta.nome : nome;
+    const tipoTxt = planta?.titulo && planta.titulo !== planta.nome ? planta.titulo : (p.tipo === 'quadra' ? 'Área esportiva' : 'Prédio');
+    indice.push({rotulo: titulo, extra: planta ? `${tipoTxt} · tem mapa por dentro` : tipoTxt,
       cor: planta ? 'var(--azul-700)' : '#8a96a6', icone: SVG.predio, peso: planta ? 3 : 1,
       chave: semAcento(`${nome} ${p.nome || ''}`), alvo,
       ir: () => (escolhendo ? definirPonta(alvo) : selecionarPredio(f, true))});
@@ -1173,7 +1216,9 @@ function atualizarCamposRota() {
   $('r-para').querySelector('.rotulo').textContent = textoPonta(destino) || 'Escolha o destino';
   $('r-para').classList.toggle('vazio', !destino);
   $('r-acessivel').setAttribute('aria-pressed', String(acessivel));
-  $('r-aqui').hidden = origem?.nome === 'Sua localização';
+  // Sem partida: as duas opções grandes aparecem; escolhida, somem (toca no "De" para trocar).
+  $('r-rapidos').hidden = Boolean(origem);
+  $('r-acessivel-chk').checked = Boolean(acessivel);
   // O campo que mudou dá um "pulo" (Waze): fica claro o que foi escolhido.
   for (const [id, x] of [['r-de', origem], ['r-para', destino]]) {
     const el = $(id), chave = x ? JSON.stringify([x.tipo, x.id, x.lngLat, x.nome]) : '';
@@ -1318,7 +1363,8 @@ function instalarToqueAnimado() {
   };
   document.addEventListener('pointerdown', (ev) => {
     const b = ev.target.closest(ALVO);
-    if (!b || b.disabled || b.closest('.maplibregl-ctrl')) return;
+    // Marcador do mapa fica de fora: o MapLibre o posiciona pelo transform.
+    if (!b || b.disabled || b.closest('.maplibregl-ctrl, .maplibregl-marker')) return;
     apertado = b;
     b.classList.add('aperta');
     if (getComputedStyle(b).overflow === 'hidden') {
@@ -1333,6 +1379,22 @@ function instalarToqueAnimado() {
     }
   }, {passive: true});
   for (const t of ['pointerup', 'pointercancel', 'pointerleave', 'dragstart']) document.addEventListener(t, soltar, {passive: true});
+}
+
+/* Milton em todo o app: perguntas prontas no cartão do início, botão no detalhe de prédio e
+   sala, linha na rota e o rostinho nos botões (o avatar SVG do milton.js). */
+function instalarMiltonNoApp() {
+  const perguntar = (t) => { vibrar(12); window.milton?.perguntar(t); };
+  document.querySelectorAll('.mi-sugestoes [data-pergunta]').forEach((b) => b.addEventListener('click', () => perguntar(b.dataset.pergunta)));
+  document.querySelectorAll('.mi-mini').forEach((el) => { el.innerHTML = miltonSvg(26); });
+  $('d-milton').addEventListener('click', () => {
+    const nome = $('d-nome').textContent.trim();
+    perguntar(selecao?.tipo === 'sala' ? `Me fala sobre ${nome}: o que tem lá e como eu chego?` : `Me fala sobre o prédio ${nome}: o que tem lá dentro?`);
+  });
+  $('r-milton').addEventListener('click', () => {
+    const d = rotaAtual?.destino?.nome, o = rotaAtual?.origem?.nome;
+    perguntar(d ? `Estou indo ${o && o !== 'Sua localização' ? `de ${o} ` : ''}para ${d}. Alguma dica do caminho?` : 'Me ajuda com a rota?');
+  });
 }
 
 // Toque curto no aparelho (Android); iPhone ignora.
@@ -1360,6 +1422,7 @@ function calcularRota({mover = true} = {}) {
   $('r-passos').replaceChildren();
   $('r-erro').hidden = true;
   $('r-acoes').hidden = true;
+  $('r-milton').hidden = true;
   if (!origem || !destino) { $('r-calculando').hidden = true; limparDesenhoRota(); return; }
   $('r-calculando').hidden = false;
   // Deixa o "Calculando" aparecer antes do trabalho pesado. A linha anterior fica até a
@@ -1370,6 +1433,7 @@ function calcularRota({mover = true} = {}) {
     if (!r || r.erro || !r.linhas?.length) { erroDaRota(r?.erro || 'Não foi possível calcular a rota.'); return; }
     rotaAtual.resultado = r;
     mostrarResultado(r, mover);
+    $('r-milton').hidden = false;
     history.replaceState(null, '', `#${montarHashRota(origem.nome === 'Sua localização' ? '' : codificar(origem), codificar(destino), acessivel)}`);
   };
   // No Worker (sem travar o mapa); sem ele, no fio principal depois de o "Calculando" aparecer.
@@ -1982,8 +2046,9 @@ async function iniciar() {
     maxBounds: [[o - 0.01, s - 0.008], [l + 0.01, n + 0.008]],
     // Celular: resolução até 1,5x e sem antialias (o 3D pesa muito mais em tela retina);
     // computador: até 2x com antialias.
-    attributionControl: {compact: true}, antialias: largo(),
-    pixelRatio: Math.min(window.devicePixelRatio || 1, largo() ? 2 : 1.5),
+    attributionControl: {compact: true}, antialias: largo() && !MODO_LEVE,
+    pixelRatio: MODO_LEVE ? 1 : Math.min(window.devicePixelRatio || 1, largo() ? 2 : 1.5),
+    fadeDuration: MODO_LEVE ? 0 : 300,
     fadeDuration: 150,
   };
   try { mapa = new maplibregl.Map(opcoes); } catch { $('mapa').replaceChildren(); mapa = new maplibregl.Map({...opcoes, antialias: false}); }
@@ -2007,7 +2072,14 @@ async function iniciar() {
     });
     montarRota();
     // Sol, lua, luzes noturnas e tempo real (clima.js); se falhar, o mapa segue sem.
-    import('./clima.js').then(({instalarClima}) => { window.climaFcte = instalarClima(mapa, {chao, exteriores}); dispatchEvent(new Event('clima-pronto')); })
+    import('./clima.js').then(({instalarClima}) => {
+      window.climaFcte = instalarClima(mapa, {chao, exteriores});
+      // Chuva/neblina na tela pesam: no modo leve começam desligadas (se a pessoa não escolheu).
+      let escolheu = false;
+      try { escolheu = localStorage.getItem('clima-efeitos') !== null; } catch { /* ok */ }
+      if (MODO_LEVE && !escolheu) window.climaFcte?.definirEfeitos?.(false);
+      dispatchEvent(new Event('clima-pronto'));
+    })
       .catch((e) => console.warn('clima indisponível', e));
     montarRotulosPredio();
     // Link quebrado não pode derrubar o resto da carga (os eventos abaixo não seriam ligados).
@@ -2031,10 +2103,12 @@ async function iniciar() {
       requestAnimationFrame(() => { pendente = false; conferirDentro(); });
     });
     mapa.on('zoomend', () => { atualizarRotulosPredio(); atualizarSalas(); });
-    mapa.on('zoom', nivelRotulos);  // só troca um atributo quando o nível muda: barato durante o zoom
+    mapa.on('zoom', nivelRotulos);
+    mapa.on('movestart', () => document.body.classList.add('movendo-mapa'));
+    mapa.on('moveend', () => document.body.classList.remove('movendo-mapa'));  // só troca um atributo quando o nível muda: barato durante o zoom
     mapa.on('moveend', () => {
       if (dentro && !marcasSala.length && mapa.getZoom() >= ZOOM_SALAS) atualizarSalas();
-      requestAnimationFrame(() => { evitarSobreposicao(marcasPredio.filter((m) => m._map), (m) => (m.importante ? 2 : 1)); marcarSalaAtiva(); });
+      requestAnimationFrame(() => { evitarSobreposicao(marcasPredio.filter((m) => m._map), (m) => (m.principal ? 3 : m.importante ? 2 : 1)); marcarSalaAtiva(); });
     });
     mapa.on('rotate', () => { $('bussola').querySelector('svg').style.transform = `rotate(${-mapa.getBearing()}deg)`; });
 
@@ -2090,6 +2164,7 @@ async function iniciar() {
   $('d-compartilhar').addEventListener('click', compartilharSelecao);
   $('r-de').addEventListener('click', () => escolherPonta('origem'));
   $('r-aqui').addEventListener('click', () => { vibrar(); usarGps(); });
+  $('r-acessivel-chk').addEventListener('change', () => $('r-acessivel').click());
   $('r-no-mapa').addEventListener('click', () => { vibrar(); $('r-rapidos').classList.remove('chama'); abrirMira('origem'); });
   $('mira-confirmar').addEventListener('click', confirmarMira);
   $('mira-cancelar').addEventListener('click', cancelarMira);
@@ -2112,6 +2187,7 @@ async function iniciar() {
   });
   addEventListener('resize', posicionarMira);
   instalarToqueAnimado();
+  instalarMiltonNoApp();
   // Versão nova publicada: o service worker novo assume e a página recarrega uma vez, para
   // não continuar rodando o código antigo (o motor de rotas antigo saía pela rampa da UED).
   if (navigator.serviceWorker) {

@@ -367,6 +367,8 @@ export function criarMotor(campus, plantas, chao = null) {
     const abre = (f) => {
       const p = f.properties;
       if (p.entrada) return true;
+      // Prédio com entrada única (UED, UAC): só os acessos cadastrados abrem a fachada.
+      if (unica) return false;
       if (p.tipo === 'porta') return !(comLista && p.externa);
       return !unica && ABERTOS_PARA_FORA.has(p.categoria);
     };
@@ -1328,11 +1330,11 @@ export function criarMotor(campus, plantas, chao = null) {
 /* ---------------------------------------------------------------- utilidades */
 
 // Canvas 2D do navegador; sem navegador (testes no Node), o rasterizador abaixo.
+// Sempre o rasterizador próprio (sem suavização de borda), no navegador e nos testes. O canvas
+// do navegador suaviza as bordas: a borda de um canteiro (bloqueado) virava um valor
+// intermediário lido como "sala" (passável) e a rota escapava por frestas dos jardins da rampa
+// da UED, coisa que os testes no Node (sem canvas) não viam.
 function novoContexto(W, H) {
-  if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(W, H).getContext('2d', {willReadFrequently: true});
-  if (typeof document !== 'undefined') {
-    return Object.assign(document.createElement('canvas'), {width: W, height: H}).getContext('2d', {willReadFrequently: true});
-  }
   return new Raster(W, H);
 }
 

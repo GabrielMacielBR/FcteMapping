@@ -210,7 +210,7 @@ export function instalarClima(mapa, {chao = null, exteriores = null, topo = docu
   // Estação do DF: na seca (jun-set) o capim e os gramados amarelam (cor de palha do cerrado).
   const VERDES = {'#a4b47e': '#c9b47c', '#94ad6c': '#b7a874'};
   const chaoOriginal = {};
-  for (const [id, prop] of [['chao', 'fill-color'], ['fundo', 'background-color'], ['chao-canteiro', 'fill-extrusion-color']]) {
+  for (const [id, prop] of [['chao', 'fill-color'], ['fundo', 'background-color'], ['chao-canteiro', mapa.getLayer('chao-canteiro')?.type === 'fill' ? 'fill-color' : 'fill-extrusion-color']]) {
     if (existe(id)) chaoOriginal[id] = {prop, valor: mapa.getPaintProperty(id, prop)};
   }
   function pintarEstacao(seca) {

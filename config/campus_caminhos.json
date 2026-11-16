@@ -1727,7 +1727,7 @@
    "altura_m": 0.12
   }
  ],
- "travessias": [
+ "travessias": [{"nome": "Faixa de pedestres no pé da alça do viaduto (lado do campus)", "linha": [[-48.0456254, -15.988955], [-48.0455506, -15.988955]], "largura": 3, "faixa_m": 0.5, "intervalo_m": 0.5, "_fonte": "Vídeo 3 (7:42-7:48): faixa atravessando a alça logo depois da calçada de intertravado com piso tátil. Posição estimada."}, 
   {
    "nome": "Faixa de pedestres da entrada norte da UED",
    "linha": [
