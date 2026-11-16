@@ -162,6 +162,32 @@ export function pecasDoChao(chao) {
       for (let i = 0; i <= n; i++) b(0.08, 0.08, x0 + (x1 - x0) * i / n, yc, 0, 1.8, '#3f8a4f', 'cerca');
       b(x1 - x0, 0.05, (x0 + x1) / 2, yc, 0.85, 0.92, '#3f8a4f', 'cerca');
       b(x1 - x0, 0.05, (x0 + x1) / 2, yc, 1.72, 1.8, '#3f8a4f', 'cerca');
+    } else if (p.tipo === 'mesa_colorida') {
+      // Mesa quadrada de concreto pintado com quatro bancos de cores diferentes, sobre um
+      // quadrado de intertravado (vídeos: jardim entre os containers).
+      const r = p.rumo || 0, cor = p.cor || '#f2c62f';
+      add(retangulo(c, 2.6, 2.6, r), 0, 0.04, '#c9c4b8', 'mesa');
+      add(retangulo(c, 0.18, 0.18, r), 0, 0.72, cor, 'mesa');
+      add(retangulo(c, 0.9, 0.9, r), 0.66, 0.76, cor, 'mesa');
+      const bancos = ['#2f6fa8', '#ef7d2b', '#f2c62f', '#c94fb0'];
+      [[0, 0.85], [0.85, 0], [0, -0.85], [-0.85, 0]].forEach(([dx, dy], i) => {
+        add(retangulo(c, 0.12, 0.12, r, dx, dy), 0, 0.42, bancos[i], 'mesa');
+        add(retangulo(c, 0.38, 0.38, r, dx, dy), 0.38, 0.45, bancos[i], 'mesa');
+      });
+    } else if (p.tipo === 'totem') {
+      // Totem azul da UnB (placa vertical com o nome do prédio), base cinza.
+      const r = p.rumo || 0;
+      add(retangulo(c, 0.9, 0.5, r), 0, 0.15, '#9aa0a3', 'totem');
+      add(retangulo(c, 0.7, 0.3, r), 0.15, 3.2, '#1f4e9c', 'totem');
+      add(retangulo(c, 0.72, 0.32, r), 2.7, 2.95, '#f1f1ee', 'totem');
+    } else if (p.tipo === 'placa') {
+      // Placa em poste: chapa da cor da placa a ~2 m, poste cinza.
+      const r = p.rumo || 0, lg = p.largura_m || 0.5, hp = p.altura_placa_m || 0.6;
+      add(circulo(c, 0.04, 6), 0, 1.6 + hp, '#6a6f73', 'placa');
+      add(retangulo(c, lg, 0.05, r, 0, 0.05), 1.6, 1.6 + hp, p.cor || '#ffffff', 'placa');
+    } else if (p.tipo === 'banco_concreto') {
+      const r = p.rumo || 0;
+      add(retangulo(c, 1.8, 0.45, r + 90), 0, 0.45, '#cfcac0', 'banco');
     } else if (p.tipo === 'ponto_onibus') {
       add(retangulo(c, 4.5, 1.6), 2.4, 2.55, '#7c8a96', 'abrigo');
       add(retangulo(c, 0.12, 0.12, 0, -2.1, 0.6), 0, 2.4, '#5f6467', 'abrigo');
@@ -182,4 +208,47 @@ export function pecasDoChao(chao) {
     pecas.push({type: 'Feature', properties: {base_m: 3.35, altura_m: 3.5, cor_hex: '#2c4262', tipo: 'pergola'}, geometry: f.geometry});
   }
   return {type: 'FeatureCollection', features: pecas};
+}
+
+/* Fatia polígonos (lon/lat) numa grade de `passo` metros, recortando cada anel pela célula
+   (Sutherland–Hodgman). Com relevo, cada fatia sobe pela altura do terreno no centro dela. */
+export function fatiarChao(chao, tipos, passo = 8) {
+  const saida = [];
+  const lat0 = -15.989, kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110574;
+  const dx = passo / kx, dy = passo / ky;
+  const recortar = (anel, x0, x1, y0, y1) => {
+    let pts = anel.slice(0, -1);
+    const lados = [[(p) => p[0] >= x0, (a, b) => [x0, a[1] + (b[1] - a[1]) * (x0 - a[0]) / (b[0] - a[0])]],
+      [(p) => p[0] <= x1, (a, b) => [x1, a[1] + (b[1] - a[1]) * (x1 - a[0]) / (b[0] - a[0])]],
+      [(p) => p[1] >= y0, (a, b) => [a[0] + (b[0] - a[0]) * (y0 - a[1]) / (b[1] - a[1]), y0]],
+      [(p) => p[1] <= y1, (a, b) => [a[0] + (b[0] - a[0]) * (y1 - a[1]) / (b[1] - a[1]), y1]]];
+    for (const [dentro, corte] of lados) {
+      if (!pts.length) break;
+      const novo = [];
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[(i + pts.length - 1) % pts.length], b = pts[i];
+        if (dentro(b)) { if (!dentro(a)) novo.push(corte(a, b)); novo.push(b); }
+        else if (dentro(a)) novo.push(corte(a, b));
+      }
+      pts = novo;
+    }
+    return pts.length >= 3 ? [...pts, pts[0]] : null;
+  };
+  for (const f of chao.features) {
+    if (!tipos.includes(f.properties.tipo) || f.geometry.type !== 'Polygon') continue;
+    const aneis = f.geometry.coordinates;
+    let o = Infinity, l = -Infinity, s = Infinity, n = -Infinity;
+    for (const [x, y] of aneis[0]) { o = Math.min(o, x); l = Math.max(l, x); s = Math.min(s, y); n = Math.max(n, y); }
+    // Peça pequena: inteira.
+    if ((l - o) <= dx * 1.5 && (n - s) <= dy * 1.5) { saida.push(f); continue; }
+    for (let x = Math.floor(o / dx) * dx; x < l; x += dx) {
+      for (let y = Math.floor(s / dy) * dy; y < n; y += dy) {
+        const ext = recortar(aneis[0], x, x + dx, y, y + dy);
+        if (!ext) continue;
+        const furos = aneis.slice(1).map((a) => recortar(a, x, x + dx, y, y + dy)).filter(Boolean);
+        saida.push({type: 'Feature', properties: f.properties, geometry: {type: 'Polygon', coordinates: [ext, ...furos]}});
+      }
+    }
+  }
+  return {type: 'FeatureCollection', features: saida};
 }

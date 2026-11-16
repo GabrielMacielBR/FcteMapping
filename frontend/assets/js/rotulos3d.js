@@ -10,7 +10,9 @@ export function instalarRotulosElevados(mapa, {id, marcadores, altura, aoAtualiz
       let mudou = false;
       for (const m of marcadores()) {
         const el = m.getElement();
-        const c = maplibregl.MercatorCoordinate.fromLngLat(m.getLngLat(), altura(m));
+        // Com relevo, a altura do rótulo soma a do terreno no ponto (o piso sobe junto).
+        const terreno = mapa.terrain ? (mapa.queryTerrainElevation(m.getLngLat()) || 0) : 0;
+        const c = maplibregl.MercatorCoordinate.fromLngLat(m.getLngLat(), altura(m) + terreno);
         const w = matriz[3]*c.x + matriz[7]*c.y + matriz[11]*c.z + matriz[15];
         if (w <= 0) { el.style.visibility = 'hidden'; continue; }
         const x = matriz[0]*c.x + matriz[4]*c.y + matriz[8]*c.z + matriz[12];

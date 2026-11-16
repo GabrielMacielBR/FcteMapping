@@ -1004,6 +1004,13 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
                 if d > 5:
                     ponto('banco', x + dx / d * 2.5, y + dy / d * 2.5, rumo=round(math.degrees(math.atan2(-dy, dx)), 1))
 
+    # Detalhes vistos nos vídeos (config/campus_detalhes.json): mesas, totens, placas, bancos.
+    detalhes = RAIZ / 'config/campus_detalhes.json'
+    if detalhes.exists():
+        for it in json.loads(detalhes.read_text(encoding='utf-8')).get('itens', []):
+            x, y = q.m(*it['ponto'])
+            ponto(it['tipo'], x, y, **{k: v for k, v in it.items() if k not in ('tipo', 'ponto')})
+
     def objeto_descartado(f):
         if f['geometry']['type'] != 'Point':
             return False

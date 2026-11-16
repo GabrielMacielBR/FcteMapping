@@ -1,0 +1,144 @@
+{
+ "_comentario": "Detalhes vistos nos vídeos do campus (docs/referencias-videos.md): mesas coloridas, totens, placas e bancos. Posições estimadas pelo satélite e pelo enquadramento do vídeo; tipos e cores confirmados nos vídeos. Lidos por scripts/campus_chao.py e desenhados por chao3d.js.",
+ "_fontes": {
+  "mesa_colorida": "v1 3:27-3:39; v3 2:30-3:06 (jardim entre os containers)",
+  "totem RU": "v1 0:36-0:42",
+  "totem LDTEA": "v1 3:12-3:24",
+  "Praça Solar": "v3 1:57 (placa), v1 4:00-4:27 e v3 8:45-9:06 (bancos sob o pergolado)",
+  "motos": "v3 0:15",
+  "viaduto": "v3 7:36"
+ },
+ "itens": [
+  {
+   "tipo": "mesa_colorida",
+   "ponto": [
+    -48.0445471,
+    -15.9906893
+   ],
+   "rumo": 0,
+   "cor": "#f2c62f"
+  },
+  {
+   "tipo": "mesa_colorida",
+   "ponto": [
+    -48.0445453,
+    -15.9906329
+   ],
+   "rumo": 0,
+   "cor": "#c94fb0"
+  },
+  {
+   "tipo": "mesa_colorida",
+   "ponto": [
+    -48.0445436,
+    -15.9905764
+   ],
+   "rumo": 0,
+   "cor": "#ef7d2b"
+  },
+  {
+   "tipo": "mesa_colorida",
+   "ponto": [
+    -48.0445419,
+    -15.9905199
+   ],
+   "rumo": 0,
+   "cor": "#e86fb3"
+  },
+  {
+   "tipo": "mesa_colorida",
+   "ponto": [
+    -48.0445401,
+    -15.9904635
+   ],
+   "rumo": 0,
+   "cor": "#ef7d2b"
+  },
+  {
+   "tipo": "totem",
+   "ponto": [
+    -48.0441276,
+    -15.9893377
+   ],
+   "rumo": 40,
+   "texto": "Restaurante Universitário – RU"
+  },
+  {
+   "tipo": "totem",
+   "ponto": [
+    -48.0443651,
+    -15.9901717
+   ],
+   "rumo": 0,
+   "texto": "Unidade de Ensino e Pesquisa – UEP / LDTEA"
+  },
+  {
+   "tipo": "placa",
+   "ponto": [
+    -48.044466,
+    -15.9897793
+   ],
+   "rumo": -43,
+   "cor": "#f4f1e6",
+   "largura_m": 1.6,
+   "altura_placa_m": 1.0,
+   "texto": "Praça Solar"
+  },
+  {
+   "tipo": "banco_concreto",
+   "ponto": [
+    -48.0444577,
+    -15.9898757
+   ],
+   "rumo": 47
+  },
+  {
+   "tipo": "banco_concreto",
+   "ponto": [
+    -48.0444803,
+    -15.9898967
+   ],
+   "rumo": 47
+  },
+  {
+   "tipo": "banco_concreto",
+   "ponto": [
+    -48.0445028,
+    -15.9899176
+   ],
+   "rumo": 47
+  },
+  {
+   "tipo": "banco_concreto",
+   "ponto": [
+    -48.0445254,
+    -15.9899386
+   ],
+   "rumo": 47
+  },
+  {
+   "tipo": "placa",
+   "ponto": [
+    -48.0456761,
+    -15.9893454
+   ],
+   "rumo": 0,
+   "cor": "#ffffff",
+   "largura_m": 0.45,
+   "altura_placa_m": 0.7,
+   "texto": "E – Exclusivo motos"
+  },
+  {
+   "tipo": "placa",
+   "ponto": [
+    -48.0455612,
+    -15.9889784
+   ],
+   "rumo": 0,
+   "cor": "#ffffff",
+   "largura_m": 0.45,
+   "altura_placa_m": 0.7,
+   "texto": "Proibido estacionar ao longo da faixa amarela"
+  }
+ ]
+}

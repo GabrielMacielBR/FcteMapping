@@ -1,0 +1,27 @@
+{
+ "fonte": "Copernicus DEM GLO-30 (© DLR e Airbus, distribuído pela ESA), sem prédios, viaduto e copas",
+ "referencia_m": 1200.0,
+ "codificacao": "terrarium",
+ "caixa": [
+  -48.056,
+  -15.999,
+  -48.039,
+  -15.984
+ ],
+ "zooms": [
+  12,
+  15
+ ],
+ "min_m": 1150.5,
+ "max_m": 1233.9,
+ "amostras_m": {
+  "UAC": 1218.12,
+  "UED": 1215.35,
+  "estacionamento norte": 1218.72,
+  "RU": 1216.43,
+  "containers norte": 1213.99,
+  "LDTEA": 1213.63,
+  "rotatória": 1220.16,
+  "cerrado sudoeste": 1199.67
+ }
+}

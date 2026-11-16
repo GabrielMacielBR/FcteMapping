@@ -10,7 +10,7 @@ import {CATEGORIAS, DISCRETOS, ICONES, infoDe, elevacaoSelecao, alturaDoRotulo} 
 import {instalarRotulosElevados} from './rotulos3d.js';
 import {criarMotor, dentroDe, femininoPredio} from './rotas.js';
 import {alturaNoAndar} from './geoplanta.js';
-import {COR_CHAO, pecasDoChao} from './chao3d.js';
+import {COR_CHAO, pecasDoChao, fatiarChao} from './chao3d.js';
 import {tipoDoPredio} from './predios_icones.js';
 import {miltonSvg} from './milton.js';
 import {enquadrar, margemDaTela, estadosDasPernas, andaresDasPernas, pernaEm3D, pontosComAltura, faixasDaRota,
@@ -170,7 +170,22 @@ function porCategoria(campo, padrao) {
   return expr;
 }
 
+/* Relevo (scripts/relevo.py): o campus desce ~10 m de nordeste para sudoeste. O MapLibre dobra
+   o satélite e o chão sobre o terreno e levanta cada bloco 3D pela altura no centro dele (sob os
+   prédios o relevo é plano, para os andares não ficarem tortos). */
+const RELEVO = {caixa: [-48.0560, -15.9990, -48.0390, -15.9840], zoomMax: 15};
+function ligarRelevo() {
+  if (mapa.getSource('relevo')) return;
+  try {
+    mapa.addSource('relevo', {type: 'raster-dem', tiles: ['/assets/data/relevo/{z}/{x}/{y}.png'], tileSize: 256,
+      encoding: 'terrarium', minzoom: 12, maxzoom: RELEVO.zoomMax, bounds: RELEVO.caixa,
+      attribution: 'Relevo: Copernicus DEM GLO-30 (ESA)'});
+    mapa.setTerrain({source: 'relevo', exaggeration: 1});
+  } catch (e) { console.warn('relevo indisponível', e); }
+}
+
 function montarCampus() {
+  ligarRelevo();
   mapa.addSource('campus', {type: 'geojson', data: campus, promoteId: 'id',
     attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'});
   const tipo = (t) => ['==', ['get', 'tipo'], t];
@@ -186,10 +201,13 @@ function montarCampus() {
         'grama', COR_CHAO.grama, 'brita', COR_CHAO.brita, COR_CHAO.asfalto]}});
     mapa.addLayer({id: 'chao-marcas', type: 'fill', source: 'chao', filter: chaoTipo('marca'), minzoom: 16.5,
       paint: {'fill-color': ['match', ['get', 'cor'], 'amarela', COR_CHAO.amarela, COR_CHAO.branca]}});
-    mapa.addLayer({id: 'chao-calcada', type: 'fill-extrusion', source: 'chao', filter: chaoTipo('calcada'),
+    // Calçada e canteiros em fatias de ~8 m: cada bloco 3D sobe pela altura do terreno no centro
+    // dele, e uma peça grande ficaria inteira numa altura só (flutuando ou enterrada no declive).
+    mapa.addSource('chao-fatias', {type: 'geojson', data: fatiarChao(chao, ['calcada', 'canteiro', 'canteiro_ponta'], 8), maxzoom: 16, tolerance: 0.1});
+    mapa.addLayer({id: 'chao-calcada', type: 'fill-extrusion', source: 'chao-fatias', filter: chaoTipo('calcada'),
       paint: {'fill-extrusion-color': COR_CHAO.calcada, 'fill-extrusion-height': 0.15, 'fill-extrusion-base': 0}});
     // Canteiros do estacionamento: faixa verde e pontas de terra, com meio-fio.
-    mapa.addLayer({id: 'chao-canteiro', type: 'fill-extrusion', source: 'chao', filter: chaoTipo('canteiro', 'canteiro_ponta'),
+    mapa.addLayer({id: 'chao-canteiro', type: 'fill-extrusion', source: 'chao-fatias', filter: chaoTipo('canteiro', 'canteiro_ponta'),
       paint: {'fill-extrusion-color': ['match', ['get', 'tipo'], 'canteiro_ponta', COR_CHAO.barro, COR_CHAO.canteiro],
         'fill-extrusion-height': ['coalesce', ['get', 'altura_m'], 0.18], 'fill-extrusion-base': 0}});
   }
