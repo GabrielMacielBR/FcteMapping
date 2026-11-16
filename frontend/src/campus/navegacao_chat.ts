@@ -58,6 +58,7 @@ export async function resolverNavegacao(plano: PlanoNavegacao, escolhas: Escolha
   const origens = mapa.origens();
   let origem: Alvo | null = null;
   let filtroPredio: string | null = null;
+  let avisoGps = '';
   let motivo = 'De onde você vai sair? Use sua localização ou escolha o prédio, andar e ambiente. Depois eu comparo os caminhos e traço a rota.';
   if (escolhas.origem && escolhas.origem !== ORIGEM_GPS) {
     const o = origens.find((o) => o.chave === escolhas.origem);
@@ -67,7 +68,10 @@ export async function resolverNavegacao(plano: PlanoNavegacao, escolhas: Escolha
     }
   } else if (escolhas.origem === ORIGEM_GPS) {
     const gps = await mapa.gps();
-    if (gps && Date.now() - gps.instante <= 30000 && gps.precisao <= 35 && mapa.dentroDoCampus(gps.ponto)) {
+    if (gps && Date.now() - gps.instante <= 30000 && mapa.dentroDoCampus(gps.ponto)) {
+      if (Number.isFinite(gps.precisao) && gps.precisao > 35) {
+        avisoGps = `\nO GPS informa uma precisão aproximada de ${Math.round(gps.precisao)} m. A rota parte do mesmo ponto indicado no mapa.`;
+      }
       const predio = mapa.predioEm(gps.ponto);
       if (predio) {
         filtroPredio = predio.id;
@@ -76,7 +80,7 @@ export async function resolverNavegacao(plano: PlanoNavegacao, escolhas: Escolha
     } else if (gps && !mapa.dentroDoCampus(gps.ponto)) {
       motivo = 'Sua posição está fora do campus. Escolha um ponto de partida dentro dele.';
     } else {
-      motivo = 'Não obtive uma localização recente e precisa. Escolha onde você está para calcular a rota.';
+      motivo = 'Não consegui obter uma leitura atual do GPS. Confira a permissão de localização e tente novamente, ou escolha uma origem abaixo.';
     }
   }
   if (!origem) return {texto: motivo, pendencia: {tipo: 'origem',
@@ -99,6 +103,6 @@ export async function resolverNavegacao(plano: PlanoNavegacao, escolhas: Escolha
   const origemCodigo = origem.tipo === 'sala' ? `${origem.predio}/${origem.id}` : '';
   mapa.exibir(origem, melhor.destino, melhor.rota, plano.acessivel);
   return {texto: `${inicio}${referencia(melhor.local)}.\n\nPercurso de aproximadamente **${melhor.rota.metros} m**, cerca de **${melhor.rota.minutos} min** a pé.`
-      + (plano.acessivel ? ' Opção sem escadas conforme as plantas; não confirma o funcionamento do elevador.' : '') + ressalva,
+      + (plano.acessivel ? ' Opção sem escadas conforme as plantas; não confirma o funcionamento do elevador.' : '') + avisoGps + ressalva,
     acoes: [{rotulo: 'Ver rota no mapa', url: `/#${montarHashRota(origemCodigo, chave(melhor.local), plano.acessivel)}`} ]};
 }

@@ -20,6 +20,7 @@ import {$, type Json} from '../shared/dom.ts';
 import maplibregl, {type MapLibre} from '../shared/maplibre.ts';
 import type {Alvo, Linha, ResultadoRota, Rota} from './rotas.ts';
 import {registrarNavegacaoChat} from './navegacao_chat.ts';
+import {criarGpsCampus, type LeituraGps} from './gps.ts';
 import type {Anel, Caixa, Colecao, Feicao, LngLat, Planta, Props} from '../shared/tipos.ts';
 
 // Expressões e camadas do MapLibre montadas em código: o tipo exato não ajuda aqui.
@@ -107,7 +108,6 @@ let rotaAtual: EstadoRota | null = null;
 let mirando: Escolha | null = null;   // enquanto escolhe com o pino fixo no centro
 let escolhendo: Escolha | null = null; // enquanto escolhe na busca ou no mapa
 let meuPonto: LngLat | null = null;
-let leituraGps: {ponto: LngLat; precisao: number; instante: number} | null = null;
 let marcaEu: MapLibre.Marker | null = null, vigia: number | null = null, navegando = false;
 let marcasRota: MarcaRota[] = [];
 let indice: Item[] = [];
@@ -1856,34 +1856,31 @@ function conferirRota(precisao: number): void {
 
 /* ================================================================ localização */
 
-let esperando: ((p: LngLat | null) => void)[] = [];
+const gpsCampus = criarGpsCampus(() => navigator.geolocation, (leitura) => {
+  const ponto = leitura.ponto;
+  meuPonto = ponto;
+  if (!marcaEu) {
+    const el = document.createElement('div');
+    el.className = 'cp-eu';
+    el.setAttribute('aria-label', 'Você está aqui');
+    marcaEu = new maplibregl.Marker({element: el}).setLngLat(ponto).addTo(mapa);
+  } else marcaEu.setLngLat(ponto);
+  $('localizar').setAttribute('aria-pressed', 'true');
+  if (navegando) {
+    seguirEu();
+    conferirRota(leitura.precisao);
+  }
+});
 
-function vigiar(quandoAchar?: (p: LngLat | null) => void): void {
-  if (quandoAchar) esperando.push(quandoAchar);
-  if (leituraGps && Date.now() - leituraGps.instante <= 30000 && quandoAchar) { esperando = []; quandoAchar(leituraGps.ponto); return; }
-  if (vigia !== null || !navigator.geolocation) { if (!navigator.geolocation) { esperando.forEach((f) => f(null)); esperando = []; } return; }
-  vigia = navigator.geolocation.watchPosition((pos) => {
-    const ponto: LngLat = [pos.coords.longitude, pos.coords.latitude];
-    meuPonto = ponto;
-    leituraGps = {ponto, precisao: pos.coords.accuracy, instante: pos.timestamp || Date.now()};
-    if (!marcaEu) {
-      const el = document.createElement('div');
-      el.className = 'cp-eu';
-      el.setAttribute('aria-label', 'Você está aqui');
-      marcaEu = new maplibregl.Marker({element: el}).setLngLat(ponto).addTo(mapa);
-    } else marcaEu.setLngLat(ponto);
-    $('localizar').setAttribute('aria-pressed', 'true');
-    const fila = esperando;
-    esperando = [];
-    fila.forEach((f) => f(ponto));
-    if (navegando) {
-      seguirEu();
-      conferirRota(pos.coords.accuracy || 0);
-    }
-  }, (erro) => {
-    const fila = esperando;
-    esperando = [];
-    fila.forEach((f) => f(null));
+async function obterGpsAtual(): Promise<LeituraGps | null> {
+  const leitura = await gpsCampus.obter();
+  if (leitura) vigiar();
+  return leitura;
+}
+
+function vigiar(): void {
+  if (vigia !== null || !navigator.geolocation) return;
+  vigia = navigator.geolocation.watchPosition((pos) => { gpsCampus.registrar(pos); }, (erro) => {
     // Demora do GPS (sem sinal por um tempo) não desliga o acompanhamento; só a permissão negada.
     if (erro?.code !== 1) return;
     if (vigia !== null) navigator.geolocation.clearWatch(vigia);
@@ -1896,7 +1893,8 @@ function vigiar(quandoAchar?: (p: LngLat | null) => void): void {
 function localizar() {
   if (!navigator.geolocation) { aviso('Este aparelho não informa a localização.'); return; }
   if (!meuPonto) aviso('Procurando você…', 0);
-  vigiar((p) => {
+  void obterGpsAtual().then((leitura) => {
+    const p = leitura?.ponto;
     if (!p) { aviso('Não consegui ver onde você está. Libera a localização no navegador?', 4500, 'confuso'); return; }
     $('aviso').hidden = true;
     if (!motor.dentroDoCampus(p)) { aviso('Você está fora do campus. Quando chegar, eu te mostro onde está.', 4500, 'confuso'); return; }
@@ -1921,7 +1919,7 @@ function usarGps(automatico = false) {
   };
   sairDaBusca();
   if (!automatico) aviso('Procurando você…', 0);
-  vigiar(continuar);
+  void obterGpsAtual().then((leitura) => continuar(leitura?.ponto || null));
 }
 
 /* ---------- compartilhar ---------- */
@@ -1939,7 +1937,8 @@ async function compartilhar(titulo: string, hash: string): Promise<void> {
 
 function compartilharLocal() {
   aviso('Procurando você…', 0);
-  vigiar((p) => {
+  void obterGpsAtual().then((leitura) => {
+    const p = leitura?.ponto;
     $('aviso').hidden = true;
     if (!p) { aviso('Não deu para pegar a localização. Verifique a permissão do navegador.'); return; }
     compartilhar('Estou aqui no campus FCTE', `aqui=${p[1].toFixed(6)},${p[0].toFixed(6)}`);
@@ -2149,13 +2148,7 @@ async function iniciar() {
         .map((f) => ({chave: `${p.id}/${f.properties.id}`, predio: p.id,
           rotulo: `${p.nome} · ${nomeAndar(p, f.properties.andar)} · ${f.properties.nome} (${f.properties.id})`})))
         .sort((a, b) => a.rotulo.localeCompare(b.rotulo)),
-      gps: async () => {
-        if (leituraGps && Date.now() - leituraGps.instante <= 30000) return leituraGps;
-        return new Promise((resolve) => {
-          const limite = setTimeout(() => resolve(null), 16000);
-          vigiar((p) => { clearTimeout(limite); resolve(p ? leituraGps : null); });
-        });
-      },
+      gps: obterGpsAtual,
       dentroDoCampus: (p) => motor.dentroDoCampus(p),
       predioEm: (p) => motor.predioEm(p),
       rota: async (origem, destino, acessivel) => {
@@ -2283,7 +2276,8 @@ async function iniciar() {
   $('mira-cancelar').addEventListener('click', cancelarMira);
   $('mira-gps').addEventListener('click', () => {
     vibrar();
-    vigiar((p) => {
+    void obterGpsAtual().then((leitura) => {
+      const p = leitura?.ponto;
       if (!p || !mirando) { if (!p) aviso('Não deu para pegar a localização.'); return; }
       if (!motor.dentroDoCampus(p)) { aviso('Você está fora do campus.'); return; }
       const [x, y] = pontoDaMira(), tela = mapa.getContainer();
