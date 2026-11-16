@@ -12,28 +12,20 @@
  "parede_m": 0.15,
  "contorno": [
   [
-   0,
+   10.3,
    0
   ],
   [
-   48.3,
+   51.0,
    0
   ],
   [
-   48.3,
+   51.0,
    24.4
   ],
   [
-   8.9,
+   10.3,
    24.4
-  ],
-  [
-   8.9,
-   16.1
-  ],
-  [
-   0,
-   16.1
   ]
  ],
  "saida": "frontend/assets/data/mesp.geojson",
@@ -55,30 +47,30 @@
     {
      "nome": "Hall de entrada e catracas",
      "retangulo": [
-      40,
+      44.01,
       0,
-      48.3,
+      51.0,
       6
      ],
      "observacao": "Entrada do público vinda do estacionamento leste; catracas do bandejão (inferido).",
      "portas": [
       {
        "em": [
-        48.3,
+        51.0,
         3
        ],
        "largura": 2.4
       },
       {
        "em": [
-        44.15,
+        47.5,
         0
        ],
        "largura": 2.0
       },
       {
        "em": [
-        40,
+        44.01,
         4.5
        ],
        "largura": 1.6
@@ -88,9 +80,9 @@
     {
      "nome": "Fila do self-service",
      "retangulo": [
-      16,
+      23.78,
       0,
-      40,
+      44.01,
       3
      ],
      "observacao": "Fila junto à fachada norte, da catraca até o balcão (inferido)."
@@ -99,15 +91,15 @@
      "nome": "Área de distribuição",
      "categoria": "circulacao",
      "retangulo": [
-      19,
+      26.31,
       3,
-      23,
+      29.68,
       16.1
      ],
      "portas": [
       {
        "em": [
-        23,
+        29.68,
         9.5
        ],
        "largura": 3.0
@@ -118,22 +110,22 @@
      "nome": "Balcão de distribuição (self-service)",
      "categoria": "servico",
      "retangulo": [
-      16,
+      23.78,
       3,
-      19,
+      26.31,
       16.1
      ],
      "portas": [
       {
        "em": [
-        16,
+        23.78,
         11
        ],
        "largura": 0.9
       },
       {
        "em": [
-        19,
+        26.31,
         9.5
        ],
        "largura": 2.4
@@ -145,35 +137,35 @@
      "nome": "Refeitório",
      "poligono": [
       [
-       23,
+       29.68,
        3
       ],
       [
-       40,
+       44.01,
        3
       ],
       [
-       40,
+       44.01,
        11
       ],
       [
-       48.3,
+       51.0,
        11
       ],
       [
-       48.3,
+       51.0,
        24.4
       ],
       [
-       36,
+       40.64,
        24.4
       ],
       [
-       36,
+       40.64,
        19.6
       ],
       [
-       23,
+       29.68,
        19.6
       ]
      ],
@@ -181,21 +173,21 @@
      "portas": [
       {
        "em": [
-        29,
+        34.74,
         19.6
        ],
        "largura": 2.0
       },
       {
        "em": [
-        34,
+        38.95,
         19.6
        ],
        "largura": 2.0
       },
       {
        "em": [
-        48.3,
+        51.0,
         17.5
        ],
        "largura": 2.0
@@ -205,34 +197,34 @@
     {
      "nome": "Varanda de refeições",
      "retangulo": [
-      16,
+      23.78,
       19.6,
-      36,
+      40.64,
       24.4
      ],
      "observacao": "Varanda coberta voltada ao gramado (fotos aéreas).",
      "portas": [
       {
        "em": [
-        26,
+        32.21,
         24.4
        ],
-       "largura": 18
+       "largura": 15.17
       }
      ]
     },
     {
      "nome": "Sanitário Feminino",
      "retangulo": [
-      40,
+      44.01,
       6,
-      44.15,
+      47.5,
       11
      ],
      "portas": [
       {
        "em": [
-        42,
+        45.69,
         6
        ],
        "largura": 0.9
@@ -242,15 +234,15 @@
     {
      "nome": "Sanitário Masculino",
      "retangulo": [
-      44.15,
+      47.5,
       6,
-      48.3,
+      51.0,
       11
      ],
      "portas": [
       {
        "em": [
-        46.3,
+        49.31,
         6
        ],
        "largura": 0.9
@@ -260,22 +252,22 @@
     {
      "nome": "Devolução e lavagem de bandejas",
      "retangulo": [
-      16,
+      23.78,
       16.1,
-      23,
+      29.68,
       19.6
      ],
      "portas": [
       {
        "em": [
-        16,
+        23.78,
         17.8
        ],
        "largura": 0.9
       },
       {
        "em": [
-        23,
+        29.68,
         17.8
        ],
        "largura": 1.2
@@ -285,23 +277,23 @@
     {
      "nome": "Recepção de mercadorias",
      "retangulo": [
+      10.3,
       0,
-      0,
-      4.5,
+      14.09,
       5
      ],
      "observacao": "Doca voltada à rua de serviço a oeste (inferido).",
      "portas": [
       {
        "em": [
-        0,
+        10.3,
         2.5
        ],
        "largura": 1.8
       },
       {
        "em": [
-        2.25,
+        12.2,
         5
        ],
        "largura": 1.2
@@ -311,15 +303,15 @@
     {
      "nome": "Depósito de gêneros",
      "retangulo": [
-      4.5,
+      14.09,
       0,
-      8.5,
+      17.46,
       5
      ],
      "portas": [
       {
        "em": [
-        6.5,
+        15.78,
         5
        ],
        "largura": 0.9
@@ -329,15 +321,15 @@
     {
      "nome": "Câmaras frias",
      "retangulo": [
-      8.5,
+      17.46,
       0,
-      13,
+      21.25,
       5
      ],
      "portas": [
       {
        "em": [
-        10.75,
+        19.36,
         5
        ],
        "largura": 0.9
@@ -347,15 +339,15 @@
     {
      "nome": "Administração e nutrição",
      "retangulo": [
-      13,
+      21.25,
       0,
-      16,
+      23.78,
       5
      ],
      "portas": [
       {
        "em": [
-        15,
+        22.94,
         5
        ],
        "largura": 0.9
@@ -365,15 +357,15 @@
     {
      "nome": "Corredor de serviço",
      "retangulo": [
-      0,
+      10.3,
       5,
-      14,
+      22.1,
       7.5
      ],
      "portas": [
       {
        "em": [
-        0,
+        10.3,
         6.25
        ],
        "largura": 1.6
@@ -384,24 +376,24 @@
      "nome": "Corredor da cozinha",
      "categoria": "circulacao",
      "retangulo": [
-      14,
+      22.1,
       5,
-      16,
+      23.78,
       19.6
      ]
     },
     {
      "nome": "Pré-preparo",
      "retangulo": [
-      0,
+      10.3,
       7.5,
-      5.5,
+      14.93,
       16.1
      ],
      "portas": [
       {
        "em": [
-        2.75,
+        12.62,
         7.5
        ],
        "largura": 0.9
@@ -411,29 +403,29 @@
     {
      "nome": "Cozinha",
      "retangulo": [
-      5.5,
+      14.93,
       7.5,
-      14,
+      22.1,
       16.1
      ],
      "portas": [
       {
        "em": [
-        14,
+        22.1,
         11.8
        ],
        "largura": 1.2
       },
       {
        "em": [
-        9.5,
+        18.31,
         7.5
        ],
        "largura": 1.2
       },
       {
        "em": [
-        5.5,
+        14.93,
         11.8
        ],
        "largura": 1.0
@@ -443,15 +435,15 @@
     {
      "nome": "Vestiário Feminino (funcionários)",
      "retangulo": [
-      8.9,
+      17.8,
       16.1,
-      14,
+      22.1,
       19.6
      ],
      "portas": [
       {
        "em": [
-        14,
+        22.1,
         17.85
        ],
        "largura": 0.9
@@ -461,22 +453,66 @@
     {
      "nome": "Vestiário Masculino (funcionários)",
      "retangulo": [
-      8.9,
+      17.8,
       19.6,
-      16,
+      23.78,
       24.4
      ],
      "portas": [
       {
        "em": [
-        15,
+        22.94,
         19.6
        ],
        "largura": 0.9
       }
      ]
+    },
+    {
+     "nome": "Área coberta de serviço",
+     "categoria": "servico",
+     "retangulo": [
+      10.3,
+      16.1,
+      17.8,
+      24.4
+     ],
+     "observacao": "Canto coberto pelo telhado no satélite (o contorno antigo do OSM tinha um recorte aqui); uso não identificado. Aberta para o pátio de serviço a leste.",
+     "portas": [
+      {
+       "em": [
+        10.3,
+        20.0
+       ],
+       "largura": 1.6
+      }
+     ]
     }
    ]
   }
- ]
+ ],
+ "_recalibrado": "2026-11-15: prédio refeito pelo telhado no satélite (x 10.3 a 51.0 m, mesma âncora). As medidas em x da versão anterior (0 a 48,3 m, contorno do OSM) foram reescaladas por x' = 10.3 + 0.8427·x; y sem mudança.",
+ "contorno_predio": [
+  [
+   -48.0444226,
+   -15.9896277
+  ],
+  [
+   -48.0441386,
+   -15.9893723
+  ],
+  [
+   -48.0439888,
+   -15.9895388
+  ],
+  [
+   -48.0442728,
+   -15.9897942
+  ],
+  [
+   -48.0444226,
+   -15.9896277
+  ]
+ ],
+ "_contorno_predio": "Contorno do prédio no campus medido pelo telhado no satélite em zoom 19 (2026-11-15), no lugar do OSM way 302367610, que avançava 10 m sobre o pátio de serviço."
 }

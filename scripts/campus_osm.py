@@ -176,7 +176,8 @@ def _ler_identificados(caminho=IDENTIFICADOS):
         centro_ = item.get('centroide') or item.get('centro')
         predio = item.get('predio') or item.get('predio_id')
         if predio or item.get('nome'):
-            saida.append({'osm': osm, 'centro': centro_, 'predio': predio, 'nome': item.get('nome')})
+            saida.append({'osm': osm, 'centro': centro_, 'predio': predio, 'nome': item.get('nome'),
+                          'contorno': item.get('contorno')})
     return saida
 
 
@@ -204,6 +205,12 @@ def aplicar_identificados(feicoes, identificados):
             f['properties']['predio'] = item['predio']
         if item.get('nome'):
             f['properties']['nome'] = item['nome']
+        if item.get('contorno'):
+            # Contorno medido no satélite (o do OSM está errado): anel lon/lat fechado.
+            anel = [list(map(float, q)) for q in item['contorno']]
+            if anel[0] != anel[-1]:
+                anel.append(anel[0])
+            f['geometry'] = {'type': 'Polygon', 'coordinates': [anel]}
         usados += 1
     return usados
 

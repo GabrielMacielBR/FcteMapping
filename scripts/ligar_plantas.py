@@ -124,6 +124,14 @@ def main():
             if uniao.geom_type == 'Polygon':
                 alvo['geometry'] = mapping(uniao.simplify(0.0000003))
                 print(f'{pid}: contorno ampliado para caber a planta')
+        if cfg.get('contorno_predio'):
+            # Contorno medido no satélite manda sobre o do OSM (ex.: RU, cujo contorno do OSM
+            # avança sobre o pátio de serviço): o prédio do campus passa a ser este anel.
+            anel = [list(map(float, q)) for q in cfg['contorno_predio']]
+            if anel[0] != anel[-1]:
+                anel.append(anel[0])
+            alvo['geometry'] = {'type': 'Polygon', 'coordinates': [anel]}
+            print(f'{pid}: contorno medido ({len(anel) - 1} vértices) no lugar do OSM')
         if cfg.get('praca_aberta'):
             praças.append((pid, cfg, geo))
         alvo['properties']['predio'] = pid
@@ -132,7 +140,8 @@ def main():
         c = shape(alvo['geometry']).centroid
         identificados.append({'osm': alvo['properties']['id'], 'centro': [round(c.x, 7), round(c.y, 7)], 'predio': pid,
                               'nome': alvo['properties']['nome'], 'titulo': cfg.get('titulo', ''),
-                              'fontes': cfg.get('fontes', []), 'confianca': 'estimada' if pid != 'mesp' else 'media'})
+                              'fontes': cfg.get('fontes', []), 'confianca': 'estimada' if pid != 'mesp' else 'media',
+                              **({'contorno': alvo['geometry']['coordinates'][0]} if cfg.get('contorno_predio') else {})})
         caminho_rel = str(saida.relative_to(RAIZ))
         if pid in ja:
             ja[pid]['geojson'] = caminho_rel
@@ -143,9 +152,12 @@ def main():
             ja[pid] = novo
         print(f'{pid}: ligado a {alvo["properties"]["id"]} ({melhor:.0%} da planta dentro)')
     escrever_containers(praças)
+    # Preserva o que a equipe mantém à mão no arquivo (ex.: "removidos").
+    anterior = json.loads(IDENTIFICADOS.read_text(encoding='utf-8')) if IDENTIFICADOS.exists() else {}
+    extras = {k: v for k, v in anterior.items() if k not in ('_comentario', 'predios')} if isinstance(anterior, dict) else {}
     IDENTIFICADOS.write_text(json.dumps({'_comentario': 'Gerado por scripts/ligar_plantas.py: contorno do OSM -> id da planta interna. '
                                          'O scripts/campus_osm.py aplica de novo quando o campus é baixado do OSM.',
-                                         'predios': identificados}, ensure_ascii=False, indent=1), encoding='utf-8')
+                                         'predios': identificados, **extras}, ensure_ascii=False, indent=1), encoding='utf-8')
     CAMPUS.write_text(json.dumps(campus, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     REGISTRO.write_text(json.dumps(registro, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 

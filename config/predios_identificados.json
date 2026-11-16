@@ -148,8 +148,8 @@
   {
    "osm": "osm-w302367610",
    "centro": [
-    -48.0441672,
-    -15.9895549
+    -48.0442057,
+    -15.9895832
    ],
    "predio": "mesp",
    "nome": "RU - Restaurante Universitário (MESP)",
@@ -162,7 +162,29 @@
     "Resolução DAC 002/2024 (ru.unb.br): RU funciona em 5 unidades, cozinha operada por empresa terceirizada (bandejão self-service com catraca)",
     "jornaldebrasilia.com.br/brasilia/unb-tera-rus-em-ceilandia-gama-e-agua-limpa (2013): previsão dos RUs da FCE, FGA e Água Limpa"
    ],
-   "confianca": "media"
+   "confianca": "media",
+   "contorno": [
+    [
+     -48.0444226,
+     -15.9896277
+    ],
+    [
+     -48.0441386,
+     -15.9893723
+    ],
+    [
+     -48.0439888,
+     -15.9895388
+    ],
+    [
+     -48.0442728,
+     -15.9897942
+    ],
+    [
+     -48.0444226,
+     -15.9896277
+    ]
+   ]
   },
   {
    "osm": "planta-praca-containers-norte",
