@@ -46,6 +46,7 @@ O botão **Perguntar**, no topo do mapa (e o atalho na folha de busca), abre o c
 | **Mapa da FCTE** (Grupo 09) | este servidor | salas, laboratórios, banheiros e prédios dos mapas internos, com **Ver no mapa** (`/#ued/T-004`), que leva a câmera até a sala; de lá, **Como chegar** traça a rota a pé |
 | **Serviços e infraestrutura** (Grupo 09) | API do FCTE-Campus (`G09_API_URL`) | biblioteca, serviços estudantis gerais, saúde, acessibilidade e infraestrutura, com trechos, versão e fontes documentais |
 | **RUmo** (Grupo 04) | API do RUmo (`RUMO_API_URL`) | preços, cardápio e horários do RU; pré-requisitos e fluxo das disciplinas |
+| **Ônibus até a FCTE** | ferramenta deste servidor (`backend/transporte.py`) | paradas, linhas diretas, sentido do percurso e saídas programadas do terminal, consultados no DFTrans; caminhada via OpenStreetMap/FOSSGIS |
 
 As respostas voltam **separadas**, cada uma com o selo do grupo e as fontes citadas `[n]`. Foi o combinado com o mentor: nenhum sistema responde pelo outro. Pergunta composta ("onde fica o Lab. de Software e o que tem no almoço hoje?") vira duas subperguntas, consultadas em paralelo. Se o RUmo estiver fora do ar, a parte do mapa sai normalmente, com um aviso.
 
@@ -60,6 +61,30 @@ As respostas voltam **separadas**, cada uma com o selo do grupo e as fontes cita
 Os estados são `answered` (respondido), `insufficient` (faltam evidências) e `unavailable` (falha técnica). O cliente também aceita o contrato legado do RUmo e deriva o status a partir de `encontrou_base`. Preserva versões, chunks e trechos quando o serviço os fornece. Cada bloco mantém seus próprios índices de fonte; não há uma nova geração de texto misturando as respostas. Uma falha de um serviço mantém as demais partes disponíveis. Não há retentativa automática de chamadas que possam consumir cota.
 
 `GET /api/chat/estado` informa **configuração**, não saúde remota: `llm`, `rumo` e `grupo09`. O chat mostra fontes com trechos e versões e preserva o UUID da última resposta documental para complementos de pergunta. O cliente tem espera máxima de três minutos; encerrar a espera não garante cancelamento de uma chamada já iniciada no provedor.
+
+### Ônibus até o campus
+
+Pergunte **“Qual ônibus pego amanhã para a FCTE?”**. O chat abre a data da viagem (horário de Brasília) e solicita **Usar minha localização e buscar ônibus** ou o **código numérico de uma parada**. O GPS aceita origens fora do campus. Esta primeira versão não interpreta um endereço digitado: sem GPS, use o código da parada ou o planejamento externo.
+
+O formulário chama `POST /api/transporte/planejar`. Exemplo sem localização pessoal:
+
+```json
+{"codigo_parada":"1916","data":"2026-11-18"}
+```
+
+Também aceita `{"origem":{"latitude":-16.023,"longitude":-48.057},"data":"2026-11-18"}`; use apenas uma forma de origem. `caminhada_maxima_m` limita a caminhada até o embarque (padrão 1.200 m, máximo 3.000 m). O retorno traz texto, alternativas estruturadas, paradas, fontes, data e `tempo_real:false`. Não é um novo corpus do RAG: **linhas e horários são consultados pela ferramenta**, sem chamada ao Gemini/OpenRouter nesse fluxo. Os contratos e fontes dos RAGs permanecem separados.
+
+O servidor consulta o [serviço público do DFTrans](https://www.sistemas.dftrans.df.gov.br/linha/numero/0.205): cadastro de paradas (`/parada/geo/paradas`), linhas por parada (`/linha/parada/codigo/{codigo}`), percurso por sequencial (`/percurso/linha/{sequencial}`) e tabela (`/horario/linha/{sequencial}`). Converte as coordenadas Web Mercator para longitude/latitude, procura até oito paradas próximas da origem e oito a até 1 km da referência do campus, cruza **sequencial e sentido**, confere a ordem no traçado e filtra o dia da semana. Retorna no máximo três alternativas candidatas, priorizando inicialmente menor soma de distâncias em linha reta até as paradas; **não afirma que são as viagens mais rápidas ou todas as linhas possíveis**. A última caminhada termina na referência geral do campus, não na porta de uma sala.
+
+**Limites dos dados:** os horários publicados são **saídas do terminal**, não previsões de chegada à parada. Não há rastreamento de veículos, ETA de embarque/chegada ao campus nem cálculo de baldeações no chat. A grade semanal não identifica exceções de feriados. Algumas paradas existem no cadastro sem linhas vinculadas; percursos faltantes, indisponibilidade de consultas ou sentido não confirmado geram aviso de lista parcial. Ausência de resultado não comprova ausência de ônibus. O botão de Google Maps abre o planejamento externo, inclusive baldeações; os resultados de lá não são importados ao chat.
+
+Caminhadas usam o serviço comunitário [FOSSGIS/OSRM para pedestres](https://routing.openstreetmap.de/about.html), com identificação do aplicativo, atribuição e intervalo mínimo de 1,05 s entre chamadas. Se a rota falhar ou o encaixe na rede ficar distante, o chat exibe **distância em linha reta, sem minutos**. O serviço não garante passagens abertas, portões ou acessibilidade. A origem só é lida após tocar no botão; segue ao backend e ao provedor de caminhada, que registra consultas conforme sua política. Não é incluída no histórico do chat, nas fontes ou nos links externos de planejamento. Coordenadas das **paradas públicas** são exibidas para permitir abrir o embarque no mapa.
+
+**Render:** nenhuma nova chave nem pacote de IA é necessário. Os padrões de `TRANSPORTE_API_URL`, `TRANSPORTE_WALK_URL`, `TRANSPORTE_TIMEOUT_SECONDS` (12) e `TRANSPORTE_CACHE_SECONDS` (1.800) estão em `.env.example`; os dados do DFTrans ficam em cache de memória por 30 minutos, com até quatro consultas simultâneas e 256 entradas. Não usa Supabase para transporte. Mantenha **um worker/uma instância** no protótipo para respeitar o limite global do serviço comunitário (1 requisição/s); em escala, substitua o provedor por infraestrutura própria/contratada e coordene o limite entre instâncias. `TRANSPORTE_WALK_URL=` desliga as consultas de caminhada. A busca completa tem limite de 75 s e oferece alternativa externa quando o provedor falha. Endpoints públicos não têm garantia de disponibilidade ou contrato comercial de API.
+
+Conferência em 17/11/2026: o DFTrans retornou 5.466 paradas; para a origem pública de exemplo acima e quarta-feira 18/11, foram recuperadas as linhas **0.234, 0.205 e 0.225**, com paradas e horários. É evidência de integração, não validação de campo dos itinerários. A consulta informou resultado parcial. O código também foi conferido com respostas simuladas para sentido invertido, dia útil/fim de semana, falha do provedor e GPS fora do campus.
+
+`GET /api/chat/estado` também informa `provedor`, `modelo` e `transporte`. O modelo padrão no código é `nvidia/nemotron-3-ultra-550b-a55b:free`, mas só é chamado quando `CHAT_LLM_KEY` está configurada; isso não comprova disponibilidade desse modelo no catálogo do provedor. Em 17/11/2026, a consulta ao Render retornou `llm:false` e `modelo:null`: o Milton estava roteando por regras, enquanto os RAGs continuavam sendo serviços independentes. O Gemini do Grupo 09 não depende de `CHAT_LLM_KEY`.
 
 **Render.** As variáveis adicionais já estão em `render.yaml`: `G09_API_URL`, `G09_API_TOKEN` e `G09_TIMEOUT_SECONDS` (120). Os modelos e o Chroma do Grupo 09 continuam no outro serviço; este backend faz somente chamadas HTTP. Para executar os três serviços localmente, reserve 8000 para este portal, 8001 para o FCTE-Campus e, por exemplo, 8002 para o RUmo. No comando do RUmo acima, troque `--port 8001` por `--port 8002` e configure `RUMO_API_URL=http://127.0.0.1:8002`.
 

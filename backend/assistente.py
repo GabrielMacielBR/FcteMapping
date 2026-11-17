@@ -29,11 +29,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from .config import Settings
 from .consultas_rag import perguntar_grupo09, perguntar_rumo, indisponivel
 from .navegacao import pedido_navegacao, navegacao_pelo_mapa
+from .transporte import eh_transporte, iniciar_consulta
 
 log = logging.getLogger('coleta.assistente')
 FUSO = ZoneInfo('America/Sao_Paulo')
 DIAS = ('segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado', 'domingo')
-ROTULOS = {'grupo09': 'Serviços e infraestrutura · FCTE', 'grupo04': 'RUmo · RU e disciplinas', 'assistente': 'Assistente'}
+ROTULOS = {'grupo09': 'Serviços e infraestrutura · FCTE', 'grupo04': 'RUmo · RU e disciplinas',
+           'assistente': 'Assistente', 'transporte': 'Ônibus até a FCTE'}
 NAO_ENCONTREI = 'Não encontrei esse ambiente nos mapas internos.'
 
 
@@ -68,7 +70,9 @@ CUMPRIMENTO = re.compile(r'^(oi|ola|bom dia|boa tarde|boa noite|e ai|opa|hey|obr
 def grupos_do_texto(texto: str) -> list[str]:
     t = normalizar(texto)
     grupos = []
-    if re.search(MAPA, t) or re.search(SERVICOS, t):
+    if eh_transporte(texto):
+        grupos.append('transporte')
+    elif re.search(MAPA, t) or re.search(SERVICOS, t):
         grupos.append('grupo09')
     if re.search(RU, t) or re.search(FLUXO, t):
         grupos.append('grupo04')
@@ -294,6 +298,8 @@ def fala_do_milton(partes: list[dict]) -> dict:
     achou = [p for p in partes if p.get('encontrou_base') and not p.get('indisponivel')]
     fora = [p for p in partes if p.get('indisponivel')]
     frases: list[str] = []
+    if any(p.get('transporte') for p in partes):
+        frases.append('Vamos consultar os ônibus até a FCTE. Confirme a data e de onde você vai sair.')
     for p in achou:
         resumo = p.get('resumo') or {}
         if p.get('navegacao', {}).get('operacao') in {'proximidade', 'rota'}:
@@ -312,9 +318,9 @@ def fala_do_milton(partes: list[dict]) -> dict:
     for p in fora:
         frases.append(f"O serviço **{p.get('rotulo') or 'consultado'}** está fora do ar agora"
                       + ('; o resto eu respondi.' if achou else '. Tenta de novo daqui a pouco?'))
-    if not achou and not fora:
+    if not achou and not fora and not frases:
         return {'fala': 'Hmm, não achei isso por aqui. Tenta pelo nome ou código da sala, ou pelo prédio?', 'humor': 'confuso'}
-    return {'fala': ' '.join(frases), 'humor': 'happy' if achou else 'confuso'}
+    return {'fala': ' '.join(frases), 'humor': 'happy' if achou or frases and not fora else 'confuso'}
 
 
 def resposta_mapa_regras(pergunta: str, achado: dict) -> str:
@@ -422,7 +428,7 @@ def contexto_da_entrada(entrada):
 
 APRESENTACAO = ('Oi! Eu sou o **Milton**, o guia do campus FCTE. Posso dizer **onde fica** uma sala, laboratório ou banheiro '
                 'e consultar documentos sobre **biblioteca, serviços e infraestrutura** (Grupo 09), '
-                'além do **RU** e das **disciplinas** (RUmo, Grupo 04). '
+                'além do **RU** e das **disciplinas** (RUmo, Grupo 04). Também procuro **ônibus até a FCTE**, com origem autorizada e horários programados. '
                 'Pergunte, por exemplo: “Onde fica o Lab. de Hardware?” ou “Quanto custa o almoço no RU?”.')
 
 
@@ -482,6 +488,8 @@ def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=Non
     @app.get('/api/chat/estado')
     def estado_chat():
         return {'llm': llm.ativo, 'modelo': settings.chat_llm_model if llm.ativo else None,
+                'provedor': urlsplit(settings.chat_llm_url).hostname if llm.ativo else None,
+                'transporte': True,
                 'rumo': bool(settings.rumo_api_url.strip()), 'grupo09': bool(settings.g09_api_url.strip())}
 
     @app.post('/api/chat')
@@ -494,14 +502,14 @@ def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=Non
         rotas = rotear_por_regras(entrada.mensagem)
         if entrada.contexto.previous_request_id and not grupos_do_texto(entrada.mensagem) and not CUMPRIMENTO.match(normalizar(entrada.mensagem)):
             rotas = {'grupo09': entrada.mensagem}  # complemento da última resposta documental
-        if llm.ativo:
+        if llm.ativo and 'transporte' not in rotas:
             try:
                 rotas_llm, conversa = await rotear_com_llm(llm, entrada.mensagem, historico)
                 if rotas_llm or conversa:
                     rotas, roteamento = rotas_llm, 'llm'
             except LLMError as exc:
                 log.info('Roteador por regras (LLM falhou): %s', exc)
-        if pedido_navegacao(entrada.mensagem) and 'grupo04' not in rotas:
+        if pedido_navegacao(entrada.mensagem) and 'grupo04' not in rotas and 'transporte' not in rotas:
             # O roteador LLM pode reescrever "mais perto"; preserve a intenção original.
             rotas['grupo09'] = entrada.mensagem
         if not rotas:
@@ -513,6 +521,8 @@ def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=Non
 
         contexto = contexto_da_entrada(entrada.contexto)
         tarefas = {}
+        if 'transporte' in rotas:
+            tarefas['transporte'] = iniciar_consulta(rotas['transporte'], contexto)
         if 'grupo09' in rotas:
             tarefas['grupo09'] = parte_grupo09(rotas['grupo09'], contexto, str(request.base_url))
         if 'grupo04' in rotas:

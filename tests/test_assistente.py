@@ -152,7 +152,7 @@ def test_contrato_perguntar_do_grupo09(chat):
         r = c.post('/perguntar', json={'pergunta': 'onde fica o lab de hardware', 'contexto': {'campus': 'gama'}}).json()
         estado = c.get('/api/chat/estado').json()
     assert r['grupo'] == 'grupo09' and r['encontrou_base'] and r['fontes'][0]['doc_id'] == 'planta-ued'
-    assert estado == {'llm': False, 'modelo': None, 'rumo': False, 'grupo09': False}
+    assert estado == {'llm': False, 'modelo': None, 'provedor': None, 'transporte': True, 'rumo': False, 'grupo09': False}
 
 
 def test_servicos_vao_ao_rag_grupo09_com_token_contexto_e_proveniencia(chat):

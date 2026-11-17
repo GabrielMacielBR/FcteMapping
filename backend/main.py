@@ -29,6 +29,7 @@ from .schemas import AnalysisResponse, Privacy
 from .tiles import SatelliteCache, TileCache, TileError
 from .plantas import carregar_iniciais, get_planta_store, registrar as registrar_plantas
 from .assistente import registrar as registrar_assistente
+from .transporte import registrar as registrar_transporte
 from .propostas import get_proposta_store, registrar as registrar_propostas
 from .web import cache_control, mount_frontend
 from . import sessao
@@ -103,7 +104,8 @@ DOCS_POLICY = '; '.join([
 ])
 
 
-def create_app(settings: Settings | None = None, *, tile_transport=None, chat_transport=None) -> FastAPI:
+def create_app(settings: Settings | None = None, *, tile_transport=None, chat_transport=None,
+               transporte_transport=None, walk_transport=None) -> FastAPI:
     settings = settings or Settings()
     store = get_store(settings)
     form = load_form(settings.form_config_path)
@@ -305,6 +307,7 @@ def create_app(settings: Settings | None = None, *, tile_transport=None, chat_tr
 
     # ---------- assistente (chat: porta de entrada do app) ----------
     registrar_assistente(app, settings, todas_plantas, throttle, chat_transport)
+    registrar_transporte(app, settings, throttle, transporte_transport, walk_transport)
     registrar_propostas(app, get_proposta_store(settings, store), autor=author, throttle=throttle)
 
     @app.get('/api/form')

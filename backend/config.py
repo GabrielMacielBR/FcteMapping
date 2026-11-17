@@ -102,6 +102,11 @@ class Settings(BaseSettings):
     g09_api_token: SecretStr = SecretStr('')
     g09_timeout_seconds: int = Field(default=120, ge=5, le=300)
     rate_limit_chat: int = Field(default=30, ge=0, le=1000)
+    # Transporte programado. Sem chave; URLs ficam no backend e podem ser trocadas.
+    transporte_api_url: str = 'https://www.sistemas.dftrans.df.gov.br'
+    transporte_walk_url: str = 'https://routing.openstreetmap.de/routed-foot'
+    transporte_timeout_seconds: int = Field(default=12, ge=3, le=30)
+    transporte_cache_seconds: int = Field(default=1800, ge=60, le=86400)
 
     def tiles_url(self) -> str:
         """URL que o navegador usa. Com cache próprio, aponta para o backend."""
