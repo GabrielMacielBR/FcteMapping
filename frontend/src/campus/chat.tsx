@@ -278,7 +278,9 @@ function ConsultaTransporte({dataInicial, aoResponder}: {dataInicial: string; ao
       const resultado = await response.json() as Parte;
       if (resultado.grupo !== 'transporte' || typeof resultado.resposta !== 'string') throw new Error('O serviço retornou uma resposta inesperada. Tente novamente.');
       aoResponder(resultado);
-      setAviso('Consulta concluída. Confira as fontes e os avisos acima.');
+      setAviso(resultado.indisponivel ? 'A consulta falhou no serviço de transporte. Você pode tentar novamente ou usar o planejamento externo.'
+        : resultado.encontrou_base ? 'Alternativas encontradas. Confira as fontes e os avisos acima.'
+        : 'Não foi confirmada uma linha direta nessa busca. Consulte as alternativas externas.');
     } catch (error) {
       if (!controller.signal.aborted || limite) setAviso(controller.signal.aborted
         ? 'A consulta demorou demais. Tente novamente ou use o planejamento externo.'

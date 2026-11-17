@@ -7,6 +7,7 @@ import asyncio
 from datetime import date, datetime, timedelta
 from dataclasses import dataclass
 import math
+import logging
 import re
 import time
 import unicodedata
@@ -24,6 +25,7 @@ CAMPUS = (-48.0445, -15.9893)  # lon, lat; referência geral do campus, não uma
 ATRIBUICAO = 'SEMOB/DFTrans · caminhada: © OpenStreetMap contributors / FOSSGIS'
 DIAS = ('segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado', 'domingo')
 AGENTE = 'ColetaFCTE/0.4 (https://github.com/Muniz2811/FcteMapping)'
+log = logging.getLogger('coleta.transporte')
 
 
 def normal(texto: str) -> str:
@@ -73,7 +75,9 @@ class Parada:
 
 
 class TransporteError(Exception):
-    pass
+    def __init__(self, codigo: str, etapa: str = 'dados', status_http: int | None = None):
+        self.codigo, self.etapa, self.status_http = codigo, etapa, status_http
+        super().__init__(codigo)
 
 
 def coordenadas(ponto) -> tuple[float, float]:
@@ -127,10 +131,13 @@ class DFTrans:
                 response = await client.get(self.settings.transporte_api_url.rstrip('/') + path)
                 response.raise_for_status()
                 if len(response.content) > 10_000_000:
-                    raise TransporteError('Resposta de transporte maior que o limite.')
+                    raise TransporteError('resposta_grande', path.split('/')[1])
                 data = response.json()
-        except (httpx.HTTPError, ValueError):
-            raise TransporteError('Não foi possível consultar a SEMOB/DFTrans agora. Tente novamente ou abra o planejamento externo.') from None
+        except (httpx.HTTPError, ValueError) as exc:
+            status_http = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
+            # Nunca registrar corpo da requisição, chave ou coordenadas da pessoa.
+            log.warning('DFTrans: %s em %s (HTTP %s)', type(exc).__name__, path.split('/')[1], status_http)
+            raise TransporteError(type(exc).__name__, path.split('/')[1], status_http) from None
         if len(self.cache) >= 256:
             self.cache.pop(next(iter(self.cache)))
         self.cache[path] = (time.monotonic() + self.settings.transporte_cache_seconds, data)
@@ -139,7 +146,7 @@ class DFTrans:
     async def paradas(self) -> list[Parada]:
         data = await self.dados('/parada/geo/paradas')
         if not isinstance(data, dict) or not isinstance(data.get('features'), list):
-            raise TransporteError('Cadastro de paradas indisponível.')
+            raise TransporteError('formato_invalido', 'parada')
         result = []
         for feature in data.get('features', []):
             try:
@@ -305,5 +312,9 @@ def registrar(app: FastAPI, settings: Settings, throttle, transport=None, walk_t
         try:
             async with asyncio.timeout(75):
                 return await service.planejar(entrada)
-        except (TransporteError, TimeoutError):
-            return resposta([], entrada, 'A consulta ao transporte ficou indisponível. Tente novamente ou abra o planejamento completo abaixo.', True)
+        except (TransporteError, TimeoutError) as exc:
+            diagnostico = {'codigo': exc.codigo, 'etapa': exc.etapa, 'status_http': exc.status_http} if isinstance(exc, TransporteError) else {'codigo': 'tempo_total', 'etapa': 'planejamento'}
+            detalhe = ('O servidor não conseguiu conectar à API do DFTrans no tempo limite.' if diagnostico['codigo'] in {'ConnectTimeout', 'ConnectError'}
+                       else 'A API de transporte não respondeu corretamente à consulta.')
+            parte = resposta([], entrada, detalhe + ' Tente novamente ou abra o planejamento externo abaixo.')
+            return parte | {'status': 'unavailable', 'indisponivel': True, 'falha': diagnostico}
