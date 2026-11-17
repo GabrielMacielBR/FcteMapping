@@ -20,6 +20,8 @@ services:
         value: campus-photos
       - key: APP_REQUIRE_AUTH
         value: "true"
+      - key: PUBLIC_COLLECT
+        value: "true"
       - key: APP_USERNAME
         value: equipe
       - key: APP_PASSWORD

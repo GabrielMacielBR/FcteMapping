@@ -243,15 +243,30 @@ def create_app(settings: Settings | None = None, *, tile_transport=None, chat_tr
         return JSONResponse({'detail': detail}, status_code=422)
 
     # Mapa público (PUBLIC_MAP): só leitura do que a página inicial carrega.
-    # Só o satélite: o mapa de ruas (OSM) é da coleta, que pede senha. Liberar /tiles/ inteiro
-    # deixava qualquer pessoa usar o servidor como intermediário de mosaicos do OSM.
+    # O mapa de ruas (OSM) é liberado separadamente para a captura pública.
     mapa_publico = re.compile(r'^(/|/sw\.js|/manifest\.webmanifest|/health|/assets/.*|/static/.*|/tiles/sat/.*|/api/plantas(/[^/]+)?)$')
 
     # O assistente fica na mesma página e só lê o que já é público (mapas e documentos da UnB).
     # O limite por IP (RATE_LIMIT_CHAT) segura abuso.
     assistente_publico = {('POST', '/api/chat'), ('GET', '/api/chat/estado'), ('POST', '/perguntar')}
 
+    # Somente o fluxo de captura e suas dependências. Listagem de registros, fotos
+    # salvas, exportação, edição, exclusão e revisão continuam sob autenticação.
+    coleta_publica = re.compile(
+        r'^(/coleta|/planta|/sw\.js|/manifest\.webmanifest|/health|/assets/.*|/static/.*'
+        r'|/tiles/\d+/\d+/\d+\.png|/api/form|/api/consent|/api/buildings(/catalog)?'
+        r'|/api/suggestions|/api/records/nearby|/api/plantas(/[^/]+)?)$')
+    envios_publicos = {'/api/analyze', '/api/records', '/api/records/status',
+                       '/api/buildings/suggest', '/api/client-errors'}
+    fotos_adicionais = re.compile(r'^/api/records/[0-9a-fA-F-]{36}/photos$')
+
     def publico(request: Request) -> bool:
+        if settings.public_collect:
+            if request.method in {'GET', 'HEAD'} and coleta_publica.fullmatch(request.url.path):
+                return True
+            if request.method == 'POST' and (request.url.path in envios_publicos
+                                              or fotos_adicionais.fullmatch(request.url.path)):
+                return True
         if not settings.public_map:
             return False
         if (request.method, request.url.path) in assistente_publico:
@@ -352,6 +367,7 @@ def create_app(settings: Settings | None = None, *, tile_transport=None, chat_tr
             'faces': face_status(),
             'user': request.state.user,
             'individual_accounts': individual,
+            'public_collect': settings.public_collect,
             'can_review': request.state.user in reviewers if reviewers else True,
             'can_edit_maps': pode_editar_mapas(request),
             'retention_days': settings.retention_days,

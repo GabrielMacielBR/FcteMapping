@@ -285,7 +285,7 @@ Arquivos dessa integração: `backend/navegacao.py` reconhece a intenção; `bac
 
 **Postes:** `python -m scripts.postes_extra` completa os postes das vias com os dos estacionamentos (nas ilhas das árvores) e dos caminhos do campus; todos acendem à noite.
 
-**Login.** Coleta, revisão e edição pedem login numa página própria (`/entrar`, cookie de sessão assinado; `SESSION_SECRET` opcional) em vez da janela de senha do navegador. O cabeçalho Basic continua aceito para scripts.
+**Login.** A captura de imagens em `/coleta`, a análise e o envio da fila abrem sem login por padrão (`PUBLIC_COLLECT=true`), inclusive com contas configuradas no Render. Os limites de upload e de requisições continuam ativos, usando o IP quando não há sessão. A listagem de coletas salvas, fotos armazenadas, exportação, revisão e edição seguem exigindo conta quando a autenticação está configurada. Para uma captura privada, use `PUBLIC_COLLECT=false`. A gestão usa `/entrar` com cookie de sessão assinado; o cabeçalho Basic continua aceito para scripts.
 
 - Dados do campus: `python -m scripts.campus_osm --saida frontend/public/assets/data/campus.geojson` (© colaboradores do OpenStreetMap, ODbL).
 - Satélite: servido e guardado pelo backend em `/tiles/sat/{z}/{x}/{y}.jpg`, só dentro de `SATELLITE_BBOX` (padrão: Esri World Imagery, com atribuição no mapa).
