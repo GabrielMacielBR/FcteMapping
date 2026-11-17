@@ -399,9 +399,14 @@ body.mi-offline .mi-avatar { filter:grayscale(1) opacity(.65); }
 .as-sub { color:#8a6c50; }
 .as-cita { background:#ffe58a; color:var(--mi-marrom); }
 .as-fontes, .as-fontes a { color:#7a5a3c; }
-.as-acoes .u-btn { background:#fff; color:var(--mi-marrom); border:1px solid rgb(91 58 36 / .3); }
-.as-acoes .u-btn:hover { border-color:var(--mi-marrom-2); }
-.as-acoes .u-btn--principal { background:var(--mi-marrom-2); color:#fff; border-color:var(--mi-marrom-2); }
+/* Uma só paleta para links de resposta, GPS e avanço das etapas. */
+.as-painel .u-btn { background:#fff; color:var(--mi-marrom); border:1px solid rgb(91 58 36 / .3); }
+.as-painel .u-btn:not(:disabled):hover { border-color:var(--mi-marrom-2); }
+.as-painel .u-btn--principal { background:var(--mi-marrom-2); color:#fff; border-color:var(--mi-marrom-2); }
+.as-painel .u-btn--principal:not(:disabled):hover { filter:brightness(1.08); }
+.as-painel .u-btn:disabled { opacity:.5; cursor:not-allowed; }
+.as-painel :is(button, .u-btn, select):focus-visible { outline:2px solid var(--mi-marrom-2); outline-offset:3px; box-shadow:none; }
+.as-localizacao select, .as-localizacao input { border-color:rgb(91 58 36 / .3); color:var(--mi-marrom); }
 .as-pontos i { background:var(--mi-marrom-2); }
 .as-bolha { background:var(--mi-marrom-2); color:#fff; }
 .as-rodape { background:#faf6ee; border-top:1px solid rgb(91 58 36 / .1); }
@@ -442,8 +447,11 @@ body.mi-offline .mi-avatar { filter:grayscale(1) opacity(.65); }
 :root[data-theme=dark] .as-parte.grupo04 .as-selo { background:rgb(255 150 80 / .14); color:#ffb27a; }
 :root[data-theme=dark] .as-sub, :root[data-theme=dark] .as-fontes, :root[data-theme=dark] .as-fontes a,
 :root[data-theme=dark] .as-estado { color:var(--suave); }
-:root[data-theme=dark] .as-acoes .u-btn { background:transparent; color:var(--tinta); border-color:rgb(255 255 255 / .2); }
-:root[data-theme=dark] .as-acoes .u-btn--principal { background:var(--mi-gravata); color:#1d1406; border-color:var(--mi-gravata); }
+:root[data-theme=dark] .as-painel .u-btn { background:transparent; color:var(--tinta); border-color:rgb(255 255 255 / .2); }
+:root[data-theme=dark] .as-painel .u-btn--principal { background:var(--mi-gravata); color:#1d1406; border-color:var(--mi-gravata); }
+:root[data-theme=dark] .as-painel .u-btn:not(:disabled):hover { border-color:var(--mi-gravata); }
+:root[data-theme=dark] .as-painel :is(button, .u-btn, select):focus-visible { outline-color:var(--mi-gravata); }
+:root[data-theme=dark] .as-localizacao select, :root[data-theme=dark] .as-localizacao input { border-color:rgb(255 255 255 / .2); color:var(--tinta); }
 :root[data-theme=dark] .as-pontos i { background:var(--mi-gravata); }
 :root[data-theme=dark] .as-bolha { background:var(--mi-gravata); color:#1d1406; }
 :root[data-theme=dark] .as-sugestoes button { background:var(--superficie); color:var(--tinta); border-color:rgb(255 255 255 / .14); }
