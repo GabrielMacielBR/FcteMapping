@@ -190,9 +190,9 @@ async function run(force: boolean): Promise<void> {
       } else if (response.status === 401 || response.status === 403) {
         failed++;
         await db.put({...item, state: db.STATES.failed, attempts: (item.attempts || 0) + 1, nextAttempt: Date.now() + 60000,
-                      lastError: motivo(data) || 'Sessão expirada ou acesso negado. Entre de novo em /entrar; a fila continua salva.'});
+                      lastError: motivo(data) || 'O servidor recusou o envio. Confira a configuração do serviço; a fila continua salva.'});
         await announce({state: 'blocked', sent, failed,
-                        message: 'Sessão expirada. Entre de novo em /entrar; a fila continua salva.'});
+                        message: 'O servidor recusou o envio. A fila continua salva; tente novamente após conferir o serviço.'});
         return;
       } else if (response.status >= 400 && response.status < 500 && response.status !== 429 && response.status !== 408) {
         failed++;

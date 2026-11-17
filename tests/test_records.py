@@ -59,22 +59,22 @@ def test_cross_origin_post_blocked(client):
     assert response.status_code == 403
 
 
-def test_individual_accounts_record_author(tmp_path):
+def test_contas_antigas_nao_restringem_registros(tmp_path):
     settings = make_settings(tmp_path, app_users='ana:senha-da-ana-123456,bruno:senha-do-bruno-12345')
     with TestClient(create_app(settings)) as client:
-        assert client.get('/api/records').status_code == 401
-        assert client.get('/api/records', headers=basic('ana', 'errada')).status_code == 401
-        assert client.get('/api/records', headers=basic('carla', 'senha-da-ana-123456')).status_code == 401
+        assert client.get('/api/records').status_code == 200
+        assert client.get('/api/records', headers=basic('ana', 'errada')).status_code == 200
+        assert client.get('/api/records', headers=basic('carla', 'senha-da-ana-123456')).status_code == 200
         client.headers.update(basic('ana', 'senha-da-ana-123456'))
-        assert save(client).json()['collected_by'] == 'ana'
-        assert client.get('/health').json()['user'] == 'ana'
+        assert save(client).json()['collected_by'] is None
+        assert client.get('/health').json()['user'] is None
         assert client.get('/ping').status_code == 200
 
 
 def test_shared_password_still_works(tmp_path):
     with TestClient(create_app(make_settings(tmp_path, app_password='senha-compartilhada'))) as client:
         assert client.get('/api/records', headers=basic('equipe', 'senha-compartilhada')).status_code == 200
-        assert client.get('/api/records', headers=basic('outro', 'senha-compartilhada')).status_code == 401
+        assert client.get('/api/records', headers=basic('outro', 'senha-compartilhada')).status_code == 200
 
 
 def test_rate_limit_returns_retry_after(tmp_path):

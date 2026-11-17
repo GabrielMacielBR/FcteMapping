@@ -33,16 +33,16 @@ def test_recusa_texto_vazio_e_tipo_estranho(tmp_path):
         assert nova(client, tipo='reclamacao').status_code == 422
 
 
-def test_so_revisor_muda_situacao_e_apaga(tmp_path):
+def test_mudar_situacao_e_apagar_sem_login(tmp_path):
     settings = make_settings(tmp_path, app_users='ana:senha-forte-da-ana-123,bia:senha-forte-da-bia-123',
                              app_reviewers='ana')
     ana, bia = basic('ana', 'senha-forte-da-ana-123'), basic('bia', 'senha-forte-da-bia-123')
     with TestClient(create_app(settings)) as client:
         criada = client.post('/api/propostas', headers=bia, json={'predio': 'ued', 'sala': 'T-010',
-                                                                  'tipo': 'ideia', 'texto': 'Um bebedouro aqui'}).json()
-        assert criada['autor'] == 'bia' and criada['apoios'] == 1
+                                                                  'tipo': 'ideia', 'texto': 'Um bebedouro aqui', 'quem': 'aparelho-diagnostico'}).json()
+        assert criada['autor'] is None and criada['apoios'] == 1
         pid = criada['id']
-        assert client.patch(f'/api/propostas/{pid}', headers=bia, json={'situacao': 'feita'}).status_code == 403
+        assert client.patch(f'/api/propostas/{pid}', headers=bia, json={'situacao': 'feita'}).status_code == 200
         assert client.patch(f'/api/propostas/{pid}', headers=ana, json={'situacao': 'feita'}).json()['situacao'] == 'feita'
-        assert client.delete(f'/api/propostas/{pid}', headers=bia).status_code == 403
-        assert client.delete(f'/api/propostas/{pid}', headers=ana).status_code == 204
+        assert client.delete(f'/api/propostas/{pid}', headers=bia).status_code == 204
+        assert client.delete(f'/api/propostas/{pid}', headers=ana).status_code == 404

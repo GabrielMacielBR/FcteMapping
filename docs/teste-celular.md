@@ -45,7 +45,7 @@ Use o endereço HTTPS do deploy (Render). Em `http://` o celular não libera GPS
 
 ## 6. Revisão e censura
 
-- [ ] Com duas contas (`APP_USERS`), a pessoa A coleta e a B aprova em **Salvas**. A A não vê **Aprovar** na própria coleta.
+- [ ] Sem login, coletar, abrir **Salvas** e aprovar ou devolver com motivo. Conferir que o histórico registra a alteração sem atribuir uma conta.
 - [ ] **Devolver** exige motivo; a coleta fica marcada em vermelho; A corrige por **Editar** e ela volta para revisão.
 - [ ] Fotografe um cartaz com rosto impresso (não uma pessoa): o rosto chega borrado.
 - [ ] **Borrar área da foto**: arrastar o dedo desenha o retângulo sem rolar a página; depois de aplicar, a foto aparece borrada.

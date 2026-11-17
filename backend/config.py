@@ -71,21 +71,9 @@ class Settings(BaseSettings):
     duplicate_radius_meters: float = Field(default=12, ge=0, le=200)
     page_size: int = Field(default=50, ge=1, le=500)
 
-    # --- acesso ---
-    app_username: str = 'equipe'
-    app_password: SecretStr = SecretStr('')
-    # Chave do cookie de sessão do login (/entrar). Vazia: deriva das senhas (trocar senha derruba as sessões).
-    session_secret: SecretStr = SecretStr('')
-    # Contas individuais: "ana:senha-da-ana,bruno:senha-do-bruno". Vence APP_USERNAME/APP_PASSWORD.
-    app_users: SecretStr = SecretStr('')
-    # Quem pode aprovar ou devolver coleta de outra pessoa: "ana,bruno". Vazio: qualquer conta.
-    app_reviewers: str = ''
-    app_require_auth: bool = False
-    # Página inicial do mapa sem login (só leitura: mapa, plantas e mosaicos).
-    public_map: bool = True
-    # Captura de fotos, análise e fila sem login. Gestão de registros continua autenticada.
-    public_collect: bool = True
-    # Limites por conta (ou IP, sem senha configurada), por minuto.
+    # Acesso sem login em todas as telas e APIs. Variáveis antigas APP_* de
+    # autenticação e PUBLIC_MAP/PUBLIC_COLLECT são ignoradas (extra='ignore').
+    # Limites por IP, por minuto.
     rate_limit_records: int = Field(default=60, ge=0, le=1000)
     rate_limit_analyze: int = Field(default=12, ge=0, le=1000)
 
@@ -115,22 +103,6 @@ class Settings(BaseSettings):
     g09_timeout_seconds: int = Field(default=120, ge=5, le=300)
     rate_limit_chat: int = Field(default=30, ge=0, le=1000)
 
-    def users(self) -> dict[str, str]:
-        """Contas válidas. Sem APP_USERS, cai para a conta única compartilhada."""
-        raw = self.app_users.get_secret_value().strip()
-        if raw:
-            accounts = {}
-            for entry in raw.split(','):
-                name, _, password = entry.partition(':')
-                if name.strip() and password:
-                    accounts[name.strip()] = password
-            return accounts
-        password = self.app_password.get_secret_value()
-        return {self.app_username: password} if password else {}
-
-    def reviewers(self) -> set[str]:
-        return {name.strip() for name in self.app_reviewers.split(',') if name.strip()}
-
     def tiles_url(self) -> str:
         """URL que o navegador usa. Com cache próprio, aponta para o backend."""
         return '/tiles/{z}/{x}/{y}.png' if self.tile_cache_enabled else (self.map_tile_url or self.tile_upstream_url)
@@ -141,15 +113,6 @@ class Settings(BaseSettings):
 
     @model_validator(mode='after')
     def secure_deployment(self):
-        accounts = self.users()
-        if self.app_require_auth:
-            if not accounts:
-                raise ValueError('Deploy exige APP_PASSWORD ou APP_USERS configurado.')
-            if any(len(password) < 16 for password in accounts.values()):
-                raise ValueError('Deploy exige senha com pelo menos 16 caracteres em cada conta.')
-        unknown = self.reviewers() - set(accounts)
-        if accounts and unknown:
-            raise ValueError(f'APP_REVIEWERS cita conta inexistente: {", ".join(sorted(unknown))}.')
         if self.tile_min_zoom > self.tile_max_zoom:
             raise ValueError('TILE_MIN_ZOOM não pode ser maior que TILE_MAX_ZOOM.')
         try:

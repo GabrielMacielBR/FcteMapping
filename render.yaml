@@ -18,14 +18,6 @@ services:
         sync: false
       - key: SUPABASE_BUCKET
         value: campus-photos
-      - key: APP_REQUIRE_AUTH
-        value: "true"
-      - key: PUBLIC_COLLECT
-        value: "true"
-      - key: APP_USERNAME
-        value: equipe
-      - key: APP_PASSWORD
-        generateValue: true
       - key: VISION_PROVIDER
         value: gemini
       - key: VISION_MODEL
@@ -42,9 +34,6 @@ services:
       # Prazo de guarda em dias. 0 nunca apaga; ajuste ao que a universidade definir.
       - key: RETENTION_DAYS
         value: "0"
-      # Contas individuais "nome:senha,nome:senha". Substitui APP_PASSWORD quando definido.
-      - key: APP_USERS
-        sync: false
       # O app offline já troca de versão sozinho a cada deploy (impressão dos arquivos do build).
       # Mude só para forçar todos os celulares a baixar tudo de novo.
       - key: APP_VERSION
@@ -55,9 +44,6 @@ services:
         value: "-48.06,-16.00,-48.03,-15.98"
       - key: TILE_MIN_ZOOM
         value: "14"
-      # Quem pode aprovar ou devolver coletas: "ana,bruno". Vazio: qualquer conta.
-      - key: APP_REVIEWERS
-        sync: false
       # Assistente: chave do OpenRouter (modelos ":free") e endereço da API do RUmo (Grupo 04).
       - key: CHAT_LLM_KEY
         sync: false

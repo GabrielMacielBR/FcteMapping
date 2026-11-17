@@ -29,7 +29,7 @@ Vite + TypeScript (estrito) + React, em `frontend/`:
 | Página | Entrada | Como é feita |
 |---|---|---|
 | `/` mapa do campus | `src/campus/main.ts` | Mapa 3D (MapLibre) em `campus.ts`, imperativo; o painel do Milton é React (`chat.tsx`) |
-| `/entrar` | `src/entrar/main.ts` | Tela de login |
+| `/entrar` | redirecionamento | Link antigo: segue para `/coleta` |
 | `/coleta` | `src/coleta/main.ts` | Coleta, fila offline e registros (Leaflet do npm) |
 | `/planta`, `/planta/editar` | `src/planta/main-planta.ts`, `main-editor.ts` | Mapa interno e editor; o pdf.js só baixa ao escolher um PDF |
 
@@ -65,21 +65,21 @@ Os estados são `answered` (respondido), `insufficient` (faltam evidências) e `
 
 **OpenClaw.** A skill em `integracoes/openclaw/skills/campus-fcte` leva o mesmo assistente para a interface do OpenClaw (e para Telegram ou WhatsApp). O passo a passo, com o OpenRouter gratuito, está em [integracoes/openclaw/README.md](integracoes/openclaw/README.md).
 
-Com `PUBLIC_MAP=true` (padrão), o assistente abre sem login, como o mapa: ele só lê o que já é público (salas e documentos oficiais). `RATE_LIMIT_CHAT` (padrão 30) limita perguntas por minuto por conta ou IP. O chat precisa de rede; o mapa e a coleta continuam funcionando offline.
+O assistente abre sem login, como todas as telas do app. `RATE_LIMIT_CHAT` (padrão 30) limita perguntas por minuto por IP. O chat precisa de rede; o mapa e a coleta continuam funcionando offline.
 
 ## Identidade visual
 
 Todas as telas usam o design system de `frontend/src/styles/tokens.css`: azul UnB `#003366`, verde UnB `#006633`, neutros levemente azulados e componentes `u-btn`, `u-fab`, `u-chip` e `u-tag`. O assistente (`chat.css`, prefixo `as-`) usa só esses tokens. O alto contraste (☀) da coleta continua valendo por cima de tudo.
 
-## Contas, revisão e prazo de guarda
+## Acesso, revisão e prazo de guarda
 
-`APP_USERS=ana:senha,bruno:senha` cria uma conta por pessoa (senhas com 16+ caracteres no deploy). Cada coleta guarda em `collected_by` quem enviou. Sem `APP_USERS`, vale a conta única `APP_USERNAME`/`APP_PASSWORD` e o autor fica vazio, porque a senha compartilhada não diz quem é.
+Todas as telas e APIs do coleta-fcte funcionam sem login, incluindo registros, fotos, propostas, exportações, revisão e editor de mapas. Variáveis antigas de autenticação (`APP_REQUIRE_AUTH`, `APP_PASSWORD`, `APP_USERS`, `APP_REVIEWERS`, `SESSION_SECRET`, `PUBLIC_MAP`, `PUBLIC_COLLECT`) são ignoradas, mesmo se ainda estiverem no Environment do Render. Novas operações têm autor nulo; o histórico antigo é preservado.
 
-**Revisão por outra pessoa.** Em **Salvas**, cada coleta pode ser **aprovada** ou **devolvida** com um motivo. Com contas individuais, ninguém revisa a própria coleta. `APP_REVIEWERS=ana,bruno` restringe quem pode revisar. Situações: `pending` (pendente), `reviewed` (conferida por quem coletou), `approved` (aprovada por outra pessoa), `returned` (devolvida).
+**Revisão.** Em **Salvas**, cada coleta pode ser **aprovada** ou **devolvida** com um motivo, sem conta ou papel de revisor. Situações: `pending` (pendente), `reviewed` (conferida por quem coletou), `approved` (aprovada), `returned` (devolvida). A revisão humana continua sendo uma etapa explícita, mas o sistema não verifica a identidade de quem a executa.
 
 **Edição com histórico.** **Editar** corrige nome, prédio, andar, categoria, etiquetas, código, descrição e observações. Cada mudança entra em `history` com autor, data e valor antes/depois. Mudar uma coleta aprovada ou devolvida tira a aprovação: ela volta para revisão. Ponto e fotos não são editáveis.
 
-`RATE_LIMIT_RECORDS` (padrão 60) e `RATE_LIMIT_ANALYZE` (padrão 12) limitam envios por minuto por conta, ou por IP sem senha. Acima do limite o servidor responde 429 com `Retry-After` e a fila do celular espera esse tempo. O limite fica na memória do processo: vale para uma instância só, como no Render Free.
+`RATE_LIMIT_RECORDS` (padrão 60) e `RATE_LIMIT_ANALYZE` (padrão 12) limitam envios por minuto por IP. Acima do limite o servidor responde 429 com `Retry-After` e a fila do celular espera esse tempo. O limite fica na memória do processo: vale para uma instância só, como no Render Free.
 
 `RETENTION_DAYS` define o prazo de guarda. Coletas mais antigas são apagadas com as fotos ao subir o servidor e, depois, no máximo a cada 6 horas. O padrão `0` nunca apaga; defina o prazo combinado com a universidade.
 
@@ -196,7 +196,7 @@ Os prédios iniciais estão em `config/plantas/predios.json` (UED, UAC, RU, LDTE
 
 Categoria de sala nova vinda dos mapas gerados (por exemplo, `auditorio`) não trava nada: o servidor aceita as categorias que já aparecem nos arquivos de `config/plantas`, o editor mostra o valor como "não listada" e o mapa desenha a sala como "a validar" até ela ganhar cor e ícone em `frontend/src/shared/ambientes.ts`.
 
-`/planta/editar` é o editor. Nele dá para subir a planta do andar (PDF, PNG ou JPG) e encaixá-la sobre o mapa da rua, desenhar salas arrastando, renomear, trocar o tipo, mover, redimensionar e excluir. Também dá para criar andares e prédios novos e mover ou girar o prédio inteiro. Tudo fica no servidor (SQLite local ou tabela `plantas` do Supabase; rode de novo o `supabase/setup.sql`). Com `APP_REVIEWERS` definido, só essas contas editam. Se duas pessoas editarem o mesmo prédio, a segunda a salvar recebe aviso em vez de apagar o trabalho da primeira.
+`/planta/editar` é o editor. Nele dá para subir a planta do andar (PDF, PNG ou JPG) e encaixá-la sobre o mapa da rua, desenhar salas arrastando, renomear, trocar o tipo, mover, redimensionar e excluir. Também dá para criar andares e prédios novos e mover ou girar o prédio inteiro. Tudo fica no servidor (SQLite local ou tabela `plantas` do Supabase; rode de novo o `supabase/setup.sql`). O editor funciona sem login. Se duas pessoas editarem o mesmo prédio, a segunda a salvar recebe aviso em vez de apagar o trabalho da primeira.
 
 Para gerar um rascunho a partir de um PDF vetorial de arquitetura: `python -m scripts.planta_para_geojson config/plantas/ued.json --saida frontend/public/assets/data/ued.geojson` (precisa de `pip install pymupdf`; veja o cabeçalho do script).
 
@@ -255,7 +255,7 @@ O Dockerfile faz o build do frontend num estágio Node e copia `backend`, `confi
 
 `/` abre o campus em 3D: chão modelado (lote oficial, gramados, barro, ruas na largura real, calçadas com meio-fio, vagas e carros, árvores, postes, bancos, guarita, pontos de ônibus), prédios do OpenStreetMap com a altura real e exterior modelado da UED, UAC, RU e LDTEA. Sem `chao.geojson`, volta a foto de satélite. Ao aproximar de um prédio com planta (UED, UAC), as salas aparecem por andar; tocar numa sala leva à coleta (`/coleta?predio=..&sala=..`) e às fotos e propostas. A coleta fica em `/coleta`; o link antigo `/?predio=..&sala=..` redireciona para lá.
 
-O mapa abre sem login mesmo com senha configurada (`PUBLIC_MAP=true`, padrão): só leitura do mapa, das plantas e dos mosaicos. Coleta, fotos, registros, exportação e edição continuam pedindo senha; `PUBLIC_MAP=false` fecha o mapa também.
+Mapa, coleta, fotos, registros, propostas, exportação, revisão e edição abrem sem login. Variáveis antigas de senha ou de fechamento do mapa não alteram esse comportamento.
 
 **Tempo e luz** (`frontend/src/campus/clima.ts`, contas em `sol.ts`): sol e lua na posição real da hora (sombra dos blocos, cor do céu e do chão), luzes acesas à noite, e tempo atual e previsão de 7 dias do [Open-Meteo](https://open-meteo.com/) (sem chave), renovados a cada 10 minutos e guardados no aparelho. Chuva, garoa, neblina e trovoada viram efeito no mapa. O navegador busca a previsão direto no Open-Meteo (liberado no `connect-src` da CSP); o service worker nunca guarda essa resposta. Para ver um efeito sem esperar o tempo: `/?clima=chuva&hora=19:30`.
 
@@ -285,7 +285,7 @@ Arquivos dessa integração: `backend/navegacao.py` reconhece a intenção; `bac
 
 **Postes:** `python -m scripts.postes_extra` completa os postes das vias com os dos estacionamentos (nas ilhas das árvores) e dos caminhos do campus; todos acendem à noite.
 
-**Login.** A captura de imagens em `/coleta`, a análise, o envio da fila e a galeria do mapa abrem sem login por padrão (`PUBLIC_COLLECT=true`), inclusive com contas configuradas no Render. Os limites de upload e de requisições continuam ativos, usando o IP quando não há sessão. A galeria consulta `/api/records/gallery?building=...`, recebe apenas os campos visuais da coleta e mostra fotos, descrição, etiquetas e situação de revisão. Coletas pendentes aparecem identificadas como pendentes; isso não as aprova nem as adiciona ao RAG. O JSON completo dos registros, exportação, revisão e edição seguem exigindo conta quando a autenticação está configurada. Para uma captura e galeria privadas, use `PUBLIC_COLLECT=false`. A gestão usa `/entrar` com cookie de sessão assinado; o cabeçalho Basic continua aceito para scripts.
+**Acesso sem login.** Nenhuma tela ou API exige conta, senha, cookie de sessão ou cabeçalho Basic. Links antigos para `/entrar` redirecionam para `/coleta`. A galeria mostra fotos, descrição, etiquetas e situação de revisão; coletas pendentes continuam identificadas como pendentes, sem aprovação ou inclusão automática no RAG. Limites de requisições, validação de dados, censura das fotos e verificação de origem das requisições continuam ativos.
 
 - Dados do campus: `python -m scripts.campus_osm --saida frontend/public/assets/data/campus.geojson` (© colaboradores do OpenStreetMap, ODbL).
 - Satélite: servido e guardado pelo backend em `/tiles/sat/{z}/{x}/{y}.jpg`, só dentro de `SATELLITE_BBOX` (padrão: Esri World Imagery, com atribuição no mapa).

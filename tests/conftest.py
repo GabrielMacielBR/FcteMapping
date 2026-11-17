@@ -20,9 +20,6 @@ def photo(color='blue'):
 
 
 def make_settings(tmp_path, **fields):
-    # Cenários legados verificam o modo privado; o diagnóstico de captura pública
-    # ativa PUBLIC_COLLECT explicitamente, sem enfraquecer essas verificações.
-    fields.setdefault('public_collect', False)
     return Settings(_env_file=None, vision_provider='mock', data_dir=tmp_path, **fields)
 
 

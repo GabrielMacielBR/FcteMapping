@@ -255,6 +255,6 @@ def test_chat_publico_junto_com_o_mapa(tmp_path):
     with TestClient(create_app(make_settings(tmp_path, app_password=senha))) as c:
         assert c.post('/api/chat', json={'mensagem': 'oi'}).status_code == 200
         assert c.get('/api/chat/estado').status_code == 200
-        assert c.get('/api/records').status_code == 401  # o resto continua com senha
+        assert c.get('/api/records').status_code == 200
     with TestClient(create_app(make_settings(tmp_path, app_password=senha, public_map=False))) as c:
-        assert c.post('/api/chat', json={'mensagem': 'oi'}).status_code == 401
+        assert c.post('/api/chat', json={'mensagem': 'oi'}).status_code == 200
