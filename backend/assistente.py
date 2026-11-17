@@ -136,13 +136,22 @@ class LLM:
             raise LLMError('Resposta do LLM em formato inesperado.') from None
 
 
-ROTEADOR = """Você é o roteador do assistente do campus FCTE/UnB (Gama). Há dois sistemas:
+ROTEADOR = """Você é o roteador do assistente do campus FCTE/UnB (Gama). Há três destinos:
 - "grupo09": biblioteca (cabines, estudo, doações, empréstimos), serviços estudantis gerais, saúde,
   acessibilidade, infraestrutura e localização de salas, laboratórios e prédios. O mapa é uma ferramenta desse domínio.
 - "grupo04": Restaurante Universitário (preços, cardápio, horários, gratuidade) e disciplinas (pré-requisitos, fluxo, matrícula, calendário).
+- "transporte": ônibus públicos até a FCTE, linhas, paradas e horários programados. A ferramenta pede origem e data.
+Uma pergunta que envolva os dois domínios deve gerar uma subpergunta para cada RAG. Não encaminhe ônibus aos RAGs.
+Rotas a pé, banheiro mais próximo e localização dentro do campus vão ao grupo09: ele fornece destinos
+e o frontend pede a origem e chama o motor de rotas. A LLM nunca decide qual banheiro é o mais próximo.
+Se a pessoa disser "peça minha localização", "usar GPS" ou equivalente, retome o destino da última pergunta,
+preservando se era ônibus ou rota interna. Não consulte os dois RAGs só por faltar o nome do destino nessa frase.
+GPS dentro de um prédio não determina o andar; a interface pode pedir prédio, andar e ambiente de origem.
+Não invente posição atual, coordenadas, horários, ônibus, distância ou rota. Não diga que já obteve a permissão do navegador.
 Leia o histórico e a última mensagem. Responda SOMENTE com um JSON, sem texto em volta:
 {"grupo09": "<pergunta completa e autônoma sobre serviços/infraestrutura/localização, ou null>",
  "grupo04": "<pergunta completa e autônoma só sobre RU/disciplinas, ou null>",
+ "transporte": "<pergunta completa sobre ônibus até a FCTE, ou null>",
  "conversa": "<resposta curta e simpática SÓ se for cumprimento, agradecimento ou pergunta sobre você; senão null>"}
 Reescreva cada pergunta resolvendo referências ao histórico ("e no andar de cima?"). Onde a pessoa ESTÁ
 ("estou na UAC") é ponto de partida: não diga que o lugar procurado fica nesse prédio. Não responda a pergunta em si."""
@@ -167,13 +176,43 @@ async def rotear_com_llm(llm: LLM, pergunta: str, historico: list[dict]) -> tupl
     usuario = (f'Histórico:\n{conversa}\n\n' if conversa else '') + f'Última mensagem: {pergunta}'
     dados = _json_do_texto(await llm.completar([{'role': 'system', 'content': ROTEADOR},
                                                 {'role': 'user', 'content': usuario}], 300))
-    rotas = {g: str(dados[g]).strip()[:1000] for g in ('grupo09', 'grupo04')
+    rotas = {g: str(dados[g]).strip()[:1000] for g in ('grupo09', 'grupo04', 'transporte')
              if isinstance(dados.get(g), str) and dados[g].strip() and dados[g].strip().lower() != 'null'}
     conversa_txt = dados.get('conversa')
     conversa_txt = conversa_txt.strip()[:600] if isinstance(conversa_txt, str) and conversa_txt.strip().lower() not in ('', 'null') else None
     if not CUMPRIMENTO.match(normalizar(pergunta)) or grupos_do_texto(pergunta):
         conversa_txt = None  # Conteúdo factual sempre precisa passar por um dos serviços.
     return rotas, conversa_txt
+
+
+def pede_localizacao(texto: str) -> bool:
+    """Pedido de ação, não uma pergunta factual sobre geolocalização."""
+    acao = r'(?:me )?(?:peca|pedir|solicite|solicitar|use|usar|ative|ativar|acione|acionar|enviar|envie|quero usar|pode usar|pode pedir)'
+    objeto = r'(?:(?:a|o)\s+)?(?:(?:minha|meu)\s+)?(?:localizacao|gps)'
+    return bool(re.fullmatch(rf'(?:por favor )?(?:{acao}\s+{objeto}|(?:minha )?localizacao|gps)(?: por favor)?[.!?]*', normalizar(texto)))
+
+
+def retomar_localizacao(pergunta: str, historico: list[dict]) -> str | None:
+    """Retoma um formulário pendente mesmo se a LLM estiver indisponível.
+
+    Só relê a pergunta anterior: o GPS depende da ação explícita no frontend.
+    Não conserva coordenadas nem presume que o navegador deu permissão.
+    """
+    if not pede_localizacao(pergunta) or not historico or historico[-1]['papel'] != 'assistente':
+        return None
+    ultimo = normalizar(historico[-1]['texto'])
+    if not re.search(r'(localizacao|gps|de onde voce vai sair|escolha.*origem)', ultimo):
+        return None
+    for mensagem in reversed(historico[:-1]):
+        if mensagem['papel'] != 'usuario':
+            continue
+        texto = mensagem['texto'][:1000]
+        pedido = pedido_navegacao(texto)
+        if eh_transporte(texto) or pedido and pedido['operacao'] in {'rota', 'proximidade'}:
+            return texto
+        if not pede_localizacao(texto):
+            break  # Não reutilizar uma rota antiga depois de a conversa mudar.
+    return None
 
 
 # ---------------------------------------------------------------- Grupo 09: mapas internos
@@ -499,19 +538,27 @@ def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=Non
         request_id = str(uuid4())
         historico = [h.model_dump() for h in entrada.historico]
         roteamento, conversa = 'regras', None
-        rotas = rotear_por_regras(entrada.mensagem)
-        if entrada.contexto.previous_request_id and not grupos_do_texto(entrada.mensagem) and not CUMPRIMENTO.match(normalizar(entrada.mensagem)):
+        retomada = retomar_localizacao(entrada.mensagem, historico)
+        pergunta = retomada or entrada.mensagem
+        rotas = rotear_por_regras(pergunta)
+        if pede_localizacao(entrada.mensagem) and not retomada:
+            rotas = {}
+            conversa = ('Para pedir sua localização, primeiro me diga o destino: por exemplo, “qual o banheiro mais próximo?” '
+                        'ou “qual ônibus pego para a FCTE?”. Depois toque em **Usar minha localização** no formulário. '
+                        'A permissão é concedida no navegador.')
+        if entrada.contexto.previous_request_id and not grupos_do_texto(pergunta) and not CUMPRIMENTO.match(normalizar(pergunta)) and not conversa:
             rotas = {'grupo09': entrada.mensagem}  # complemento da última resposta documental
-        if llm.ativo and 'transporte' not in rotas:
+        if llm.ativo and 'transporte' not in rotas and not retomada and not conversa:
             try:
                 rotas_llm, conversa = await rotear_com_llm(llm, entrada.mensagem, historico)
                 if rotas_llm or conversa:
                     rotas, roteamento = rotas_llm, 'llm'
             except LLMError as exc:
                 log.info('Roteador por regras (LLM falhou): %s', exc)
-        if pedido_navegacao(entrada.mensagem) and 'grupo04' not in rotas and 'transporte' not in rotas:
+        pergunta_espacial = rotear_por_regras(pergunta).get('grupo09', pergunta)
+        if pedido_navegacao(pergunta_espacial) and 'transporte' not in rotas:
             # O roteador LLM pode reescrever "mais perto"; preserve a intenção original.
-            rotas['grupo09'] = entrada.mensagem
+            rotas['grupo09'] = pergunta_espacial
         if not rotas:
             return {'partes': [{'grupo': 'assistente', 'rotulo': ROTULOS['assistente'],
                                 'resposta': conversa or APRESENTACAO, 'encontrou_base': True, 'fontes': [], 'acoes': []}],

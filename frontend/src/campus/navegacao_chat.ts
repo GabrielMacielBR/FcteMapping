@@ -62,7 +62,7 @@ export async function resolverNavegacao(plano: PlanoNavegacao, escolhas: Escolha
   let origem: Alvo | null = null;
   let filtroPredio: string | null = null;
   let avisoGps = '';
-  let motivo = 'De onde você vai sair? Use sua localização ou escolha o prédio, andar e ambiente. Depois eu comparo os caminhos e traço a rota.';
+  let motivo = 'De onde você vai sair? Toque em **Usar minha localização** abaixo para autorizar o GPS, ou escolha o prédio, andar e ambiente. Depois eu comparo os caminhos e traço a rota.';
   if (escolhas.origem && escolhas.origem !== ORIGEM_GPS) {
     const o = origens.find((o) => o.chave === escolhas.origem);
     if (o) {

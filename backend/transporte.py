@@ -40,7 +40,8 @@ async def iniciar_consulta(pergunta: str, contexto: dict) -> dict:
         dia += timedelta(days=1)
     return {'grupo': 'transporte', 'rotulo': 'Ônibus até a FCTE', 'encontrou_base': False,
             'resposta': 'Posso procurar linhas diretas até o campus Gama, mesmo se você estiver fora dele. '
-                        'Use sua localização ou informe o código de uma parada. Escolha a data para consultar a tabela programada.',
+                        'Escolha a data e toque em **Usar minha localização e buscar ônibus** no formulário abaixo. '
+                        'O navegador pedirá a permissão de GPS, se necessário. Você também pode informar o código de uma parada.',
             'fontes': [], 'acoes': [], 'transporte': {'data': dia.isoformat()}}
 
 
