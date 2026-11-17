@@ -13,7 +13,7 @@ import type {Andar, Caixa, Colecao, Feicao, LngLat, Props} from '../shared/tipos
 // Expressões do MapLibre montadas em código.
 type Expr = Json;
 type Rotulo = MapLibre.Marker & {feicao: Feicao; ambiente?: string; area?: number};
-interface Foto {url: string; fila: boolean}
+interface Foto {url: string; fila: boolean; coleta: Json}
 interface Extra {id: string; tipo: string; cor: Expr; alto: () => Expr}
 
 const predioId = new URLSearchParams(location.search).get('predio') || 'ued';
@@ -27,6 +27,7 @@ let marcadores: Rotulo[] = [];
 let feitos = new Map<string, number>();
 // código do ambiente -> fotos [{url, fila}] e propostas
 let fotos = new Map<string, Foto[]>(), propostas = new Map<string, Json[]>(), urlsFila: string[] = [];
+let erroFotos = '';
 const visiveis = new Set(Object.keys(CATEGORIAS));
 
 // Categoria que o app ainda não conhece (nova nos mapas gerados) ou ausente: aparece
@@ -291,6 +292,7 @@ function evitarSobreposicao() {
 /* Ambientes já fotografados, com as fotos de cada um: o que está na fila do celular
    e o que já chegou ao servidor. E as propostas do prédio. */
 async function carregarFeitos() {
+  erroFotos = '';
   const contagem = new Map<string, number>(), galeria = new Map<string, Foto[]>();
   const doPredio = (r: Json) => r?.code && semAcento((r.building || '').trim()) === semAcento(PREDIO);
   const somar = (codigo: string, lista: Foto[]) => {
@@ -306,34 +308,40 @@ async function carregarFeitos() {
     for (const item of await db.all()) {
       if (!doPredio(item.record)) continue;
       if (item.state === 'done' && item.savedId) continue;  // já está no servidor: as fotos vêm de lá
-      daFila.add(item.client_id);
+      if (crypto.subtle) {
+        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(item.client_id));
+        daFila.add(Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join(''));
+      }
       const blobs = [item.photo, ...(item.extraPhotos || [])].filter((b): b is Blob => Boolean(b));
       const lista = blobs.map((b) => {
         const url = URL.createObjectURL(b);
         urlsFila.push(url);
-        return {url, fila: true};
+        return {url, fila: true, coleta: item.record};
       });
       somar(item.record.code, lista);
     }
   } catch { /* sem IndexedDB: segue só com o servidor */ }
   try {
-    const resposta = await fetch(`/api/records?building=${encodeURIComponent(PREDIO)}`, {credentials: 'same-origin', signal: AbortSignal.timeout(8000)});
-    if (resposta.ok) {
-      for (const registro of await resposta.json()) {
-        if (!doPredio(registro)) continue;
-        if (registro.client_id && daFila.has(registro.client_id)) continue;
-        const v = encodeURIComponent(registro.updated_at || registro.created_at || '');
-        const lista = Array.from({length: registro.photo_count || 1},
-          (_, i) => ({url: `/api/records/${registro.id}/photo?index=${i}&v=${v}`, fila: false}));
-        somar(registro.code, lista);
-      }
+    const resposta = await fetch(`/api/records/gallery?building=${encodeURIComponent(PREDIO)}`, {credentials: 'same-origin', signal: AbortSignal.timeout(8000)});
+    if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+    for (const registro of await resposta.json()) {
+      if (!doPredio(registro)) continue;
+      if (registro.queue_key && daFila.has(registro.queue_key)) continue;
+      const v = encodeURIComponent(registro.updated_at || registro.created_at || '');
+      const lista = Array.from({length: registro.photo_count || 1},
+        (_, i) => ({url: `/api/records/${registro.id}/photo?index=${i}&v=${v}`, fila: false, coleta: registro}));
+      somar(registro.code, lista);
     }
-  } catch { /* offline: fica com o que está no celular */ }
+  } catch {
+    erroFotos = 'Não foi possível atualizar as fotos do servidor. Confira a conexão e reabra este ambiente; isso não significa que as fotos foram apagadas.';
+  }
   feitos = contagem;
   fotos = galeria;
   await carregarPropostas();
   atualizarRotulos();
   atualizarProgresso();
+  if (selecionado) selecionar(selecionado);
+  if (fichaAberta) desenharGaleria();
 }
 
 async function carregarPropostas() {
@@ -403,7 +411,9 @@ function trocarAba(aba: string): void {
 function desenharGaleria() {
   const lista = (fichaAberta && fotos.get(fichaAberta)) || [];
   $('n-fotos').textContent = lista.length ? `(${lista.length})` : '';
-  $('galeria-vazia').hidden = Boolean(lista.length);
+  $('galeria-vazia').hidden = Boolean(lista.length) || Boolean(erroFotos);
+  $('galeria-status').hidden = !erroFotos;
+  $('galeria-status').textContent = erroFotos;
   $('galeria').replaceChildren(...lista.map((foto, i) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -411,6 +421,10 @@ function desenharGaleria() {
     const img = document.createElement('img');
     img.src = foto.url;
     img.loading = 'lazy';
+    img.addEventListener('error', () => {
+      $('galeria-status').hidden = false;
+      $('galeria-status').textContent = 'Uma foto não pôde ser carregada. Tente abrir este ambiente novamente.';
+    });
     img.alt = '';
     b.append(img);
     if (foto.fila) {
@@ -421,6 +435,28 @@ function desenharGaleria() {
     }
     b.addEventListener('click', () => { $('visor-img').src = foto.url; $('visor').showModal(); });
     return b;
+  }));
+  const coletas = [...new Set(lista.map((foto) => foto.coleta))];
+  $('coletas-descricoes').replaceChildren(...coletas.map((coleta) => {
+    const artigo = document.createElement('article');
+    artigo.className = 'pl-coleta';
+    const situacao = document.createElement('p');
+    situacao.className = 'pl-hint';
+    situacao.textContent = ({pending: 'Pendente de revisão', reviewed: 'Conferida por quem coletou',
+      approved: 'Aprovada', returned: 'Devolvida para correção'} as Record<string, string>)[coleta.status] || 'Aguardando envio e revisão';
+    artigo.append(situacao);
+    if (coleta.final_description) {
+      const descricao = document.createElement('p');
+      descricao.textContent = coleta.final_description;
+      artigo.append(descricao);
+    }
+    if (coleta.tags?.length) {
+      const etiquetas = document.createElement('p');
+      etiquetas.className = 'pl-hint';
+      etiquetas.textContent = coleta.tags.join(' · ');
+      artigo.append(etiquetas);
+    }
+    return artigo;
   }));
 }
 
@@ -592,7 +628,7 @@ function selecionar(id: string, voar = false): void {
   $('fotografar').textContent = total ? 'Fotografar de novo' : 'Fotografar este ambiente';
   $('fotografar').href = `/coleta?predio=${encodeURIComponent(predioId)}&sala=${encodeURIComponent(p.id)}`;
   const nFotos = (fotos.get(p.id) || []).length, nProp = (propostas.get(p.id) || []).length;
-  $('ver-ficha').textContent = `Fotos (${nFotos}) e propostas (${nProp})`;
+  $('ver-ficha').textContent = erroFotos ? `Fotos: atualização indisponível · propostas (${nProp})` : `Fotos (${nFotos}) e propostas (${nProp})`;
   $('cartao').hidden = false;
   history.replaceState(null, '', `${location.pathname}${location.search}#${id}`);
   marcarRotuloAtivo();
@@ -875,4 +911,5 @@ async function iniciar() {
   $('copiar').addEventListener('click', copiar);
 }
 
+window.addEventListener('pageshow', (event) => { if (event.persisted) void carregarFeitos(); });
 iniciar();

@@ -27,7 +27,7 @@ from .images import ImageError, Sanitized, censor_regions, sanitize_image, suppo
 from .limits import RateLimiter
 from .providers import ProviderError, get_provider
 from .records import (STATUSES, RecordEdit, RecordInput, ReviewInput, add_history, apply_edit, apply_review,
-                      coverage, filter_records, geojson, nearby, suggestions)
+                      coverage, filter_records, geojson, nearby, public_gallery, suggestions)
 from .schemas import AnalysisResponse, Privacy
 from .tiles import SatelliteCache, TileCache, TileError
 from .plantas import carregar_iniciais, get_planta_store, registrar as registrar_plantas
@@ -250,19 +250,22 @@ def create_app(settings: Settings | None = None, *, tile_transport=None, chat_tr
     # O limite por IP (RATE_LIMIT_CHAT) segura abuso.
     assistente_publico = {('POST', '/api/chat'), ('GET', '/api/chat/estado'), ('POST', '/perguntar')}
 
-    # Somente o fluxo de captura e suas dependências. Listagem de registros, fotos
-    # salvas, exportação, edição, exclusão e revisão continuam sob autenticação.
+    # Captura e galeria visual do mapa. JSON completo de registros, exportação,
+    # edição, exclusão e revisão continuam sob autenticação.
     coleta_publica = re.compile(
         r'^(/coleta|/planta|/sw\.js|/manifest\.webmanifest|/health|/assets/.*|/static/.*'
         r'|/tiles/\d+/\d+/\d+\.png|/api/form|/api/consent|/api/buildings(/catalog)?'
-        r'|/api/suggestions|/api/records/nearby|/api/plantas(/[^/]+)?)$')
+        r'|/api/suggestions|/api/records/(nearby|gallery)|/api/propostas|/api/plantas(/[^/]+)?)$')
     envios_publicos = {'/api/analyze', '/api/records', '/api/records/status',
                        '/api/buildings/suggest', '/api/client-errors'}
     fotos_adicionais = re.compile(r'^/api/records/[0-9a-fA-F-]{36}/photos$')
+    fotos_galeria = re.compile(r'^/api/records/[0-9a-fA-F-]{36}/photo$')
 
     def publico(request: Request) -> bool:
         if settings.public_collect:
             if request.method in {'GET', 'HEAD'} and coleta_publica.fullmatch(request.url.path):
+                return True
+            if request.method in {'GET', 'HEAD'} and fotos_galeria.fullmatch(request.url.path):
                 return True
             if request.method == 'POST' and (request.url.path in envios_publicos
                                               or fotos_adicionais.fullmatch(request.url.path)):
@@ -535,6 +538,11 @@ def create_app(settings: Settings | None = None, *, tile_transport=None, chat_tr
         found = filter_records(store.list(), q=q, status=status, building=building, collected_by=collected_by)
         page = found[offset:offset + limit] if limit else found[offset:]
         return JSONResponse(page, headers={'X-Total-Count': str(len(found))})
+
+    @app.get('/api/records/gallery')
+    def record_gallery(building: str = Query(min_length=1, max_length=100)):
+        """Fotos e descrição da coleta por ambiente; pendência de revisão é preservada."""
+        return public_gallery(store.list(), building)
 
     @app.get('/api/records/nearby')
     def records_nearby(latitude: float = Query(ge=-90, le=90), longitude: float = Query(ge=-180, le=180),
