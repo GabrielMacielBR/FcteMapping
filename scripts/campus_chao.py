@@ -639,8 +639,12 @@ def revisar_passeios_locais(documento, configuracao, revisao_id=None):
 
     def partes(g):
         if g.geom_type == 'Polygon':
-            return [g] if g.area > .05 else []
-        return [p for p in getattr(g, 'geoms', []) if p.geom_type == 'Polygon' and p.area > .05]
+            poligonos = [g] if g.area > .05 else []
+        else:
+            poligonos = [p for p in getattr(g, 'geoms', []) if p.geom_type == 'Polygon' and p.area > .05]
+        # Interseções tangentes podem gerar vértices repetidos ao voltar para lon/lat.
+        # Um milímetro remove esses resíduos numéricos sem mudar o desenho do piso.
+        return [p.simplify(.001, preserve_topology=True) for p in poligonos]
 
     for revisao in revisoes:
         area_revisao = unary_union([para_m(Polygon(p)) for p in revisao['poligonos']])
@@ -651,7 +655,8 @@ def revisar_passeios_locais(documento, configuracao, revisao_id=None):
         zona = area_revisao.difference(preservados)
         faixas = [para_m(LineString(caminhos[n]['linha'])).buffer(caminhos[n]['largura']/2,
                     cap_style=2, join_style=2) for n in revisao['caminhos']]
-        pavimentos = [para_m(Polygon(p['poligono'])) for p in revisao.get('pavimentos', [])]
+        pavimentos = [para_m(Polygon(p['poligono'], p.get('furos', [])))
+                      for p in revisao.get('pavimentos', [])]
         novos = unary_union(faixas + pavimentos).intersection(area_revisao).difference(predios)
         # Concordâncias entre piso e curva: arredondar só as quinas internas
         # indicadas, sem deformar as retas nem o contorno inteiro da praça.
@@ -660,6 +665,8 @@ def revisar_passeios_locais(documento, configuracao, revisao_id=None):
             regiao = para_m(Polygon(acabamento['poligono']))
             concordancia = novos.buffer(raio, quad_segs=12).buffer(-raio, quad_segs=12)
             novos = novos.union(concordancia.intersection(regiao)).intersection(area_revisao).difference(predios)
+        recortes = unary_union([para_m(Polygon(p)) for p in revisao.get('recortes_piso', [])])
+        novos = novos.difference(recortes)
         corte = zona.union(novos)  # A nova faixa encosta nos passeios preservados sem deixar fresta.
         solos = [(s['tipo'], para_m(Polygon(s['poligono'])).difference(predios).difference(novos))
                  for s in revisao.get('coberturas_solo', [])]
@@ -677,8 +684,11 @@ def revisar_passeios_locais(documento, configuracao, revisao_id=None):
             return False
 
         saida = []
+        ids_elementos = {e['id'] for e in revisao.get('elementos', [])}
         for f in resultado['features']:
             tipo = f['properties'].get('tipo')
+            if f['properties'].get('id') in ids_elementos:
+                continue
             if removido(f):
                 continue
             if tipo in {'barro', 'grama', 'mata'} and not area_solo.is_empty:
@@ -700,7 +710,26 @@ def revisar_passeios_locais(documento, configuracao, revisao_id=None):
                       'geometry': mapping(para_ll(p))} for p in partes(novos))
         saida.extend({'type': 'Feature', 'properties': {'tipo': tipo, 'revisao': revisao['id']},
                       'geometry': mapping(para_ll(p))} for tipo, solo in solos for p in partes(solo))
+        saida.extend({'type': 'Feature',
+                      'properties': {k: v for k, v in e.items() if k != 'ponto'} | {'revisao': revisao['id']},
+                      'geometry': {'type': 'Point', 'coordinates': e['ponto']}}
+                     for e in revisao.get('elementos', []))
         resultado['features'] = saida
+    # Ao converter recortes tangentes para lon/lat, a precisão de ponto flutuante
+    # pode encostar um furo na borda. Reparar somente os polígonos desta revisão.
+    ids_revisoes = {r['id'] for r in revisoes}
+    limpos = []
+    for f in resultado['features']:
+        if f['properties'].get('revisao') in ids_revisoes and f['geometry']['type'] == 'Polygon':
+            g = shape(f['geometry'])
+            if not g.is_valid:
+                corrigido = g.buffer(0)
+                poligonos = [corrigido] if corrigido.geom_type == 'Polygon' else getattr(corrigido, 'geoms', [])
+                limpos.extend({**f, 'geometry': mapping(p)} for p in poligonos
+                              if p.geom_type == 'Polygon' and not p.is_empty)
+                continue
+        limpos.append(f)
+    resultado['features'] = limpos
     return resultado
 
 

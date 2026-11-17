@@ -216,7 +216,8 @@ export function pecasDoChao(chao: Colecao): Colecao {
       add(retangulo(c, lg, 0.05, r, 0, 0.05), 1.6, 1.6 + hp, p.cor || '#ffffff', 'placa');
     } else if (p.tipo === 'banco_concreto') {
       const r = p.rumo || 0;
-      add(retangulo(c, 1.8, 0.45, r + 90), 0, 0.45, '#cfcac0', 'banco');
+      add(retangulo(c, p.largura_m || 1.8, p.profundidade_m || .45, r + 90),
+        0, p.altura_m || .45, p.cor || '#cfcac0', 'banco');
     } else if (p.tipo === 'ponto_onibus') {
       add(retangulo(c, 4.5, 1.6), 2.4, 2.55, '#7c8a96', 'abrigo');
       add(retangulo(c, 0.12, 0.12, 0, -2.1, 0.6), 0, 2.4, '#5f6467', 'abrigo');
