@@ -3,6 +3,7 @@
    bancos, guarita, pontos de ônibus e pergolados solares viram peças extrudadas aqui,
    para o arquivo continuar pequeno. Medidas em metros, aproximadas. */
 import type {Anel, Colecao, Feicao, LngLat, Props} from '../shared/tipos.ts';
+import {pecasDeObra} from './obras3d.ts';
 
 // Tons calmos: a variação fica nos gramados perto dos prédios, não no cerrado.
 export const COR_CHAO: Record<string, string> = {
@@ -111,6 +112,10 @@ export function pecasDoChao(chao: Colecao): Colecao {
   for (const f of chao.features) {
     const p = f.properties;
     const c = f.geometry.coordinates;
+    if (p.tipo.endsWith('_obra')) {
+      pecas.push(...pecasDeObra(f));
+      continue;
+    }
     if (p.tipo === 'alambrado' && f.geometry.type === 'LineString') {
       // Tela de alambrado: postes a cada ~3 m, três travessas e a tela (faixa fina) entre postes;
       // refletor nos cantos. Cada trecho é uma peça curta (acompanha o relevo).

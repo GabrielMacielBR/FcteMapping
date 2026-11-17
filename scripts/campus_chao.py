@@ -611,6 +611,99 @@ def configurar_pergolados(feicoes, regras):
                                                           'inclinacao_graus','profundidade_relativa','espessura_cobertura_m')})
 
 
+def revisar_passeios_locais(documento, configuracao, revisao_id=None):
+    """Substitui somente calçadas de áreas aprovadas, preservando o restante do mapa.
+
+    As linhas continuam em campus_caminhos.json. A revisão também roda no fim da
+    geração completa, para o avental automático não recriar ligações descartadas.
+    """
+    from shapely.affinity import affine_transform
+    from shapely.geometry import shape, mapping, Polygon, LineString
+    from shapely.ops import unary_union
+
+    revisoes = [r for r in configuracao.get('revisoes_locais_passeios', [])
+                if r.get('aprovada') and (revisao_id is None or r['id'] == revisao_id)]
+    if revisao_id and not revisoes:
+        raise ValueError(f'Revisão de passeios não encontrada: {revisao_id}')
+    if not revisoes:
+        return documento
+    lon0, lat0 = -48.0445, -15.9903
+    kx, ky = 111320 * math.cos(math.radians(lat0)), 110574
+    para_m = lambda g: affine_transform(g, [kx, 0, 0, -ky, -lon0*kx, lat0*ky])
+    para_ll = lambda g: affine_transform(g, [1/kx, 0, 0, -1/ky, lon0, lat0])
+    campus = json.loads((RAIZ/'frontend/public/assets/data/campus.geojson').read_text(encoding='utf-8'))
+    predios = unary_union([para_m(shape(f['geometry'])).buffer(0) for f in campus['features']
+                          if f['properties'].get('tipo') == 'predio'])
+    caminhos = {c['nome']: c for c in configuracao['caminhos']}
+    resultado = {**documento, 'features': list(documento['features'])}
+
+    def partes(g):
+        if g.geom_type == 'Polygon':
+            return [g] if g.area > .05 else []
+        return [p for p in getattr(g, 'geoms', []) if p.geom_type == 'Polygon' and p.area > .05]
+
+    for revisao in revisoes:
+        area_revisao = unary_union([para_m(Polygon(p)) for p in revisao['poligonos']])
+        # Uma área de revisão pode encostar em um passeio já aprovado (por exemplo,
+        # junto ao RU). Preservar integralmente essas outras linhas e sua folga raster.
+        preservados = unary_union([para_m(LineString(c['linha'])).buffer(c['largura']/2 + .75)
+                                   for n, c in caminhos.items() if n not in revisao['caminhos']])
+        zona = area_revisao.difference(preservados)
+        faixas = [para_m(LineString(caminhos[n]['linha'])).buffer(caminhos[n]['largura']/2,
+                    cap_style=2, join_style=2) for n in revisao['caminhos']]
+        pavimentos = [para_m(Polygon(p['poligono'])) for p in revisao.get('pavimentos', [])]
+        novos = unary_union(faixas + pavimentos).intersection(area_revisao).difference(predios)
+        # Concordâncias entre piso e curva: arredondar só as quinas internas
+        # indicadas, sem deformar as retas nem o contorno inteiro da praça.
+        for acabamento in revisao.get('arredondamentos', []):
+            raio = acabamento['raio_m']
+            regiao = para_m(Polygon(acabamento['poligono']))
+            concordancia = novos.buffer(raio, quad_segs=12).buffer(-raio, quad_segs=12)
+            novos = novos.union(concordancia.intersection(regiao)).intersection(area_revisao).difference(predios)
+        corte = zona.union(novos)  # A nova faixa encosta nos passeios preservados sem deixar fresta.
+        solos = [(s['tipo'], para_m(Polygon(s['poligono'])).difference(predios).difference(novos))
+                 for s in revisao.get('coberturas_solo', [])]
+        area_solo = unary_union([g for _, g in solos])
+
+        def removido(f):
+            for regra in revisao.get('objetos_removidos', []):
+                if f['properties'].get('tipo') != regra['tipo']:
+                    continue
+                if regra.get('id') and f['properties'].get('id') == regra['id']:
+                    return True
+                if regra.get('poligono') and para_m(Polygon(regra['poligono'])).covers(
+                        para_m(shape(f['geometry'])).centroid):
+                    return True
+            return False
+
+        saida = []
+        for f in resultado['features']:
+            tipo = f['properties'].get('tipo')
+            if removido(f):
+                continue
+            if tipo in {'barro', 'grama', 'mata'} and not area_solo.is_empty:
+                g = para_m(shape(f['geometry']))
+                if g.intersects(area_solo):
+                    saida.extend({**f, 'geometry': mapping(para_ll(p))} for p in partes(g.difference(area_solo)))
+                    continue
+            if tipo == 'calcada':
+                g = para_m(shape(f['geometry']))
+                if g.intersects(corte):
+                    saida.extend({**f, 'geometry': mapping(para_ll(p))} for p in partes(g.difference(corte)))
+                    continue
+            elif tipo in {'poste', 'banco'} and f['geometry']['type'] == 'Point':
+                p = para_m(shape(f['geometry']))
+                if zona.contains(p) and not novos.buffer(2).covers(p):
+                    continue  # Mobiliário gerado junto aos passeios que deixaram de existir.
+            saida.append(f)
+        saida.extend({'type': 'Feature', 'properties': {'tipo': 'calcada', 'revisao': revisao['id']},
+                      'geometry': mapping(para_ll(p))} for p in partes(novos))
+        saida.extend({'type': 'Feature', 'properties': {'tipo': tipo, 'revisao': revisao['id']},
+                      'geometry': mapping(para_ll(p))} for tipo, solo in solos for p in partes(solo))
+        resultado['features'] = saida
+    return resultado
+
+
 def gerar(osm, poligonal, base_satelite=None, conferencia=None):
     if __package__:
         from .campus_osm import objetos_removidos
@@ -1035,12 +1128,17 @@ def gerar(osm, poligonal, base_satelite=None, conferencia=None):
                 and not m_calcada[r, c] and not grama_manual[r, c])
 
     feicoes = limpar_arvores([f for f in feicoes if not objeto_descartado(f)])
-    return {'type': 'FeatureCollection', 'properties': {
+    documento = {'type': 'FeatureCollection', 'properties': {
         'fonte': 'scripts/campus_chao.py: lote oficial (CONPLAN 2023), vias e mobiliário do OpenStreetMap, '
                  'verdes e árvores da foto de satélite',
         'atribuicao': '© colaboradores do OpenStreetMap; verdes derivados de imagem © Esri, Maxar, Earthstar Geographics',
         'aviso': 'Larguras das vias por tipo; pátios e vagas desenhados sobre o satélite; aproximado, não é levantamento.'},
         'features': feicoes}
+    if __package__:
+        from .campus_obras import aplicar_obras
+    else:
+        from campus_obras import aplicar_obras
+    return aplicar_obras(revisar_passeios_locais(documento, cfg_caminhos if manual.exists() else {}))
 
 
 def main():
@@ -1050,7 +1148,20 @@ def main():
     ap.add_argument('--mosaicos', default='http://127.0.0.1:8000/tiles/sat/{z}/{x}/{y}.jpg',
                     help='URL dos mosaicos de satélite ({z}/{x}/{y}); "" para não usar a foto')
     ap.add_argument('--conferencia', help='pasta para salvar a foto reamostrada')
+    ap.add_argument('--revisao-local', help='aplica só uma revisão aprovada ao GeoJSON existente, sem baixar mosaicos')
     args = ap.parse_args()
+    if args.revisao_local:
+        caminho = Path(args.saida)
+        cfg = json.loads((RAIZ/'config/campus_caminhos.json').read_text(encoding='utf-8'))
+        geo = revisar_passeios_locais(json.loads(caminho.read_text(encoding='utf-8')), cfg, args.revisao_local)
+        if __package__:
+            from .campus_obras import aplicar_obras
+        else:
+            from campus_obras import aplicar_obras
+        geo = aplicar_obras(geo)
+        caminho.write_text(json.dumps(geo, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+        print(f'Revisão aplicada: {args.revisao_local}; {len(geo["features"])} feições.')
+        return
     poligonal = json.loads((RAIZ / 'config/campus_poligonal.json').read_text(encoding='utf-8'))
     if args.osm:
         osm = json.loads(Path(args.osm).read_text(encoding='utf-8'))

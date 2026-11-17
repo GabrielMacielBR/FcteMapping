@@ -659,10 +659,13 @@ function marcaPredio(f: Feicao): MarcaPredio {
   el.innerHTML = `<span class="ico">${tipo.icone}</span>`;
   const txt = document.createElement('span');
   txt.className = 'nome';
-  txt.textContent = planta ? planta.nome : nomeCurto(p.nome) || tipo.rotulo;
+  const emObras = p.tipo === 'quadra' && chao.features.some(area=>area.properties.tipo==='area_obra'
+    && area.properties.interditada && dentroDe(centro(anelExterno(f)), anelExterno(area)));
+  txt.textContent = emObras ? 'Quadra · em obras' : planta ? planta.nome : nomeCurto(p.nome) || tipo.rotulo;
   el.append(txt);
   el.title = planta ? `${planta.nome} · ${planta.titulo || tipo.rotulo}` : (p.nome || tipo.rotulo);
-  el.setAttribute('aria-label', `${p.nome || tipo.rotulo}${planta ? ', com mapa por dentro' : ''}. Ir até o prédio`);
+  if (emObras) el.title += ' · Em obras, acesso restrito';
+  el.setAttribute('aria-label', `${p.nome || tipo.rotulo}${emObras ? ', em obras, acesso restrito' : ''}${planta ? ', com mapa por dentro' : ''}. Ir até o prédio`);
   el.addEventListener('click', (ev) => { ev.stopPropagation(); selecionarPredio(f, true); });
   const m = new maplibregl.Marker({element: el, anchor: 'bottom', offset: [0, -6]}).setLngLat(centro(anelExterno(f)));
   return Object.assign(m, {feicao: f, importante: Boolean(planta),

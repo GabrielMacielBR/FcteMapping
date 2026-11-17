@@ -673,6 +673,8 @@ export function criarMotor(campus: Colecao, plantas: Map<string, Planta>, chao: 
         if (['predio', 'piscina', 'quadra'].includes(f.properties.tipo) && !f.properties.ao_ar_livre) poligono(f.geometry, CLASSE.bloqueio);
       }
       for (const p of plantas.values()) pintarAndar(p, 0, poligono, acessivel, contorno, linha);
+      // O canteiro não deve virar atalho, mesmo quando cobre um antigo estacionamento.
+      for (const f of chaoTipo('area_obra')) if (f.properties.interditada) poligono(f.geometry, CLASSE.bloqueio);
     }, fs);
   }
 
