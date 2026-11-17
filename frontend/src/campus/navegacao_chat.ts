@@ -1,5 +1,4 @@
-/* Ponte tipada entre o chat e o motor existente. Rotas internas usam GPS no navegador;
-   transporte envia a origem somente após a ação explícita no formulário. */
+/* Ponte tipada entre o chat e o motor existente. O GPS das rotas internas fica no navegador. */
 import type {Alvo, ResultadoRota, Rota} from './rotas.ts';
 import type {LngLat} from '../shared/tipos.ts';
 import {montarHashRota} from './rotavista.ts';
@@ -29,8 +28,6 @@ interface MapaNavegacao {
 let mapa: MapaNavegacao | null = null;
 export const ORIGEM_GPS = '__gps__';
 export function registrarNavegacaoChat(adaptador: MapaNavegacao) { mapa = adaptador; }
-// Transporte aceita origens fora do campus; usa a leitura GPS compartilhada sem o filtro do motor interno.
-export async function gpsParaTransporte() { return mapa ? mapa.gps() : null; }
 const chave = (l: LocalRag) => `${l.predio_id}/${l.ambiente_id}`;
 const alvo = (l: LocalRag): Alvo => ({tipo: 'sala', predio: l.predio_id, id: l.ambiente_id, nome: l.nome});
 const referencia = (l: LocalRag) => `**${l.nome}**, ${l.andar_nome} da ${l.predio} (${l.ambiente_id}) [${l.fonte_n}]`;

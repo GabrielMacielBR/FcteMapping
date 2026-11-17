@@ -246,7 +246,6 @@ body.milton-no-painel .mi-fab-area { opacity:0; pointer-events:none; transform:s
 .as-localizacao { display:grid; gap:var(--e-2); margin-top:var(--e-3); }
 .as-localizacao label { display:grid; gap:var(--e-2); font-weight:600; }
 .as-localizacao select, .as-localizacao input { width:100%; box-sizing:border-box; min-width:0; min-height:48px; padding:10px; border:1px solid var(--azul-300); border-radius:12px; background:var(--superficie); color:var(--tinta); font:inherit; }
-.as-transporte small, .as-atribuicao { font-size:.8rem; color:var(--suave); line-height:1.5; }
 .as-localizacao [role=status] { font-size:.85rem; color:var(--suave); }
 
 /* Tamanho fixo do Milton em cada lugar: o canvas do avatar não pode esticar nem espremer. */

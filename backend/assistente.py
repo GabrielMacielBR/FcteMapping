@@ -140,7 +140,9 @@ ROTEADOR = """Você é o roteador do assistente do campus FCTE/UnB (Gama). Há t
 - "grupo09": biblioteca (cabines, estudo, doações, empréstimos), serviços estudantis gerais, saúde,
   acessibilidade, infraestrutura e localização de salas, laboratórios e prédios. O mapa é uma ferramenta desse domínio.
 - "grupo04": Restaurante Universitário (preços, cardápio, horários, gratuidade) e disciplinas (pré-requisitos, fluxo, matrícula, calendário).
-- "transporte": ônibus públicos até a FCTE, linhas, paradas e horários programados. A ferramenta pede origem e data.
+- "transporte": viagens de ônibus até a FCTE. A ferramenta fornece um link do Google Maps com o destino preenchido.
+  A pessoa escolhe origem, data e horário no Google Maps, que mostra as opções de transporte e caminhada.
+  Não peça GPS nem código de parada no chat para ônibus; não afirme que consultou linhas ou horários aqui.
 Uma pergunta que envolva os dois domínios deve gerar uma subpergunta para cada RAG. Não encaminhe ônibus aos RAGs.
 Rotas a pé, banheiro mais próximo e localização dentro do campus vão ao grupo09: ele fornece destinos
 e o frontend pede a origem e chama o motor de rotas. A LLM nunca decide qual banheiro é o mais próximo.
@@ -193,7 +195,7 @@ def pede_localizacao(texto: str) -> bool:
 
 
 def retomar_localizacao(pergunta: str, historico: list[dict]) -> str | None:
-    """Retoma um formulário pendente mesmo se a LLM estiver indisponível.
+    """Retoma a pergunta de localização mesmo se a LLM estiver indisponível.
 
     Só relê a pergunta anterior: o GPS depende da ação explícita no frontend.
     Não conserva coordenadas nem presume que o navegador deu permissão.
@@ -201,7 +203,7 @@ def retomar_localizacao(pergunta: str, historico: list[dict]) -> str | None:
     if not pede_localizacao(pergunta) or not historico or historico[-1]['papel'] != 'assistente':
         return None
     ultimo = normalizar(historico[-1]['texto'])
-    if not re.search(r'(localizacao|gps|de onde voce vai sair|escolha.*origem)', ultimo):
+    if not re.search(r'(localizacao|gps|de onde voce vai sair|escolha.*origem|google maps)', ultimo):
         return None
     for mensagem in reversed(historico[:-1]):
         if mensagem['papel'] != 'usuario':
@@ -337,8 +339,8 @@ def fala_do_milton(partes: list[dict]) -> dict:
     achou = [p for p in partes if p.get('encontrou_base') and not p.get('indisponivel')]
     fora = [p for p in partes if p.get('indisponivel')]
     frases: list[str] = []
-    if any(p.get('transporte') for p in partes):
-        frases.append('Vamos consultar os ônibus até a FCTE. Confirme a data e de onde você vai sair.')
+    if any(p.get('grupo') == 'transporte' for p in partes):
+        frases.append('Abra o planejador do Google Maps para conferir o transporte até a FCTE.')
     for p in achou:
         resumo = p.get('resumo') or {}
         if p.get('navegacao', {}).get('operacao') in {'proximidade', 'rota'}:
@@ -467,7 +469,7 @@ def contexto_da_entrada(entrada):
 
 APRESENTACAO = ('Oi! Eu sou o **Milton**, o guia do campus FCTE. Posso dizer **onde fica** uma sala, laboratório ou banheiro '
                 'e consultar documentos sobre **biblioteca, serviços e infraestrutura** (Grupo 09), '
-                'além do **RU** e das **disciplinas** (RUmo, Grupo 04). Também procuro **ônibus até a FCTE**, com origem autorizada e horários programados. '
+                'além do **RU** e das **disciplinas** (RUmo, Grupo 04). Para **ônibus até a FCTE**, abro o planejamento no Google Maps. '
                 'Pergunte, por exemplo: “Onde fica o Lab. de Hardware?” ou “Quanto custa o almoço no RU?”.')
 
 
@@ -543,9 +545,9 @@ def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=Non
         rotas = rotear_por_regras(pergunta)
         if pede_localizacao(entrada.mensagem) and not retomada:
             rotas = {}
-            conversa = ('Para pedir sua localização, primeiro me diga o destino: por exemplo, “qual o banheiro mais próximo?” '
-                        'ou “qual ônibus pego para a FCTE?”. Depois toque em **Usar minha localização** no formulário. '
-                        'A permissão é concedida no navegador.')
+            conversa = ('Para uma rota dentro do campus, me diga o destino, por exemplo “qual o banheiro mais próximo?”, '
+                        'e depois toque em **Usar minha localização** no formulário. '
+                        'Para ônibus até a FCTE, abro o Google Maps, onde você escolhe a origem e autoriza a localização.')
         if entrada.contexto.previous_request_id and not grupos_do_texto(pergunta) and not CUMPRIMENTO.match(normalizar(pergunta)) and not conversa:
             rotas = {'grupo09': entrada.mensagem}  # complemento da última resposta documental
         if llm.ativo and 'transporte' not in rotas and not retomada and not conversa:

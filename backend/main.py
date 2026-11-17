@@ -104,8 +104,7 @@ DOCS_POLICY = '; '.join([
 ])
 
 
-def create_app(settings: Settings | None = None, *, tile_transport=None, chat_transport=None,
-               transporte_transport=None, walk_transport=None) -> FastAPI:
+def create_app(settings: Settings | None = None, *, tile_transport=None, chat_transport=None) -> FastAPI:
     settings = settings or Settings()
     store = get_store(settings)
     form = load_form(settings.form_config_path)
@@ -307,7 +306,7 @@ def create_app(settings: Settings | None = None, *, tile_transport=None, chat_tr
 
     # ---------- assistente (chat: porta de entrada do app) ----------
     registrar_assistente(app, settings, todas_plantas, throttle, chat_transport)
-    registrar_transporte(app, settings, throttle, transporte_transport, walk_transport)
+    registrar_transporte(app, throttle)
     registrar_propostas(app, get_proposta_store(settings, store), autor=author, throttle=throttle)
 
     @app.get('/api/form')

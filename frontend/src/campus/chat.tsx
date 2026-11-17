@@ -12,7 +12,7 @@ import {createRoot} from 'react-dom/client';
 import {miltonSvg, montarMilton, type Milton} from './milton.ts';
 import {Loja, useLoja} from './loja.ts';
 import {$} from '../shared/dom.ts';
-import {ORIGEM_GPS, gpsParaTransporte, resolverNavegacao, type PlanoNavegacao, type EscolhasNavegacao, type ResolucaoNavegacao} from './navegacao_chat.ts';
+import {ORIGEM_GPS, resolverNavegacao, type PlanoNavegacao, type EscolhasNavegacao, type ResolucaoNavegacao} from './navegacao_chat.ts';
 
 const CHAVE = 'campus-fcte-chat-v1';
 const MAX_TURNOS = 30;
@@ -29,9 +29,6 @@ interface Parte {
   navegacao?: PlanoNavegacao;
   navegacao_pendente?: ResolucaoNavegacao['pendencia'];
   navegacao_escolhas?: EscolhasNavegacao;
-  transporte?: {data: string};
-  atribuicao?: string;
-  consultado_em?: string;
 }
 interface Resposta {partes?: Parte[]; milton?: {fala: string; humor: string}; erro?: string; offline?: boolean}
 interface Turno {pergunta: string; resposta: Resposta | null}
@@ -177,15 +174,6 @@ function CartaoParte({p: inicial}: {p: Parte}) {
         {sub ? <span className="as-sub">{sub}</span> : null}
       </div>
       <div className="as-texto"><Blocos texto={p.resposta} fontes={fontes} /></div>
-      {p.transporte ? <ConsultaTransporte dataInicial={p.transporte.data}
-        aoResponder={(resultado) => setParte({...resultado, transporte: p.transporte})} /> : null}
-      {p.atribuicao ? (
-        <p className="as-atribuicao">Dados: SEMOB/DFTrans. Caminhada: <Link url="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</Link>
-          {' / '}<Link url="https://routing.openstreetmap.de/about.html">FOSSGIS</Link>.
-          {' '}<Link url="https://www.openstreetmap.org/fixthemap">Informar erro no mapa</Link>.
-          {p.consultado_em ? ` Consulta: ${new Date(p.consultado_em).toLocaleString('pt-BR')}.` : ''}
-        </p>
-      ) : null}
       {p.navegacao_pendente ? (
         <form className="as-localizacao" onSubmit={(e) => {
           e.preventDefault();
@@ -242,65 +230,6 @@ function CartaoParte({p: inicial}: {p: Parte}) {
       ) : null}
     </article>
   );
-}
-
-function ConsultaTransporte({dataInicial, aoResponder}: {dataInicial: string; aoResponder: (p: Parte) => void}) {
-  const [data, setData] = useState(dataInicial);
-  const [codigo, setCodigo] = useState('');
-  const [ocupado, setOcupado] = useState(false);
-  const [aviso, setAviso] = useState('');
-  const controlador = useRef<AbortController | null>(null);
-  useEffect(() => () => controlador.current?.abort(), []);
-  async function consultar(gps: boolean) {
-    if (ocupado || !data) return;
-    setOcupado(true);
-    const controller = new AbortController();
-    controlador.current = controller;
-    let limite: ReturnType<typeof setTimeout> | undefined;
-    try {
-      const pedido: {data: string; codigo_parada?: string; origem?: {latitude: number; longitude: number}} = {data};
-      if (gps) {
-        setAviso('Obtendo sua localização. Autorize o GPS no navegador, mesmo fora do campus.');
-        const leitura = await gpsParaTransporte();
-        if (controller.signal.aborted) return;
-        if (!leitura) throw new Error('Não consegui obter o GPS. Confira a permissão do navegador ou informe o código da parada.');
-        pedido.origem = {longitude: leitura.ponto[0], latitude: leitura.ponto[1]};
-        setAviso(`Localização obtida (precisão de cerca de ${Math.round(leitura.precisao)} m). Consultando linhas, percursos e horários…`);
-      } else {
-        if (!/^\d{1,8}$/.test(codigo.trim())) throw new Error('Informe apenas os números do código da parada.');
-        pedido.codigo_parada = codigo.trim();
-        setAviso('Consultando linhas, percursos e horários dessa parada…');
-      }
-      limite = setTimeout(() => controller.abort(), 85000);
-      const response = await fetch('/api/transporte/planejar', {method: 'POST', signal: controller.signal,
-        headers: {'Content-Type': 'application/json'}, body: JSON.stringify(pedido)});
-      if (!response.ok) throw new Error(response.status === 429 ? 'Muitas consultas seguidas. Aguarde um pouco e tente novamente.' : 'Não consegui consultar os ônibus. Tente novamente.');
-      const resultado = await response.json() as Parte;
-      if (resultado.grupo !== 'transporte' || typeof resultado.resposta !== 'string') throw new Error('O serviço retornou uma resposta inesperada. Tente novamente.');
-      aoResponder(resultado);
-      setAviso(resultado.indisponivel ? 'A consulta falhou no serviço de transporte. Você pode tentar novamente ou usar o planejamento externo.'
-        : resultado.encontrou_base ? 'Alternativas encontradas. Confira as fontes e os avisos acima.'
-        : 'Não foi confirmada uma linha direta nessa busca. Consulte as alternativas externas.');
-    } catch (error) {
-      if (!controller.signal.aborted || limite) setAviso(controller.signal.aborted
-        ? 'A consulta demorou demais. Tente novamente ou use o planejamento externo.'
-        : error instanceof Error ? error.message : 'Não consegui consultar os ônibus agora.');
-    } finally {
-      clearTimeout(limite);
-      if (controlador.current === controller) { controlador.current = null; setOcupado(false); }
-    }
-  }
-  return <form className="as-localizacao as-transporte" onSubmit={(e) => { e.preventDefault(); void consultar(false); }}>
-    <label>Data da viagem<input type="date" value={data} onChange={(e) => setData(e.target.value)} required disabled={ocupado} /></label>
-    <button type="button" className="u-btn u-btn--principal" disabled={ocupado || !data} onClick={() => { void consultar(true); }}>
-      {ocupado ? 'Consultando…' : 'Usar minha localização e buscar ônibus'}
-    </button>
-    <label>Ou use o código numérico da parada<input type="text" inputMode="numeric" pattern="[0-9]{1,8}" maxLength={8}
-      placeholder="Ex.: 1856" value={codigo} onChange={(e) => setCodigo(e.target.value)} disabled={ocupado} /></label>
-    <button type="submit" className="u-btn" disabled={ocupado || !data || !/^\d{1,8}$/.test(codigo.trim())}>Consultar essa parada</button>
-    <span role="status" aria-live="polite">{aviso}</span>
-    <small>Linhas diretas e tabela programada. O GPS só é consultado ao tocar no botão; a origem é enviada ao servidor e ao serviço de caminhada, sem ser salva no histórico do chat.</small>
-  </form>;
 }
 
 function MsgResposta({resposta}: {resposta: Resposta}) {
