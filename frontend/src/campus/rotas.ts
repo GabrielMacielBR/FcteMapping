@@ -907,7 +907,7 @@ export function criarMotor(campus: Colecao, plantas: Map<string, Planta>, chao: 
   }
 
   // Escolhe as células de saída e de chegada que estão no mesmo pedaço ligado da grade.
-  function casar(grade: Grade, opA: Opcao[], opB: Opcao[]): {de: number[]; para: number[]; semPorta?: boolean} | null {
+  function casar(grade: Grade, opA: Opcao[], opB: Opcao[]): {de: number[]; para: number[]; semOrigem?: boolean; semDestino?: boolean} | null {
     const {comp, tamanho} = grade;
     const comps = (cel: number[]) => new Set(cel.map((i) => comp[i]));
     const resolver = (op: Opcao, outras?: Set<number> | null): number[] => {
@@ -927,7 +927,7 @@ export function criarMotor(campus: Colecao, plantas: Map<string, Planta>, chao: 
         const cbOk = cb.filter((i) => ok.has(comp[i]));
         if (!cbOk.length) continue;
         const okB = comps(cbOk);
-        return {de: ca.filter((i) => okB.has(comp[i])), para: cbOk, semPorta: a.semPorta || b.semPorta};
+        return {de: ca.filter((i) => okB.has(comp[i])), para: cbOk, semOrigem: a.semPorta, semDestino: b.semPorta};
       }
     }
     return null;
@@ -1033,12 +1033,13 @@ export function criarMotor(campus: Colecao, plantas: Map<string, Planta>, chao: 
   }
 
   // Busca de A a B no mesmo andar. Devolve {r, perna} ou {erro}.
-  function trecho(grade: Grade, a: Ponta, b: Ponta, andar: number, predio: Planta | null): {erro: string} | {erro?: undefined; r: Caminho; perna: Perna} {
+  function trecho(grade: Grade, a: Ponta, b: Ponta, andar: number, predio: Planta | null): {erro: string} | {erro?: undefined; r: Caminho; perna: Perna; semAcesso?: string} {
     const par = casar(grade, opcoesDe(grade, a), opcoesDe(grade, b));
     if (!par) return {erro: `Não há caminho conhecido até ${b.nome}.`};
     const r = astar(grade, [{celulas: par.de, g0: 0}], [{celulas: par.para, termo: 0}]);
     if (!r) return {erro: `Não há caminho conhecido até ${b.nome}.`};
-    return {r, perna: perna(grade, r.celulas, andar, predio)};
+    return {r, perna: perna(grade, r.celulas, andar, predio),
+      semAcesso: par.semOrigem ? a.nome : par.semDestino ? b.nome : undefined};
   }
 
   function rota(origem: Alvo, destino: Alvo, {acessivel = false} = {}): ResultadoRota {
@@ -1050,17 +1051,17 @@ export function criarMotor(campus: Colecao, plantas: Map<string, Planta>, chao: 
     // Mesmo andar de cima do mesmo prédio: direto (se o andar não for dividido).
     if (a.andar > 0 && b.predio === a.predio && b.andar === a.andar) {
       const t = trecho(gradeAndar(a.predio!, a.andar, acessivel), a, b, a.andar, a.predio);
-      if ('perna' in t) return montar([t.perna], a, b);
+      if ('perna' in t) return montar([t.perna], a, b, t.semAcesso);
     }
     if (a.andar === 0 && b.andar === 0) {
       const t = trecho(terreo, a, b, 0, b.predio);
-      return 'perna' in t ? montar([t.perna], a, b) : {erro: t.erro};
+      return 'perna' in t ? montar([t.perna], a, b, t.semAcesso) : {erro: t.erro};
     }
     const semConector = acessivel ? 'não tem rampa nem elevador na planta' : 'não tem escada na planta';
     let semAcesso: string | null = null;   // sala que a planta não liga ao andar: a rota chega o mais perto possível
 
     // 1) Andar da origem até cada conector (custo de cada um).
-    interface Lado {par: Par; r: Caminho; grade: Grade; celulasTerreo: number[]}
+    interface Lado {par: Par; r: Caminho; grade: Grade; celulasTerreo: number[]; semAcesso?: string}
     let saidas: Lado[] | null = null;
     if (a.andar > 0) {
       const pA = a.predio!;
@@ -1072,10 +1073,12 @@ export function criarMotor(campus: Colecao, plantas: Map<string, Planta>, chao: 
         const boca = bocaDe(g, pA, par, true);
         if (!boca.length) continue;
         let c = casar(g, opcoesDe(g, a), [{celulas: boca}]);
-        if (!c) { const perto = pertoNoPedaco(g, boca, a); if (perto) { c = casar(g, perto, [{celulas: boca}]); if (c) semAcesso = a.nome; } }
+        let aproximada = false;
+        if (!c) { const perto = pertoNoPedaco(g, boca, a); if (perto) { c = casar(g, perto, [{celulas: boca}]); aproximada = Boolean(c); } }
         if (!c) continue;
         const r = astar(g, [{celulas: c.de, g0: 0}], [{celulas: c.para, termo: 0}]);
-        if (r) saidas.push({par, r, grade: g, celulasTerreo: bocaDe(terreo, pA, par, false)});
+        if (r) saidas.push({par, r, grade: g, celulasTerreo: bocaDe(terreo, pA, par, false),
+          semAcesso: aproximada || c.semOrigem ? a.nome : undefined});
       }
       saidas = saidas.filter((s) => s.celulasTerreo.length);
       if (!saidas.length) return {erro: `Não há caminho até a ${acessivel ? 'rampa ou elevador' : 'escada'} a partir de ${a.nome}.`};
@@ -1092,10 +1095,12 @@ export function criarMotor(campus: Colecao, plantas: Map<string, Planta>, chao: 
         const boca = bocaDe(g, pB, par, true);
         if (!boca.length) continue;
         let c = casar(g, [{celulas: boca}], opcoesDe(g, b));
-        if (!c) { const perto = pertoNoPedaco(g, boca, b); if (perto) { c = casar(g, [{celulas: boca}], perto); if (c) semAcesso = b.nome; } }
+        let aproximada = false;
+        if (!c) { const perto = pertoNoPedaco(g, boca, b); if (perto) { c = casar(g, [{celulas: boca}], perto); aproximada = Boolean(c); } }
         if (!c) continue;
         const r = astar(g, [{celulas: c.de, g0: 0}], [{celulas: c.para, termo: 0}]);
-        if (r) chegadas.push({par, r, grade: g, celulasTerreo: bocaDe(terreo, pB, par, false)});
+        if (r) chegadas.push({par, r, grade: g, celulasTerreo: bocaDe(terreo, pB, par, false),
+          semAcesso: aproximada || c.semDestino ? b.nome : undefined});
       }
       chegadas = chegadas.filter((s) => s.celulasTerreo.length);
       if (!chegadas.length) return {erro: `Não há caminho da ${acessivel ? 'rampa ou elevador' : 'escada'} até ${b.nome}.`};
@@ -1110,6 +1115,8 @@ export function criarMotor(campus: Colecao, plantas: Map<string, Planta>, chao: 
       const lado = (fontes || alvos)!.map((x) => ({celulas: x.celulas}));
       const c = fontes ? casar(terreo, lado, opPonta) : casar(terreo, opPonta, lado);
       if (!c) return {erro: `Não há caminho conhecido até ${b.nome}.`};
+      if (c.semOrigem) semAcesso = a.nome;
+      if (c.semDestino) semAcesso = b.nome;
       if (fontes) alvos = [{celulas: c.para, termo: 0}];
       else fontes = [{celulas: c.de, g0: 0}];
     }
@@ -1122,6 +1129,7 @@ export function criarMotor(campus: Colecao, plantas: Map<string, Planta>, chao: 
     const pernas: Perna[] = [];
     if (saidas) {
       const s = saidas[r.fonte];
+      semAcesso ||= s.semAcesso || null;
       pernas.push(perna(s.grade, s.r.celulas, a.andar, a.predio));
       pernas.push({troca: {de: a.andar, para: 0, via: s.par}});
       const traj = trajetoTroca(a.predio!, s.par);
@@ -1130,18 +1138,13 @@ export function criarMotor(campus: Colecao, plantas: Map<string, Planta>, chao: 
     pernas.push(perna(terreo, r.celulas, 0, b.predio));
     if (chegadas) {
       const s = chegadas[r.alvo];
+      semAcesso ||= s.semAcesso || null;
       const traj = trajetoTroca(b.predio!, s.par);
       if (traj) pernas.push({andar: 0, predio: b.predio, pontosM: traj, ligacao: true});
       pernas.push({troca: {de: 0, para: b.andar, via: s.par}});
       pernas.push(perna(s.grade, s.r.celulas, b.andar, b.predio));
     }
-    const res = montar(pernas, a, b);
-    if (semAcesso && 'passos' in res) {
-      const sem: string = semAcesso;
-      res.passos.splice(res.passos.length - 1, 0, {icone: 'reto', texto: `A planta não mostra a porta de ${sem.split(' · ')[0]}: a rota vai até o ponto mais perto do corredor`});
-      res.semAcesso = sem;
-    }
-    return res;
+    return montar(pernas, a, b, semAcesso || undefined);
   }
 
   /* ---------- linha esticada ---------- */
@@ -1207,7 +1210,7 @@ export function criarMotor(campus: Colecao, plantas: Map<string, Planta>, chao: 
 
   /* ---------- instruções ---------- */
 
-  function montar(pernas: Perna[], a: Ponta, b: Ponta): ResultadoRota {
+  function montar(pernas: Perna[], a: Ponta, b: Ponta, semAcesso?: string): ResultadoRota {
     const falha = pernas.find((p) => p.erro);
     if (falha) return {erro: falha.erro!};
     const passos: Passo[] = [];
@@ -1249,6 +1252,9 @@ export function criarMotor(campus: Colecao, plantas: Map<string, Planta>, chao: 
       if (Math.abs(cr) > 0.5 && dist(p2, alvo) > 1.5) lado = cr > 0 ? ' à esquerda' : ' à direita';
     }
     passos.push({icone: 'chegada', texto: `Chegue em ${b.nome}${lado}`});
+    if (semAcesso) {
+      passos.splice(passos.length - 1, 0, {icone: 'reto', texto: `A planta não mostra um acesso completo a ${semAcesso.split(' · ')[0]}: a rota vai até o ponto acessível mais próximo`});
+    }
     const segundos = metros / VELOCIDADE + trocas * TROCA_ANDAR_S;
     const linhas: Linha[] = pernas.filter((p) => p.pontosM).map((p) => ({
       type: 'Feature', properties: {andar: p.andar ?? 0, predio: p.predio?.id || '', ligacao: !!p.ligacao},
@@ -1261,7 +1267,8 @@ export function criarMotor(campus: Colecao, plantas: Map<string, Planta>, chao: 
       for (const q of p.pontosM || []) { const pr = predioEm(deM(q)); if (pr) tocados.add(pr.id); }
     }
     return {predios: [...tocados], metros: Math.round(metros), minutos: Math.max(1, Math.round(segundos / 60)), passos, linhas,
-      origem: a.ponto, destino: b.ponto, entrada: entrada?.texto, andarDestino: b.andar, predioDestino: b.predio?.id};
+      origem: a.ponto, destino: b.ponto, entrada: entrada?.texto, andarDestino: b.andar, predioDestino: b.predio?.id,
+      ...(semAcesso ? {semAcesso} : {})};
   }
 
   function instrucoes(p: Perna): Passo[] {

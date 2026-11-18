@@ -70,12 +70,9 @@ def pedido_navegacao(pergunta: str) -> dict | None:
 
 
 def navegacao_pelo_mapa(pedido: dict, ambientes: list[dict]) -> dict | None:
-    """Fallback espacial completo, sem pedir à LLM para decidir proximidade."""
+    """Destinos do mapa atual, sem pedir à LLM para decidir proximidade."""
     locais = []
     for a in ambientes:
-        # Mesmo escopo conferido das fichas do RAG; não incluir sanitários inferidos.
-        if a['predio_id'] not in {'uac', 'ued'}:
-            continue
         if pedido.get('predio_id') and a['predio_id'] != pedido['predio_id']:
             continue
         if pedido.get('andar') is not None and a['nivel'] != pedido['andar']:
