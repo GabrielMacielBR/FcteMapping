@@ -10,15 +10,16 @@ export interface LocalRag {
 export interface PlanoNavegacao {
   operacao: 'listar' | 'contar' | 'proximidade' | 'rota'; locais: LocalRag[]; total: number; acessivel: boolean;
 }
-export interface EscolhasNavegacao {origem?: string; destino?: string}
+export interface EscolhasNavegacao {origem?: string; destino?: string; andar?: string}
 export interface OpcaoOrigem {chave: string; rotulo: string; predio: string}
 export interface ResolucaoNavegacao {
   texto: string; acoes?: {url: string; rotulo: string}[];
-  pendencia?: {tipo: 'origem' | 'destino'; opcoes: {chave: string; rotulo: string}[]};
+  pendencia?: {tipo: 'origem' | 'destino' | 'andar'; opcoes: {chave: string; rotulo: string}[]};
 }
 interface MapaNavegacao {
   existe(local: LocalRag): boolean;
   origens(): OpcaoOrigem[];
+  andares(predio: string): {nivel: number; nome: string}[];
   gps(): Promise<{ponto: LngLat; precisao: number; instante: number} | null>;
   dentroDoCampus(p: LngLat): boolean;
   predioEm(p: LngLat): {id: string; nome: string; aoArLivre?: boolean} | null;
@@ -29,9 +30,10 @@ let mapa: MapaNavegacao | null = null;
 // Só a escolha fica em memória nesta página. Coordenadas não entram no histórico do chat.
 // O modo GPS consulta o leitor compartilhado, que renova posições com mais de 30 s.
 let origemDaConversa: string | undefined;
+let andarDaConversa: {predio: string; nivel: number} | undefined;
 export const ORIGEM_GPS = '__gps__';
 export function registrarNavegacaoChat(adaptador: MapaNavegacao) { mapa = adaptador; }
-export function limparOrigemNavegacaoChat() { origemDaConversa = undefined; }
+export function limparOrigemNavegacaoChat() { origemDaConversa = undefined; andarDaConversa = undefined; }
 const chave = (l: LocalRag) => `${l.predio_id}/${l.ambiente_id}`;
 const alvo = (l: LocalRag): Alvo => ({tipo: 'sala', predio: l.predio_id, id: l.ambiente_id, nome: l.nome});
 const referencia = (l: LocalRag) => `**${l.nome}**, ${l.andar_nome} da ${l.predio} (${l.ambiente_id}) [${l.fonte_n}]`;
@@ -62,6 +64,7 @@ export async function resolverNavegacao(plano: PlanoNavegacao, escolhas: Escolha
   const origens = mapa.origens();
   let origem: Alvo | null = null;
   let filtroPredio: string | null = null;
+  let opcoesAndar: {chave: string; rotulo: string}[] = [];
   let avisoGps = '';
   let motivo = 'De onde você vai sair? Toque em **Usar minha localização** abaixo para autorizar o GPS, ou escolha o prédio, andar e ambiente. Depois eu comparo os caminhos e traço a rota.';
   const origemEscolhida = escolhas.origem ?? origemDaConversa;
@@ -70,6 +73,7 @@ export async function resolverNavegacao(plano: PlanoNavegacao, escolhas: Escolha
     if (o) {
       const [predio, id] = o.chave.split('/');
       origem = {tipo: 'sala', predio, id, nome: o.rotulo};
+      andarDaConversa = undefined;
     }
   } else if (origemEscolhida === ORIGEM_GPS) {
     const gps = await mapa.gps();
@@ -82,8 +86,21 @@ export async function resolverNavegacao(plano: PlanoNavegacao, escolhas: Escolha
       // Seu contorno serve ao mapa, mas a origem continua sendo o ponto do GPS.
       if (predio && !predio.aoArLivre) {
         filtroPredio = predio.id;
-        motivo = `O GPS aponta para a ${predio.nome}, mas não identifica o andar. Escolha o ambiente onde você está.`;
-      } else origem = {tipo: 'ponto', lngLat: gps.ponto, nome: 'Sua localização'};
+        const andares = mapa.andares(predio.id);
+        opcoesAndar = andares.map((a) => ({chave: `${predio.id}/${a.nivel}`, rotulo: a.nome}));
+        const escolhido = andares.find((a) => escolhas.andar
+          ? escolhas.andar === `${predio.id}/${a.nivel}`
+          : andarDaConversa?.predio === predio.id && andarDaConversa.nivel === a.nivel);
+        if (escolhido) {
+          andarDaConversa = {predio: predio.id, nivel: escolhido.nivel};
+          origem = {tipo: 'ponto', lngLat: gps.ponto, predio: predio.id, andar: escolhido.nivel, nome: 'Sua localização'};
+          avisoGps += `\nAndar informado: **${escolhido.nome}** da ${predio.nome}. O GPS não mede o andar.`;
+        }
+        motivo = `O GPS aponta para a ${predio.nome}, mas não identifica o andar. Selecione em qual andar você está; a rota será calculada em seguida.`;
+      } else {
+        andarDaConversa = undefined;
+        origem = {tipo: 'ponto', lngLat: gps.ponto, nome: 'Sua localização'};
+      }
     } else if (gps && !mapa.dentroDoCampus(gps.ponto)) {
       motivo = 'Sua posição está fora do campus. Escolha um ponto de partida dentro dele.';
     } else {
@@ -91,7 +108,12 @@ export async function resolverNavegacao(plano: PlanoNavegacao, escolhas: Escolha
     }
   }
   if (!origem) {
+    if (filtroPredio && opcoesAndar.length) {
+      origemDaConversa = ORIGEM_GPS;
+      return {texto: motivo, pendencia: {tipo: 'andar', opcoes: opcoesAndar}};
+    }
     origemDaConversa = undefined;
+    andarDaConversa = undefined;
     return {texto: motivo, pendencia: {tipo: 'origem',
       opcoes: origens.filter((o) => !filtroPredio || o.predio === filtroPredio).map(({chave, rotulo}) => ({chave, rotulo}))}};
   }

@@ -2152,6 +2152,7 @@ async function iniciar() {
           rotulo: `${p.nome} · ${nomeAndar(p, f.properties.andar)} · ${f.properties.nome} (${f.properties.id})`})))
         .sort((a, b) => a.rotulo.localeCompare(b.rotulo)),
       gps: obterGpsAtual,
+      andares: (id) => plantas.get(id)?.andares || [],
       dentroDoCampus: (p) => motor.dentroDoCampus(p),
       predioEm: (p) => {
         const predio = motor.predioEm(p);

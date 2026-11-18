@@ -28,7 +28,7 @@ type Px = (q: LngLat) => Ponto;
 
 /* Origem ou destino, como a interface descreve. */
 export type Alvo =
-  | {tipo: 'ponto'; lngLat: LngLat; nome?: string}
+  | {tipo: 'ponto'; lngLat: LngLat; nome?: string; predio?: string; andar?: number}
   | {tipo: 'sala'; predio: string; id: string; nome?: string}
   | {tipo: 'predio'; feicao: Feicao; nome?: string};
 
@@ -883,7 +883,10 @@ export function criarMotor(campus: Colecao, plantas: Map<string, Planta>, chao: 
         nome: p ? p.nome : x.feicao.properties.nome || 'Prédio', contorno: true};
     }
     const dentro = [...plantas.values()].find((p) => dentroDe(x.lngLat, p.predio.geometry.coordinates[0]));
-    return {andar: 0, predio: dentro || null, geom: {type: 'Point', coordinates: x.lngLat}, ponto: x.lngLat, nome: x.nome || 'Ponto escolhido', pontual: true};
+    if (x.andar !== undefined && (!dentro || dentro.id !== x.predio || !dentro.andares.some((a) => a.nivel === x.andar))) {
+      return {erro: 'O andar informado não corresponde ao prédio desta localização.'};
+    }
+    return {andar: x.andar ?? 0, predio: dentro || null, geom: {type: 'Point', coordinates: x.lngLat}, ponto: x.lngLat, nome: x.nome || 'Ponto escolhido', pontual: true};
   }
 
   /* Opções de células de uma ponta na grade, da melhor para a pior:

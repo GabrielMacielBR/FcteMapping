@@ -197,15 +197,19 @@ function CartaoParte({p: inicial}: {p: Parte}) {
             </button>
           ) : null}
           <label>
-            {p.navegacao_pendente.tipo === 'origem' ? 'De onde você vai sair?' : 'Para qual ambiente você quer ir?'}
-            <select value={escolha} onChange={(e) => setEscolha(e.target.value)} disabled={calculando} required>
-              <option value="">Selecione o prédio, andar e ambiente</option>
+            {p.navegacao_pendente.tipo === 'andar' ? 'Em qual andar você está?'
+              : p.navegacao_pendente.tipo === 'origem' ? 'De onde você vai sair?' : 'Para qual ambiente você quer ir?'}
+            <select value={escolha} onChange={(e) => {
+              setEscolha(e.target.value);
+              if (p.navegacao_pendente?.tipo === 'andar') void continuar(e.target.value);
+            }} disabled={calculando} required>
+              <option value="">{p.navegacao_pendente.tipo === 'andar' ? 'Selecione o andar' : 'Selecione o prédio, andar e ambiente'}</option>
               {p.navegacao_pendente.opcoes.map((o) => <option key={o.chave} value={o.chave}>{o.rotulo}</option>)}
             </select>
           </label>
-          <button className="u-btn u-btn--principal" type="submit" disabled={calculando}>
+          {p.navegacao_pendente.tipo !== 'andar' ? <button className="u-btn u-btn--principal" type="submit" disabled={calculando}>
             {calculando ? 'Calculando caminhos…' : 'Continuar e calcular rota'}
-          </button>
+          </button> : null}
           <span role="status" aria-live="polite">{calculando ? usandoGps ? 'Aguardando a localização autorizada no navegador.' : 'Comparando os caminhos nas plantas do campus.' : ''}</span>
         </form>
       ) : null}
