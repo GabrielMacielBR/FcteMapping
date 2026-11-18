@@ -366,7 +366,7 @@ def fala_do_milton(partes: list[dict]) -> dict:
     for p in achou:
         resumo = p.get('resumo') or {}
         if p.get('navegacao', {}).get('operacao') in {'proximidade', 'rota'}:
-            frases.append('Vou traçar o caminho. Primeiro, me diga de onde você vai sair.')
+            frases.append('Vou calcular o caminho até o destino.')
         elif p.get('dominio') == 'mapa' and resumo.get('lugares'):
             n, primeiro = resumo['lugares'], resumo.get('primeiro')
             frases.append(f'Achei {n} lugares no mapa' + (f', começando por **{primeiro}**.' if primeiro else '.') if n > 1

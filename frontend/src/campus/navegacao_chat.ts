@@ -26,8 +26,12 @@ interface MapaNavegacao {
   exibir(origem: Alvo, destino: Alvo, rota: Rota, acessivel: boolean): void;
 }
 let mapa: MapaNavegacao | null = null;
+// Só a escolha fica em memória nesta página. Coordenadas não entram no histórico do chat.
+// O modo GPS consulta o leitor compartilhado, que renova posições com mais de 30 s.
+let origemDaConversa: string | undefined;
 export const ORIGEM_GPS = '__gps__';
 export function registrarNavegacaoChat(adaptador: MapaNavegacao) { mapa = adaptador; }
+export function limparOrigemNavegacaoChat() { origemDaConversa = undefined; }
 const chave = (l: LocalRag) => `${l.predio_id}/${l.ambiente_id}`;
 const alvo = (l: LocalRag): Alvo => ({tipo: 'sala', predio: l.predio_id, id: l.ambiente_id, nome: l.nome});
 const referencia = (l: LocalRag) => `**${l.nome}**, ${l.andar_nome} da ${l.predio} (${l.ambiente_id}) [${l.fonte_n}]`;
@@ -60,15 +64,16 @@ export async function resolverNavegacao(plano: PlanoNavegacao, escolhas: Escolha
   let filtroPredio: string | null = null;
   let avisoGps = '';
   let motivo = 'De onde você vai sair? Toque em **Usar minha localização** abaixo para autorizar o GPS, ou escolha o prédio, andar e ambiente. Depois eu comparo os caminhos e traço a rota.';
-  if (escolhas.origem && escolhas.origem !== ORIGEM_GPS) {
-    const o = origens.find((o) => o.chave === escolhas.origem);
+  const origemEscolhida = escolhas.origem ?? origemDaConversa;
+  if (origemEscolhida && origemEscolhida !== ORIGEM_GPS) {
+    const o = origens.find((o) => o.chave === origemEscolhida);
     if (o) {
       const [predio, id] = o.chave.split('/');
       origem = {tipo: 'sala', predio, id, nome: o.rotulo};
     }
-  } else if (escolhas.origem === ORIGEM_GPS) {
+  } else if (origemEscolhida === ORIGEM_GPS) {
     const gps = await mapa.gps();
-    if (gps && Date.now() - gps.instante <= 30000 && mapa.dentroDoCampus(gps.ponto)) {
+    if (gps && Date.now() - gps.instante >= 0 && Date.now() - gps.instante <= 30000 && mapa.dentroDoCampus(gps.ponto)) {
       if (Number.isFinite(gps.precisao) && gps.precisao > 35) {
         avisoGps = `\nO GPS informa uma precisão aproximada de ${Math.round(gps.precisao)} m. A rota parte do mesmo ponto indicado no mapa.`;
       }
@@ -85,8 +90,12 @@ export async function resolverNavegacao(plano: PlanoNavegacao, escolhas: Escolha
       motivo = 'Não consegui obter uma leitura atual do GPS. Confira a permissão de localização e tente novamente, ou escolha uma origem abaixo.';
     }
   }
-  if (!origem) return {texto: motivo, pendencia: {tipo: 'origem',
-    opcoes: origens.filter((o) => !filtroPredio || o.predio === filtroPredio).map(({chave, rotulo}) => ({chave, rotulo}))}};
+  if (!origem) {
+    origemDaConversa = undefined;
+    return {texto: motivo, pendencia: {tipo: 'origem',
+      opcoes: origens.filter((o) => !filtroPredio || o.predio === filtroPredio).map(({chave, rotulo}) => ({chave, rotulo}))}};
+  }
+  origemDaConversa = origemEscolhida;
   if (candidatos.length > 80) return {texto: 'Há muitos destinos para comparar de uma vez. Informe o tipo de ambiente ou um prédio.'};
   const resultados = await Promise.all(candidatos.map(async (local) => {
     const destino = alvo(local);
@@ -105,6 +114,7 @@ export async function resolverNavegacao(plano: PlanoNavegacao, escolhas: Escolha
   const origemCodigo = origem.tipo === 'sala' ? `${origem.predio}/${origem.id}` : '';
   mapa.exibir(origem, melhor.destino, melhor.rota, plano.acessivel);
   return {texto: `${inicio}${referencia(melhor.local)}.\n\nPercurso de aproximadamente **${melhor.rota.metros} m**, cerca de **${melhor.rota.minutos} min** a pé.`
+      + (origem.tipo === 'sala' ? `\nSaída: **${origem.nome}**.` : '\nSaída: sua localização atual no mapa.')
       + (plano.acessivel ? ' Opção sem escadas conforme as plantas; não confirma o funcionamento do elevador.' : '') + avisoGps + ressalva,
     acoes: [{rotulo: 'Ver rota no mapa', url: `/#${montarHashRota(origemCodigo, chave(melhor.local), plano.acessivel)}`} ]};
 }

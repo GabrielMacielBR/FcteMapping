@@ -12,7 +12,7 @@ import {createRoot} from 'react-dom/client';
 import {miltonSvg, montarMilton, type Milton} from './milton.ts';
 import {Loja, useLoja} from './loja.ts';
 import {$} from '../shared/dom.ts';
-import {ORIGEM_GPS, resolverNavegacao, type PlanoNavegacao, type EscolhasNavegacao, type ResolucaoNavegacao} from './navegacao_chat.ts';
+import {ORIGEM_GPS, resolverNavegacao, limparOrigemNavegacaoChat, type PlanoNavegacao, type EscolhasNavegacao, type ResolucaoNavegacao} from './navegacao_chat.ts';
 
 const CHAVE = 'campus-fcte-chat-v1';
 const MAX_TURNOS = 30;
@@ -158,6 +158,17 @@ function CartaoParte({p: inicial}: {p: Parte}) {
     } catch { setParte({...p, resposta: 'Não consegui calcular o caminho. Escolha a origem e tente novamente.'}); }
     finally { setCalculando(false); setUsandoGps(false); }
   };
+  const trocarOrigem = async () => {
+    if (calculando) return;
+    limparOrigemNavegacaoChat();
+    setCalculando(true);
+    setEscolha('');
+    try {
+      setParte(await prepararNavegacao(p, {destino: p.navegacao_escolhas?.destino}));
+    } catch {
+      setParte({...p, resposta: 'Não consegui alterar o ponto de partida. Tente novamente.'});
+    } finally { setCalculando(false); }
+  };
   const fontes = Array.isArray(p.fontes) ? p.fontes : [];
   const classes = ['as-parte', p.grupo];
   if (p.indisponivel) classes.push('fora');
@@ -204,6 +215,13 @@ function CartaoParte({p: inicial}: {p: Parte}) {
       {acoes.length ? (
         <div className="as-acoes">
           {acoes.map((a, i) => <Link key={i} url={a.url} className={i === 0 ? 'u-btn u-btn--principal' : 'u-btn'}>{a.rotulo}</Link>)}
+        </div>
+      ) : null}
+      {p.navegacao && ['rota', 'proximidade'].includes(p.navegacao.operacao) && !p.navegacao_pendente ? (
+        <div className="as-acoes">
+          <button className="u-btn" type="button" disabled={calculando} onClick={() => { void trocarOrigem(); }}>
+            Alterar ponto de partida
+          </button>
         </div>
       ) : null}
       {fontes.length ? (
@@ -400,7 +418,7 @@ function Assistente() {
         <span id="milton-topo" ref={topo} className="mi-avatar as-topo-av" aria-hidden="true" />
         <div className="as-titulo"><h2 id="as-titulo">Milton</h2><small id="as-status">{STATUS[humorAtual] || 'Seu guia no campus'}</small></div>
         <button id="nova" className="as-icone" type="button" aria-label="Começar de novo" title="Começar de novo" hidden={turnos.length === 0}
-                onClick={() => { setTurnos([]); salvar([]); caixa.current?.focus(); }}>
+                onClick={() => { limparOrigemNavegacaoChat(); setTurnos([]); salvar([]); caixa.current?.focus(); }}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5"/><path d="M4 4v4.5h4.5"/></svg>
         </button>
         <button id="fechar-assistente" className="as-icone" type="button" aria-label="Fechar a conversa com o Milton" onClick={fechar}>
