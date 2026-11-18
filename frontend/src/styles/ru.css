@@ -3,6 +3,8 @@
    design system (tokens.css), mais o azul-noite do topo. */
 * { box-sizing:border-box; }
 html, body { margin:0; min-height:100%; }
+/* Espaço da barra de rolagem sempre reservado: a largura não muda quando o conteúdo cresce. */
+html { scrollbar-gutter:stable; overflow-y:scroll; }
 body {
   --ru-noite:#002a54; --ru-noite-2:#0a3f7a;
   background:var(--fundo); color:var(--tinta);
@@ -50,13 +52,13 @@ body {
 }
 .ru-ref {
   display:grid; grid-template-columns:auto 1fr; grid-template-rows:auto auto; column-gap:6px; align-items:center; justify-items:start;
-  padding:7px 12px; border:0; border-radius:var(--r-pill); background:transparent; color:rgb(255 255 255 / .85); font:inherit; cursor:pointer;
+  padding:7px 8px; min-width:0; border:0; border-radius:var(--r-pill); background:transparent; color:rgb(255 255 255 / .85); font:inherit; cursor:pointer;
   transition:background var(--rapido), color var(--rapido);
 }
 .ru-ref-icone { grid-row:span 2; display:grid; width:20px; height:20px; }
 .ru-ref-icone svg { width:100%; height:100%; }
 .ru-ref strong { font-size:var(--t-sm); font-weight:var(--peso-forte); line-height:1.1; white-space:nowrap; }
-.ru-ref small { font-size:10.5px; opacity:.7; line-height:1.1; }
+.ru-ref small { font-size:10.5px; opacity:.7; line-height:1.1; white-space:nowrap; }
 .ru-ref[aria-selected=true] { background:#fff; color:var(--ru-noite); box-shadow:0 4px 12px rgb(0 0 0 / .2); }
 .ru-ref[aria-selected=true] .ru-ref-icone { color:#f0a000; }
 
@@ -65,7 +67,7 @@ body {
 .ru { max-width:620px; margin:-52px auto 0; padding:0 var(--e-4); position:relative; display:flex; flex-direction:column; gap:var(--e-4); }
 
 .ru-palco { position:relative; margin:0 calc(-1 * var(--e-4)); }
-.ru-mesa { position:relative; }
+.ru-mesa { position:relative; aspect-ratio:1 / .9; }
 
 /* Seletor 3D / Leve, no canto livre do prato (os copos ficam nos outros três). */
 .ru-modo {
@@ -141,9 +143,9 @@ body.ru-servindo.ru-quente .ru-vapor i:nth-child(3) { animation-delay:1.25s; }
   30% { opacity:.85; }
   100% { opacity:0; transform:translateY(-60px) scaleY(1.2) skewX(-14deg); }
 }
-.ru-prato, .ru-prato3d { width:100%; }
-.ru-svg { display:block; width:100%; height:auto; overflow:visible; }
-.ru-3d-tela { display:block; margin:0 auto; touch-action:pan-y; cursor:grab; outline:none; }
+.ru-prato, .ru-prato3d { position:absolute; inset:0; width:100%; height:100%; }
+.ru-svg { display:block; width:100%; height:100%; overflow:visible; }
+.ru-3d-tela { display:block; width:100% !important; height:100% !important; touch-action:pan-y; cursor:grab; outline:none; }
 .ru-3d-tela:active { cursor:grabbing; }
 .ru-fatia { cursor:pointer; outline:none; }
 .ru-fatia-borda { fill:none; stroke:transparent; stroke-width:5; transition:stroke var(--rapido); }
@@ -192,7 +194,7 @@ body.ru-servindo.ru-quente .ru-vapor i:nth-child(3) { animation-delay:1.25s; }
 .ru-etq.verde { background:var(--verde-100); color:var(--verde-800); }
 .ru-check { display:grid; place-items:center; width:28px; height:28px; border-radius:50%; flex:none; background:var(--superficie-2); color:var(--azul-500); font-weight:var(--peso-titulo); }
 .ru-linha[aria-pressed=true] .ru-check { background:var(--azul-500); color:#fff; }
-.ru-linha--esqueleto { height:68px; background:var(--superficie); animation:ru-pisca 1.1s ease-in-out infinite alternate; }
+.ru-linha--esqueleto { height:69px; background:var(--superficie); animation:ru-pisca 1.1s ease-in-out infinite alternate; }
 @keyframes ru-pisca { to { background:var(--superficie-2); } }
 .ru-vazia { padding:var(--e-4); color:var(--suave); font-size:var(--t-sm); display:flex; flex-wrap:wrap; align-items:center; gap:var(--e-2); }
 

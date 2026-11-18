@@ -277,15 +277,19 @@ function abrirTroca(grupo: string): void {
 
 /* ---------- dados ---------- */
 
-async function carregar(): Promise<void> {
+/* silencioso: atualização dos 5 minutos. Não tampa o prato nem apaga a lista; só troca o que
+   mudou quando a resposta chega (senão a tela piscava sozinha). */
+async function carregar(silencioso = false): Promise<void> {
   const meu = ++pedido;
-  estado.dados = null;
-  document.body.classList.add('ru-tampado');
-  document.body.classList.remove('ru-servindo');
-  $('ru-aviso').hidden = true;
-  $('ru-sugestao-texto').textContent = 'Consultando o cardápio…';
-  pintarTopo();
-  atualizar();
+  if (!silencioso) {
+    estado.dados = null;
+    document.body.classList.add('ru-tampado');
+    document.body.classList.remove('ru-servindo');
+    $('ru-aviso').hidden = true;
+    $('ru-sugestao-texto').textContent = 'Consultando o cardápio…';
+    pintarTopo();
+    atualizar();
+  }
   const q = new URLSearchParams();
   if (estado.data) q.set('data', estado.data);
   if (estado.refeicao) q.set('refeicao', estado.refeicao);
@@ -298,6 +302,7 @@ async function carregar(): Promise<void> {
     const dados = await r.json().catch(() => ({}));
     if (meu !== pedido) return;
     if (!r.ok) {
+      if (silencioso) return;
       falhou(r.status === 429 ? 'Muitas consultas seguidas. Espere alguns segundos.'
         : dados.offline ? 'Sem conexão e sem cardápio guardado.' : typeof dados.detail === 'string' ? dados.detail : 'Não consegui carregar o cardápio.');
       return;
@@ -311,14 +316,14 @@ async function carregar(): Promise<void> {
     pintar();
     if (nova) apresentar(); else document.body.classList.remove('ru-tampado');
   } catch {
-    if (meu === pedido) falhou('Sem conexão com o servidor.');
+    if (meu === pedido && !silencioso) falhou('Sem conexão com o servidor.');
   }
 }
 
 function falhou(texto: string): void {
   document.body.classList.remove('ru-tampado');
   $('ru-sugestao-texto').textContent = texto;
-  $('ru-lista').replaceChildren(el('li', {class: 'ru-vazia'}, texto, ' ', el('button', {class: 'u-btn', type: 'button', onclick: carregar}, 'Tentar de novo')));
+  $('ru-lista').replaceChildren(el('li', {class: 'ru-vazia'}, texto, ' ', el('button', {class: 'u-btn', type: 'button', onclick: () => carregar()}, 'Tentar de novo')));
 }
 
 /* ---------- abertura: a tampa sobe, a comida cai no prato, sai vapor ---------- */
@@ -413,7 +418,7 @@ if (!temWebGL) { $('ru-modo-3d').disabled = true; $('ru-modo-3d').title = 'Este 
 // vem da cache do servidor (não gasta consulta ao RUmo) e o prato montado é mantido.
 setInterval(() => {
   if (estado.data || estado.refeicao || estado.hora || document.visibilityState !== 'visible' || $('ru-folha').open) return;
-  carregar();
+  carregar(true);
 }, 5 * 60 * 1000);
 
 // O prato do modo escolhido já fica no lugar (escondido pela tampa) antes dos dados chegarem.

@@ -601,11 +601,14 @@ export function montarPrato3D(caixa: HTMLElement, onTocar: (grupo: string) => vo
 
   /* ---------- tamanho e laço de desenho ---------- */
 
+  // O tamanho vem do CSS (.ru-mesa tem proporção fixa); aqui só se lê. Antes a altura era
+  // definida pelo JS: a barra de rolagem aparecia, a largura mudava e o prato piscava em laço.
+  let medidas = '';
   function medir(): void {
-    const w = caixa.clientWidth || 360, h = Math.round(w * .82);
+    const w = Math.round(caixa.clientWidth), h = Math.round(caixa.clientHeight);
+    if (!w || !h || `${w}x${h}` === medidas) return;
+    medidas = `${w}x${h}`;
     renderer.setSize(w, h, false);
-    tela.style.width = `${w}px`;
-    tela.style.height = `${h}px`;
     camera.aspect = w / h;
     // Distância que faz a cena inteira (prato e copos) caber na largura, em qualquer tela.
     const meioH = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
