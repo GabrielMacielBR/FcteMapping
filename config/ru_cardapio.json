@@ -1,0 +1,4 @@
+{
+  "_comentario": "Cardápio de reserva da tela /ru, usado só quando o RUmo (Grupo 04) está fora do ar ou não traz o dia. Copie do cardápio oficial (ru.unb.br/cardapio-refeitorio, 'Cardápio Gama'); não invente pratos. Formato de cada entrada: {\"data\": \"AAAA-MM-DD\", \"refeicao\": \"desjejum|almoco|jantar\", \"fonte\": {\"titulo\": ..., \"url\": ...}, \"itens\": [{\"categoria\": \"principal|vegetariano|guarnicao|arroz|feijao|salada|molho|sobremesa|bebida|pao|complemento|fruta\", \"nome\": \"...\", \"tags\": [\"glúten\", \"leite\"]}]}.",
+  "cardapios": []
+}

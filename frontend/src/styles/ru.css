@@ -1,0 +1,246 @@
+/* Tela /ru. Uma coluna: topo azul com dia, refeição e situação; o prato grande "saindo" do topo;
+   a lista do que está no prato; acompanhamentos; barra fixa com "Como chegar". Só tokens do
+   design system (tokens.css), mais o azul-noite do topo. */
+* { box-sizing:border-box; }
+html, body { margin:0; min-height:100%; }
+body {
+  --ru-noite:#002a54; --ru-noite-2:#0a3f7a;
+  background:var(--fundo); color:var(--tinta);
+  padding-bottom:calc(88px + env(safe-area-inset-bottom));
+}
+[hidden] { display:none !important; }
+
+/* ---------- topo ---------- */
+.ru-hero {
+  position:relative; padding:max(12px, env(safe-area-inset-top)) var(--e-4) 64px; color:#fff;
+  background:var(--ru-noite);
+  border-radius:0 0 32px 32px;
+}
+:root[data-theme=dark] .ru-hero { background:#0b2647; }
+.ru-barra { max-width:620px; margin:0 auto; display:flex; align-items:center; gap:var(--e-3); }
+.ru-icone-btn {
+  display:grid; place-items:center; width:var(--toque); height:var(--toque); flex:none; border-radius:50%;
+  background:rgb(255 255 255 / .14); color:#fff; text-decoration:none; transition:background var(--rapido);
+}
+.ru-icone-btn:hover { background:rgb(255 255 255 / .24); }
+.ru-icone-btn svg { width:22px; height:22px; }
+.ru-marca { flex:1; min-width:0; text-align:center; }
+.ru-marca h1 { margin:0; font-size:var(--t-xl); font-weight:var(--peso-titulo); letter-spacing:var(--entreletra-titulo); }
+.ru-marca p { margin:1px 0 0; font-size:var(--t-xs); opacity:.75; }
+
+.ru-dias {
+  max-width:620px; margin:var(--e-4) auto 0; display:flex; gap:6px; overflow-x:auto; scrollbar-width:none;
+  scroll-snap-type:x mandatory; padding:2px;
+}
+.ru-dias::-webkit-scrollbar { display:none; }
+.ru-dia {
+  flex:1 0 46px; scroll-snap-align:center; display:flex; flex-direction:column; align-items:center; gap:2px;
+  padding:8px 0 9px; border:0; border-radius:var(--r-lg); background:rgb(255 255 255 / .08); color:rgb(255 255 255 / .85);
+  font:inherit; cursor:pointer; transition:background var(--rapido), transform var(--rapido) var(--curva);
+}
+.ru-dia small { font-size:11px; font-weight:var(--peso-forte); opacity:.8; }
+.ru-dia strong { font-size:var(--t-lg); font-weight:var(--peso-titulo); }
+.ru-dia.fds { opacity:.5; }
+.ru-dia:hover { background:rgb(255 255 255 / .16); }
+.ru-dia[aria-selected=true] { background:#fff; color:var(--ru-noite); opacity:1; box-shadow:0 6px 16px rgb(0 0 0 / .25); }
+
+.ru-refeicoes {
+  max-width:620px; margin:var(--e-3) auto 0; display:grid; grid-template-columns:repeat(3, 1fr); gap:4px; padding:4px;
+  border-radius:var(--r-pill); background:rgb(0 0 0 / .22);
+}
+.ru-ref {
+  display:grid; grid-template-columns:auto 1fr; grid-template-rows:auto auto; column-gap:6px; align-items:center; justify-items:start;
+  padding:7px 12px; border:0; border-radius:var(--r-pill); background:transparent; color:rgb(255 255 255 / .85); font:inherit; cursor:pointer;
+  transition:background var(--rapido), color var(--rapido);
+}
+.ru-ref-icone { grid-row:span 2; display:grid; width:20px; height:20px; }
+.ru-ref-icone svg { width:100%; height:100%; }
+.ru-ref strong { font-size:var(--t-sm); font-weight:var(--peso-forte); line-height:1.1; white-space:nowrap; }
+.ru-ref small { font-size:10.5px; opacity:.7; line-height:1.1; }
+.ru-ref[aria-selected=true] { background:#fff; color:var(--ru-noite); box-shadow:0 4px 12px rgb(0 0 0 / .2); }
+.ru-ref[aria-selected=true] .ru-ref-icone { color:#f0a000; }
+
+
+/* ---------- conteúdo ---------- */
+.ru { max-width:620px; margin:-52px auto 0; padding:0 var(--e-4); position:relative; display:flex; flex-direction:column; gap:var(--e-4); }
+
+.ru-palco { position:relative; margin:0 calc(-1 * var(--e-4)); }
+.ru-mesa { position:relative; }
+
+/* Seletor 3D / Leve, no canto livre do prato (os copos ficam nos outros três). */
+.ru-modo {
+  position:absolute; z-index:3; top:10px; left:var(--e-4); display:flex; padding:3px; gap:2px; border-radius:var(--r-pill);
+  background:var(--superficie); box-shadow:var(--sombra-2);
+}
+.ru-modo button {
+  display:flex; align-items:center; gap:5px; height:30px; padding:0 11px; border:0; border-radius:var(--r-pill); background:none;
+  color:var(--suave); font:var(--peso-forte) var(--t-xs)/1 var(--fonte); cursor:pointer; transition:background var(--rapido), color var(--rapido);
+}
+.ru-modo button svg { width:15px; height:15px; }
+.ru-modo button[aria-checked=true] { background:var(--ru-noite); color:#fff; }
+:root[data-theme=dark] .ru-modo button[aria-checked=true] { background:#2f80d4; }
+.ru-modo button:disabled { opacity:.4; cursor:not-allowed; }
+
+/* ---------- abertura ----------
+   Carregando: a tampa (cloche) cobre o prato e balança de leve. Chegou o cardápio: a tampa sobe e
+   some, as porções caem no prato uma a uma, a lista entra de baixo e, se a comida é quente, sai
+   um pouco de vapor. Com movimento reduzido, nada disso: o prato aparece direto. */
+.ru-cloche {
+  position:absolute; z-index:2; left:50%; top:46%; width:72%; transform:translate(-50%, -50%); pointer-events:none;
+  opacity:0; filter:drop-shadow(0 14px 18px rgb(0 26 51 / .25));
+}
+body.ru-tampado .ru-cloche { opacity:1; animation:ru-balanca 1.4s ease-in-out infinite; }
+body.ru-tampado .ru-prato, body.ru-tampado .ru-prato3d { opacity:0; }
+body.ru-servindo .ru-cloche { animation:ru-levanta .9s cubic-bezier(.5, 0, .2, 1) forwards; }
+@keyframes ru-balanca { 0%, 100% { transform:translate(-50%, -50%) rotate(0); } 50% { transform:translate(-50%, -52%) rotate(-1.5deg); } }
+@keyframes ru-levanta {
+  0% { opacity:1; transform:translate(-50%, -50%); }
+  25% { opacity:1; transform:translate(-50%, -54%) rotate(-3deg); }
+  100% { opacity:0; transform:translate(-30%, -160%) rotate(-14deg) scale(.9); }
+}
+body.ru-servindo .ru-prato, body.ru-servindo .ru-prato3d { animation:ru-mostra .5s .25s ease both; }
+@keyframes ru-mostra { from { opacity:0; transform:scale(.96); } }
+/* Modo leve: cada porção cai e quica, em sequência. */
+.ru-svg .ru-fatia { transform-box:fill-box; transform-origin:50% 100%; }
+body.ru-servindo .ru-svg .ru-fatia { animation:ru-cai .7s cubic-bezier(.3, 1.6, .5, 1) both; }
+body.ru-servindo .ru-svg .ru-fatia:nth-of-type(1) { animation-delay:.45s; }
+body.ru-servindo .ru-svg .ru-fatia:nth-of-type(2) { animation-delay:.58s; }
+body.ru-servindo .ru-svg .ru-fatia:nth-of-type(3) { animation-delay:.71s; }
+body.ru-servindo .ru-svg .ru-fatia:nth-of-type(4) { animation-delay:.84s; }
+body.ru-servindo .ru-svg .ru-fatia:nth-of-type(5) { animation-delay:.97s; }
+body.ru-servindo .ru-svg .ru-fatia:nth-of-type(6) { animation-delay:1.1s; }
+body.ru-servindo .ru-svg .ru-pote { animation:ru-aparece .5s 1.25s ease both; }
+@keyframes ru-aparece { from { opacity:0; } }
+@keyframes ru-cai { from { opacity:0; transform:translateY(-60px) scale(.7); } 60% { opacity:1; } }
+/* A lista entra em seguida, de baixo para cima. */
+body.ru-entrando .ru-sugestao { animation:ru-sobe .5s 1.2s ease both; }
+body.ru-entrando .ru-bloco li { animation:ru-sobe .45s ease both; }
+body.ru-entrando .ru-bloco li:nth-child(1) { animation-delay:1.3s; }
+body.ru-entrando .ru-bloco li:nth-child(2) { animation-delay:1.38s; }
+body.ru-entrando .ru-bloco li:nth-child(3) { animation-delay:1.46s; }
+body.ru-entrando .ru-bloco li:nth-child(4) { animation-delay:1.54s; }
+body.ru-entrando .ru-bloco li:nth-child(5) { animation-delay:1.62s; }
+body.ru-entrando .ru-bloco li:nth-child(n+6) { animation-delay:1.7s; }
+@keyframes ru-sobe { from { opacity:0; transform:translateY(14px); } }
+/* Vapor: três fios que sobem do prato quando a comida é quente, só na abertura. */
+.ru-vapor { position:absolute; z-index:1; left:50%; top:22%; width:120px; height:110px; transform:translateX(-50%); pointer-events:none; }
+.ru-vapor i {
+  position:absolute; bottom:0; width:12px; height:70px; border-radius:50%; opacity:0;
+  border-left:4px solid rgb(255 255 255 / .9); filter:blur(2.5px);
+}
+:root[data-theme=dark] .ru-vapor i { border-left-color:rgb(255 255 255 / .5); }
+.ru-vapor i:nth-child(1) { left:24px; }
+.ru-vapor i:nth-child(2) { left:56px; }
+.ru-vapor i:nth-child(3) { left:88px; }
+body.ru-servindo.ru-quente .ru-vapor i { animation:ru-fumaca 2.4s ease-out 2 both; }
+body.ru-servindo.ru-quente .ru-vapor i:nth-child(1) { animation-delay:1.1s; }
+body.ru-servindo.ru-quente .ru-vapor i:nth-child(2) { animation-delay:1.45s; }
+body.ru-servindo.ru-quente .ru-vapor i:nth-child(3) { animation-delay:1.25s; }
+@keyframes ru-fumaca {
+  0% { opacity:0; transform:translateY(20px) scaleY(.6) skewX(0); }
+  30% { opacity:.85; }
+  100% { opacity:0; transform:translateY(-60px) scaleY(1.2) skewX(-14deg); }
+}
+.ru-prato, .ru-prato3d { width:100%; }
+.ru-svg { display:block; width:100%; height:auto; overflow:visible; }
+.ru-3d-tela { display:block; margin:0 auto; touch-action:pan-y; cursor:grab; outline:none; }
+.ru-3d-tela:active { cursor:grabbing; }
+.ru-fatia { cursor:pointer; outline:none; }
+.ru-fatia-borda { fill:none; stroke:transparent; stroke-width:5; transition:stroke var(--rapido); }
+.ru-fatia:hover .ru-fatia-borda, .ru-fatia:focus-visible .ru-fatia-borda { stroke:var(--destaque); }
+.ru-vazio path { fill:#f7f9fb; stroke:#b8c4d0; stroke-width:2.5; stroke-dasharray:8 8; }
+.ru-vazio text { fill:#8b9bb0; font:600 15px var(--fonte); text-anchor:middle; }
+.ru-vazio--carregando path { fill:#e8edf3; stroke:#dbe2ea; stroke-dasharray:none; animation:ru-brilha 1.1s ease-in-out infinite alternate; }
+@keyframes ru-brilha { to { fill:#dbe3ec; } }
+.ru-pote-fundo { fill:#fff; stroke:#d3dce6; stroke-width:2; }
+.ru-pote { filter:drop-shadow(0 3px 5px rgb(0 26 51 / .18)); }
+
+/* Sugestão do Milton: uma linha, sem cartão grande. */
+.ru-sugestao {
+  margin:-8px 0 0; display:flex; align-items:center; gap:10px; padding:8px 14px 8px 8px; border-radius:var(--r-pill);
+  background:var(--superficie); box-shadow:var(--sombra-1); font-size:var(--t-sm); color:var(--tinta-2); align-self:center; max-width:100%;
+}
+.ru-sugestao-av { display:grid; place-items:center; width:36px; height:36px; flex:none; border-radius:50%; background:#fff7dc; overflow:hidden; }
+.ru-sugestao-av svg { width:40px; height:40px; margin-top:6px; }
+#ru-sugestao-texto { font-weight:var(--peso-medio); }
+
+.ru-aviso { margin:0; padding:var(--e-3); border-radius:var(--r-md); background:var(--alerta-100); color:var(--alerta-600); font-size:var(--t-sm); }
+
+/* ---------- listas ---------- */
+.ru-bloco { display:flex; flex-direction:column; gap:var(--e-2); }
+.ru-bloco-cab { display:flex; align-items:baseline; justify-content:space-between; padding:0 2px; }
+.ru-bloco-cab h2 { margin:0; font-size:var(--t-lg); font-weight:var(--peso-titulo); letter-spacing:var(--entreletra-titulo); }
+.ru-bloco-cab small { color:var(--suave); font-size:var(--t-xs); }
+.ru-lista { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; border-radius:var(--r-lg); background:var(--superficie); box-shadow:var(--sombra-1); overflow:hidden; }
+.ru-lista li + li { border-top:1px solid var(--linha); }
+.ru-linha {
+  width:100%; display:flex; align-items:center; gap:var(--e-3); padding:10px var(--e-3) 10px 10px; border:0; background:none;
+  color:inherit; font:inherit; text-align:left; cursor:pointer; transition:background var(--rapido);
+}
+.ru-linha:hover, .ru-linha:focus-visible { background:var(--azul-50); }
+.ru-linha.sem { opacity:.55; }
+.ru-linha.atual { background:var(--azul-50); }
+.ru-linha-icone { display:grid; place-items:center; width:48px; height:48px; flex:none; border-radius:14px; background:var(--superficie-2); }
+.ru-linha-icone svg { width:42px; height:42px; }
+.ru-linha-texto { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
+.ru-linha-texto small { color:var(--suave); font-size:11px; font-weight:var(--peso-forte); text-transform:uppercase; letter-spacing:.05em; }
+.ru-linha-texto strong { font-size:var(--t-md); font-weight:var(--peso-forte); line-height:1.25; }
+.ru-linha-trocar { display:flex; align-items:center; gap:2px; flex:none; color:var(--azul-500); font-size:var(--t-xs); font-weight:var(--peso-forte); }
+.ru-linha-trocar svg { width:18px; height:18px; }
+.ru-etqs { display:flex; flex-wrap:wrap; gap:4px; margin-top:3px; }
+.ru-etq { padding:1px 7px; border-radius:var(--r-pill); font-size:10.5px; font-weight:var(--peso-forte); background:var(--alerta-100); color:var(--alerta-600); }
+.ru-etq.verde { background:var(--verde-100); color:var(--verde-800); }
+.ru-check { display:grid; place-items:center; width:28px; height:28px; border-radius:50%; flex:none; background:var(--superficie-2); color:var(--azul-500); font-weight:var(--peso-titulo); }
+.ru-linha[aria-pressed=true] .ru-check { background:var(--azul-500); color:#fff; }
+.ru-linha--esqueleto { height:68px; background:var(--superficie); animation:ru-pisca 1.1s ease-in-out infinite alternate; }
+@keyframes ru-pisca { to { background:var(--superficie-2); } }
+.ru-vazia { padding:var(--e-4); color:var(--suave); font-size:var(--t-sm); display:flex; flex-wrap:wrap; align-items:center; gap:var(--e-2); }
+
+.ru-alergenos { margin:0; padding:10px 14px; border-radius:var(--r-md); background:var(--alerta-100); color:var(--alerta-600); font-size:var(--t-sm); }
+
+/* ---------- fontes e rodapé ---------- */
+.ru-fontes { padding:var(--e-3) var(--e-4); border-radius:var(--r-lg); background:var(--superficie); box-shadow:var(--sombra-1); font-size:var(--t-sm); }
+.ru-fontes summary { cursor:pointer; font-weight:var(--peso-forte); }
+.ru-fontes ol { margin:var(--e-2) 0; padding-left:20px; color:var(--tinta-2); }
+.ru-fontes a { color:var(--azul-500); }
+.ru-fontes p { margin:var(--e-2) 0 0; color:var(--suave); font-size:var(--t-xs); }
+.ru-texto { margin:var(--e-2) 0; padding-top:var(--e-2); border-top:1px dashed var(--linha-forte); color:var(--tinta-2); }
+.ru-texto p { margin:0 0 6px; }
+.ru-rodape { margin:0 0 var(--e-4); font-size:var(--t-xs); color:var(--suave); line-height:1.5; text-align:center; }
+
+/* ---------- barra fixa ---------- */
+.ru-acoes {
+  position:fixed; left:0; right:0; bottom:0; z-index:10; display:flex; gap:var(--e-2); justify-content:center;
+  padding:10px var(--e-4) max(12px, env(safe-area-inset-bottom)); background:var(--vidro); backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px); box-shadow:0 -6px 20px rgb(var(--sombra-cor) / .12);
+}
+.ru-acao {
+  flex:1; max-width:460px; display:flex; align-items:center; justify-content:center; gap:10px; min-height:54px; padding:0 var(--e-5);
+  border-radius:var(--r-pill); background:var(--ru-noite); color:#fff; font:var(--peso-titulo) var(--t-md)/1 var(--fonte); text-decoration:none;
+  box-shadow:0 8px 18px rgb(0 42 84 / .3); transition:transform var(--rapido) var(--curva);
+}
+:root[data-theme=dark] .ru-acao { background:#2f80d4; }
+.ru-acao:active { transform:scale(.98); }
+.ru-acao svg { width:22px; height:22px; }
+.ru-acao--sec { flex:0 0 auto; padding:0 18px; background:var(--superficie); color:var(--azul-700); border:1.5px solid var(--linha-forte); box-shadow:none; }
+
+/* ---------- folha de troca ---------- */
+.ru-folha {
+  width:min(620px, 100%); max-height:82vh; margin:auto auto 0; padding:8px var(--e-4) max(var(--e-5), env(safe-area-inset-bottom));
+  border:0; border-radius:28px 28px 0 0; background:var(--fundo); color:var(--tinta); box-shadow:var(--sombra-3); overflow:auto;
+}
+.ru-folha[open] { animation:ru-folha-sobe .3s var(--curva); }
+.ru-folha::backdrop { background:rgb(0 26 51 / .45); backdrop-filter:blur(2px); }
+@keyframes ru-folha-sobe { from { transform:translateY(60px); opacity:0; } }
+@media (min-width:700px) { .ru-folha { margin:auto; border-radius:28px; } }
+.ru-folha-alca { width:40px; height:5px; margin:0 auto 8px; border-radius:3px; background:var(--linha-forte); }
+.ru-folha-cab { display:flex; align-items:center; justify-content:space-between; margin-bottom:var(--e-3); }
+.ru-folha-cab h2 { margin:0; font-size:var(--t-xl); font-weight:var(--peso-titulo); }
+.ru-fechar { display:grid; place-items:center; width:38px; height:38px; border:0; border-radius:50%; background:var(--superficie); color:var(--tinta-2); cursor:pointer; box-shadow:var(--sombra-1); }
+.ru-fechar svg { width:18px; height:18px; }
+
+@media (prefers-reduced-motion:reduce) {
+  .ru-folha[open], .ru-vazio--carregando path, .ru-linha--esqueleto, body.ru-servindo *, body.ru-entrando *, body.ru-tampado .ru-cloche { animation:none !important; }
+  body.ru-servindo .ru-cloche { opacity:0; }
+  .ru-vapor { display:none; }
+}

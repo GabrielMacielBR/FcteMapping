@@ -9,3 +9,4 @@ import '../styles/config.css';
 import './campus.ts';
 import './chat.tsx';
 import './config.ts';
+import './ru_cartao.ts';

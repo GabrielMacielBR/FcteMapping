@@ -49,7 +49,8 @@ def client(tmp_path):
 # Páginas do Vite: com build (frontend/dist) o HTML aponta para /static/<entrada>-<hash>.js;
 # sem build, para o fonte em /src/. Os testes aceitam os dois.
 ENTRADAS = {'campus': ('/src/campus/main.ts', '/static/campus-'), 'coleta': ('/src/coleta/main.ts', '/static/coleta-'), 'entrar': ('/src/entrar/main.ts', '/static/entrar-'),
-            'planta': ('/src/planta/main-planta.ts', '/static/planta-'), 'editor': ('/src/planta/main-editor.ts', '/static/editor-')}
+            'planta': ('/src/planta/main-planta.ts', '/static/planta-'), 'editor': ('/src/planta/main-editor.ts', '/static/editor-'),
+            'ru': ('/src/ru/main.ts', '/static/ru-')}
 
 
 def script_da_pagina(html: str) -> str:

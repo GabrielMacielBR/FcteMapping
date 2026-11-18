@@ -47,13 +47,14 @@ const PUBLICOS = [
   '/assets/data/viaduto.geojson',
 ];
 const DO_BUILD = (self.__WB_MANIFEST || []).map((e) => `/${(typeof e === 'string' ? e : e.url).replace(/^\//, '')}`);
-const SHELL_FILES = ['/', '/coleta', '/entrar', '/planta', '/planta/editar', ...PUBLICOS, ...DO_BUILD];
+const SHELL_FILES = ['/', '/coleta', '/entrar', '/planta', '/planta/editar', '/ru', ...PUBLICOS, ...DO_BUILD];
 
 // Páginas do app. Outras navegações (/docs, downloads de /api/export.*) vão direto à rede.
-const PAGES = ['/', '/entrar', '/coleta', '/planta', '/planta/editar'];
+const PAGES = ['/', '/entrar', '/coleta', '/planta', '/planta/editar', '/ru'];
 
 // Respostas pequenas que valem guardar para o app abrir configurado offline.
-const DATA_PATHS = ['/health', '/api/chat/estado', '/api/buildings', '/api/buildings/catalog', '/api/suggestions', '/api/form', '/api/consent'];
+// /api/ru/cardapio: sem rede, a tela do RU mostra o último cardápio visto (com aviso).
+const DATA_PATHS = ['/health', '/api/chat/estado', '/api/buildings', '/api/buildings/catalog', '/api/suggestions', '/api/form', '/api/consent', '/api/ru/cardapio'];
 
 sw.addEventListener('install', (event) => {
   event.waitUntil((async () => {

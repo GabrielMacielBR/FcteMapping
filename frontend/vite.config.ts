@@ -9,6 +9,7 @@ const PAGINAS: Record<string, string> = {
   '/coleta': '/coleta.html',
   '/planta': '/planta.html',
   '/planta/editar': '/editor.html',
+  '/ru': '/ru.html',
 };
 
 function rotasDasPaginas(): Plugin {
@@ -63,6 +64,8 @@ export default defineConfig({
             {name: 'maplibre', test: /node_modules[\\/]maplibre-gl/},
             {name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/},
             {name: 'leaflet', test: /node_modules[\\/]leaflet/},
+            // Prato 3D do RU (/ru): só baixa quando a tela pede.
+            {name: 'three', test: /node_modules[\\/]three[\\/]/},
           ],
         },
       },
@@ -72,6 +75,7 @@ export default defineConfig({
         entrar: resolve(import.meta.dirname, 'entrar.html'),
         planta: resolve(import.meta.dirname, 'planta.html'),
         editor: resolve(import.meta.dirname, 'editor.html'),
+        ru: resolve(import.meta.dirname, 'ru.html'),
       },
     },
   },

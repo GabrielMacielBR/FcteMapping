@@ -32,6 +32,7 @@ from .schemas import AnalysisResponse, Privacy
 from .tiles import SatelliteCache, TileCache, TileError
 from .plantas import carregar_iniciais, get_planta_store, registrar as registrar_plantas
 from .assistente import registrar as registrar_assistente
+from .ru import registrar as registrar_ru
 from .propostas import get_proposta_store, registrar as registrar_propostas
 from .web import cache_control, mount_frontend
 from . import sessao
@@ -167,6 +168,7 @@ def create_app(settings: Settings | None = None, *, tile_transport=None, chat_tr
               'photos': RateLimiter(max(240, settings.rate_limit_records * 4)),
               'errors': RateLimiter(30),
               'chat': RateLimiter(settings.rate_limit_chat),
+              'ru': RateLimiter(settings.rate_limit_ru),
               # Tentativas de login por IP: segura adivinhação de senha.
               'login': RateLimiter(10)}
     chave_sessao = sessao.chave(accounts, settings.session_secret.get_secret_value())
@@ -245,7 +247,7 @@ def create_app(settings: Settings | None = None, *, tile_transport=None, chat_tr
     # Mapa público (PUBLIC_MAP): só leitura do que a página inicial carrega.
     # Só o satélite: o mapa de ruas (OSM) é da coleta, que pede senha. Liberar /tiles/ inteiro
     # deixava qualquer pessoa usar o servidor como intermediário de mosaicos do OSM.
-    mapa_publico = re.compile(r'^(/|/sw\.js|/manifest\.webmanifest|/health|/assets/.*|/static/.*|/tiles/sat/.*|/api/plantas(/[^/]+)?)$')
+    mapa_publico = re.compile(r'^(/|/sw\.js|/manifest\.webmanifest|/health|/assets/.*|/static/.*|/tiles/sat/.*|/api/plantas(/[^/]+)?|/ru|/api/ru/cardapio)$')
 
     # O assistente fica na mesma página e só lê o que já é público (mapas e documentos da UnB).
     # O limite por IP (RATE_LIMIT_CHAT) segura abuso.
@@ -379,6 +381,8 @@ def create_app(settings: Settings | None = None, *, tile_transport=None, chat_tr
 
     # ---------- assistente (chat: porta de entrada do app) ----------
     registrar_assistente(app, settings, todas_plantas, throttle, chat_transport)
+    # Cardápio do RU para a tela /ru (prato), também pelo RUmo.
+    registrar_ru(app, settings, throttle, chat_transport)
     registrar_propostas(app, get_proposta_store(settings, store), pode_moderar=pode_editar_mapas,
                         autor=author, individual=individual, throttle=throttle)
 

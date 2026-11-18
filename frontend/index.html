@@ -139,6 +139,15 @@
             </span>
           </button>
         </div>
+        <!-- RU agora: resumo da refeição da vez (src/campus/ru_cartao.ts), leva à tela /ru. -->
+        <a id="ru-cartao" class="ru-cartao" href="/ru" aria-label="Cardápio do RU">
+          <span id="ru-cartao-prato" class="ru-cartao-prato" aria-hidden="true"></span>
+          <span class="ru-cartao-txt">
+            <span class="ru-cartao-cab"><strong>RU agora</strong><small id="ru-cartao-quando">Restaurante Universitário</small></span>
+            <span id="ru-cartao-itens" class="ru-cartao-itens">Veja o cardápio montado no prato</span>
+          </span>
+          <svg class="ru-cartao-seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </a>
         <div id="atalhos" class="cp-quick" role="group" aria-label="Encontrar no campus"></div>
         <button id="compartilhar-local" class="cp-share-me" type="button">
           <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1"/></svg></span>
@@ -201,6 +210,10 @@
             </button>
           </div>
           <a id="d-ficha" class="u-btn u-btn--fantasma u-btn--bloco" href="/planta" hidden><span class="rotulo"></span></a>
+          <a id="d-cardapio" class="u-btn u-btn--bloco" href="/ru" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="3"/><path d="M2.5 3v6a2 2 0 002 2M4.5 3v18M21 3c-1.6 1.2-2 3.2-2 6v3h2v9"/></svg>
+            <span class="rotulo">Ver o cardápio no prato</span>
+          </a>
         </div>
         <p id="d-nota" class="cp-foot" hidden></p>
       </article>

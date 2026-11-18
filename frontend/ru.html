@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#002a54">
+  <title>RU Gama · Campus FCTE</title>
+  <meta name="description" content="O que tem para comer no RU da FCTE (Gama) agora ou na próxima refeição, montado no prato.">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/assets/icons/icon-192.png" sizes="192x192">
+  <script src="/assets/js/tema.js"></script>
+  <script type="module" src="/src/ru/main.ts"></script>
+</head>
+<!-- ru-tampado desde o HTML: a tampa já cobre o prato no primeiro quadro, antes do JS (sem piscar no F5). -->
+<body class="ru-tampado">
+  <header class="ru-hero">
+    <div class="ru-barra">
+      <a class="ru-icone-btn" href="/#mesp" aria-label="Voltar ao mapa do campus">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </a>
+      <div class="ru-marca">
+        <h1>RU Gama</h1>
+        <p>Restaurante Universitário · MESP</p>
+      </div>
+      <a id="ru-milton" class="ru-icone-btn" href="/?pergunta=o+que+tem+no+almo%C3%A7o+do+RU+hoje" aria-label="Perguntar ao Milton">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 01-11.6 7.1L4 20.5l1.4-5A8 8 0 1121 12z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01" stroke-width="3"/></svg>
+      </a>
+    </div>
+
+    <div id="ru-dias" class="ru-dias" role="tablist" aria-label="Dia"></div>
+    <div id="ru-refeicoes" class="ru-refeicoes" role="tablist" aria-label="Refeição"></div>
+  </header>
+
+  <main class="ru">
+    <section class="ru-palco" aria-live="polite">
+      <div class="ru-modo" role="radiogroup" aria-label="Como ver o prato">
+        <button id="ru-modo-3d" type="button" role="radio" aria-checked="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>
+          <span>3D</span>
+        </button>
+        <button id="ru-modo-leve" type="button" role="radio" aria-checked="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4C10 4 5 9 5 19"/><path d="M5 19c8 0 13-5 15-15M9 15l4-4"/></svg>
+          <span>Leve</span>
+        </button>
+      </div>
+      <div class="ru-mesa">
+        <div id="ru-prato" class="ru-prato"></div>
+        <div id="ru-prato3d" class="ru-prato3d" hidden></div>
+        <!-- Abertura: a tampa (cloche) sobe e o vapor sai da comida. Só enfeite. -->
+        <svg id="ru-cloche" class="ru-cloche" viewBox="0 0 200 150" aria-hidden="true">
+          <path d="M14 130a86 86 0 01172 0z" fill="#d3dbe4"/>
+          <path d="M140 54a86 86 0 0146 76h-30a70 70 0 00-16-76z" fill="#b9c5d1"/>
+          <path d="M40 92a64 64 0 0130-36" stroke="#ffffff" stroke-width="7" fill="none" stroke-linecap="round"/>
+          <rect x="6" y="128" width="188" height="10" rx="5" fill="#9aa8b6"/>
+          <rect x="90" y="32" width="20" height="14" rx="6" fill="#9aa8b6"/><circle cx="100" cy="30" r="10" fill="#b9c5d1"/>
+        </svg>
+        <div id="ru-vapor" class="ru-vapor" aria-hidden="true"><i></i><i></i><i></i></div>
+      </div>
+    </section>
+
+    <p id="ru-sugestao" class="ru-sugestao">
+      <span id="ru-milton-av" class="ru-sugestao-av" aria-hidden="true"></span>
+      <span id="ru-sugestao-texto">Montando seu prato…</span>
+    </p>
+
+    <p id="ru-aviso" class="ru-aviso" hidden></p>
+
+    <section class="ru-bloco" aria-labelledby="ru-t-prato">
+      <div class="ru-bloco-cab">
+        <h2 id="ru-t-prato">No prato</h2>
+        <small>Toque para trocar</small>
+      </div>
+      <ul id="ru-lista" class="ru-lista"></ul>
+    </section>
+
+    <section id="ru-bloco-acomp" class="ru-bloco" aria-labelledby="ru-t-acomp">
+      <div class="ru-bloco-cab">
+        <h2 id="ru-t-acomp">Acompanha</h2>
+        <small>Toque para tirar ou pôr</small>
+      </div>
+      <ul id="ru-acomp" class="ru-lista"></ul>
+    </section>
+
+    <p id="ru-alergenos" class="ru-alergenos" hidden></p>
+
+    <details class="ru-fontes">
+      <summary>Fontes e horários</summary>
+      <ol id="ru-fontes"></ol>
+      <div id="ru-texto" class="ru-texto" hidden></div>
+      <p id="ru-horarios"></p>
+    </details>
+    <p class="ru-rodape">Cardápio pelo <strong>RUmo</strong> (Grupo 04), a partir dos documentos da DRU/UnB. Pode mudar sem aviso.</p>
+  </main>
+
+  <nav class="ru-acoes" aria-label="Ações">
+    <a id="ru-mapa" class="ru-acao ru-acao--sec" href="/#mesp">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0113 0C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10" r="2.4"/></svg>
+      <span>Mapa</span>
+    </a>
+    <a id="ru-rota" class="ru-acao" href="/#rota=|mesp">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 2.6a2 2 0 012.8 0l8 8a2 2 0 010 2.8l-8 8a2 2 0 01-2.8 0l-8-8a2 2 0 010-2.8z" fill="currentColor"/><path d="M9 15v-2.5a2 2 0 012-2h4.5M13.5 8l2.5 2.5-2.5 2.5" fill="none" stroke="#002a54" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Como chegar ao RU</span>
+    </a>
+  </nav>
+
+  <dialog id="ru-folha" class="ru-folha" aria-labelledby="ru-folha-titulo">
+    <div class="ru-folha-alca" aria-hidden="true"></div>
+    <div class="ru-folha-cab">
+      <h2 id="ru-folha-titulo"></h2>
+      <button id="ru-folha-fechar" class="ru-fechar" type="button" aria-label="Fechar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div id="ru-folha-corpo" class="ru-folha-corpo"></div>
+  </dialog>
+</body>
+</html>

@@ -989,7 +989,9 @@ function corClara(cor: string): boolean {
   return .2126 * r + .7152 * g + .0722 * b > .4;
 }
 
-const BOTOES = ['d-rota', 'd-entrar', 'd-fotografar', 'd-ficha', 'd-coletar', 'd-compartilhar'];
+const BOTOES = ['d-rota', 'd-entrar', 'd-fotografar', 'd-ficha', 'd-coletar', 'd-compartilhar', 'd-cardapio'];
+// Prédio do RU: o cartão leva também à tela do cardápio (/ru).
+const PREDIO_RU = 'mesp';
 
 function detalhe({tipo, nome, fatos, cor, botoes, nota}:
   {tipo: string; nome: string; fatos: HTMLElement[]; cor?: string; botoes: Record<string, {href?: string; texto?: string} | null>; nota?: string}): void {
@@ -1025,7 +1027,8 @@ function selecionarPredio(f: Feicao, voar = false): void {
   detalhe({
     tipo: planta ? 'Prédio · mapa por dentro' : p.tipo === 'quadra' ? 'Área esportiva' : 'Prédio',
     nome: nomeDoPredio(f), fatos,
-    botoes: {'d-rota': null, ...(planta ? {'d-entrar': null, 'd-ficha': {href: `/planta?predio=${encodeURIComponent(planta.id)}`, texto: 'Mapa interno completo'}} : {'d-coletar': null}), 'd-compartilhar': null},
+    botoes: {'d-rota': null, ...(planta ? {'d-entrar': null, 'd-ficha': {href: `/planta?predio=${encodeURIComponent(planta.id)}`, texto: 'Mapa interno completo'}} : {'d-coletar': null}), 'd-compartilhar': null,
+      ...((planta?.id ?? p.predio) === PREDIO_RU ? {'d-cardapio': null} : {})},
     nota: planta ? '' : 'Este prédio ainda não tem planta no mapa. A coleta funciona pelo GPS.',
   });
   atualizarRotulosPredio();

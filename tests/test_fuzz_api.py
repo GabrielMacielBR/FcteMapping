@@ -160,7 +160,7 @@ def test_mapas_grandes_vao_comprimidos_e_revalidam(client):
     assert r.json()['type'] == 'FeatureCollection'  # o httpx já descomprimiu
     de_novo = client.get('/assets/data/ued.geojson', headers={'If-None-Match': r.headers['etag']})
     assert de_novo.status_code == 304
-    for pagina in ('/', '/coleta', '/planta', '/planta/editar'):
+    for pagina in ('/', '/coleta', '/planta', '/planta/editar', '/ru'):
         assert client.get(pagina).headers['cache-control'] == 'no-cache'
     # API e fotos continuam sem guardar; imagem não passa pelo gzip.
     assert client.get('/api/records').headers['cache-control'] == 'no-store'
@@ -183,7 +183,7 @@ def test_service_worker_muda_quando_o_frontend_muda(client, monkeypatch, tmp_pat
 
 
 def test_cabecalhos_de_seguranca_em_todas_as_paginas(client):
-    for caminho in ('/', '/coleta', '/planta', '/planta/editar', '/api/plantas', '/assets/js/tema.js', '/sw.js'):
+    for caminho in ('/', '/coleta', '/planta', '/planta/editar', '/ru', '/api/plantas', '/assets/js/tema.js', '/sw.js'):
         r = client.get(caminho)
         assert r.headers['x-content-type-options'] == 'nosniff'
         csp = r.headers['content-security-policy']

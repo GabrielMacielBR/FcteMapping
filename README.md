@@ -67,6 +67,20 @@ Os estados são `answered` (respondido), `insufficient` (faltam evidências) e `
 
 Com `PUBLIC_MAP=true` (padrão), o assistente abre sem login, como o mapa: ele só lê o que já é público (salas e documentos oficiais). `RATE_LIMIT_CHAT` (padrão 30) limita perguntas por minuto por conta ou IP. O chat precisa de rede; o mapa e a coleta continuam funcionando offline.
 
+## Cardápio do RU (`/ru`)
+
+`/ru` mostra a refeição da vez (aberta agora ou a próxima, na hora de Brasília) numa bandeja vista de cima. No prato ficam salada, prato principal (ou a opção vegetariana, num interruptor), guarnição, feijão e arroz. Na bandeja ficam o refresco, a sobremesa e o molho. No café da manhã, o prato tem pão, complemento e fruta. Tocar num alimento mostra o nome, os alérgenos marcados e a fonte `[n]`. Dá para trocar o dia (de 7 dias atrás a 14 à frente) e a refeição. A tela tem ainda **Como chegar ao RU** (`/#rota=|mesp`), **Ver no mapa** e **Perguntar ao Milton**.
+
+- **Dados.** `GET /api/ru/cardapio?data=&refeicao=&hora=` (`backend/ru.py`) pergunta ao **RUmo** pelo mesmo contrato `/perguntar` do chat. O pedido traz a data no contexto e a lista "- Categoria: item [n]". A resposta é lida por regras: só linhas de lista ou "Rótulo: itens" contam, e prosa, horário e preço ficam de fora. Sem item reconhecido, o prato fica com os lugares vazios e o texto do RUmo aparece embaixo. A tela nunca inventa comida.
+- **Cache.** O cardápio fica guardado no servidor por `RU_CACHE_MINUTES` (30). Se o RUmo falhar, a tela tenta de novo depois de 2 minutos. Só consultas novas contam em `RATE_LIMIT_RU`.
+- **Reserva.** `config/ru_cardapio.json` entra só quando o RUmo não traz o dia. Ele é preenchido à mão a partir do "Cardápio Gama" de ru.unb.br.
+- **Horários.** Ficam em `config/ru.json`. Os do Gama, conferidos em [ru.unb.br/unidades](https://ru.unb.br/unidades/), são: seg. a sex., café 7h–9h30, almoço 11h–14h30, jantar 17h–19h30.
+- **Demonstração.** `/ru?exemplo=1` mostra um cardápio de demonstração (pratos típicos do bandejão, fixos por data), sem consultar o RUmo e sem aviso na tela. `RU_SIMULAR_SEM_RUMO=true` faz o mesmo sempre que o RUmo não responder. O padrão é `false`: ligado, quem abre a tela vê pratos e alérgenos que o RU pode não servir. A API marca `origem: "simulado"`.
+- **Hora simulada.** `?hora=HH:MM` simula outra hora, como no painel do tempo.
+- **Acesso.** A página é pública com `PUBLIC_MAP=true`, como o mapa. Offline, abre com o último cardápio visto.
+- **Integrações.** O cartão do prédio do RU no mapa tem **Ver o cardápio no prato**. No chat, respostas do RUmo sobre cardápio ganham **Ver no prato** e **Como chegar ao RU**. O app instalado tem o atalho "Cardápio do RU".
+- **Desenho.** O desenho (`frontend/src/ru/prato.ts`) é SVG gerado no navegador a partir do nome de cada item: frango grelhado, feijão preto, suco de uva e assim por diante. O mesmo nome sai sempre com o mesmo desenho.
+
 ## Identidade visual
 
 Todas as telas usam o design system de `frontend/src/styles/tokens.css`: azul UnB `#003366`, verde UnB `#006633`, neutros levemente azulados e componentes `u-btn`, `u-fab`, `u-chip` e `u-tag`. O assistente (`chat.css`, prefixo `as-`) usa só esses tokens. O alto contraste (☀) da coleta continua valendo por cima de tudo.

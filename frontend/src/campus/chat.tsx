@@ -6,10 +6,12 @@
    O painel é um componente React (montado no lugar de #assistente-raiz). O que fica fora
    dele (botão flutuante e cartão do Milton, balão de boas-vindas, window.milton) continua
    aqui embaixo e conversa com o painel pela loja `estado`.
-   Tudo que vem do servidor é renderizado como texto pelo React (nunca como HTML). */
+   Tudo que vem do servidor é renderizado como texto pelo React (nunca como HTML). A exceção é o
+   prato do RU (parte.prato): o SVG é desenhado aqui por src/ru/prato.ts, que escapa os nomes. */
 import {Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode} from 'react';
 import {createRoot} from 'react-dom/client';
 import {miltonSvg, montarMilton, type Milton} from './milton.ts';
+import {EXTRAS as EXTRAS_RU, GRUPOS_DESJEJUM, GRUPOS_PRATO, NOME_GRUPO, desenharPrato, grupoDe, icone, type Item} from '../ru/prato.ts';
 import {Loja, useLoja} from './loja.ts';
 import {$} from '../shared/dom.ts';
 
@@ -25,7 +27,10 @@ interface Parte {
   grupo?: string; dominio?: string; rotulo?: string; resposta?: string; encontrou_base?: boolean; indisponivel?: boolean;
   fontes?: Fonte[]; alertas?: string[]; acoes?: {url: string; rotulo: string}[];
   request_id?: string; base_version?: string; modelo?: string; backend?: string;
+  prato?: PratoRU;
 }
+// Prato do RU que vem junto da resposta do RUmo sobre cardápio (backend/ru.py, prato_do_chat).
+interface PratoRU {data: string; dia_semana: string; refeicao: {id: string; nome: string; inicio: string; fim: string}; itens: Item[]; url: string}
 interface Resposta {partes?: Parte[]; milton?: {fala: string; humor: string}; erro?: string; offline?: boolean}
 interface Turno {pergunta: string; resposta: Resposta | null}
 
@@ -130,6 +135,39 @@ function Avatar() {
   return <span className="as-av" aria-hidden="true" dangerouslySetInnerHTML={{__html: rostinho}} />;
 }
 
+/* O prato do dia desenhado na conversa, para ver o que é a comida. Mesmo desenho da tela /ru
+   (modo leve), com o primeiro item de cada grupo; "Montar meu prato" abre a tela completa. */
+function PratoNoChat({prato}: {prato: PratoRU}) {
+  const itens = Array.isArray(prato.itens) ? prato.itens.filter((i) => i && typeof i.nome === 'string') : [];
+  if (!itens.length) return null;
+  const grupos = prato.refeicao?.id === 'desjejum' ? GRUPOS_DESJEJUM : GRUPOS_PRATO;
+  const escolha = Object.fromEntries(grupos.map((g) => [g, itens.find((i) => grupoDe(i.categoria) === g && i.categoria !== 'vegetariano')
+    || itens.find((i) => grupoDe(i.categoria) === g) || null]));
+  const extras = itens.filter((i) => !grupos.includes(grupoDe(i.categoria)) && (EXTRAS_RU.includes(i.categoria) || !GRUPOS_PRATO.includes(grupoDe(i.categoria))));
+  const svg = desenharPrato({grupos, escolha, extras});
+  const linhas = [...grupos.filter((g) => escolha[g]).map((g) => [g, escolha[g]!] as const), ...extras.map((i) => [i.categoria, i] as const),
+    ...itens.filter((i) => i.categoria === 'vegetariano' && !Object.values(escolha).includes(i)).map((i) => ['proteina', i] as const)];
+  const [, mes, dia] = String(prato.data || '').split('-');
+  return (
+    <figure className="as-prato">
+      <figcaption>
+        <strong>{prato.refeicao?.nome || 'Refeição'}</strong>
+        <span>{`${prato.dia_semana || ''}${dia ? `, ${dia}/${mes}` : ''}${prato.refeicao?.inicio ? ` · ${prato.refeicao.inicio}–${prato.refeicao.fim}` : ''}`}</span>
+      </figcaption>
+      <div className="as-prato-svg" dangerouslySetInnerHTML={{__html: svg}} />
+      <ul className="as-prato-itens">
+        {linhas.map(([g, item], i) => (
+          <li key={i}>
+            <span className="as-prato-ico" dangerouslySetInnerHTML={{__html: icone(g, item)}} />
+            <span><small>{item.categoria === 'vegetariano' ? 'Vegetariana' : NOME_GRUPO[g] || g}</small>{item.nome}</span>
+          </li>
+        ))}
+      </ul>
+      <Link url={prato.url || '/ru'} className="u-btn u-btn--principal as-prato-btn">Montar meu prato</Link>
+    </figure>
+  );
+}
+
 function CartaoParte({p}: {p: Parte}) {
   const fontes = Array.isArray(p.fontes) ? p.fontes : [];
   const classes = ['as-parte', p.grupo];
@@ -146,6 +184,7 @@ function CartaoParte({p}: {p: Parte}) {
         <span className="as-selo">{p.rotulo || 'Assistente'}</span>
         {sub ? <span className="as-sub">{sub}</span> : null}
       </div>
+      {p.prato ? <PratoNoChat prato={p.prato} /> : null}
       <div className="as-texto"><Blocos texto={p.resposta} fontes={fontes} /></div>
       {alertas.length ? (
         <p className="as-alerta">{`Confira na fonte: ${alertas.join(', ')} não aparece${alertas.length > 1 ? 'm' : ''} nos trechos usados.`}</p>

@@ -25,7 +25,7 @@ log = logging.getLogger(__name__)
 FRONTEND = Path(__file__).resolve().parents[1] / 'frontend'
 # Rota -> HTML do build (vite.config.ts, rolldownOptions.input).
 HTML = {'/': 'index.html', '/entrar': 'entrar.html', '/coleta': 'coleta.html',
-        '/planta': 'planta.html', '/planta/editar': 'editor.html'}
+        '/planta': 'planta.html', '/planta/editar': 'editor.html', '/ru': 'ru.html'}
 # Páginas do app: o navegador pode guardar, mas confere com o servidor antes de usar.
 PAGINAS = frozenset({*HTML, '/manifest.webmanifest'})
 # Já comprimidos (foto, mosaico, planilha) ou binários: gzip só gastaria CPU.
@@ -116,6 +116,11 @@ def mount_frontend(app: FastAPI, settings: Settings | None = None):
     def editor_planta():
         """Editor dos mapas internos: blocos, nomes, andares e planta de fundo."""
         return pagina('/planta/editar')
+
+    @app.get('/ru', include_in_schema=False)
+    def ru():
+        """Cardápio do RU da refeição da vez, desenhado num prato visto de cima."""
+        return pagina('/ru')
 
     @app.get('/manifest.webmanifest', include_in_schema=False)
     def manifest():

@@ -17,6 +17,7 @@
   ],
   "shortcuts": [
     {"name": "Mapa interno", "url": "/planta", "icons": [{"src": "/assets/icons/icon-192.png", "sizes": "192x192"}]},
-    {"name": "Nova coleta", "url": "/coleta", "icons": [{"src": "/assets/icons/icon-192.png", "sizes": "192x192"}]}
+    {"name": "Nova coleta", "url": "/coleta", "icons": [{"src": "/assets/icons/icon-192.png", "sizes": "192x192"}]},
+    {"name": "Cardápio do RU", "url": "/ru", "icons": [{"src": "/assets/icons/icon-192.png", "sizes": "192x192"}]}
   ]
 }

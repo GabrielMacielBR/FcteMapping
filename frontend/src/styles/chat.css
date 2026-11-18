@@ -521,3 +521,19 @@ body.mi-offline .mi-avatar { filter:grayscale(1) opacity(.65); }
   background:#2a1c10; color:var(--mi-gravata); font:800 11px/1 var(--fonte); letter-spacing:.06em; }
 .mi-linha .mi-ia { height:24px; min-width:32px; font-size:12px; }
 :root[data-theme=dark] .mi-linha .mi-ia { background:var(--mi-gravata); color:#2a1c10; }
+
+/* Prato do RU dentro da resposta do RUmo (cardápio). */
+.as-prato { margin:4px 0 10px; padding:10px; border-radius:var(--r-lg); background:var(--superficie-2); border:1px solid var(--linha); }
+.as-prato figcaption { display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin-bottom:4px; }
+.as-prato figcaption strong { font-size:var(--t-md); }
+.as-prato figcaption span { color:var(--suave); font-size:var(--t-xs); text-transform:capitalize; }
+.as-prato-svg { max-width:280px; margin:0 auto; }
+.as-prato-svg svg { display:block; width:100%; height:auto; }
+.as-prato-svg .ru-pote-fundo { fill:#fff; stroke:#d3dce6; stroke-width:2; }
+.as-prato-itens { list-style:none; margin:6px 0 8px; padding:0; display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:4px 8px; }
+.as-prato-itens li { display:flex; align-items:center; gap:6px; min-width:0; font-size:var(--t-sm); font-weight:var(--peso-medio); line-height:1.2; }
+.as-prato-itens li > span:last-child { min-width:0; display:flex; flex-direction:column; }
+.as-prato-itens small { color:var(--suave); font-size:10px; font-weight:var(--peso-forte); text-transform:uppercase; letter-spacing:.05em; }
+.as-prato-ico { display:grid; width:30px; height:30px; flex:none; }
+.as-prato-ico svg { width:100%; height:100%; }
+.as-prato-btn { width:100%; }

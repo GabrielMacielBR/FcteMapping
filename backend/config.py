@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     # Prédios que aparecem no mapa interno antes de qualquer edição.
     plantas_config_path: Path = ROOT / 'config' / 'plantas' / 'predios.json'
     consent_path: Path = ROOT / 'config' / 'consent.json'
+    # Tela /ru: horários da unidade e cardápio de reserva (quando o RUmo não traz o dia).
+    ru_config_path: Path = ROOT / 'config' / 'ru.json'
+    ru_cardapio_path: Path = ROOT / 'config' / 'ru_cardapio.json'
 
     # --- censura automática ---
     # off: nunca detecta. auto: censura se o detector existir. required: recusa envio sem detector.
@@ -113,6 +116,13 @@ class Settings(BaseSettings):
     g09_api_token: SecretStr = SecretStr('')
     g09_timeout_seconds: int = Field(default=120, ge=5, le=300)
     rate_limit_chat: int = Field(default=30, ge=0, le=1000)
+    # Cardápio do RU (/api/ru/cardapio): quanto tempo a resposta do RUmo fica guardada no servidor,
+    # e quantas consultas novas ao RUmo por minuto (respostas guardadas não contam).
+    ru_cache_minutes: int = Field(default=30, ge=1, le=1440)
+    rate_limit_ru: int = Field(default=20, ge=0, le=1000)
+    # Apresentação: sem resposta do RUmo, a tela /ru mostra o cardápio de demonstração, sem aviso.
+    # Desligado por padrão: ligado, quem abre a tela vê pratos que o RU pode não servir.
+    ru_simular_sem_rumo: bool = False
 
     def users(self) -> dict[str, str]:
         """Contas válidas. Sem APP_USERS, cai para a conta única compartilhada."""

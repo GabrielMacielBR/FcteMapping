@@ -48,6 +48,8 @@ def tokens(texto: str) -> list[str]:
 # ---------------------------------------------------------------- roteamento por regras
 
 RU = r'\b(ru|restaurante|refeic\w*|almoc\w*|jantar?|janta|cafe da manha|desjejum|cardapio\w*|comida|vegetarian\w*|vegan\w*|bandejao|prato\w*|gratuidade|refeitorio)\b'
+# Pergunta sobre o que se come (não preço nem gratuidade): ganha o atalho para a tela /ru.
+CARDAPIO = r'\b(cardapio\w*|almoc\w*|jantar?|janta|cafe da manha|desjejum|comida|comer|prato\w*|vegetarian\w*|vegan\w*|sobremesa|o que tem)\b'
 FLUXO = (r'\b(disciplinas?|materias?|pre.?requisitos?|prerequisitos?|co.?requisitos?|fluxos?|fluxogramas?|semestres?|creditos?|'
          r'matricula\w*|ementas?|optativas?|obrigatorias?|tcc|estagio\w*|calendario|trancamento|curriculo|ppc|'
          r'cursar|reprova\w*|[a-z]{3}\d{4})\b')
@@ -495,13 +497,30 @@ def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=Non
             tarefas['grupo09'] = parte_grupo09(rotas['grupo09'], contexto, str(request.base_url))
         if 'grupo04' in rotas:
             tarefas['grupo04'] = perguntar_rumo(settings, rotas['grupo04'], contexto, transport)
+        # Pergunta de cardápio: o prato do dia vem junto, para o chat desenhar (mesma consulta da tela /ru).
+        prato = None
+        ru_prato = getattr(request.app.state, 'ru_prato', None)
+        if 'grupo04' in rotas and ru_prato and re.search(CARDAPIO, normalizar(rotas['grupo04'])):
+            prato = asyncio.ensure_future(ru_prato(request, rotas['grupo04']))
         resultados = await asyncio.gather(*tarefas.values(), return_exceptions=True)
+        if prato is not None:
+            try:
+                prato = await prato
+            except Exception as exc:  # o prato é enfeite: a resposta do RUmo sai mesmo sem ele
+                log.info('Prato do chat indisponível: %s', type(exc).__name__)
+                prato = None
         partes = []
         for grupo, parte in zip(tarefas, resultados):
             if isinstance(parte, BaseException):
                 log.warning('Consulta %s: %s falhou (%s)', request_id, grupo, type(parte).__name__)
                 parte = indisponivel(grupo, 'Não foi possível consultar este serviço. As outras partes continuam disponíveis.', 503)
             parte = {'acoes': [], 'alertas': []} | parte
+            if grupo == 'grupo04' and re.search(CARDAPIO, normalizar(rotas[grupo])):
+                # Cardápio: a tela /ru desenha a refeição no prato; o texto continua sendo o do RUmo.
+                if prato:
+                    parte['prato'] = prato
+                parte['acoes'] = [*parte['acoes'], {'rotulo': 'Ver no prato', 'url': prato['url'] if prato else '/ru'},
+                                  {'rotulo': 'Como chegar ao RU', 'url': link_rota('mesp'), 'rota': True}]
             partes.append(parte | {'rotulo': parte.get('rotulo') or ROTULOS[grupo], 'pergunta': rotas[grupo]})
         if len(partes) > 1 and any(p['encontrou_base'] for p in partes):
             if roteamento == 'regras':
