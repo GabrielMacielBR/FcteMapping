@@ -30,6 +30,7 @@ from .config import Settings
 from .consultas_rag import perguntar_grupo09, perguntar_rumo, indisponivel
 from .navegacao import pedido_navegacao, navegacao_pelo_mapa
 from .transporte import eh_transporte, iniciar_consulta
+from .conversa import conversa_prioritaria, FONTES_ACOLHIMENTO
 
 log = logging.getLogger('coleta.assistente')
 FUSO = ZoneInfo('America/Sao_Paulo')
@@ -94,8 +95,6 @@ def rotear_por_regras(pergunta: str) -> dict[str, str]:
             rotas.setdefault(g, []).append(parte)
     if not rotas:
         grupos = grupos_do_texto(pergunta)
-        if not grupos and not CUMPRIMENTO.match(normalizar(pergunta)):
-            grupos = ['grupo09', 'grupo04']  # sem pista: os dois tentam, quem não souber diz
         return {g: pergunta.strip() for g in grupos}
     # Frases sem pista ("Estou na UAC.") são contexto: vão junto de cada subpergunta.
     contexto = ' '.join(soltas)
@@ -136,7 +135,13 @@ class LLM:
             raise LLMError('Resposta do LLM em formato inesperado.') from None
 
 
-ROTEADOR = """Você é o roteador do assistente do campus FCTE/UnB (Gama). Há três destinos:
+ROTEADOR = """Você é o roteador do Milton, assistente do campus FCTE/UnB (Gama).
+Milton é o nome DO ASSISTENTE. O nome do usuário é desconhecido; não o chame de Milton.
+Cumprimentos, agradecimentos, correções de nome e perguntas sobre sua identidade são conversa,
+não são pesquisa documental. Para pedidos ambíguos, peça esclarecimento no campo conversa.
+Perguntas fora do contexto do campus recebem uma explicação curta do seu escopo, sem chamar RAGs.
+Nunca escolha os dois RAGs por falta de informação. Só escolha ambos se houver assuntos dos dois domínios.
+Há três destinos:
 - "grupo09": biblioteca (cabines, estudo, doações, empréstimos), serviços estudantis gerais, saúde,
   acessibilidade, infraestrutura e localização de salas, laboratórios e prédios. O mapa é uma ferramenta desse domínio.
 - "grupo04": Restaurante Universitário (preços, cardápio, horários, gratuidade) e disciplinas (pré-requisitos, fluxo, matrícula, calendário).
@@ -154,7 +159,8 @@ Leia o histórico e a última mensagem. Responda SOMENTE com um JSON, sem texto 
 {"grupo09": "<pergunta completa e autônoma sobre serviços/infraestrutura/localização, ou null>",
  "grupo04": "<pergunta completa e autônoma só sobre RU/disciplinas, ou null>",
  "transporte": "<pergunta completa sobre ônibus até a FCTE, ou null>",
- "conversa": "<resposta curta e simpática SÓ se for cumprimento, agradecimento ou pergunta sobre você; senão null>"}
+ "tipo": "<consulta, conversa, esclarecimento ou fora_escopo>",
+ "conversa": "<resposta curta para conversa, esclarecimento ou explicação do escopo; senão null>"}
 Reescreva cada pergunta resolvendo referências ao histórico ("e no andar de cima?"). Onde a pessoa ESTÁ
 ("estou na UAC") é ponto de partida: não diga que o lugar procurado fica nesse prédio. Não responda a pergunta em si."""
 
@@ -182,9 +188,25 @@ async def rotear_com_llm(llm: LLM, pergunta: str, historico: list[dict]) -> tupl
              if isinstance(dados.get(g), str) and dados[g].strip() and dados[g].strip().lower() != 'null'}
     conversa_txt = dados.get('conversa')
     conversa_txt = conversa_txt.strip()[:600] if isinstance(conversa_txt, str) and conversa_txt.strip().lower() not in ('', 'null') else None
-    if not CUMPRIMENTO.match(normalizar(pergunta)) or grupos_do_texto(pergunta):
-        conversa_txt = None  # Conteúdo factual sempre precisa passar por um dos serviços.
+    explicitos = set(grupos_do_texto(pergunta))
+    if explicitos:
+        rotas = {g: p for g, p in rotas.items() if g in explicitos}
+    elif len(rotas) > 1:
+        rotas = {}  # Não aceitar fan-out especulativo da LLM.
+    if (rotas or explicitos
+            or dados.get('tipo') not in {'conversa', 'esclarecimento', 'fora_escopo'}):
+        conversa_txt = None  # Respostas factuais exigem evidências dos serviços.
     return rotas, conversa_txt
+
+
+def dominio_do_complemento(pergunta: str, historico: list[dict]) -> str | None:
+    """Só retoma um domínio quando há uma referência explícita ao turno anterior."""
+    t = normalizar(pergunta)
+    if not re.search(r'^(?:e\b|(?:mas )?e (?:quanto|como|quando)|sobre isso\b)|\b(?:nesse caso|nesse local|nesse lugar|ali|la)\b', t):
+        return None
+    anterior = next((h['texto'] for h in reversed(historico) if h['papel'] == 'usuario'), '')
+    grupos = grupos_do_texto(anterior)
+    return grupos[0] if len(grupos) == 1 else None
 
 
 def pede_localizacao(texto: str) -> bool:
@@ -539,6 +561,15 @@ def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=Non
         inicio = time.monotonic()
         request_id = str(uuid4())
         historico = [h.model_dump() for h in entrada.historico]
+        direta = conversa_prioritaria(entrada.mensagem, historico)
+        if direta:
+            acolhimento = direta.motivo == 'acolhimento'
+            return {'partes': [{'grupo': 'assistente', 'rotulo': 'Acolhimento' if acolhimento else 'Assistente',
+                                'resposta': direta.texto, 'encontrou_base': True, 'fontes': [],
+                                'acoes': FONTES_ACOLHIMENTO if acolhimento else []}],
+                    'milton': {'fala': '', 'humor': 'idle' if acolhimento else 'happy'},
+                    'roteamento': 'regras', 'motivo': direta.motivo, 'llm': llm.ativo, 'request_id': request_id,
+                    'tempo_ms': int((time.monotonic() - inicio) * 1000)}
         roteamento, conversa = 'regras', None
         retomada = retomar_localizacao(entrada.mensagem, historico)
         pergunta = retomada or entrada.mensagem
@@ -548,8 +579,12 @@ def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=Non
             conversa = ('Para uma rota dentro do campus, me diga o destino, por exemplo “qual o banheiro mais próximo?”, '
                         'e depois toque em **Usar minha localização** no formulário. '
                         'Para ônibus até a FCTE, abro o Google Maps, onde você escolhe a origem e autoriza a localização.')
-        if entrada.contexto.previous_request_id and not grupos_do_texto(pergunta) and not CUMPRIMENTO.match(normalizar(pergunta)) and not conversa:
-            rotas = {'grupo09': entrada.mensagem}  # complemento da última resposta documental
+        if not rotas and not conversa:
+            dominio = dominio_do_complemento(pergunta, historico)
+            if dominio:
+                anterior = next(h['texto'] for h in reversed(historico) if h['papel'] == 'usuario')
+                rotas = {dominio: (entrada.mensagem if dominio == 'grupo09' and entrada.contexto.previous_request_id
+                                  else f'{anterior}\nPergunta de seguimento: {entrada.mensagem}')}
         if llm.ativo and 'transporte' not in rotas and not retomada and not conversa:
             try:
                 rotas_llm, conversa = await rotear_com_llm(llm, entrada.mensagem, historico)
@@ -563,7 +598,10 @@ def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=Non
             rotas['grupo09'] = pergunta_espacial
         if not rotas:
             return {'partes': [{'grupo': 'assistente', 'rotulo': ROTULOS['assistente'],
-                                'resposta': conversa or APRESENTACAO, 'encontrou_base': True, 'fontes': [], 'acoes': []}],
+                                'resposta': conversa or (APRESENTACAO if CUMPRIMENTO.match(normalizar(pergunta)) else
+                                    'Não entendi qual informação do campus você procura. '
+                                    'É sobre locais e serviços, RU e disciplinas, ou transporte? '
+                                    'Pode explicar um pouco mais?'), 'encontrou_base': True, 'fontes': [], 'acoes': []}],
                     'milton': {'fala': '', 'humor': 'happy'},
                     'roteamento': roteamento, 'llm': llm.ativo, 'request_id': request_id,
                     'tempo_ms': int((time.monotonic() - inicio) * 1000)}
@@ -585,9 +623,6 @@ def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=Non
             parte = {'acoes': [], 'alertas': []} | parte
             partes.append(parte | {'rotulo': parte.get('rotulo') or ROTULOS[grupo], 'pergunta': rotas[grupo]})
         if len(partes) > 1 and any(p['encontrou_base'] for p in partes):
-            if roteamento == 'regras':
-                # Pergunta sem pista foi aos dois só como palpite: some a parte que não achou nada.
-                partes = [p for p in partes if p['encontrou_base'] or p.get('indisponivel') or p['grupo'] in grupos_do_texto(p['pergunta'])]
             partes.sort(key=lambda p: not p['encontrou_base'])
         return {'partes': partes, 'milton': fala_do_milton(partes), 'roteamento': roteamento, 'llm': llm.ativo, 'request_id': request_id,
                 'tempo_ms': int((time.monotonic() - inicio) * 1000)}
