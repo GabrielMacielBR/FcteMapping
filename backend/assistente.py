@@ -524,6 +524,12 @@ def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=Non
 
     async def parte_grupo09(pergunta, contexto, origem, max_trechos=5):
         navegacao = pedido_navegacao(pergunta)
+        # Proximidade/rota precisam do inventário completo e atual do mapa. O RAG
+        # pode conter só parte dos prédios: seus top-k não definem os candidatos.
+        if navegacao and navegacao['operacao'] != 'listar':
+            espacial = navegacao_pelo_mapa(navegacao, _ambientes(plantas()))
+            if espacial:
+                return espacial
         resultado = None
         if navegacao and settings.g09_api_url.strip():
             destino, atual = urlsplit(settings.g09_api_url), urlsplit(origem)
@@ -532,12 +538,8 @@ def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=Non
             resultado = await perguntar_grupo09(settings, pergunta, contexto | {'navegacao': navegacao}, max_trechos, transport)
             if resultado.get('navegacao', {}).get('locais'):
                 return resultado
-        if navegacao and navegacao['operacao'] != 'listar':
-            espacial = navegacao_pelo_mapa(navegacao, _ambientes(plantas()))
-            if espacial:
-                return espacial
-            if resultado is not None:
-                return resultado
+        if navegacao and navegacao['operacao'] != 'listar' and resultado is not None:
+            return resultado
         # Mapa fornece ambientes e ações. Conteúdo documental sempre vai ao RAG.
         if re.search(MAPA, normalizar(pergunta)) and not re.search(CONTEUDO_SERVICO, normalizar(pergunta)):
             mapa = await parte_mapa(pergunta, max_trechos)
