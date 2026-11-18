@@ -266,6 +266,12 @@ Um prédio só é sugerido se o ponto estiver inequivocamente dentro da área e 
 
 O Dockerfile faz o build do frontend num estágio Node e copia `backend`, `config`, `frontend/public` e `frontend/dist` para a imagem final. No Render (runtime Python), o `buildCommand` do `render.yaml` roda `npm ci && npm run build`. Dados privados continuam fora do repositório.
 
+## RAG documental no MacBook
+
+O backend também pode chamar o FCTE-Campus por um endereço HTTPS fixo do ngrok. Configure `G09_API_URL` com a URL base, `G09_API_TOKEN` com o token gerado no Mac e mantenha `G09_TIMEOUT_SECONDS=120`. O contrato continua `POST /perguntar`; frontend, RUmo e cálculo de rotas mantêm suas integrações.
+
+Confira a conexão com `python -m scripts.verificar_rag`. O diagnóstico padrão verifica disponibilidade e autenticação sem usar Gemini. Use `--pergunta "A biblioteca tem cabines individuais?"` para conferir também uma consulta real. O tutorial completo está em `docs/servir-no-mac.md` no repositório FCTE-Campus.
+
 ## Limitações
 
 - **Censura:** o acerto não foi medido com fotos reais do campus; use `scripts/medir_censura.py`. Placa brasileira é mal detectada; crachás e telas só saem com censura manual.

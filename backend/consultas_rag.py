@@ -3,6 +3,7 @@ import logging
 import asyncio
 import re
 from typing import Literal
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 import httpx
@@ -69,10 +70,9 @@ async def consultar(grupo, url, token, timeout, pergunta, contexto, max_trechos=
     if not url.strip():
         return indisponivel(grupo, f'O {nome} não está configurado neste servidor. Configure {variavel}.')
     try:
-        headers = {'X-Campus-RAG-Client': 'portal'}
-        if token:
-            headers['Authorization'] = f'Bearer {token}'
-        async with asyncio.timeout(timeout), httpx.AsyncClient(transport=transport, timeout=timeout, follow_redirects=False) as cliente:
+        headers = cabecalhos_integracao(url, token)
+        prazo = httpx.Timeout(timeout, connect=min(10, timeout))
+        async with asyncio.timeout(timeout), httpx.AsyncClient(transport=transport, timeout=prazo, follow_redirects=False) as cliente:
             resposta = await cliente.post(f"{url.rstrip('/')}/perguntar", headers=headers,
                 json={'pergunta': pergunta, 'contexto': contexto, 'max_trechos': max_trechos})
         resposta.raise_for_status()
@@ -110,3 +110,14 @@ async def perguntar_grupo09(settings, pergunta, contexto, max_trechos=5, transpo
 async def perguntar_rumo(settings, pergunta, contexto, transport=None):
     return await consultar('grupo04', settings.rumo_api_url, settings.rumo_api_token.get_secret_value().strip(),
         settings.rumo_timeout_seconds, pergunta, contexto, transport=transport)
+
+
+def cabecalhos_integracao(url, token=''):
+    """Somente o backend envia a credencial; ngrok deve devolver JSON, sem página intermediária."""
+    headers = {'X-Campus-RAG-Client': 'portal', 'Accept': 'application/json'}
+    host = (urlsplit(url).hostname or '').lower()
+    if any(host.endswith('.' + sufixo) for sufixo in ('ngrok-free.app', 'ngrok-free.dev', 'ngrok.app', 'ngrok.dev', 'ngrok.io')):
+        headers['ngrok-skip-browser-warning'] = '1'
+    if token:
+        headers['Authorization'] = f'Bearer {token}'
+    return headers
