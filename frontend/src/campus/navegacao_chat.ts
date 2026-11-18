@@ -21,7 +21,7 @@ interface MapaNavegacao {
   origens(): OpcaoOrigem[];
   gps(): Promise<{ponto: LngLat; precisao: number; instante: number} | null>;
   dentroDoCampus(p: LngLat): boolean;
-  predioEm(p: LngLat): {id: string; nome: string} | null;
+  predioEm(p: LngLat): {id: string; nome: string; aoArLivre?: boolean} | null;
   rota(origem: Alvo, destino: Alvo, acessivel: boolean): Promise<ResultadoRota | null>;
   exibir(origem: Alvo, destino: Alvo, rota: Rota, acessivel: boolean): void;
 }
@@ -73,7 +73,9 @@ export async function resolverNavegacao(plano: PlanoNavegacao, escolhas: Escolha
         avisoGps = `\nO GPS informa uma precisão aproximada de ${Math.round(gps.precisao)} m. A rota parte do mesmo ponto indicado no mapa.`;
       }
       const predio = mapa.predioEm(gps.ponto);
-      if (predio) {
+      // Praças com planta (como os containers) não têm ambiguidade de andar.
+      // Seu contorno serve ao mapa, mas a origem continua sendo o ponto do GPS.
+      if (predio && !predio.aoArLivre) {
         filtroPredio = predio.id;
         motivo = `O GPS aponta para a ${predio.nome}, mas não identifica o andar. Escolha o ambiente onde você está.`;
       } else origem = {tipo: 'ponto', lngLat: gps.ponto, nome: 'Sua localização'};

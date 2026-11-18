@@ -187,12 +187,12 @@ function CartaoParte({p: inicial}: {p: Parte}) {
           ) : null}
           <label>
             {p.navegacao_pendente.tipo === 'origem' ? 'De onde você vai sair?' : 'Para qual ambiente você quer ir?'}
-            <select value={escolha} onChange={(e) => setEscolha(e.target.value)} disabled={calculando}>
+            <select value={escolha} onChange={(e) => setEscolha(e.target.value)} disabled={calculando} required>
               <option value="">Selecione o prédio, andar e ambiente</option>
               {p.navegacao_pendente.opcoes.map((o) => <option key={o.chave} value={o.chave}>{o.rotulo}</option>)}
             </select>
           </label>
-          <button className="u-btn u-btn--principal" type="submit" disabled={!escolha || calculando}>
+          <button className="u-btn u-btn--principal" type="submit" disabled={calculando}>
             {calculando ? 'Calculando caminhos…' : 'Continuar e calcular rota'}
           </button>
           <span role="status" aria-live="polite">{calculando ? usandoGps ? 'Aguardando a localização autorizada no navegador.' : 'Comparando os caminhos nas plantas do campus.' : ''}</span>

@@ -2153,7 +2153,11 @@ async function iniciar() {
         .sort((a, b) => a.rotulo.localeCompare(b.rotulo)),
       gps: obterGpsAtual,
       dentroDoCampus: (p) => motor.dentroDoCampus(p),
-      predioEm: (p) => motor.predioEm(p),
+      predioEm: (p) => {
+        const predio = motor.predioEm(p);
+        return predio ? {id: predio.id, nome: predio.nome,
+          aoArLivre: Boolean(predio.predio.properties.ao_ar_livre)} : null;
+      },
       rota: async (origem, destino, acessivel) => {
         const de: Ponta = {...origem, nome: origem.nome || 'Partida'};
         const para: Ponta = {...destino, nome: destino.nome || 'Destino'};
