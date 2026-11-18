@@ -68,7 +68,7 @@ export function extrasNoEnvio(item: QueueItem): number {
   return Math.max(0, (item.maxPerRequest ?? 4) - 1);
 }
 
-async function send(item: QueueItem): Promise<{response: Resp; data: Json}> {
+async function send(item: QueueItem, informar = announce): Promise<{response: Resp; data: Json}> {
   const body = new FormData();
   body.append('image', item.photo!, item.photoName || 'coleta.jpg');
   for (const [index, extra] of (item.extraPhotos || []).slice(0, extrasNoEnvio(item)).entries()) {
@@ -77,7 +77,7 @@ async function send(item: QueueItem): Promise<{response: Resp; data: Json}> {
   body.append('data', JSON.stringify(item.record));
   body.append('analyze', item.analyzeOnSync ? 'true' : 'false');
   const slow = setTimeout(() => {
-    announce({state: 'waking', message: 'O servidor estava dormindo e está acordando. Pode levar até 1 minuto; a coleta continua guardada.'});
+    void informar({state: 'waking', message: 'O servidor está demorando para responder. Aguarde e mantenha esta tela aberta.'});
   }, SLOW_MS);
   try {
     const response = await fetch('/api/records', {method: 'POST', body, credentials: 'same-origin', signal: AbortSignal.timeout(TIMEOUT_MS)});
@@ -91,12 +91,13 @@ async function send(item: QueueItem): Promise<{response: Resp; data: Json}> {
 
 /* Fotos que não couberam no envio da coleta: uma por requisição, guardando o progresso.
    Devolve null quando todas chegaram, ou {response, data} da que falhou. */
-async function sendRest(item: QueueItem): Promise<{response: Resp | null; data: Json; item: QueueItem}> {
+async function sendRest(item: QueueItem, atualizar: (item: QueueItem) => Promise<unknown> = db.put,
+                        informar = announce): Promise<{response: Resp | null; data: Json; item: QueueItem}> {
   const extras = item.extraPhotos || [];
   let current = item;
   while ((current.extrasSent || 0) < extras.length) {
     const index = current.extrasSent || 0;
-    await announce({state: 'sending', message: `Enviando foto ${index + 2} de ${extras.length + 1}: ${item.record.name}`});
+    await informar({state: 'sending', message: `Enviando foto ${index + 2} de ${extras.length + 1}: ${item.record.name}`});
     const body = new FormData();
     body.append('image', extras[index], `extra-${index + 1}.jpg`);
     body.append('key', current.photoKeys?.[index] || `${item.client_id}-${index}`);
@@ -106,9 +107,27 @@ async function sendRest(item: QueueItem): Promise<{response: Resp | null; data: 
     try { data = await response.json(); } catch { data = null; }
     if (!response.ok) return {response, data, item: current};
     current = {...current, extrasSent: index + 1};
-    await db.put(current);
+    await atualizar(current);
   }
   return {response: null, data: null, item: current};
+}
+
+/* Alternativa online quando o celular recusa a fila local. Não consulta nem grava
+   IndexedDB. O chamador mantém item em memória entre tentativas: IDs e progresso
+   das fotos extras são os mesmos, inclusive após resposta perdida. */
+export async function sendDirect(item: QueueItem, progresso: (texto: string) => void): Promise<void> {
+  if (!navigator.onLine) throw new Error('Sem conexão para enviar diretamente.');
+  const informar = async (patch: Partial<SyncReport>) => { if (patch.message) progresso(patch.message); };
+  if (!item.savedId) {
+    const {response, data} = await send(item, informar);
+    if (!response.ok) throw new Error(motivo(data) || `O servidor recusou o envio (${response.status}).`);
+    if (typeof data?.id !== 'string' || !data.id) throw new Error('O servidor não confirmou o identificador da coleta.');
+    Object.assign(item, {savedId: data.id, duplicate: Boolean(data.duplicate), privacy: data.privacy || null,
+      analysisError: data.analysis_error || '', extrasSent: Math.min(extrasNoEnvio(item), (item.extraPhotos || []).length)});
+  }
+  const rest = await sendRest(item, async (next) => { Object.assign(item, next); }, informar);
+  if (rest.response) throw new Error(motivo(rest.data) || `O servidor recusou uma foto adicional (${rest.response.status}).`);
+  item.state = db.STATES.done;
 }
 
 /* Roda com a trava: se outra aba ou o service worker já está enviando, não faz nada. */
@@ -134,17 +153,19 @@ export async function flush({force = false} = {}): Promise<SyncReport> {
 
 async function run(force: boolean): Promise<void> {
   let sent = 0, failed = 0;
-  const items = (await db.all()).filter((item) => ready(item, force));
-  if (!items.length) {
+  const ids = await db.ids(true);
+  if (!ids.length) {
     await announce({state: 'idle', sent: 0, failed: 0, message: ''});
     return;
   }
-  await announce({state: 'sending', sent: 0, failed: 0, remaining: items.length, message: `Enviando ${items.length} coleta(s)…`});
-  for (const [index, original] of items.entries()) {
+  await announce({state: 'sending', sent: 0, failed: 0, remaining: ids.length, message: `Conferindo ${ids.length} coleta(s) na fila…`});
+  for (const [index, id] of ids.entries()) {
+    const original = await db.get(id);
+    if (!original || !ready(original, force)) continue;
     let item = original;
     await db.put({...item, state: db.STATES.sending, startedAt: Date.now(), lastError: ''});
-    await announce({state: 'sending', remaining: items.length - index,
-                    message: `Enviando ${index + 1} de ${items.length}: ${item.record.name}`});
+    await announce({state: 'sending', remaining: ids.length - index,
+                    message: `Enviando ${index + 1} de ${ids.length}: ${item.record.name}`});
     try {
       let {response, data}: {response: Resp; data: Json} = item.savedId
         ? {response: {ok: true, status: 200, headers: new Headers()}, data: {id: item.savedId}} : await send(item);
@@ -169,9 +190,9 @@ async function run(force: boolean): Promise<void> {
       } else if (response.status === 401 || response.status === 403) {
         failed++;
         await db.put({...item, state: db.STATES.failed, attempts: (item.attempts || 0) + 1, nextAttempt: Date.now() + 60000,
-                      lastError: motivo(data) || 'Sessão expirada ou acesso negado. Entre de novo em /entrar; a fila continua salva.'});
+                      lastError: motivo(data) || 'O servidor recusou o envio. Confira a configuração do serviço; a fila continua salva.'});
         await announce({state: 'blocked', sent, failed,
-                        message: 'Sessão expirada. Entre de novo em /entrar; a fila continua salva.'});
+                        message: 'O servidor recusou o envio. A fila continua salva; tente novamente após conferir o serviço.'});
         return;
       } else if (response.status >= 400 && response.status < 500 && response.status !== 429 && response.status !== 408) {
         failed++;
@@ -211,16 +232,18 @@ export async function retry(clientId: string): Promise<SyncReport | undefined> {
 
 /* Pergunta ao servidor quais coletas da fila ele já tem (OFF-06). */
 export async function checkServer() {
-  const items = await db.all();
-  if (!items.length) return {checked: 0, confirmed: 0, recovered: 0, missing: 0};
+  const ids = await db.ids();
+  if (!ids.length) return {checked: 0, confirmed: 0, recovered: 0, missing: 0};
   const response = await fetch('/api/records/status', {
     method: 'POST', headers: {'Content-Type': 'application/json'}, credentials: 'same-origin',
-    body: JSON.stringify({client_ids: items.map((item) => item.client_id)}), signal: AbortSignal.timeout(TIMEOUT_MS),
+    body: JSON.stringify({client_ids: ids}), signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!response.ok) throw new Error(`O servidor respondeu ${response.status}.`);
   const {found, checked_at: checkedAt} = await response.json();
   let confirmed = 0, recovered = 0, missing = 0;
-  for (const item of items) {
+  for (const id of ids) {
+    const item = await db.get(id);
+    if (!item) continue;
     const serverId = found[item.client_id];
     if (serverId && item.state !== db.STATES.done) {
       // Chegou ao servidor mas o celular não soube (envio interrompido): marca como enviada.
@@ -237,7 +260,7 @@ export async function checkServer() {
     }
   }
   await db.setting('lastCheck', checkedAt);
-  return {checked: items.length, confirmed, recovered, missing};
+  return {checked: ids.length, confirmed, recovered, missing};
 }
 
 export async function registerBackgroundSync() {

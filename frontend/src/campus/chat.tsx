@@ -14,6 +14,7 @@ import {miltonSvg, montarMilton, type Milton} from './milton.ts';
 import {EXTRAS as EXTRAS_RU, GRUPOS_DESJEJUM, GRUPOS_PRATO, NOME_GRUPO, desenharPrato, grupoDe, icone, type Item} from '../ru/prato.ts';
 import {Loja, useLoja} from './loja.ts';
 import {$} from '../shared/dom.ts';
+import {ORIGEM_GPS, resolverNavegacao, limparOrigemNavegacaoChat, type PlanoNavegacao, type EscolhasNavegacao, type ResolucaoNavegacao} from './navegacao_chat.ts';
 
 const CHAVE = 'campus-fcte-chat-v1';
 const MAX_TURNOS = 30;
@@ -28,6 +29,9 @@ interface Parte {
   fontes?: Fonte[]; alertas?: string[]; acoes?: {url: string; rotulo: string}[];
   request_id?: string; base_version?: string; modelo?: string; backend?: string;
   prato?: PratoRU;
+  navegacao?: PlanoNavegacao;
+  navegacao_pendente?: ResolucaoNavegacao['pendencia'];
+  navegacao_escolhas?: EscolhasNavegacao;
 }
 // Prato do RU que vem junto da resposta do RUmo sobre cardápio (backend/ru.py, prato_do_chat).
 interface PratoRU {data: string; dia_semana: string; refeicao: {id: string; nome: string; inicio: string; fim: string}; itens: Item[]; url: string}
@@ -37,6 +41,7 @@ interface Turno {pergunta: string; resposta: Resposta | null}
 const STATUS: Record<string, string> = {thinking: 'pensando…', confuso: 'hmm…', offline: 'sem internet', comemorando: 'chegamos!'};
 
 const SUGESTOES = [
+  'Qual ônibus pego amanhã para a FCTE?',
   'Onde fica o Lab. de Hardware?',
   'Banheiro no térreo da UED',
   'O que tem no almoço hoje?',
@@ -168,7 +173,40 @@ function PratoNoChat({prato}: {prato: PratoRU}) {
   );
 }
 
-function CartaoParte({p}: {p: Parte}) {
+async function prepararNavegacao(p: Parte, escolhas: EscolhasNavegacao = {}): Promise<Parte> {
+  if (!p.navegacao || p.navegacao.operacao === 'contar') return p;
+  const resultado = await resolverNavegacao(p.navegacao, escolhas);
+  return {...p, resposta: resultado.texto, acoes: resultado.acoes || [],
+    navegacao_pendente: resultado.pendencia, navegacao_escolhas: escolhas};
+}
+
+function CartaoParte({p: inicial}: {p: Parte}) {
+  const [p, setParte] = useState(inicial);
+  const [escolha, setEscolha] = useState('');
+  const [calculando, setCalculando] = useState(false);
+  const [usandoGps, setUsandoGps] = useState(false);
+  useEffect(() => { setParte(inicial); setEscolha(''); }, [inicial]);
+  const continuar = async (valor: string) => {
+    if (!valor || !p.navegacao_pendente || calculando) return;
+    setCalculando(true);
+    setUsandoGps(valor === ORIGEM_GPS);
+    try {
+      setParte(await prepararNavegacao(p, {...p.navegacao_escolhas, [p.navegacao_pendente.tipo]: valor}));
+      setEscolha('');
+    } catch { setParte({...p, resposta: 'Não consegui calcular o caminho. Escolha a origem e tente novamente.'}); }
+    finally { setCalculando(false); setUsandoGps(false); }
+  };
+  const trocarOrigem = async () => {
+    if (calculando) return;
+    limparOrigemNavegacaoChat();
+    setCalculando(true);
+    setEscolha('');
+    try {
+      setParte(await prepararNavegacao(p, {destino: p.navegacao_escolhas?.destino}));
+    } catch {
+      setParte({...p, resposta: 'Não consegui alterar o ponto de partida. Tente novamente.'});
+    } finally { setCalculando(false); }
+  };
   const fontes = Array.isArray(p.fontes) ? p.fontes : [];
   const classes = ['as-parte', p.grupo];
   if (p.indisponivel) classes.push('fora');
@@ -186,12 +224,47 @@ function CartaoParte({p}: {p: Parte}) {
       </div>
       {p.prato ? <PratoNoChat prato={p.prato} /> : null}
       <div className="as-texto"><Blocos texto={p.resposta} fontes={fontes} /></div>
+      {p.navegacao_pendente ? (
+        <form className="as-localizacao" onSubmit={(e) => {
+          e.preventDefault();
+          void continuar(escolha);
+        }}>
+          {p.navegacao_pendente.tipo === 'origem' ? (
+            <button className="u-btn u-btn--principal" type="button" disabled={calculando}
+                    onClick={() => { void continuar(ORIGEM_GPS); }}>
+              {usandoGps ? 'Obtendo sua localização…' : 'Usar minha localização'}
+            </button>
+          ) : null}
+          <label>
+            {p.navegacao_pendente.tipo === 'andar' ? 'Em qual andar você está?'
+              : p.navegacao_pendente.tipo === 'origem' ? 'De onde você vai sair?' : 'Para qual ambiente você quer ir?'}
+            <select value={escolha} onChange={(e) => {
+              setEscolha(e.target.value);
+              if (p.navegacao_pendente?.tipo === 'andar') void continuar(e.target.value);
+            }} disabled={calculando} required>
+              <option value="">{p.navegacao_pendente.tipo === 'andar' ? 'Selecione o andar' : 'Selecione o prédio, andar e ambiente'}</option>
+              {p.navegacao_pendente.opcoes.map((o) => <option key={o.chave} value={o.chave}>{o.rotulo}</option>)}
+            </select>
+          </label>
+          {p.navegacao_pendente.tipo !== 'andar' ? <button className="u-btn u-btn--principal" type="submit" disabled={calculando}>
+            {calculando ? 'Calculando caminhos…' : 'Continuar e calcular rota'}
+          </button> : null}
+          <span role="status" aria-live="polite">{calculando ? usandoGps ? 'Aguardando a localização autorizada no navegador.' : 'Comparando os caminhos nas plantas do campus.' : ''}</span>
+        </form>
+      ) : null}
       {alertas.length ? (
         <p className="as-alerta">{`Confira na fonte: ${alertas.join(', ')} não aparece${alertas.length > 1 ? 'm' : ''} nos trechos usados.`}</p>
       ) : null}
       {acoes.length ? (
         <div className="as-acoes">
           {acoes.map((a, i) => <Link key={i} url={a.url} className={i === 0 ? 'u-btn u-btn--principal' : 'u-btn'}>{a.rotulo}</Link>)}
+        </div>
+      ) : null}
+      {p.navegacao && ['rota', 'proximidade'].includes(p.navegacao.operacao) && !p.navegacao_pendente ? (
+        <div className="as-acoes">
+          <button className="u-btn" type="button" disabled={calculando} onClick={() => { void trocarOrigem(); }}>
+            Alterar ponto de partida
+          </button>
         </div>
       ) : null}
       {fontes.length ? (
@@ -259,6 +332,7 @@ async function consultar(texto: string, turnos: Turno[]): Promise<Resposta> {
     // Pergunta de seguimento sobre serviços: o orquestrador continua a mesma consulta.
     const anterior = (turnos.at(-1)?.resposta?.partes || [])
       .find((p) => p.grupo === 'grupo09' && p.dominio === 'servicos_infraestrutura' && p.encontrou_base
+        && !p.navegacao
         && typeof p.request_id === 'string' && /^[a-f0-9-]{36}$/i.test(p.request_id));
     const r = await fetch('/api/chat', {
       method: 'POST', credentials: 'same-origin', signal: controller.signal,
@@ -267,7 +341,10 @@ async function consultar(texto: string, turnos: Turno[]): Promise<Resposta> {
         contexto: anterior ? {previous_request_id: anterior.request_id} : {}}),
     });
     const dados = await r.json().catch(() => ({}));
-    if (r.ok && Array.isArray(dados.partes)) return dados;
+    if (r.ok && Array.isArray(dados.partes)) {
+      dados.partes = await Promise.all(dados.partes.map((p: Parte) => prepararNavegacao(p)));
+      return dados;
+    }
     if (r.status === 429) return {erro: dados.detail || 'Ufa, muitas perguntas seguidas! Me dá uns segundinhos.'};
     if (dados.offline) return {erro: 'Estou sem conexão com o servidor agora.', offline: true};
     return {erro: typeof dados.detail === 'string' ? dados.detail : 'Não consegui responder agora. Tente de novo.'};
@@ -384,7 +461,7 @@ function Assistente() {
         <span id="milton-topo" ref={topo} className="mi-avatar as-topo-av" aria-hidden="true" />
         <div className="as-titulo"><h2 id="as-titulo">Milton</h2><small id="as-status">{STATUS[humorAtual] || 'Seu guia no campus'}</small></div>
         <button id="nova" className="as-icone" type="button" aria-label="Começar de novo" title="Começar de novo" hidden={turnos.length === 0}
-                onClick={() => { setTurnos([]); salvar([]); caixa.current?.focus(); }}>
+                onClick={() => { limparOrigemNavegacaoChat(); setTurnos([]); salvar([]); caixa.current?.focus(); }}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5"/><path d="M4 4v4.5h4.5"/></svg>
         </button>
         <button id="fechar-assistente" className="as-icone" type="button" aria-label="Fechar a conversa com o Milton" onClick={fechar}>

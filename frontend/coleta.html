@@ -67,7 +67,7 @@
           <img id="preview" alt="Prévia da foto escolhida">
           <figcaption><span id="filename"></span><button id="change-photo" class="text-button" type="button">Trocar foto</button></figcaption>
         </figure>
-        <p class="privacy-note"><span aria-hidden="true">◈</span> Evite fotografar pessoas, documentos e telas com dados pessoais. A foto só sai do celular quando a fila for enviada, e o servidor borra os rostos e placas que encontrar antes de guardar ou analisar. A cópia original fica na galeria do seu celular: apague-a se aparecer alguém.</p>
+        <p class="privacy-note"><span aria-hidden="true">◈</span> Evite fotografar pessoas, documentos e telas com dados pessoais. Ao analisar ou salvar com internet, a foto é enviada ao servidor, que borra os rostos e placas que encontrar antes de guardar ou analisar. Sem internet, a coleta depende da fila local. A cópia original fica na galeria do seu celular: apague-a se aparecer alguém.</p>
       </section>
 
       <section id="step-2" class="step-panel" aria-labelledby="heading-2" hidden>
@@ -182,7 +182,7 @@
         <label class="check-row"><input id="same-point" type="checkbox"><span>Rajada: usar o mesmo ponto nas próximas fotos (não espera o GPS de novo).</span></label>
         <p id="quick-status" class="status" role="status" aria-live="polite"></p>
         <button id="quick-detail" class="text-button" type="button">Abrir formulário completo</button>
-        <p class="note">Cada coleta entra na fila do celular. Nada depende de internet até você enviar.</p>
+        <p class="note">A coleta entra na fila do celular. Se o armazenamento local falhar, tentaremos salvar diretamente no servidor com internet; aguarde a confirmação.</p>
         <div class="quick-actions">
           <button id="quick-save" class="secondary" type="button">Salvar e parar</button>
           <button id="quick-save-next" class="primary" type="button">Salvar e próxima foto →</button>

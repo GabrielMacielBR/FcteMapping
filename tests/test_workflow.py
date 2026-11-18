@@ -27,9 +27,9 @@ def test_edit_keeps_history_and_clears_approval(tmp_path):
         edited = client.patch(f"/api/records/{saved['id']}", json={'name': 'Sala 101', 'tags': ['Projetor']}).json()
         assert edited['name'] == 'Sala 101'
         assert edited['history'][-1]['changes']['name'] == ['Sala 1O1', 'Sala 101']
-        assert edited['history'][-1]['by'] == 'ana'
+        assert edited['history'][-1]['by'] is None
         approved = client.post(f"/api/records/{saved['id']}/review", json={'decision': 'approve'}, headers=BRUNO).json()
-        assert approved['status'] == 'approved' and approved['review']['by'] == 'bruno'
+        assert approved['status'] == 'approved' and approved['review']['by'] is None
         changed = client.patch(f"/api/records/{saved['id']}", json={'notes': 'tomadas quebradas'}).json()
         assert changed['status'] == 'pending' and changed['review'] is None
         assert changed['history'][-1]['review_cleared'] == 'approved'
@@ -39,12 +39,12 @@ def test_edit_keeps_history_and_clears_approval(tmp_path):
         assert client.get(f"/api/records/{saved['id']}").json() == same
 
 
-def test_review_must_be_by_someone_else(tmp_path):
+def test_revisao_sem_login_mantem_motivo_obrigatorio(tmp_path):
     with team(tmp_path) as client:
         client.headers.update(ANA)
         saved = save(client).json()
         own = client.post(f"/api/records/{saved['id']}/review", json={'decision': 'approve'})
-        assert own.status_code == 403
+        assert own.status_code == 200
         missing_reason = client.post(f"/api/records/{saved['id']}/review", json={'decision': 'return'}, headers=BRUNO)
         assert missing_reason.status_code == 422
         returned = client.post(f"/api/records/{saved['id']}/review",
@@ -53,14 +53,14 @@ def test_review_must_be_by_someone_else(tmp_path):
         assert [r['id'] for r in client.get('/api/records', params={'status': 'returned'}).json()] == [saved['id']]
 
 
-def test_reviewer_list_restricts_who_reviews(tmp_path):
+def test_lista_antiga_de_revisores_nao_bloqueia_revisao(tmp_path):
     with team(tmp_path, app_reviewers='bruno') as client:
         client.headers.update(BRUNO)
         saved = save(client).json()
         assert client.get('/health').json()['can_review'] is True
         blocked = client.post(f"/api/records/{saved['id']}/review", json={'decision': 'approve'}, headers=ANA)
-        assert blocked.status_code == 403
-        assert client.get('/health', headers=ANA).json()['can_review'] is False
+        assert blocked.status_code == 200
+        assert client.get('/health', headers=ANA).json()['can_review'] is True
 
 
 def test_multiple_photos(client):

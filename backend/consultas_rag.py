@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from .navegacao import PlanoNavegacao
 
 log = logging.getLogger('coleta.rag')
 
@@ -51,6 +52,11 @@ def normalizar_resposta(dados, grupo):
              'alertas': [str(v) for v in (dados.get('valores_sem_fonte') or [])][:10]}
     if status == 'unavailable':
         parte['indisponivel'] = True
+    if grupo == 'grupo09' and dados.get('navegacao') is not None:
+        plano = PlanoNavegacao.model_validate(dados['navegacao'])
+        if plano.total != len(plano.locais) or any(l.fonte_n not in numeros for l in plano.locais):
+            raise ValueError('Inventário espacial incompleto ou sem fonte correspondente')
+        parte['navegacao'] = plano.model_dump()
     for campo in ('contrato_versao', 'dominio', 'request_id', 'base_version', 'modelo', 'backend',
                   'tempo_ms', 'usage', 'afirmacoes', 'trechos', 'max_trechos_aplicado'):
         if campo in dados:

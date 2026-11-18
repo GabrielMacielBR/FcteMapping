@@ -152,7 +152,7 @@ def test_contrato_perguntar_do_grupo09(chat):
         r = c.post('/perguntar', json={'pergunta': 'onde fica o lab de hardware', 'contexto': {'campus': 'gama'}}).json()
         estado = c.get('/api/chat/estado').json()
     assert r['grupo'] == 'grupo09' and r['encontrou_base'] and r['fontes'][0]['doc_id'] == 'planta-ued'
-    assert estado == {'llm': False, 'modelo': None, 'rumo': False, 'grupo09': False}
+    assert estado == {'llm': False, 'modelo': None, 'provedor': None, 'transporte': True, 'rumo': False, 'grupo09': False}
 
 
 def test_servicos_vao_ao_rag_grupo09_com_token_contexto_e_proveniencia(chat):
@@ -255,6 +255,6 @@ def test_chat_publico_junto_com_o_mapa(tmp_path):
     with TestClient(create_app(make_settings(tmp_path, app_password=senha))) as c:
         assert c.post('/api/chat', json={'mensagem': 'oi'}).status_code == 200
         assert c.get('/api/chat/estado').status_code == 200
-        assert c.get('/api/records').status_code == 401  # o resto continua com senha
+        assert c.get('/api/records').status_code == 200
     with TestClient(create_app(make_settings(tmp_path, app_password=senha, public_map=False))) as c:
-        assert c.post('/api/chat', json={'mensagem': 'oi'}).status_code == 401
+        assert c.post('/api/chat', json={'mensagem': 'oi'}).status_code == 200

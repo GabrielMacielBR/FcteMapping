@@ -55,7 +55,7 @@ function desenhar() {
     </header>
     <div class="cf-corpo">
       <a class="cf-coletar" href="/coleta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg>
-        <span><strong>Coletar fotos e dados</strong><small>Abre a coleta (pede login)</small></span></a>
+        <span><strong>Coletar fotos e dados</strong><small>Fotografe e registre um ambiente do campus</small></span></a>
 
       <h3>Aparência</h3>
       ${grupo('Tema', [['auto', 'Automático'], ['claro', 'Claro'], ['escuro', 'Escuro']], tema, 'data-tema')}

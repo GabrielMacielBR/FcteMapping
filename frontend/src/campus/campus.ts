@@ -19,6 +19,8 @@ import {enquadrar, margemDaTela, estadosDasPernas, andaresDasPernas, pernaEm3D, 
 import {$, type Json} from '../shared/dom.ts';
 import maplibregl, {type MapLibre} from '../shared/maplibre.ts';
 import type {Alvo, Linha, ResultadoRota, Rota} from './rotas.ts';
+import {registrarNavegacaoChat} from './navegacao_chat.ts';
+import {criarGpsCampus, type LeituraGps} from './gps.ts';
 import type {Anel, Caixa, Colecao, Feicao, LngLat, Planta, Props} from '../shared/tipos.ts';
 
 // Expressões e camadas do MapLibre montadas em código: o tipo exato não ajuda aqui.
@@ -657,10 +659,13 @@ function marcaPredio(f: Feicao): MarcaPredio {
   el.innerHTML = `<span class="ico">${tipo.icone}</span>`;
   const txt = document.createElement('span');
   txt.className = 'nome';
-  txt.textContent = planta ? planta.nome : nomeCurto(p.nome) || tipo.rotulo;
+  const emObras = p.tipo === 'quadra' && chao.features.some(area=>area.properties.tipo==='area_obra'
+    && area.properties.interditada && dentroDe(centro(anelExterno(f)), anelExterno(area)));
+  txt.textContent = emObras ? 'Quadra · em obras' : planta ? planta.nome : nomeCurto(p.nome) || tipo.rotulo;
   el.append(txt);
   el.title = planta ? `${planta.nome} · ${planta.titulo || tipo.rotulo}` : (p.nome || tipo.rotulo);
-  el.setAttribute('aria-label', `${p.nome || tipo.rotulo}${planta ? ', com mapa por dentro' : ''}. Ir até o prédio`);
+  if (emObras) el.title += ' · Em obras, acesso restrito';
+  el.setAttribute('aria-label', `${p.nome || tipo.rotulo}${emObras ? ', em obras, acesso restrito' : ''}${planta ? ', com mapa por dentro' : ''}. Ir até o prédio`);
   el.addEventListener('click', (ev) => { ev.stopPropagation(); selecionarPredio(f, true); });
   const m = new maplibregl.Marker({element: el, anchor: 'bottom', offset: [0, -6]}).setLngLat(centro(anelExterno(f)));
   return Object.assign(m, {feicao: f, importante: Boolean(planta),
@@ -1241,15 +1246,20 @@ function sairDaBusca() {
 
 const textoPonta = (x: Ponta | null | undefined) => (x ? x.nome : '');
 
-function abrirRota(destino: Ponta, origem: Ponta | null = null): void {
+function abrirRota(destino: Ponta, origem: Ponta | null = null, calculada?: {rota: Rota; acessivel: boolean}): void {
   sairDaBusca();
   limparSelecao();
   // Para a navegação e apaga a rota anterior (ficava no mapa se o GPS não respondesse).
   limparRota();
-  const acessivel = rotaAtual?.acessivel || false;
+  const acessivel = calculada?.acessivel ?? rotaAtual?.acessivel ?? false;
   rotaAtual = {origem: origem || (meuPonto && motor.dentroDoCampus(meuPonto) ? {tipo: 'ponto', lngLat: meuPonto, nome: 'Sua localização'} : null), destino, acessivel};
   mostrarVista('v-rota', {alt: 'meio'});
   atualizarCamposRota();
+  if (calculada) {
+    rotaAtual.resultado = calculada.rota;
+    mostrarResultado(calculada.rota);
+    return;
+  }
   if (!rotaAtual.origem) usarGps(true);
   else calcularRota();
 }
@@ -1852,33 +1862,31 @@ function conferirRota(precisao: number): void {
 
 /* ================================================================ localização */
 
-let esperando: ((p: LngLat | null) => void)[] = [];
+const gpsCampus = criarGpsCampus(() => navigator.geolocation, (leitura) => {
+  const ponto = leitura.ponto;
+  meuPonto = ponto;
+  if (!marcaEu) {
+    const el = document.createElement('div');
+    el.className = 'cp-eu';
+    el.setAttribute('aria-label', 'Você está aqui');
+    marcaEu = new maplibregl.Marker({element: el}).setLngLat(ponto).addTo(mapa);
+  } else marcaEu.setLngLat(ponto);
+  $('localizar').setAttribute('aria-pressed', 'true');
+  if (navegando) {
+    seguirEu();
+    conferirRota(leitura.precisao);
+  }
+});
 
-function vigiar(quandoAchar?: (p: LngLat | null) => void): void {
-  if (quandoAchar) esperando.push(quandoAchar);
-  if (meuPonto && quandoAchar) { esperando = []; quandoAchar(meuPonto); return; }
-  if (vigia !== null || !navigator.geolocation) { if (!navigator.geolocation) { esperando.forEach((f) => f(null)); esperando = []; } return; }
-  vigia = navigator.geolocation.watchPosition((pos) => {
-    const ponto: LngLat = [pos.coords.longitude, pos.coords.latitude];
-    meuPonto = ponto;
-    if (!marcaEu) {
-      const el = document.createElement('div');
-      el.className = 'cp-eu';
-      el.setAttribute('aria-label', 'Você está aqui');
-      marcaEu = new maplibregl.Marker({element: el}).setLngLat(ponto).addTo(mapa);
-    } else marcaEu.setLngLat(ponto);
-    $('localizar').setAttribute('aria-pressed', 'true');
-    const fila = esperando;
-    esperando = [];
-    fila.forEach((f) => f(ponto));
-    if (navegando) {
-      seguirEu();
-      conferirRota(pos.coords.accuracy || 0);
-    }
-  }, (erro) => {
-    const fila = esperando;
-    esperando = [];
-    fila.forEach((f) => f(null));
+async function obterGpsAtual(): Promise<LeituraGps | null> {
+  const leitura = await gpsCampus.obter();
+  if (leitura) vigiar();
+  return leitura;
+}
+
+function vigiar(): void {
+  if (vigia !== null || !navigator.geolocation) return;
+  vigia = navigator.geolocation.watchPosition((pos) => { gpsCampus.registrar(pos); }, (erro) => {
     // Demora do GPS (sem sinal por um tempo) não desliga o acompanhamento; só a permissão negada.
     if (erro?.code !== 1) return;
     if (vigia !== null) navigator.geolocation.clearWatch(vigia);
@@ -1891,7 +1899,8 @@ function vigiar(quandoAchar?: (p: LngLat | null) => void): void {
 function localizar() {
   if (!navigator.geolocation) { aviso('Este aparelho não informa a localização.'); return; }
   if (!meuPonto) aviso('Procurando você…', 0);
-  vigiar((p) => {
+  void obterGpsAtual().then((leitura) => {
+    const p = leitura?.ponto;
     if (!p) { aviso('Não consegui ver onde você está. Libera a localização no navegador?', 4500, 'confuso'); return; }
     $('aviso').hidden = true;
     if (!motor.dentroDoCampus(p)) { aviso('Você está fora do campus. Quando chegar, eu te mostro onde está.', 4500, 'confuso'); return; }
@@ -1916,7 +1925,7 @@ function usarGps(automatico = false) {
   };
   sairDaBusca();
   if (!automatico) aviso('Procurando você…', 0);
-  vigiar(continuar);
+  void obterGpsAtual().then((leitura) => continuar(leitura?.ponto || null));
 }
 
 /* ---------- compartilhar ---------- */
@@ -1934,7 +1943,8 @@ async function compartilhar(titulo: string, hash: string): Promise<void> {
 
 function compartilharLocal() {
   aviso('Procurando você…', 0);
-  vigiar((p) => {
+  void obterGpsAtual().then((leitura) => {
+    const p = leitura?.ponto;
     $('aviso').hidden = true;
     if (!p) { aviso('Não deu para pegar a localização. Verifique a permissão do navegador.'); return; }
     compartilhar('Estou aqui no campus FCTE', `aqui=${p[1].toFixed(6)},${p[0].toFixed(6)}`);
@@ -2133,6 +2143,37 @@ async function iniciar() {
   arrastavel();
 
   mapa.on('load', () => {
+    registrarNavegacaoChat({
+      existe: (local) => {
+        const f = ambienteDe(plantas.get(local.predio_id), local.ambiente_id);
+        return Boolean(f && f.properties.andar === local.andar && f.properties.nome === local.nome);
+      },
+      origens: () => [...plantas.values()].flatMap((p) => p.doc.features
+        .filter((f) => f.properties.tipo === 'ambiente' && f.properties.nomeado && f.properties.id
+          && !['jardim', 'outro'].includes(f.properties.categoria))
+        .map((f) => ({chave: `${p.id}/${f.properties.id}`, predio: p.id,
+          rotulo: `${p.nome} · ${nomeAndar(p, f.properties.andar)} · ${f.properties.nome} (${f.properties.id})`})))
+        .sort((a, b) => a.rotulo.localeCompare(b.rotulo)),
+      gps: obterGpsAtual,
+      andares: (id) => plantas.get(id)?.andares || [],
+      dentroDoCampus: (p) => motor.dentroDoCampus(p),
+      predioEm: (p) => {
+        const predio = motor.predioEm(p);
+        return predio ? {id: predio.id, nome: predio.nome,
+          aoArLivre: Boolean(predio.predio.properties.ao_ar_livre)} : null;
+      },
+      rota: async (origem, destino, acessivel) => {
+        const de: Ponta = {...origem, nome: origem.nome || 'Partida'};
+        const para: Ponta = {...destino, nome: destino.nome || 'Destino'};
+        if (rotasWorker.pronto) return pedirRota({origem: de, destino: para, acessivel});
+        return new Promise((resolve) => setTimeout(() => {
+          try { resolve(motor.rota(de, para, {acessivel})); }
+          catch { resolve({erro: 'Não foi possível calcular a rota.'}); }
+        }, 20));
+      },
+      exibir: (origem, destino, rota, acessivel) => abrirRota(
+        {...destino, nome: destino.nome || 'Destino'}, {...origem, nome: origem.nome || 'Partida'}, {rota, acessivel}),
+    });
     montarCampus();
     instalarRotulosElevados(mapa, {
       id: 'rotulos-elevados', marcadores: () => marcasSala,
@@ -2246,7 +2287,8 @@ async function iniciar() {
   $('mira-cancelar').addEventListener('click', cancelarMira);
   $('mira-gps').addEventListener('click', () => {
     vibrar();
-    vigiar((p) => {
+    void obterGpsAtual().then((leitura) => {
+      const p = leitura?.ponto;
       if (!p || !mirando) { if (!p) aviso('Não deu para pegar a localização.'); return; }
       if (!motor.dentroDoCampus(p)) { aviso('Você está fora do campus.'); return; }
       const [x, y] = pontoDaMira(), tela = mapa.getContainer();

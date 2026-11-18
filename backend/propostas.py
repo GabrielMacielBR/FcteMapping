@@ -1,8 +1,7 @@
 """Propostas por ambiente: melhoria, problema ou ideia para uma sala do mapa interno.
 
-Qualquer pessoa da equipe propõe e apoia; só quem revisa muda a situação ou apaga.
-O apoio é guardado pelo nome da conta (contas individuais) ou por um código do
-aparelho, para a mesma pessoa não contar duas vezes.
+Propor, apoiar, mudar a situação e apagar funciona sem login.
+O apoio é guardado por um código do aparelho, para não contar duas vezes.
 """
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -119,12 +118,10 @@ def get_proposta_store(settings, record_store):
     return PropostaStoreSQLite(settings.data_dir)
 
 
-def registrar(app: FastAPI, store, *, pode_moderar, autor, individual, throttle):
+def registrar(app: FastAPI, store, *, autor, throttle):
     trava = threading.Lock()
 
     def eleitor(request: Request, quem: str | None) -> str:
-        if individual and request.state.user:
-            return f'conta:{request.state.user}'
         if not quem:
             raise HTTPException(422, 'Falta o código do aparelho para registrar o apoio.')
         return f'aparelho:{quem}'
@@ -148,7 +145,7 @@ def registrar(app: FastAPI, store, *, pode_moderar, autor, individual, throttle)
                'texto': entrada.texto.strip(), 'autor': autor(request), 'situacao': 'aberta',
                'criado_em': datetime.now(timezone.utc).isoformat(timespec='seconds'),
                # Quem propõe já apoia.
-               'apoios': [eleitor(request, entrada.quem)] if (entrada.quem or (individual and request.state.user)) else []}
+               'apoios': [eleitor(request, entrada.quem)] if entrada.quem else []}
         store.salvar(doc)
         return publica(doc)
 
@@ -165,8 +162,6 @@ def registrar(app: FastAPI, store, *, pode_moderar, autor, individual, throttle)
 
     @app.patch('/api/propostas/{pid}')
     def mudar_situacao(pid: UUID, request: Request, entrada: SituacaoInput):
-        if not pode_moderar(request):
-            raise HTTPException(403, 'Só quem revisa pode mudar a situação de uma proposta.')
         with trava:
             doc = carregar(pid) | {'situacao': entrada.situacao, 'situacao_por': autor(request)}
             store.salvar(doc)
@@ -174,8 +169,6 @@ def registrar(app: FastAPI, store, *, pode_moderar, autor, individual, throttle)
 
     @app.delete('/api/propostas/{pid}', status_code=204)
     def apagar_proposta(pid: UUID, request: Request):
-        if not pode_moderar(request):
-            raise HTTPException(403, 'Só quem revisa pode apagar uma proposta.')
         if not store.apagar(str(pid)):
             raise HTTPException(404, 'Proposta não encontrada.')
         return Response(status_code=204)

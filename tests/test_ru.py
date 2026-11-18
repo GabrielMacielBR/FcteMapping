@@ -141,13 +141,11 @@ def test_demonstracao_sem_aviso_e_so_quando_pedida(ru, tmp_path):
         assert a['origem'] == 'simulado' and a['itens'] and any(i['categoria'] == 'legume' for i in a['itens'])
 
 
-def test_pagina_e_api_publicas_junto_com_o_mapa(ru):
-    with ru(rumo(), app_password='senha-bem-longa-123') as c:
+def test_pagina_e_api_abertas(ru):
+    # O app não tem mais login: a tela e a API do RU abrem para todos, como o mapa.
+    with ru(rumo()) as c:
         assert pagina_de(c.get('/ru').text) == 'ru'
         assert c.get('/api/ru/cardapio').status_code == 200
-        assert c.get('/api/records').status_code == 401
-    with ru(rumo(), app_password='senha-bem-longa-123', public_map=False) as c:
-        assert c.get('/api/ru/cardapio').status_code == 401
 
 
 def test_chat_de_cardapio_leva_ao_prato(ru):

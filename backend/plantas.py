@@ -401,8 +401,8 @@ def get_planta_store(settings, record_store):
 
 # ---------------------------------------------------------------- rotas
 
-def registrar(app: FastAPI, store, iniciais: dict[str, dict], pode_editar, autor):
-    """`pode_editar(request)` diz se a conta edita mapas; `autor(request)` quem assina a mudança."""
+def registrar(app: FastAPI, store, iniciais: dict[str, dict], autor):
+    """Editor aberto; validação de geometria e versão continua obrigatória."""
     trava = threading.Lock()
 
     def salvo(pid: str) -> dict | None:
@@ -430,10 +430,6 @@ def registrar(app: FastAPI, store, iniciais: dict[str, dict], pode_editar, autor
             raise HTTPException(404, 'Prédio não encontrado.')
         return doc
 
-    def exigir_edicao(request: Request):
-        if not pode_editar(request):
-            raise HTTPException(403, 'Sua conta não pode editar mapas (APP_REVIEWERS).')
-
     def nivel_valido(doc: dict, nivel: int):
         if nivel not in {a['nivel'] for a in doc['properties']['andares']}:
             raise HTTPException(404, 'Andar não encontrado neste prédio.')
@@ -450,7 +446,6 @@ def registrar(app: FastAPI, store, iniciais: dict[str, dict], pode_editar, autor
 
     @app.post('/api/plantas', status_code=201)
     def criar_planta(request: Request, nova: NovaPlanta):
-        exigir_edicao(request)
         pid = slug(nova.nome)
         exigir_armazenamento()
         if pid in iniciais or salvo(pid):
@@ -467,7 +462,6 @@ def registrar(app: FastAPI, store, iniciais: dict[str, dict], pode_editar, autor
 
     @app.put('/api/plantas/{pid}')
     def salvar_planta(pid: str, request: Request, entrada: PlantaInput):
-        exigir_edicao(request)
         servidor = atual(pid, editar=True)
         versao = servidor['properties'].get('versao', 0)
         if entrada.versao != versao:
@@ -481,7 +475,6 @@ def registrar(app: FastAPI, store, iniciais: dict[str, dict], pode_editar, autor
     @app.patch('/api/plantas/{pid}/ambientes/{aid}')
     def editar_ambiente(pid: str, aid: str, request: Request, edicao: AmbienteEdit):
         """Muda só esta sala, em cima da versão mais nova do prédio (sem conflito com quem edita outra)."""
-        exigir_edicao(request)
         with trava:
             doc = copy.deepcopy(atual(pid, editar=True))
             sala = next((f for f in doc['features'] if f['properties'].get('tipo') == 'ambiente'
@@ -514,7 +507,6 @@ def registrar(app: FastAPI, store, iniciais: dict[str, dict], pode_editar, autor
     @app.put('/api/plantas/{pid}/fundos/{nivel}')
     async def enviar_fundo(pid: str, nivel: int, request: Request):
         """Corpo = a imagem (PNG/JPEG/WebP). A posição no mapa vai junto do prédio ao salvar."""
-        exigir_edicao(request)
         doc = await run_in_threadpool(atual, pid, True)
         nivel_valido(doc, nivel)
         # Sem Content-Length (envio em partes) o middleware não barra: conta aqui.
@@ -530,7 +522,6 @@ def registrar(app: FastAPI, store, iniciais: dict[str, dict], pode_editar, autor
 
     @app.delete('/api/plantas/{pid}/fundos/{nivel}', status_code=204)
     def apagar_fundo(pid: str, nivel: int, request: Request):
-        exigir_edicao(request)
         nivel_valido(atual(pid), nivel)
         store.apagar_fundo(pid, nivel)
         return Response(status_code=204)

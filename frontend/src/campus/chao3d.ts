@@ -3,6 +3,7 @@
    bancos, guarita, pontos de ônibus e pergolados solares viram peças extrudadas aqui,
    para o arquivo continuar pequeno. Medidas em metros, aproximadas. */
 import type {Anel, Colecao, Feicao, LngLat, Props} from '../shared/tipos.ts';
+import {pecasDeObra} from './obras3d.ts';
 
 // Tons calmos: a variação fica nos gramados perto dos prédios, não no cerrado.
 export const COR_CHAO: Record<string, string> = {
@@ -111,6 +112,10 @@ export function pecasDoChao(chao: Colecao): Colecao {
   for (const f of chao.features) {
     const p = f.properties;
     const c = f.geometry.coordinates;
+    if (p.tipo.endsWith('_obra')) {
+      pecas.push(...pecasDeObra(f));
+      continue;
+    }
     if (p.tipo === 'alambrado' && f.geometry.type === 'LineString') {
       // Tela de alambrado: postes a cada ~3 m, três travessas e a tela (faixa fina) entre postes;
       // refletor nos cantos. Cada trecho é uma peça curta (acompanha o relevo).
@@ -211,7 +216,8 @@ export function pecasDoChao(chao: Colecao): Colecao {
       add(retangulo(c, lg, 0.05, r, 0, 0.05), 1.6, 1.6 + hp, p.cor || '#ffffff', 'placa');
     } else if (p.tipo === 'banco_concreto') {
       const r = p.rumo || 0;
-      add(retangulo(c, 1.8, 0.45, r + 90), 0, 0.45, '#cfcac0', 'banco');
+      add(retangulo(c, p.largura_m || 1.8, p.profundidade_m || .45, r + 90),
+        0, p.altura_m || .45, p.cor || '#cfcac0', 'banco');
     } else if (p.tipo === 'ponto_onibus') {
       add(retangulo(c, 4.5, 1.6), 2.4, 2.55, '#7c8a96', 'abrigo');
       add(retangulo(c, 0.12, 0.12, 0, -2.1, 0.6), 0, 2.4, '#5f6467', 'abrigo');

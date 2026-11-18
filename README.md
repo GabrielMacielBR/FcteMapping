@@ -29,7 +29,7 @@ Vite + TypeScript (estrito) + React, em `frontend/`:
 | Página | Entrada | Como é feita |
 |---|---|---|
 | `/` mapa do campus | `src/campus/main.ts` | Mapa 3D (MapLibre) em `campus.ts`, imperativo; o painel do Milton é React (`chat.tsx`) |
-| `/entrar` | `src/entrar/main.ts` | Tela de login |
+| `/entrar` | redirecionamento | Link antigo: segue para `/coleta` |
 | `/coleta` | `src/coleta/main.ts` | Coleta, fila offline e registros (Leaflet do npm) |
 | `/planta`, `/planta/editar` | `src/planta/main-planta.ts`, `main-editor.ts` | Mapa interno e editor; o pdf.js só baixa ao escolher um PDF |
 
@@ -46,10 +46,13 @@ O botão **Perguntar**, no topo do mapa (e o atalho na folha de busca), abre o c
 | **Mapa da FCTE** (Grupo 09) | este servidor | salas, laboratórios, banheiros e prédios dos mapas internos, com **Ver no mapa** (`/#ued/T-004`), que leva a câmera até a sala; de lá, **Como chegar** traça a rota a pé |
 | **Serviços e infraestrutura** (Grupo 09) | API do FCTE-Campus (`G09_API_URL`) | biblioteca, serviços estudantis gerais, saúde, acessibilidade e infraestrutura, com trechos, versão e fontes documentais |
 | **RUmo** (Grupo 04) | API do RUmo (`RUMO_API_URL`) | preços, cardápio e horários do RU; pré-requisitos e fluxo das disciplinas |
+| **Ônibus até a FCTE** | planejamento externo no Google Maps | link com a FCTE como destino e modo transporte público; origem, data, horários e alternativas escolhidos no Google Maps |
 
 As respostas voltam **separadas**, cada uma com o selo do grupo e as fontes citadas `[n]`. Foi o combinado com o mentor: nenhum sistema responde pelo outro. Pergunta composta ("onde fica o Lab. de Software e o que tem no almoço hoje?") vira duas subperguntas, consultadas em paralelo. Se o RUmo estiver fora do ar, a parte do mapa sai normalmente, com um aviso.
 
 **IA gratuita (OpenRouter).** Com `CHAT_LLM_KEY` (chave de https://openrouter.ai/keys) e um modelo `:free` em `CHAT_LLM_MODEL`, um LLM divide a pergunta, entende o histórico ("e no andar de cima?") e redige a parte do mapa. A redação só é aceita se citar os ambientes encontrados; senão, fica a resposta montada pelos dados. Sem chave, tudo funciona por regras (palavras-chave e busca por nome, código, tipo, prédio e andar), com respostas mais secas. Modelos gratuitos têm limite diário e podem demorar: o chat avisa enquanto espera.
+
+**Gemini no Milton.** A mesma integração aceita a API compatível do Google: `CHAT_LLM_URL=https://generativelanguage.googleapis.com/v1beta/openai`, `CHAT_LLM_KEY=<chave Gemini>` e `CHAT_LLM_MODEL=gemini-3.5-flash-lite` (confira acesso e cota do projeto). O roteador conhece Grupo 09, Grupo 04 e a ferramenta de ônibus. Perguntas compostas podem gerar consultas aos dois RAGs; ônibus vai à ferramenta de transporte. O seguimento **“peça minha localização”** retoma a pergunta anterior, inclusive quando a LLM falha: rotas internas reapresentam a escolha de origem; ônibus reapresenta o link para planejar no Google Maps. Sem destino anterior, pede primeiro qual é o destino. Não pede permissão nem lê GPS sozinho: a pessoa toca no botão da interface. Para banheiros próximos, o frontend compara os percursos até os destinos do inventário e usa o motor de rotas existente; dentro de um prédio, pede andar/ambiente porque o GPS não identifica o piso. Se algum percurso não puder ser calculado, qualifica a escolha como a menor entre as rotas completas disponíveis.
 
 **RUmo.** No repositório do Grupo 04: `pip install -r requirements-api.txt` e, dentro de `rag/`, `uvicorn rumo_rag.api:app --port 8001`. Para a geração usar o OpenRouter: `RUMO_LLM_BACKEND=openai RUMO_OPENAI_URL=https://openrouter.ai/api/v1 RUMO_OPENAI_MODEL=<modelo>:free RUMO_OPENAI_KEY=<chave>`. Aqui: `RUMO_API_URL=http://127.0.0.1:8001`. Publicado (o `render.yaml` do RUmo cria o serviço `rumo-api` no Render), a API exige um token: copie o `RUMO_API_TOKEN` gerado lá para o `RUMO_API_TOKEN` deste serviço, junto com `RUMO_API_URL=https://rumo-api.onrender.com` (ou o endereço que o Render der).
 
@@ -61,11 +64,19 @@ Os estados são `answered` (respondido), `insufficient` (faltam evidências) e `
 
 `GET /api/chat/estado` informa **configuração**, não saúde remota: `llm`, `rumo` e `grupo09`. O chat mostra fontes com trechos e versões e preserva o UUID da última resposta documental para complementos de pergunta. O cliente tem espera máxima de três minutos; encerrar a espera não garante cancelamento de uma chamada já iniciada no provedor.
 
+### Ônibus até o campus
+
+Pergunte **“Qual ônibus pego amanhã para a FCTE?”**. O Milton mostra o botão **Planejar viagem com transporte público no Google Maps**, com a referência da FCTE/UnB Gama já definida como destino.
+
+No Google Maps, escolha a origem ou autorize a localização e ajuste a data e o horário. As alternativas de ônibus, baldeações e caminhadas são exibidas lá. O link não preenche a data de amanhã automaticamente: ajuste a partida no planejador. Não há consulta ao DFTrans, formulário de parada/GPS para ônibus, cópia de dados nem cálculo de itinerários de transporte no servidor do coleta. Não exige chave do Google Maps nem variável adicional; usa [Maps URLs](https://developers.google.com/maps/documentation/urls/get-started).
+
+O endpoint antigo `POST /api/transporte/planejar` permanece como compatibilidade para abas antigas e retorna somente esse mesmo link, sem processar localização recebida. As rotas internas a pé, o GPS do mapa e os dois RAGs continuam independentes desse encaminhamento.
+
 **Render.** As variáveis adicionais já estão em `render.yaml`: `G09_API_URL`, `G09_API_TOKEN` e `G09_TIMEOUT_SECONDS` (120). Os modelos e o Chroma do Grupo 09 continuam no outro serviço; este backend faz somente chamadas HTTP. Para executar os três serviços localmente, reserve 8000 para este portal, 8001 para o FCTE-Campus e, por exemplo, 8002 para o RUmo. No comando do RUmo acima, troque `--port 8001` por `--port 8002` e configure `RUMO_API_URL=http://127.0.0.1:8002`.
 
 **OpenClaw.** A skill em `integracoes/openclaw/skills/campus-fcte` leva o mesmo assistente para a interface do OpenClaw (e para Telegram ou WhatsApp). O passo a passo, com o OpenRouter gratuito, está em [integracoes/openclaw/README.md](integracoes/openclaw/README.md).
 
-Com `PUBLIC_MAP=true` (padrão), o assistente abre sem login, como o mapa: ele só lê o que já é público (salas e documentos oficiais). `RATE_LIMIT_CHAT` (padrão 30) limita perguntas por minuto por conta ou IP. O chat precisa de rede; o mapa e a coleta continuam funcionando offline.
+O assistente abre sem login, como todas as telas do app. `RATE_LIMIT_CHAT` (padrão 30) limita perguntas por minuto por IP. O chat precisa de rede; o mapa e a coleta continuam funcionando offline.
 
 ## Cardápio do RU (`/ru`)
 
@@ -85,15 +96,15 @@ Com `PUBLIC_MAP=true` (padrão), o assistente abre sem login, como o mapa: ele s
 
 Todas as telas usam o design system de `frontend/src/styles/tokens.css`: azul UnB `#003366`, verde UnB `#006633`, neutros levemente azulados e componentes `u-btn`, `u-fab`, `u-chip` e `u-tag`. O assistente (`chat.css`, prefixo `as-`) usa só esses tokens. O alto contraste (☀) da coleta continua valendo por cima de tudo.
 
-## Contas, revisão e prazo de guarda
+## Acesso, revisão e prazo de guarda
 
-`APP_USERS=ana:senha,bruno:senha` cria uma conta por pessoa (senhas com 16+ caracteres no deploy). Cada coleta guarda em `collected_by` quem enviou. Sem `APP_USERS`, vale a conta única `APP_USERNAME`/`APP_PASSWORD` e o autor fica vazio, porque a senha compartilhada não diz quem é.
+Todas as telas e APIs do coleta-fcte funcionam sem login, incluindo registros, fotos, propostas, exportações, revisão e editor de mapas. Variáveis antigas de autenticação (`APP_REQUIRE_AUTH`, `APP_PASSWORD`, `APP_USERS`, `APP_REVIEWERS`, `SESSION_SECRET`, `PUBLIC_MAP`, `PUBLIC_COLLECT`) são ignoradas, mesmo se ainda estiverem no Environment do Render. Novas operações têm autor nulo; o histórico antigo é preservado.
 
-**Revisão por outra pessoa.** Em **Salvas**, cada coleta pode ser **aprovada** ou **devolvida** com um motivo. Com contas individuais, ninguém revisa a própria coleta. `APP_REVIEWERS=ana,bruno` restringe quem pode revisar. Situações: `pending` (pendente), `reviewed` (conferida por quem coletou), `approved` (aprovada por outra pessoa), `returned` (devolvida).
+**Revisão.** Em **Salvas**, cada coleta pode ser **aprovada** ou **devolvida** com um motivo, sem conta ou papel de revisor. Situações: `pending` (pendente), `reviewed` (conferida por quem coletou), `approved` (aprovada), `returned` (devolvida). A revisão humana continua sendo uma etapa explícita, mas o sistema não verifica a identidade de quem a executa.
 
 **Edição com histórico.** **Editar** corrige nome, prédio, andar, categoria, etiquetas, código, descrição e observações. Cada mudança entra em `history` com autor, data e valor antes/depois. Mudar uma coleta aprovada ou devolvida tira a aprovação: ela volta para revisão. Ponto e fotos não são editáveis.
 
-`RATE_LIMIT_RECORDS` (padrão 60) e `RATE_LIMIT_ANALYZE` (padrão 12) limitam envios por minuto por conta, ou por IP sem senha. Acima do limite o servidor responde 429 com `Retry-After` e a fila do celular espera esse tempo. O limite fica na memória do processo: vale para uma instância só, como no Render Free.
+`RATE_LIMIT_RECORDS` (padrão 60) e `RATE_LIMIT_ANALYZE` (padrão 12) limitam envios por minuto por IP. Acima do limite o servidor responde 429 com `Retry-After` e a fila do celular espera esse tempo. O limite fica na memória do processo: vale para uma instância só, como no Render Free.
 
 `RETENTION_DAYS` define o prazo de guarda. Coletas mais antigas são apagadas com as fotos ao subir o servidor e, depois, no máximo a cada 6 horas. O padrão `0` nunca apaga; defina o prazo combinado com a universidade.
 
@@ -198,6 +209,10 @@ GPS no celular exige HTTPS com certificado válido; `http://IP-DO-PC:8000` norma
 
 Antes de levar a campo, siga o roteiro de [docs/teste-celular.md](docs/teste-celular.md): câmera, GPS, instalação, mapa offline, envio em segundo plano, leitor de código, ditado e leitor de tela só podem ser confirmados num aparelho real.
 
+Ao salvar, a fila copia os bytes da foto para um Blob independente da câmera/galeria e só confirma após a transação do IndexedDB terminar. Contagens usam os índices sem carregar fotos; o envio da página e do service worker lê uma coleta por vez. As prévias são liberadas após salvar ou sair da fila. Falhas mostram o tipo de erro do armazenamento, como `QuotaExceededError` ou `NotReadableError`, em vez de `null`. Falha local não comprova falta de RAM nem erro do Gemini. Não apague os dados do site para tentar corrigir: isso remove as coletas ainda não enviadas.
+
+Se o IndexedDB recusar a gravação e houver internet, o formulário envia diretamente pela mesma API de coleta, incluindo a censura no servidor e a análise opcional. A tela só confirma **Coleta salva!** após a confirmação da foto principal e de todas as adicionais. Se uma resposta se perder ou uma foto adicional falhar, mantenha a página aberta e toque em salvar novamente: o mesmo `client_id`, as mesmas chaves das fotos e o progresso confirmado são reutilizados. Essa alternativa fica apenas em memória até ser concluída; fechar ou recarregar a página perde a tentativa que não chegou ao servidor. Com armazenamento local indisponível e sem rede, a coleta não pode ser confirmada como salva offline.
+
 ## Mapa interno dos prédios
 
 `/planta` mostra cada prédio em 3D, andar por andar, no estilo de mapa de shopping: salas, laboratórios, banheiros, escadas e elevador com cor e ícone. Ao tocar numa sala, **Fotografar este ambiente** abre a coleta já preenchida (prédio, andar, nome, código da sala e o ponto da sala no lugar do GPS). Depois de salvar, **Escolher a próxima sala no mapa** volta ao mapa, que marca com ✓ as salas já fotografadas e mostra quantas faltam no andar.
@@ -206,7 +221,7 @@ Os prédios iniciais estão em `config/plantas/predios.json` (UED, UAC, RU, LDTE
 
 Categoria de sala nova vinda dos mapas gerados (por exemplo, `auditorio`) não trava nada: o servidor aceita as categorias que já aparecem nos arquivos de `config/plantas`, o editor mostra o valor como "não listada" e o mapa desenha a sala como "a validar" até ela ganhar cor e ícone em `frontend/src/shared/ambientes.ts`.
 
-`/planta/editar` é o editor. Nele dá para subir a planta do andar (PDF, PNG ou JPG) e encaixá-la sobre o mapa da rua, desenhar salas arrastando, renomear, trocar o tipo, mover, redimensionar e excluir. Também dá para criar andares e prédios novos e mover ou girar o prédio inteiro. Tudo fica no servidor (SQLite local ou tabela `plantas` do Supabase; rode de novo o `supabase/setup.sql`). Com `APP_REVIEWERS` definido, só essas contas editam. Se duas pessoas editarem o mesmo prédio, a segunda a salvar recebe aviso em vez de apagar o trabalho da primeira.
+`/planta/editar` é o editor. Nele dá para subir a planta do andar (PDF, PNG ou JPG) e encaixá-la sobre o mapa da rua, desenhar salas arrastando, renomear, trocar o tipo, mover, redimensionar e excluir. Também dá para criar andares e prédios novos e mover ou girar o prédio inteiro. Tudo fica no servidor (SQLite local ou tabela `plantas` do Supabase; rode de novo o `supabase/setup.sql`). O editor funciona sem login. Se duas pessoas editarem o mesmo prédio, a segunda a salvar recebe aviso em vez de apagar o trabalho da primeira.
 
 Para gerar um rascunho a partir de um PDF vetorial de arquitetura: `python -m scripts.planta_para_geojson config/plantas/ued.json --saida frontend/public/assets/data/ued.geojson` (precisa de `pip install pymupdf`; veja o cabeçalho do script).
 
@@ -265,7 +280,7 @@ O Dockerfile faz o build do frontend num estágio Node e copia `backend`, `confi
 
 `/` abre o campus em 3D: chão modelado (lote oficial, gramados, barro, ruas na largura real, calçadas com meio-fio, vagas e carros, árvores, postes, bancos, guarita, pontos de ônibus), prédios do OpenStreetMap com a altura real e exterior modelado da UED, UAC, RU e LDTEA. Sem `chao.geojson`, volta a foto de satélite. Ao aproximar de um prédio com planta (UED, UAC), as salas aparecem por andar; tocar numa sala leva à coleta (`/coleta?predio=..&sala=..`) e às fotos e propostas. A coleta fica em `/coleta`; o link antigo `/?predio=..&sala=..` redireciona para lá.
 
-O mapa abre sem login mesmo com senha configurada (`PUBLIC_MAP=true`, padrão): só leitura do mapa, das plantas e dos mosaicos. Coleta, fotos, registros, exportação e edição continuam pedindo senha; `PUBLIC_MAP=false` fecha o mapa também.
+Mapa, coleta, fotos, registros, propostas, exportação, revisão e edição abrem sem login. Variáveis antigas de senha ou de fechamento do mapa não alteram esse comportamento.
 
 **Tempo e luz** (`frontend/src/campus/clima.ts`, contas em `sol.ts`): sol e lua na posição real da hora (sombra dos blocos, cor do céu e do chão), luzes acesas à noite, e tempo atual e previsão de 7 dias do [Open-Meteo](https://open-meteo.com/) (sem chave), renovados a cada 10 minutos e guardados no aparelho. Chuva, garoa, neblina e trovoada viram efeito no mapa. O navegador busca a previsão direto no Open-Meteo (liberado no `connect-src` da CSP); o service worker nunca guarda essa resposta. Para ver um efeito sem esperar o tempo: `/?clima=chuva&hora=19:30`.
 
@@ -281,6 +296,12 @@ Rotas a pé (`frontend/src/campus/rotas.ts`, num Web Worker): grade de 50 cm sob
 
 **Tempo simulado.** No painel do tempo dá para escolher outra hora e outro tempo (para mostrar como o campus reage) e desligar a reação do mapa ao tempo ("O mapa reage ao tempo e à hora").
 
+**Origem antes da rota:** ao perguntar pelo banheiro mais próximo, o Milton primeiro mostra “De onde você vai sair?”, com o botão **Usar minha localização** e a seleção manual de prédio/andar/ambiente. O navegador só consulta o GPS depois do clique. Se a API do RAG estiver numa versão antiga, indisponível ou sem destinos estruturados, a coleta usa o inventário completo do mapa da UAC/UED, com fontes locais, para continuar a navegação. Uma resposta documental dizendo que a IA não tem sua posição não substitui esse fluxo.
+
+**Milton + RAG + rotas.** Perguntas como “qual o banheiro mais perto?”, “quantos banheiros existem na UED?”, “como chego no Lab. de Hardware?” e “onde fica a I10?” enviam uma intenção estruturada em `contexto.navegacao` à API do Grupo 09. O inventário curado retorna todos os candidatos e suas fontes (não só o top-5 de chunks). Contagens são exatas para o inventário; a proximidade é comparada pelos percursos calculados no motor A* já existente, em vez de distância em linha reta. Ambientes ambíguos pedem escolha de destino. O chat, o botão GPS do mapa e o Como chegar compartilham a mesma leitura de localização: o cache dura até 30 segundos, e leituras antigas são renovadas mesmo com a pessoa parada. Precisão acima de 35 m gera um aviso, sem rejeitar o ponto aceito pelo mapa. Dentro de prédios é necessário confirmar um ambiente/andar. Sem GPS ou fora do campus, há seleção manual. Coordenadas pessoais permanecem no aparelho, sem envio ao RAG/Gemini e sem gravação no histórico do chat. O resultado mostra distância e tempo aproximados e desenha a rota no mapa. Erros de caminho não são tratados como prova de maior distância; a resposta informa quando a comparação ficou incompleta.
+
+Arquivos dessa integração: `backend/navegacao.py` reconhece a intenção; `backend/consultas_rag.py` valida os destinos citados; `frontend/src/campus/navegacao_chat.ts` coordena origem, escolhas e rotas; `campus.ts` fornece o motor/GPS; `chat.tsx` mostra o resultado. Atualize primeiro o FCTE-Campus e depois esta coleta, usando os mesmos `G09_API_URL` e `G09_API_TOKEN`. Não precisa de serviço de rotas pago ou SQL novo. A cobertura inicial do inventário do RAG é UAC/UED; mapas estimados e disponibilidade real de elevadores não equivalem a acessibilidade confirmada.
+
 **Rotas:** a linha não atravessa parede (grade fina de 5 cm com as paredes de cada andar, conferida a cada trecho esticado), corre pelo meio do corredor, escolhe a escada/rampa/elevador de menor custo total e só entra no prédio pelos acessos reais: `entradas` em `config/plantas/ued.json`/`uac.json` (`python -m scripts.marcar_entradas`; a UED só abre nos acessos marcados, `entradas_somente`) e portas de fachada. As portas de todas as salas da UED e da UAC vêm do desenho de porta do PDF (arcos e folhas das camadas AR-POR/AR-ESQ: `python -m scripts.portas_do_pdf`) e aparecem em 3D. Teste de força bruta: `node tests/rotas_forca_bruta.mjs --n 400` (e `tests/test_rotas_forca_bruta.py`).
 
 **Interiores sem PDF** (`scripts/planta_manual.py`): RU, LDTEA, quadra, empresas juniores, laboratórios anexos, garagem, subestação, grupo gerador e as praças dos containers, a partir de `config/plantas/<id>.json` (pesquisa em fotos e notícias; o que é estimado está na própria config). `python -m scripts.ligar_plantas` gera todas, liga cada uma ao contorno do campus e registra em `predios.json`.
@@ -289,7 +310,7 @@ Rotas a pé (`frontend/src/campus/rotas.ts`, num Web Worker): grade de 50 cm sob
 
 **Postes:** `python -m scripts.postes_extra` completa os postes das vias com os dos estacionamentos (nas ilhas das árvores) e dos caminhos do campus; todos acendem à noite.
 
-**Login.** Coleta, revisão e edição pedem login numa página própria (`/entrar`, cookie de sessão assinado; `SESSION_SECRET` opcional) em vez da janela de senha do navegador. O cabeçalho Basic continua aceito para scripts.
+**Acesso sem login.** Nenhuma tela ou API exige conta, senha, cookie de sessão ou cabeçalho Basic. Links antigos para `/entrar` redirecionam para `/coleta`. A galeria mostra fotos, descrição, etiquetas e situação de revisão; coletas pendentes continuam identificadas como pendentes, sem aprovação ou inclusão automática no RAG. Limites de requisições, validação de dados, censura das fotos e verificação de origem das requisições continuam ativos.
 
 - Dados do campus: `python -m scripts.campus_osm --saida frontend/public/assets/data/campus.geojson` (© colaboradores do OpenStreetMap, ODbL).
 - Satélite: servido e guardado pelo backend em `/tiles/sat/{z}/{x}/{y}.jpg`, só dentro de `SATELLITE_BBOX` (padrão: Esri World Imagery, com atribuição no mapa).

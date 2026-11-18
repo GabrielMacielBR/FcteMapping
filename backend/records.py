@@ -1,6 +1,7 @@
 """Coletas: validação, SQLite local, edição com histórico, revisão e consultas."""
 from datetime import datetime, timezone
 from contextlib import contextmanager
+from hashlib import sha256
 from pathlib import Path
 from typing import Literal
 from uuid import UUID, uuid4
@@ -327,6 +328,17 @@ def filter_records(records: list[dict], *, q: str = '', status: str = '', buildi
             and (not building or (record.get('building') or '').casefold() == building.casefold())
             and (not collected_by or record.get('collected_by') == collected_by)
             and all(word in text(record) for word in words)]
+
+
+def public_gallery(records: list[dict], building: str) -> list[dict]:
+    """Ficha visual do prédio, sem autor, GPS, histórico ou análise bruta."""
+    fields = ('id', 'name', 'code', 'building', 'floor', 'photo_count', 'final_category',
+              'final_description', 'tags', 'status', 'created_at', 'updated_at')
+    return [
+        {**{field: record.get(field) for field in fields},
+         'queue_key': sha256(str(record['client_id']).encode()).hexdigest() if record.get('client_id') else None}
+        for record in filter_records(records, building=building) if record.get('code')
+    ]
 
 
 def coverage(records: list[dict], catalog_names: list[str]) -> dict:

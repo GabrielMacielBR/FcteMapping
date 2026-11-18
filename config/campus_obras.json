@@ -1,0 +1,42 @@
+{
+ "_comentario": "Representação visual aproximada do canteiro indicado pela equipe em 17/11/2026. Máquinas e trabalhadores são ilustrativos; não indicam pessoas ou equipamentos efetivamente presentes.",
+ "obras": [
+  {
+   "id": "obra-quadra-20261117",
+   "nome": "Obras na área da quadra",
+   "ativa": true,
+   "interditada": true,
+   "altura_mureta_m": 1.1,
+   "espessura_mureta_m": 0.28,
+   "contorno": [
+    [-48.0441657, -15.9897178], [-48.0436903, -15.9897222],
+    [-48.0436668, -15.9897573], [-48.0434749, -15.9897570],
+    [-48.0434769, -15.9899070], [-48.0436725, -15.9899084],
+    [-48.0436810, -15.9900658], [-48.0438557, -15.9900970],
+    [-48.0438531, -15.9901909], [-48.0442452, -15.9901987],
+    [-48.0442393, -15.9897889]
+   ],
+   "_acesso": "A mureta acompanha a linha aberta; o intervalo entre o primeiro e o último ponto é o acesso do canteiro.",
+   "equipamentos": [
+    {"tipo": "escavadeira_obra", "ponto": [-48.043809, -15.989953], "rumo": 100},
+    {"tipo": "caminhao_obra", "ponto": [-48.043818, -15.989795], "rumo": 0},
+    {"tipo": "pilha_obra", "ponto": [-48.043808, -15.990038], "raio_m": 2.8},
+    {"tipo": "pilha_obra", "ponto": [-48.044199, -15.990135], "raio_m": 1.8},
+    {"tipo": "trabalhador_obra", "ponto": [-48.043840, -15.989920], "rumo": 20},
+    {"tipo": "trabalhador_obra", "ponto": [-48.043818, -15.989904], "rumo": 150},
+    {"tipo": "trabalhador_obra", "ponto": [-48.044196, -15.989879], "rumo": 90},
+    {"tipo": "trabalhador_obra", "ponto": [-48.043847, -15.989823], "rumo": 230},
+    {"tipo": "placa_obra", "ponto": [-48.044215, -15.989757], "rumo": 40, "texto": "EM OBRAS · ACESSO RESTRITO"},
+    {"tipo": "placa_obra", "ponto": [-48.044122, -15.990189], "rumo": 0, "texto": "EM OBRAS · NÃO ULTRAPASSE"},
+    {"tipo": "placa_obra", "ponto": [-48.043675, -15.989928], "rumo": 90, "texto": "CANTEIRO DE OBRAS"},
+    {"tipo": "barreira_obra", "ponto": [-48.044189, -15.989750], "rumo": 48},
+    {"tipo": "barreira_obra", "ponto": [-48.044207, -15.989775], "rumo": 48},
+    {"tipo": "cone_obra", "ponto": [-48.044173, -15.989737]},
+    {"tipo": "cone_obra", "ponto": [-48.044223, -15.989785]},
+    {"tipo": "cone_obra", "ponto": [-48.043847, -15.989955]},
+    {"tipo": "cone_obra", "ponto": [-48.043800, -15.989920]},
+    {"tipo": "cone_obra", "ponto": [-48.043795, -15.990001]}
+   ]
+  }
+ ]
+}

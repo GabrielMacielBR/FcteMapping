@@ -99,8 +99,8 @@ def mount_frontend(app: FastAPI, settings: Settings | None = None):
 
     @app.get('/entrar', include_in_schema=False)
     def entrar():
-        """Tela de login do app (logo animada e formulário), no lugar da janela de senha do navegador."""
-        return pagina('/entrar')
+        """Links antigos de login seguem direto para a coleta, sem formulário."""
+        return RedirectResponse('/coleta', status_code=307)
 
     @app.get('/coleta', include_in_schema=False)
     def coleta():

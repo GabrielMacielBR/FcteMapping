@@ -243,7 +243,7 @@ def test_propostas_respeitam_o_limite_por_minuto(tmp_path):
 def test_mapa_publico_nao_vira_intermediario_do_osm(tmp_path):
     settings = make_settings(tmp_path, app_password='senha-bem-comprida-123', tile_bbox='-48.06,-16.00,-48.03,-15.98')
     with TestClient(create_app(settings, tile_transport=None)) as client:
-        assert client.get('/tiles/16/23800/36400.png').status_code == 401
+        assert client.get('/tiles/16/23800/36400.png').status_code == 404  # fora do campus, não bloqueio de login
         assert client.get('/tiles/sat/16/1/1.jpg').status_code != 401  # satélite do mapa inicial segue aberto
 
 

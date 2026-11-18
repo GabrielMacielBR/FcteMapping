@@ -52,6 +52,8 @@ let buildingEdited = false, buildingLookupGeneration = 0, buildingLookupKey: str
 let preparingBuilding = false, quickMode = false, watchId: number | null = null, locateStartedAt = 0, lastWatchFix: Json = null;
 let selectedTags = new Set<string>(), context = {building: '', floor: '', category: 'desconhecido'};
 let queueObjectUrls: string[] = [];
+// Mantém IDs, fotos e progresso de um envio direto até a confirmação do servidor.
+let tentativaSalvamento: db.QueueItem | null = null;
 // Sala escolhida no mapa interno (/planta): preenche prédio, andar, nome, código e ponto.
 let sala: Json = null;
 
@@ -210,6 +212,11 @@ function showStep(step: number, focus = true): void {
 async function showView(view: string): Promise<void> {
   if (busy || saving || preparingBuilding) return;
   currentView = view;
+  if (view !== 'queue') {
+    $('queue-list').replaceChildren();
+    for (const url of queueObjectUrls) URL.revokeObjectURL(url);
+    queueObjectUrls = [];
+  }
   $('collect-view').hidden = view !== 'collect';
   $('queue-view').hidden = view !== 'queue';
   $('records-view').hidden = view !== 'records';
@@ -365,6 +372,7 @@ function choosePhoto(file: File | null | undefined, source: string): void {
     return;
   }
   selectedFile = file.type === mime ? file : new File([file], file.name, {type: mime, lastModified: file.lastModified});
+  tentativaSalvamento = null;
   photoSource = source;
   savedId = null;
   analysis = null;
@@ -824,10 +832,9 @@ async function checkSpace() {
   }
 }
 
-async function enqueueRecord(name: string): Promise<Json> {
-  await checkSpace();
-  const record = buildRecord(name);
-  await db.enqueue({
+async function saveCollection(name: string): Promise<{record: Json; direct: boolean; analysisError?: string}> {
+  const record = tentativaSalvamento?.record || buildRecord(name);
+  const item: db.QueueItem = tentativaSalvamento || {
     client_id: record.client_id,
     record,
     photo: selectedFile!,
@@ -841,18 +848,40 @@ async function enqueueRecord(name: string): Promise<Json> {
     attempts: 0,
     createdAt: record.queued_at,
     lastError: '',
-  });
-  await refreshQueueBadge();
+  };
+  let direct = false;
+  try {
+    await checkSpace();
+    await db.enqueue(item);
+  } catch (localError) {
+    tentativaSalvamento = item;
+    errors.report({message: `Fila local indisponível: ${localError instanceof Error ? localError.name : 'erro sem causa'}`, source: 'coleta/fila-local'});
+    if (!online()) throw new Error(`${db.storageError(localError)} Sem internet, não foi possível enviar diretamente. Mantenha esta tela aberta e tente salvar quando conectar.`);
+    const progresso = (texto: string) => {
+      $('save-status').textContent = texto;
+      $('quick-status').textContent = texto;
+    };
+    progresso('O armazenamento local falhou. Enviando diretamente ao servidor; mantenha esta tela aberta…');
+    try { await sync.sendDirect(item, progresso); }
+    catch (error) {
+      throw new Error(`O armazenamento local falhou e o envio direto não terminou. ${msg(error)} As fotos e os dados continuam nesta tela. Toque em salvar para retomar a mesma coleta, sem duplicá-la. Não feche a página.`);
+    }
+    direct = true;
+  }
+  tentativaSalvamento = null;
+  await refreshQueueBadge().catch(() => {});
   lastFields = {name, nameEdited: Boolean($('place-name').dataset.edited || $('quick-name').dataset.edited),
     building: currentBuilding(), floor: $('floor').value, floorOther: $('floor-other').value,
     category: $('final-category').value, tags: [...selectedTags], notes: $('notes').value,
     description: $('final-description').value, code: $('code').value};
   const location = point();
   burstPoint = location ? {...location, source: locationSource, originalLocation} : null;
-  sync.flush();
-  sync.registerBackgroundSync();
-  warnSpace();
-  return record;
+  if (!direct) {
+    sync.flush();
+    sync.registerBackgroundSync();
+    warnSpace();
+  }
+  return {record, direct, analysisError: item.analysisError};
 }
 
 async function warnSpace() {
@@ -888,16 +917,21 @@ async function saveRecord(event?: Event): Promise<void> {
   showError('');
   $('save-status').textContent = 'Guardando no celular…';
   try {
-    const record = await enqueueRecord(name);
+    const {record, direct, analysisError} = await saveCollection(name);
     savedId = record.client_id;
+    releasePhotos();
     rememberContext();
-    $('success-message').textContent = online()
+    $('success-heading').textContent = direct ? 'Coleta salva!' : 'Coleta na fila!';
+    $('success-message').textContent = direct
+      ? `${record.name} foi salva no servidor com todas as fotos. O armazenamento local do celular estava indisponível, então o envio foi direto.${analysisError ? ` A coleta foi salva, mas a análise da IA falhou: ${analysisError}` : ''}`
+      : online()
       ? `${name} entrou na fila e está sendo enviada. O servidor borra os rostos e salva tudo.`
       : `${name} ficou guardada no celular. Envie quando houver internet: a fila mantém tudo.`;
-    $('save-status').textContent = 'Coleta na fila do celular.';
+    $('save-status').textContent = direct ? 'Salvamento confirmado pelo servidor.' : 'Coleta na fila do celular.';
     showStep(5);
   } catch (error) {
-    showError(`Não foi possível guardar a coleta no celular: ${msg(error)}. Confira o espaço livre do aparelho.`);
+    errors.report({message: `Falha ao guardar coleta: ${error instanceof Error ? error.name : 'erro sem causa'}`, source: 'coleta/guardar'});
+    showError(`Não foi possível guardar a coleta no celular. ${db.storageError(error)}`);
     $('save-status').textContent = 'O formulário foi preservado.';
   } finally {
     saving = false;
@@ -913,31 +947,42 @@ async function quickSave(takeNext: boolean): Promise<void> {
   updateControls();
   $('quick-status').textContent = 'Guardando…';
   try {
-    await enqueueRecord(name);
+    const {direct, analysisError} = await saveCollection(name);
     context = {building: $('quick-building').value.trim(), floor: $('floor').value, category: $('final-category').value};
-    $('quick-status').textContent = online() ? `“${name}” na fila e a caminho do servidor.` : `“${name}” guardada no celular.`;
+    $('quick-status').textContent = direct
+      ? `“${name}” salva no servidor por envio direto.${analysisError ? ' A análise da IA falhou; confira o registro.' : ''}`
+      : online() ? `“${name}” na fila e a caminho do servidor.` : `“${name}” guardada no celular.`;
     resetDraft(true);
     if (takeNext) { $('camera').value = ''; $('camera').click(); }
   } catch (error) {
-    $('quick-status').textContent = `Não foi possível guardar: ${msg(error)}`;
+    errors.report({message: `Falha ao guardar coleta: ${error instanceof Error ? error.name : 'erro sem causa'}`, source: 'coleta/guardar-rapido'});
+    $('quick-status').textContent = `Não foi possível guardar. ${db.storageError(error)}`;
   } finally {
     saving = false;
     updateControls();
   }
 }
 
-function resetDraft(keepContext: boolean): void {
-  selectedFile = null; savedId = null; analysis = null; photoSource = 'gallery';
-  buildingEdited = false;
+/* O IndexedDB já confirmou a gravação: não reter imagens decodificadas na tela de sucesso. */
+function releasePhotos(): void {
+  selectedFile = null;
   extraFiles = [];
   paintExtras();
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = null;
+  for (const id of ['preview', 'analysis-preview', 'review-preview', 'quick-preview']) $(id).removeAttribute('src');
+  for (const id of ['image', 'camera', 'extra-camera']) $(id).value = '';
+}
+
+function resetDraft(keepContext: boolean): void {
+  tentativaSalvamento = null;
+  releasePhotos();
+  savedId = null; analysis = null; photoSource = 'gallery';
+  buildingEdited = false;
   $('code').value = '';
   $('exif-note').hidden = true;
   $('nearby-warning').hidden = true;
   clearLocation();
-  if (previewUrl) URL.revokeObjectURL(previewUrl);
-  previewUrl = null;
-  for (const id of ['preview', 'analysis-preview', 'review-preview', 'quick-preview']) $(id).removeAttribute('src');
   for (const id of ['image', 'camera', 'notes', 'final-description']) $(id).value = '';
   $('reviewed').checked = false;
   $('result').hidden = true; $('preview-wrap').hidden = true; $('photo-picker').hidden = false;

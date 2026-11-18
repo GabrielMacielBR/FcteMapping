@@ -1,19 +1,16 @@
 from collections import deque
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
-import base64
 import json
-import re
 import logging
-import secrets
 import threading
 import time
-from urllib.parse import quote, urlsplit
+from urllib.parse import urlsplit
 from uuid import UUID
 
 from fastapi import Body, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse, RedirectResponse, Response
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.concurrency import run_in_threadpool
 
@@ -27,12 +24,13 @@ from .images import ImageError, Sanitized, censor_regions, sanitize_image, suppo
 from .limits import RateLimiter
 from .providers import ProviderError, get_provider
 from .records import (STATUSES, RecordEdit, RecordInput, ReviewInput, add_history, apply_edit, apply_review,
-                      coverage, filter_records, geojson, nearby, suggestions)
+                      coverage, filter_records, geojson, nearby, public_gallery, suggestions)
 from .schemas import AnalysisResponse, Privacy
 from .tiles import SatelliteCache, TileCache, TileError
 from .plantas import carregar_iniciais, get_planta_store, registrar as registrar_plantas
 from .assistente import registrar as registrar_assistente
 from .ru import registrar as registrar_ru
+from .transporte import registrar as registrar_transporte
 from .propostas import get_proposta_store, registrar as registrar_propostas
 from .web import cache_control, mount_frontend
 from . import sessao
@@ -72,22 +70,6 @@ class ClientError(BaseModel):
     app_version: str = Field(default='', max_length=40)
 
 
-def authenticate(header: str, accounts: dict[str, str]) -> str | None:
-    """Nome da conta se o cabeçalho Basic confere; None caso contrário."""
-    try:
-        scheme, encoded = header.split(' ', 1)
-        username, supplied = base64.b64decode(encoded, validate=True).decode().split(':', 1)
-    except (ValueError, UnicodeError):
-        return None
-    if scheme.lower() != 'basic':
-        return None
-    # Compara mesmo com conta inexistente, para o tempo não revelar quais nomes existem.
-    expected = accounts.get(username, secrets.token_hex(16))
-    if secrets.compare_digest(supplied.encode(), expected.encode()) and username in accounts:
-        return username
-    return None
-
-
 def content_security_policy(settings: Settings) -> str:
     """Permite só o necessário: o próprio servidor e, sem cache próprio, o host de mosaicos."""
     tiles = urlsplit(settings.tiles_url())
@@ -112,7 +94,6 @@ def content_security_policy(settings: Settings) -> str:
 
 # Documentação da API (/docs, link "API ↗" da coleta): o FastAPI carrega o Swagger de um CDN
 # com script inline. Só essas páginas, sem dado de usuário, ganham essa exceção.
-LOGIN_PATHS = frozenset({'/entrar', '/api/login', '/api/logout', '/api/sessao'})
 DOCS_PATHS = frozenset({'/docs', '/docs/oauth2-redirect', '/redoc'})
 DOCS_POLICY = '; '.join([
     "default-src 'self'", "base-uri 'none'", "object-src 'none'", "frame-ancestors 'none'",
@@ -159,19 +140,13 @@ def create_app(settings: Settings | None = None, *, tile_transport=None, chat_tr
     redactor = FaceRedactor(settings.face_model_path if settings.face_blur != 'off' else None,
                             plates=settings.plate_blur, text=settings.text_blur == 'auto')
     policy = content_security_policy(settings)
-    accounts = settings.users()
-    individual = bool(settings.app_users.get_secret_value().strip())
-    reviewers = settings.reviewers()
     limits = {'records': RateLimiter(settings.rate_limit_records),
               'analyze': RateLimiter(settings.rate_limit_analyze),
               # Fotos enviadas uma a uma depois da coleta: muitas por minuto é normal.
               'photos': RateLimiter(max(240, settings.rate_limit_records * 4)),
               'errors': RateLimiter(30),
               'chat': RateLimiter(settings.rate_limit_chat),
-              'ru': RateLimiter(settings.rate_limit_ru),
-              # Tentativas de login por IP: segura adivinhação de senha.
-              'login': RateLimiter(10)}
-    chave_sessao = sessao.chave(accounts, settings.session_secret.get_secret_value())
+              'ru': RateLimiter(settings.rate_limit_ru)}
     client_errors: deque = deque(maxlen=200)
     try:
         consent = json.loads(settings.consent_path.read_text(encoding='utf-8-sig'))
@@ -188,8 +163,8 @@ def create_app(settings: Settings | None = None, *, tile_transport=None, chat_tr
                                 headers={'Retry-After': str(wait)})
 
     def author(request: Request) -> str | None:
-        """Só contas individuais identificam alguém. A senha compartilhada não diz quem é."""
-        return request.state.user if individual else None
+        """Acesso sem contas: não atribui uma identidade não verificada às alterações."""
+        return None
 
     def face_status():
         if settings.face_blur == 'off':
@@ -244,39 +219,11 @@ def create_app(settings: Settings | None = None, *, tile_transport=None, chat_tr
                    'msg': str(error.get('msg', ''))[:300]} for error in exc.errors()[:20]]
         return JSONResponse({'detail': detail}, status_code=422)
 
-    # Mapa público (PUBLIC_MAP): só leitura do que a página inicial carrega.
-    # Só o satélite: o mapa de ruas (OSM) é da coleta, que pede senha. Liberar /tiles/ inteiro
-    # deixava qualquer pessoa usar o servidor como intermediário de mosaicos do OSM.
-    mapa_publico = re.compile(r'^(/|/sw\.js|/manifest\.webmanifest|/health|/assets/.*|/static/.*|/tiles/sat/.*|/api/plantas(/[^/]+)?|/ru|/api/ru/cardapio)$')
-
-    # O assistente fica na mesma página e só lê o que já é público (mapas e documentos da UnB).
-    # O limite por IP (RATE_LIMIT_CHAT) segura abuso.
-    assistente_publico = {('POST', '/api/chat'), ('GET', '/api/chat/estado'), ('POST', '/perguntar')}
-
-    def publico(request: Request) -> bool:
-        if not settings.public_map:
-            return False
-        if (request.method, request.url.path) in assistente_publico:
-            return True
-        return request.method in {'GET', 'HEAD'} and bool(mapa_publico.match(request.url.path))
-
     @app.middleware('http')
     async def protect(request: Request, call_next):
         if request.url.path == '/ping':
             return JSONResponse({'status': 'ok'})
         request.state.user = None
-        if accounts:
-            cabecalho = request.headers.get('authorization', '')
-            request.state.user = authenticate(cabecalho, accounts) or sessao.conta_do_cookie(
-                request.cookies.get(sessao.COOKIE, ''), chave_sessao, accounts)
-            if not request.state.user and not publico(request) and request.url.path not in LOGIN_PATHS:
-                # Página aberta no navegador: vai para a tela de login do app (sem a janela de senha).
-                if request.method == 'GET' and 'text/html' in request.headers.get('accept', ''):
-                    volta = request.url.path + (f'?{request.url.query}' if request.url.query else '')
-                    return RedirectResponse(f'/entrar?volta={quote(volta, safe="")}', status_code=303)
-                # Só quem já mandou Basic (scripts) recebe o desafio Basic; o app recebe 401 simples.
-                headers = {'WWW-Authenticate': 'Basic realm="Coleta FCTE", charset="UTF-8"'} if cabecalho.lower().startswith('basic') else None
-                return JSONResponse({'detail': 'Entre com sua conta.', 'entrar': '/entrar'}, status_code=401, headers=headers)
         if request.method not in {'GET', 'HEAD', 'OPTIONS'}:
             origin = request.headers.get('origin')
             if (origin and urlsplit(origin).netloc != request.headers.get('host')) or request.headers.get('sec-fetch-site') == 'cross-site':
@@ -295,27 +242,10 @@ def create_app(settings: Settings | None = None, *, tile_transport=None, chat_tr
         return response
     mount_frontend(app, settings)
 
-    # ---------- login ----------
-
-    class Login(BaseModel):
-        model_config = ConfigDict(extra='forbid')
-        usuario: str = Field(min_length=1, max_length=80)
-        senha: str = Field(min_length=1, max_length=200)
-        volta: str = Field(default='/coleta', max_length=500)
-
+    # Compatibilidade com clientes antigos: nenhuma rota exige ou cria sessão.
     @app.post('/api/login')
-    def login(request: Request, dados: Login):
-        throttle(request, 'login')
-        if not accounts:
-            return {'ok': True, 'usuario': None, 'volta': sessao.volta_segura(dados.volta)}
-        cabecalho = 'Basic ' + base64.b64encode(f'{dados.usuario.strip()}:{dados.senha}'.encode()).decode()
-        conta = authenticate(cabecalho, accounts)
-        if not conta:
-            raise HTTPException(401, 'Usuário ou senha incorretos.')
-        resposta = JSONResponse({'ok': True, 'usuario': conta, 'volta': sessao.volta_segura(dados.volta)})
-        resposta.set_cookie(sessao.COOKIE, sessao.criar(conta, chave_sessao), max_age=sessao.DURACAO_S, httponly=True,
-                            samesite='lax', secure=request.url.scheme == 'https', path='/')
-        return resposta
+    def login():
+        return {'ok': True, 'usuario': None, 'volta': '/coleta', 'login_exigido': False}
 
     @app.post('/api/logout')
     def logout():
@@ -325,7 +255,7 @@ def create_app(settings: Settings | None = None, *, tile_transport=None, chat_tr
 
     @app.get('/api/sessao')
     def estado_sessao(request: Request):
-        return {'usuario': request.state.user, 'login_exigido': bool(accounts)}
+        return {'usuario': None, 'login_exigido': False}
 
     # ---------- configuração ----------
 
@@ -353,9 +283,10 @@ def create_app(settings: Settings | None = None, *, tile_transport=None, chat_tr
             'offline_tile_budget': settings.offline_tile_budget,
             'faces': face_status(),
             'user': request.state.user,
-            'individual_accounts': individual,
-            'can_review': request.state.user in reviewers if reviewers else True,
-            'can_edit_maps': pode_editar_mapas(request),
+            'individual_accounts': False,
+            'public_collect': True,
+            'can_review': True,
+            'can_edit_maps': True,
             'retention_days': settings.retention_days,
             'duplicate_radius_meters': settings.duplicate_radius_meters,
             'consent_version': settings.consent_version,
@@ -363,13 +294,9 @@ def create_app(settings: Settings | None = None, *, tile_transport=None, chat_tr
 
     # ---------- mapas internos dos prédios ----------
 
-    def pode_editar_mapas(request: Request) -> bool:
-        return request.state.user in reviewers if reviewers else True
-
     planta_store = get_planta_store(settings, store)
     plantas_iniciais = carregar_iniciais(settings.plantas_config_path)
-    registrar_plantas(app, planta_store, plantas_iniciais,
-                      pode_editar=pode_editar_mapas, autor=lambda request: author(request) or request.state.user)
+    registrar_plantas(app, planta_store, plantas_iniciais, autor=author)
 
     def todas_plantas() -> list[dict]:
         """Prédios iniciais com as edições salvas por cima (o mesmo que o mapa interno mostra)."""
@@ -383,8 +310,8 @@ def create_app(settings: Settings | None = None, *, tile_transport=None, chat_tr
     registrar_assistente(app, settings, todas_plantas, throttle, chat_transport)
     # Cardápio do RU para a tela /ru (prato), também pelo RUmo.
     registrar_ru(app, settings, throttle, chat_transport)
-    registrar_propostas(app, get_proposta_store(settings, store), pode_moderar=pode_editar_mapas,
-                        autor=author, individual=individual, throttle=throttle)
+    registrar_transporte(app, throttle)
+    registrar_propostas(app, get_proposta_store(settings, store), autor=author, throttle=throttle)
 
     @app.get('/api/form')
     def form_config():
@@ -524,6 +451,11 @@ def create_app(settings: Settings | None = None, *, tile_transport=None, chat_tr
         page = found[offset:offset + limit] if limit else found[offset:]
         return JSONResponse(page, headers={'X-Total-Count': str(len(found))})
 
+    @app.get('/api/records/gallery')
+    def record_gallery(building: str = Query(min_length=1, max_length=100)):
+        """Fotos e descrição da coleta por ambiente; pendência de revisão é preservada."""
+        return public_gallery(store.list(), building)
+
     @app.get('/api/records/nearby')
     def records_nearby(latitude: float = Query(ge=-90, le=90), longitude: float = Query(ge=-180, le=180),
                        floor: str = Query('', max_length=50)):
@@ -560,10 +492,6 @@ def create_app(settings: Settings | None = None, *, tile_transport=None, chat_tr
     def review_record(record_id: UUID, request: Request, review: ReviewInput):
         record = load(record_id)
         user = request.state.user
-        if reviewers and user not in reviewers:
-            raise HTTPException(403, 'Sua conta não está entre as que podem revisar (APP_REVIEWERS).')
-        if individual and record.get('collected_by') and record['collected_by'] == user:
-            raise HTTPException(403, 'A revisão precisa ser feita por outra pessoa, não por quem coletou.')
         updated = apply_review(record, review, author(request) or user)
         store.update(str(record_id), updated)
         return updated

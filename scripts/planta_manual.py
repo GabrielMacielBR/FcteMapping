@@ -334,7 +334,8 @@ class Gerador:
                 if invadidos:
                     erros.append(f"{s['id']} {s['nome']}: porta em {porta['em']} invade {invadidos}")
                     continue
-                self.features.append({'type': 'Feature', 'properties': {'tipo': 'porta', 'andar': s['andar']},
+                self.features.append({'type': 'Feature', 'properties': {'tipo': 'porta', 'andar': s['andar'],
+                                      **({'entrada': True} if porta.get('entrada') else {})},
                                       'geometry': self.ll(g)})
                 self.ligacoes.append((s['id'], outro['id'] if outro else 'rua'))
         if erros:

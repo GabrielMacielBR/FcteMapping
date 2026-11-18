@@ -91,16 +91,16 @@ def test_fundo_vira_jpeg_sem_transparencia_e_so_em_andar_existente(tmp_path):
         assert client.get('/api/plantas/ued/fundos/1').status_code == 404
 
 
-def test_so_revisores_editam_quando_ha_lista_de_revisores(tmp_path):
+def test_lista_antiga_de_revisores_nao_bloqueia_editor(tmp_path):
     settings = make_settings(tmp_path, app_users='ana:senha-forte-da-ana-123,bia:senha-forte-da-bia-123',
                              app_reviewers='ana')
     with TestClient(create_app(settings)) as client:
         doc = client.get('/api/plantas/uac', headers=basic('bia', 'senha-forte-da-bia-123')).json()
         negado = client.put('/api/plantas/uac', json=edicao(doc), headers=basic('bia', 'senha-forte-da-bia-123'))
-        assert negado.status_code == 403
-        assert client.get('/health', headers=basic('bia', 'senha-forte-da-bia-123')).json()['can_edit_maps'] is False
-        ok = client.put('/api/plantas/uac', json=edicao(doc), headers=basic('ana', 'senha-forte-da-ana-123'))
-        assert ok.status_code == 200 and ok.json()['properties']['atualizado_por'] == 'ana'
+        assert negado.status_code == 200
+        assert client.get('/health', headers=basic('bia', 'senha-forte-da-bia-123')).json()['can_edit_maps'] is True
+        ok = client.put('/api/plantas/uac', json=edicao(negado.json()), headers=basic('ana', 'senha-forte-da-ana-123'))
+        assert ok.status_code == 200 and ok.json()['properties']['atualizado_por'] is None
 
 
 def test_supabase_salva_com_filtro_de_versao():

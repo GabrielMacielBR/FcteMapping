@@ -57,7 +57,7 @@ def test_mapa_do_campus_liga_predios_aos_mapas_internos():
     assert 'OpenStreetMap' in campus['properties']['atribuicao']
 
 
-def test_mapa_inicial_abre_sem_login_e_o_resto_continua_protegido(tmp_path):
+def test_mapa_coleta_e_gestao_abrem_sem_login(tmp_path):
     with TestClient(create_app(make_settings(tmp_path, app_password='senha-bem-comprida-123'))) as client:
         # Com build, o bundle do mapa (/static/...) também abre sem login.
         script = script_da_pagina(client.get('/').text)
@@ -66,14 +66,14 @@ def test_mapa_inicial_abre_sem_login_e_o_resto_continua_protegido(tmp_path):
                         '/api/plantas', '/api/plantas/ued', '/sw.js'):
             assert client.get(caminho).status_code == 200, caminho
         for caminho in ('/coleta', '/api/records', '/api/export.csv', '/planta/editar', '/api/plantas/ued/fundos/0'):
-            assert client.get(caminho).status_code == 401, caminho
-        assert client.put('/api/plantas/ued', json={}).status_code == 401
-        assert client.post('/api/plantas', json={'nome': 'X'}).status_code == 401
+            assert client.get(caminho).status_code in (200, 404), caminho
+        assert client.put('/api/plantas/ued', json={}).status_code == 422
+        assert client.post('/api/plantas', json={'nome': 'X'}).status_code == 201
         ok = client.get('/api/records', auth=('equipe', 'senha-bem-comprida-123'))
         assert ok.status_code == 200
 
 
-def test_mapa_pode_ser_fechado_com_public_map_false(tmp_path):
+def test_public_map_antigo_nao_fecha_o_mapa(tmp_path):
     with TestClient(create_app(make_settings(tmp_path, app_password='senha-bem-comprida-123', public_map=False))) as client:
-        assert client.get('/').status_code == 401
-        assert client.get('/api/plantas').status_code == 401
+        assert client.get('/').status_code == 200
+        assert client.get('/api/plantas').status_code == 200
