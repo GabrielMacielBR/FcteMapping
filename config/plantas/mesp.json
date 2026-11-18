@@ -35,7 +35,8 @@
   "querobolsa.com.br/revista/o-que-voce-precisa-saber-sobre-o-restaurante-universitario-da-unb: RU da FGA inaugurado em 2014 no Módulo Esportivo e Serviços (MESP/FGA)",
   "DRU/DAC UnB, Plano de contingência dos RUs 2021 (ru.unb.br/dac.unb.br): RUs de FUP, FGA e FCE com cerca de 200 m² cada e ~25 colaboradores; RU do Gama servia em média 895 refeições/dia antes da pandemia",
   "Resolução DAC 002/2024 (ru.unb.br): RU funciona em 5 unidades, cozinha operada por empresa terceirizada (bandejão self-service com catraca)",
-  "jornaldebrasilia.com.br/brasilia/unb-tera-rus-em-ceilandia-gama-e-agua-limpa (2013): previsão dos RUs da FCE, FGA e Água Limpa"
+  "jornaldebrasilia.com.br/brasilia/unb-tera-rus-em-ceilandia-gama-e-agua-limpa (2013): previsão dos RUs da FCE, FGA e Água Limpa",
+  "Entradas indicadas pela equipe na vista superior do campus, 18/11/2026. Conexões retas perpendiculares às fachadas; preservar os patamares e jardins existentes."
  ],
  "observacao": "Não há planta publicada do RU do Gama. Medido: contorno do prédio, nave central (refeitório, sob a faixa de janelas x 10-46 m, y 5,5-18,5 m) e varanda de refeições. Inferido pelo programa típico dos RUs da UnB (catraca, fila, balcão self-service, refeitório, devolução de bandejas, cozinha terceirizada): a divisão interna, o lado da cozinha (oeste, junto à rua de serviço, com recepção de mercadorias e doca), a entrada do público (fachada leste, vinda do estacionamento) e todas as áreas das salas. Um andar só: o volume mais alto é a nave do refeitório, não um segundo pavimento.",
  "andares": [
@@ -85,7 +86,17 @@
       44.01,
       3
      ],
-     "observacao": "Fila junto à fachada norte, da catraca até o balcão (inferido)."
+     "observacao": "Fila junto à fachada norte, da catraca até o balcão (inferido).",
+     "portas": [
+      {
+       "em": [
+        30.65,
+        0
+       ],
+       "largura": 2.4,
+       "entrada": true
+      }
+     ]
     },
     {
      "nome": "Área de distribuição",
@@ -191,6 +202,14 @@
         17.5
        ],
        "largura": 2.0
+      },
+      {
+       "em": [
+        51,
+        12.2
+       ],
+       "largura": 2.0,
+       "entrada": true
       }
      ]
     },
@@ -210,6 +229,14 @@
         24.4
        ],
        "largura": 15.17
+      },
+      {
+       "em": [
+        30.65,
+        24.4
+       ],
+       "largura": 2.4,
+       "entrada": true
       }
      ]
     },

@@ -875,6 +875,111 @@
    ],
    "largura": 3,
    "_fonte": "Encaixe indicado pela equipe: borda externa coincide com o canto do piso da Praça Solar; chegada recuada 1 m do canto esquerdo do pátio, preservando o pequeno trecho reto na borda superior."
+  },
+  {
+   "nome": "Acesso principal da UAC",
+   "largura": 3,
+   "linha": [
+    [
+     -48.0449905,
+     -15.9892092
+    ],
+    [
+     -48.0450453,
+     -15.9892583
+    ]
+   ],
+   "_fonte": "Entradas indicadas pela equipe na vista superior do campus, 18/11/2026. Conexões retas perpendiculares às fachadas; preservar os patamares e jardins existentes."
+  },
+  {
+   "nome": "Acesso norte da UED",
+   "largura": 3,
+   "linha": [
+    [
+     -48.0456545,
+     -15.98944
+    ],
+    [
+     -48.04562,
+     -15.9894768
+    ]
+   ],
+   "_fonte": "Entradas indicadas pela equipe na vista superior do campus, 18/11/2026. Conexões retas perpendiculares às fachadas; preservar os patamares e jardins existentes."
+  },
+  {
+   "nome": "Acesso sul da UED",
+   "largura": 3,
+   "linha": [
+    [
+     -48.0453982,
+     -15.9897131
+    ],
+    [
+     -48.0453749,
+     -15.9897379
+    ]
+   ],
+   "_fonte": "Entradas indicadas pela equipe na vista superior do campus, 18/11/2026. Conexões retas perpendiculares às fachadas; preservar os patamares e jardins existentes."
+  },
+  {
+   "nome": "Acesso lateral do RU pelo lado da UAC",
+   "largura": 3,
+   "linha": [
+    [
+     -48.0442833,
+     -15.9895024
+    ],
+    [
+     -48.0443094,
+     -15.9894753
+    ]
+   ],
+   "_fonte": "Entradas indicadas pela equipe na vista superior do campus, 18/11/2026. Conexões retas perpendiculares às fachadas; preservar os patamares e jardins existentes."
+  },
+  {
+   "nome": "Acesso lateral do RU pelo estacionamento",
+   "largura": 3,
+   "linha": [
+    [
+     -48.0441059,
+     -15.9896873
+    ],
+    [
+     -48.0441281,
+     -15.9896641
+    ]
+   ],
+   "_fonte": "Entradas indicadas pela equipe na vista superior do campus, 18/11/2026. Conexões retas perpendiculares às fachadas; preservar os patamares e jardins existentes."
+  },
+  {
+   "nome": "Acesso da extremidade sul do RU",
+   "largura": 3,
+   "linha": [
+    [
+     -48.044345,
+     -15.9897085
+    ],
+    [
+     -48.0443724,
+     -15.9897331
+    ]
+   ],
+   "_fonte": "Entradas indicadas pela equipe na vista superior do campus, 18/11/2026. Conexões retas perpendiculares às fachadas; preservar os patamares e jardins existentes."
+  },
+  {
+   "nome": "Acesso do LDTEA junto à torre",
+   "largura": 3,
+   "linha": [
+    [
+     -48.0443805,
+     -15.9902564
+    ],
+    [
+     -48.0443396,
+     -15.9902573
+    ]
+   ],
+   "_fonte": "Entradas indicadas pela equipe na vista superior do campus, 18/11/2026. Conexões retas perpendiculares às fachadas; preservar os patamares e jardins existentes."
   }
  ],
  "alinhamento_faixa_norte": {
@@ -9559,6 +9664,176 @@
      [
       -48.04427778989336,
       -15.99011785997504
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "entradas-predios-20261118",
+   "aprovada": true,
+   "fonte": "Entradas indicadas pela equipe na vista superior do campus, 18/11/2026. Conexões retas perpendiculares às fachadas; preservar os patamares e jardins existentes.",
+   "caminhos": [
+    "Acesso principal da UAC",
+    "Acesso norte da UED",
+    "Acesso sul da UED",
+    "Acesso lateral do RU pelo lado da UAC",
+    "Acesso lateral do RU pelo estacionamento",
+    "Acesso da extremidade sul do RU",
+    "Acesso do LDTEA junto à torre"
+   ],
+   "poligonos": [
+    [
+     [
+      -48.0450547,
+      -15.9892484
+     ],
+     [
+      -48.0450358,
+      -15.9892682
+     ],
+     [
+      -48.044981,
+      -15.989219
+     ],
+     [
+      -48.0449999,
+      -15.9891993
+     ],
+     [
+      -48.0450547,
+      -15.9892484
+     ]
+    ],
+    [
+     [
+      -48.0456304,
+      -15.989486
+     ],
+     [
+      -48.0456096,
+      -15.9894677
+     ],
+     [
+      -48.0456442,
+      -15.9894309
+     ],
+     [
+      -48.0456649,
+      -15.9894491
+     ],
+     [
+      -48.0456304,
+      -15.989486
+     ]
+    ],
+    [
+     [
+      -48.0453853,
+      -15.989747
+     ],
+     [
+      -48.0453646,
+      -15.9897288
+     ],
+     [
+      -48.0453878,
+      -15.989704
+     ],
+     [
+      -48.0454086,
+      -15.9897223
+     ],
+     [
+      -48.0453853,
+      -15.989747
+     ]
+    ],
+    [
+     [
+      -48.0442991,
+      -15.989466
+     ],
+     [
+      -48.0443197,
+      -15.9894845
+     ],
+     [
+      -48.0442936,
+      -15.9895117
+     ],
+     [
+      -48.0442731,
+      -15.9894932
+     ],
+     [
+      -48.0442991,
+      -15.989466
+     ]
+    ],
+    [
+     [
+      -48.0441179,
+      -15.9896548
+     ],
+     [
+      -48.0441384,
+      -15.9896733
+     ],
+     [
+      -48.0441161,
+      -15.9896965
+     ],
+     [
+      -48.0440956,
+      -15.989678
+     ],
+     [
+      -48.0441179,
+      -15.9896548
+     ]
+    ],
+    [
+     [
+      -48.044382,
+      -15.9897232
+     ],
+     [
+      -48.0443629,
+      -15.9897431
+     ],
+     [
+      -48.0443355,
+      -15.9897185
+     ],
+     [
+      -48.0443546,
+      -15.9896986
+     ],
+     [
+      -48.044382,
+      -15.9897232
+     ]
+    ],
+    [
+     [
+      -48.0443399,
+      -15.9902708
+     ],
+     [
+      -48.0443393,
+      -15.9902437
+     ],
+     [
+      -48.0443802,
+      -15.9902429
+     ],
+     [
+      -48.0443808,
+      -15.99027
+     ],
+     [
+      -48.0443399,
+      -15.9902708
      ]
     ]
    ]

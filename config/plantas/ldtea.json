@@ -59,7 +59,8 @@
   "https://noticias.unb.br/images/Noticias/2024/Documentos/GAMA.pdf (Semana Universitária 2024: LDTEA sala 304, sala 312, Lab LATAME)",
   "https://fcte.unb.br/wp-content/uploads/2024/07/227__Conselho_FGA.pdf (salas de aula e reuniões do LDTEA administradas pela pós-graduação)",
   "https://noticias.unb.br/images/Artigos/FGA_15_anos_de_historia_e_uma_imensido_no_porvir.pdf (LDTEA = UEP, prédio de laboratórios de pesquisa)",
-  "config/exteriores/ldtea.json (âncora, contorno OSM way 850330735, torre de escada em x 55-60, portas de vidro na fachada leste em x 30-35 e 46-48,5, três pavimentos com ~13,6 m)"
+  "config/exteriores/ldtea.json (âncora, contorno OSM way 850330735, torre de escada em x 55-60, portas de vidro na fachada leste em x 30-35 e 46-48,5, três pavimentos com ~13,6 m)",
+  "Entradas indicadas pela equipe na vista superior do campus, 18/11/2026. Conexões retas perpendiculares às fachadas; preservar os patamares e jardins existentes."
  ],
  "observacao": "Fonte: número e andar de cada sala vêm da lista oficial de laboratórios da FCTE (térreo 1xx, 1º andar 2xx, 2º andar 3xx). Inferido: a planta em si (corredor central no sentido do comprimento, salas de ~9-10 m de fundo dos dois lados, núcleo de sanitários, escada e elevador no meio do lado oeste), a posição de cada número de sala, as larguras, a escada de emergência na torre norte e o uso das salas que não aparecem na lista. Pé-direito de 4,5 m pela altura do corpo (13,6 m / 3 pavimentos).",
  "andares": [
@@ -147,7 +148,17 @@
       55.3,
       10.0
      ],
-     "codigo": "T-HN"
+     "codigo": "T-HN",
+     "portas": [
+      {
+       "em": [
+        53,
+        0.38
+       ],
+       "largura": 2.4,
+       "entrada": true
+      }
+     ]
     },
     {
      "nome": "Lab. Compartilhado de Nanotecnologia (LabNanotec) e Lab. de Tecnologias Limpas",
