@@ -71,11 +71,12 @@ def sanitize_image(raw: bytes, *, redactor: FaceRedactor | None = None,
                     raise ImageError('Use uma imagem JPEG, PNG ou WebP.')
                 if image.width * image.height > 25_000_000:
                     raise ImageError('A imagem excede o limite de 25 megapixels.')
-                image.load()
-                pixels = ImageOps.exif_transpose(image).convert('RGB')
-                pixels.thumbnail((MAX_SIDE, MAX_SIDE))
-                clean = Image.new('RGB', pixels.size)
-                clean.paste(pixels)
+                # JPEG de câmera pode ter poucas centenas de KB e milhões de pixels.
+                # Reduzir na decodificação antes de criar cópias RGB e girar por EXIF.
+                image.draft(image.mode, (MAX_SIDE, MAX_SIDE))
+                image.thumbnail((MAX_SIDE, MAX_SIDE))
+                clean = ImageOps.exif_transpose(image).convert('RGB')
+                clean.info.clear()
     except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError,
             Image.DecompressionBombWarning) as exc:
         if isinstance(exc, ImageError):
