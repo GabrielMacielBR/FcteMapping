@@ -1,3 +1,4 @@
+import logging
 from typing import Protocol
 
 import httpx
@@ -7,6 +8,8 @@ from pydantic import ValidationError
 
 from .config import Settings
 from .schemas import AnalysisResponse, VisionSuggestion
+
+log = logging.getLogger('coleta.vision')
 
 PROMPT = '''Analise a fotografia para um levantamento acadêmico de espaços.
 Responda em português do Brasil, apenas com evidências visíveis.
@@ -70,11 +73,16 @@ class GeminiVisionProvider:
                 )
             return response, schema.model_validate_json(response.text or '')
         except errors.APIError as exc:
+            log.warning('Gemini recusou a análise: modelo=%s http=%s jpeg_bytes=%d',
+                        self.settings.vision_model, exc.code, len(image))
             if exc.code == 429:
                 raise ProviderError('Limite do Gemini atingido. Confira sua cota no AI Studio.', 429) from None
             if exc.code in (400, 401, 403, 404):
                 raise ProviderError('Confira a chave, as permissões e o modelo no AI Studio.', 503) from None
-            raise ProviderError('Gemini indisponível. Tente novamente mais tarde.') from None
+            raise ProviderError(
+                f'O Gemini devolveu HTTP {exc.code} ao analisar a foto. '
+                'Tente novamente em instantes ou continue a coleta sem IA.'
+            ) from None
         except httpx.TimeoutException:
             raise ProviderError(
                 f'O Gemini não respondeu dentro do tempo limite de '
