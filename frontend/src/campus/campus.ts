@@ -11,6 +11,7 @@ import {instalarRotulosElevados} from './rotulos3d.ts';
 import {criarMotor, dentroDe, femininoPredio} from './rotas.ts';
 import {alturaNoAndar} from '../shared/geoplanta.ts';
 import {COR_CHAO, pecasDoChao} from './chao3d.ts';
+import {nevoaDoEntorno} from './nevoa.ts';
 import {tipoDoPredio} from './predios_icones.ts';
 import {miltonSvg} from './milton.ts';
 import {enquadrar, margemDaTela, estadosDasPernas, andaresDasPernas, pernaEm3D, pontosComAltura, faixasDaRota,
@@ -341,6 +342,7 @@ function montarCampus() {
       'fill-extrusion-height': ['get', 'altura_m'],
       'fill-extrusion-vertical-gradient': true,
     }});
+  if (modelado) mapa.addLayer(nevoaDoEntorno());
 }
 
 // Some o exterior dos prédios abertos (por dentro ou pela rota): as salas aparecem no lugar.
