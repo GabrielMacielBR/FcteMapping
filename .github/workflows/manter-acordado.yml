@@ -6,8 +6,8 @@ name: Manter coleta e RUmo acordados
 # funciona.
 #
 # Horário: segunda a sábado, 06:00 às 19:50 de Brasília (09:00 às 22:50 UTC). São ~364 h por
-# serviço no mês; os dois juntos ficam abaixo das 750 h gratuitas mesmo se estiverem na
-# mesma conta do Render. Ligado o dia inteiro, estourariam a cota e o Render suspenderia.
+# serviço no mês. Os três (coleta, RUmo e fcte-campus) somam ~1.092 h: se estiverem na MESMA
+# conta do Render, passam das 750 h gratuitas e o Render suspende. Ligado o dia inteiro, pior.
 
 on:
   schedule:
@@ -32,6 +32,8 @@ jobs:
             url: https://coleta-fcte.onrender.com/ping
           - nome: rumo-api
             url: https://rumo-api-4c8c.onrender.com/saude
+          - nome: fcte-campus
+            url: https://fcte-campus.onrender.com/
     steps:
       - name: Chamar ${{ matrix.servico.nome }}
         run: |
