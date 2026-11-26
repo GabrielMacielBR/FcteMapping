@@ -87,7 +87,7 @@ function grelhado(rnd: () => number, cor: string, marca: string, pedacos: number
     const x = n(Math.cos(a) * d), y = n(Math.sin(a) * d), g = Math.round(rnd() * 60 - 30);
     const w = pedacos > 1 ? 54 : 72, h = pedacos > 1 ? 36 : 52;
     s += `<g transform="translate(${x} ${y}) rotate(${g})"><rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${h / 2.4}" fill="${cor}" stroke="#00000022"/>`
-      + [-1, 0, 1].map((k) => `<path d="M${-w / 2 + 8} ${k * 9 - 4}l${w - 16} 8" stroke="${marca}" stroke-width="3" stroke-linecap="round" opacity=".7"/>`).join('')
+      + [-1, 0, 1].map((k) => `<path d="M${-w / 2 + 8} ${k * 9 - 4}l${w - 16} 8" fill="none" stroke="${marca}" stroke-width="3" stroke-linecap="round" opacity=".7"/>`).join('')
       + '</g>';
   }
   return s;
@@ -170,8 +170,8 @@ function guarnicao(nome: string, rnd: () => number): string {
 
 function salada(nome: string, rnd: () => number): string {
   let s = espalhar(rnd, 24, 36, (x, y, g, i) => `<ellipse cx="${x}" cy="${y}" rx="15" ry="9" transform="rotate(${g} ${x} ${y})" fill="${['#78b856', '#5a9c42', '#9ccc65'][i % 3]}" stroke="#3f7a2f" stroke-width=".6"/>`);
-  if (tem(nome, /repolho roxo/)) s += espalhar(rnd, 14, 30, (x, y, g) => `<path d="M${x} ${y}l10 3" transform="rotate(${g} ${x} ${y})" stroke="#7b3f8c" stroke-width="3" stroke-linecap="round"/>`);
-  if (tem(nome, /cenoura|mista|variada/) || !tem(nome, /alface|folha|rucula|agriao|acelga/)) s += espalhar(rnd, 14, 30, (x, y, g) => `<path d="M${x} ${y}l9 2" transform="rotate(${g} ${x} ${y})" stroke="#f08a24" stroke-width="2.6" stroke-linecap="round"/>`);
+  if (tem(nome, /repolho roxo/)) s += espalhar(rnd, 14, 30, (x, y, g) => `<path d="M${x} ${y}l10 3" transform="rotate(${g} ${x} ${y})" fill="none" stroke="#7b3f8c" stroke-width="3" stroke-linecap="round"/>`);
+  if (tem(nome, /cenoura|mista|variada/) || !tem(nome, /alface|folha|rucula|agriao|acelga/)) s += espalhar(rnd, 14, 30, (x, y, g) => `<path d="M${x} ${y}l9 2" transform="rotate(${g} ${x} ${y})" fill="none" stroke="#f08a24" stroke-width="2.6" stroke-linecap="round"/>`);
   if (tem(nome, /pepino/)) s += espalhar(rnd, 4, 24, (x, y) => `<circle cx="${x}" cy="${y}" r="7" fill="#d4e8b0" stroke="#4f8a3a" stroke-width="2"/>`);
   if (tem(nome, /beterraba/)) s += espalhar(rnd, 8, 26, (x, y, g) => `<rect x="${x}" y="${y}" width="7" height="7" rx="1.5" transform="rotate(${g} ${x} ${y})" fill="#8e1f3f"/>`);
   if (tem(nome, /tomate|mista|variada|vinagrete/) || !tem(nome, /pepino|beterraba|cenoura|repolho/)) {
@@ -434,14 +434,14 @@ function texturaSalada(nome: string, rnd: () => number, f: Pilha): string {
   const verdes = tem(nome, /rucula|agriao|acelga|couve/) ? ['#2f6e27', '#3f8a33', '#4c9a3a'] : ['#5aa83f', '#73bd4f', '#8fcf5f'];
   let s = fundo(f, '#3f8a2f') + naFatia(rnd, f, 55, 4, R_COMIDA + 4, (x, y, g, i) =>
     `<path d="M${n(x - 20)} ${y}q10 -16 20 -10q10 -6 20 10q-10 14 -20 8q-10 6 -20 -8z" transform="rotate(${g} ${x} ${y})" fill="${verdes[i % 3]}" stroke="#2f6e27" stroke-width=".8"/>`
-    + `<path d="M${n(x - 14)} ${y}h28" transform="rotate(${g} ${x} ${y})" stroke="#c8e6a0" stroke-width="1.2" opacity=".7"/>`);
+    + `<path d="M${n(x - 14)} ${y}h28" transform="rotate(${g} ${x} ${y})" fill="none" stroke="#c8e6a0" stroke-width="1.2" opacity=".7"/>`);
   const cenoura = tem(nome, /cenoura|mista|variada/);
-  if (tem(nome, /repolho roxo|roxo/)) s += naFatia(rnd, f, 30, 20, 140, (x, y, g) => `<path d="M${x} ${y}l14 4" transform="rotate(${g} ${x} ${y})" stroke="#7b3f8c" stroke-width="3.5" stroke-linecap="round"/>`);
-  else if (tem(nome, /repolho/)) s += naFatia(rnd, f, 30, 20, 140, (x, y, g) => `<path d="M${x} ${y}l14 4" transform="rotate(${g} ${x} ${y})" stroke="#e4f1c6" stroke-width="3.5" stroke-linecap="round"/>`);
+  if (tem(nome, /repolho roxo|roxo/)) s += naFatia(rnd, f, 30, 20, 140, (x, y, g) => `<path d="M${x} ${y}l14 4" transform="rotate(${g} ${x} ${y})" fill="none" stroke="#7b3f8c" stroke-width="3.5" stroke-linecap="round"/>`);
+  else if (tem(nome, /repolho/)) s += naFatia(rnd, f, 30, 20, 140, (x, y, g) => `<path d="M${x} ${y}l14 4" transform="rotate(${g} ${x} ${y})" fill="none" stroke="#e4f1c6" stroke-width="3.5" stroke-linecap="round"/>`);
   if (cenoura) {
     // Cenoura ralada num montinho na ponta externa da fatia, como no modelo.
     const sub = vizinha(f, f.giro + 75, .62, .5);
-    s += fundo(sub, '#e66a12') + naFatia(rnd, sub, 260, 40, R_COMIDA, (x, y, g, i) => `<path d="M${x} ${y}l16 3" transform="rotate(${g} ${x} ${y})" stroke="${i % 3 ? '#f07f1c' : '#f59a3c'}" stroke-width="3" stroke-linecap="round"/>`);
+    s += fundo(sub, '#e66a12') + naFatia(rnd, sub, 260, 40, R_COMIDA, (x, y, g, i) => `<path d="M${x} ${y}l16 3" transform="rotate(${g} ${x} ${y})" fill="none" stroke="${i % 3 ? '#f07f1c' : '#f59a3c'}" stroke-width="3" stroke-linecap="round"/>`);
   }
   if (tem(nome, /pepino/)) s += naFatia(rnd, f, 5, 40, 120, (x, y) => `<circle cx="${x}" cy="${y}" r="12" fill="#4f8a3a"/><circle cx="${x}" cy="${y}" r="10" fill="#e1f0bf"/>`);
   if (tem(nome, /beterraba/)) s += naFatia(rnd, f, 22, 30, 140, (x, y, g) => `<rect x="${x}" y="${y}" width="8" height="8" rx="1.5" transform="rotate(${g} ${x} ${y})" fill="#8e1f3f"/>`);
@@ -464,14 +464,14 @@ function texturaGuarnicao(nome: string, rnd: () => number, f: Pilha): string {
     return s;
   }
   if (tem(nome, /farofa|cuscuz/)) return fundo(f, '#d6b06a') + naFatia(rnd, f, 360, 4, R_COMIDA + 2, (x, y, _g, i) => `<circle cx="${x}" cy="${y}" r="2" fill="${i % 3 ? '#b88b45' : '#f2dca8'}"/>`)
-    + (tem(nome, /cenoura/) ? naFatia(rnd, f, 40, 10, 145, (x, y, g) => `<path d="M${x} ${y}l7 2" transform="rotate(${g} ${x} ${y})" stroke="#f07f1c" stroke-width="2.4" stroke-linecap="round"/>`) : '')
+    + (tem(nome, /cenoura/) ? naFatia(rnd, f, 40, 10, 145, (x, y, g) => `<path d="M${x} ${y}l7 2" transform="rotate(${g} ${x} ${y})" fill="none" stroke="#f07f1c" stroke-width="2.4" stroke-linecap="round"/>`) : '')
     + (tem(nome, /banana/) ? naFatia(rnd, f, 8, 30, 130, (x, y) => `<circle cx="${x}" cy="${y}" r="7" fill="#f3d36b"/>`) : '');
   if (tem(nome, /pure|creme|escondidinho|quibebe|sufle/)) {
     const cor = tem(nome, /abobora|quibebe|cenoura/) ? '#f0a742' : tem(nome, /mandioca|aipim|macaxeira/) ? '#f5ecc8' : '#f4dc8e';
     return fundo(f, cor) + naFatia(rnd, f, 9, 30, 130, (x, y, g) => `<path d="M${n(x - 16)} ${y}a16 12 0 0 1 32 0" transform="rotate(${g} ${x} ${y})" stroke="#ffffff99" stroke-width="3" fill="none" stroke-linecap="round"/>`);
   }
-  if (tem(nome, /palha/)) return fundo(f, '#e9be55') + naFatia(rnd, f, 220, 4, R_COMIDA, (x, y, g) => `<path d="M${x} ${y}l10 2" transform="rotate(${g} ${x} ${y})" stroke="${g % 2 ? '#f3d27a' : '#d9a640'}" stroke-width="2.4" stroke-linecap="round"/>`);
-  if (tem(nome, /cenoura ralada/)) return fundo(f, '#e66a12') + naFatia(rnd, f, 200, 4, R_COMIDA, (x, y, g, i) => `<path d="M${x} ${y}l16 3" transform="rotate(${g} ${x} ${y})" stroke="${i % 3 ? '#f07f1c' : '#f59a3c'}" stroke-width="3" stroke-linecap="round"/>`);
+  if (tem(nome, /palha/)) return fundo(f, '#e9be55') + naFatia(rnd, f, 220, 4, R_COMIDA, (x, y, g) => `<path d="M${x} ${y}l10 2" transform="rotate(${g} ${x} ${y})" fill="none" stroke="${g % 2 ? '#f3d27a' : '#d9a640'}" stroke-width="2.4" stroke-linecap="round"/>`);
+  if (tem(nome, /cenoura ralada/)) return fundo(f, '#e66a12') + naFatia(rnd, f, 200, 4, R_COMIDA, (x, y, g, i) => `<path d="M${x} ${y}l16 3" transform="rotate(${g} ${x} ${y})" fill="none" stroke="${i % 3 ? '#f07f1c' : '#f59a3c'}" stroke-width="3" stroke-linecap="round"/>`);
   if (tem(nome, /batata|fritas|chips|mandioca|aipim|macaxeira|polenta|sautee|saute/)) {
     const cor = tem(nome, /doce/) ? '#e8954a' : tem(nome, /polenta/) ? '#f2c94c' : '#f3d27a';
     const cubo = tem(nome, /saute|sautee|cubos|assada|corada/);
@@ -537,7 +537,7 @@ function comidaDaFatia(f: Pilha, item: Item): string {
    é roxo. viewBox -56..56, centro em 0,0. */
 const TIGELA = (miolo: string) => `<path d="M-44-4h88c0 26-18 42-44 42S-44 22-44-4z" fill="#2f6fd1"/>`
   + `<path d="M-38 6c3 14 14 24 28 27" stroke="#ffffff55" stroke-width="5" fill="none" stroke-linecap="round"/>${miolo}`
-  + `<path d="M-46-4h92" stroke="#5b93e6" stroke-width="6" stroke-linecap="round"/>`;
+  + `<path d="M-46-4h92" fill="none" stroke="#5b93e6" stroke-width="6" stroke-linecap="round"/>`;
 
 const ICONES: Record<string, (nome: string) => string> = {
   arroz: (nome) => {
@@ -590,7 +590,7 @@ const ICONES: Record<string, (nome: string) => string> = {
     // Cenoura ralada (e o que não se reconhece), como no modelo.
     return Array.from({length: 26}, (_, i) => {
       const a = i * 2.4, d = 6 + (i * 7) % 26;
-      return `<path d="M${(Math.cos(a) * d).toFixed(1)} ${(Math.sin(a) * d * .6 + 8).toFixed(1)}l14 -5" stroke="${i % 3 ? '#f07f1c' : '#f59a3c'}" stroke-width="4" stroke-linecap="round" transform="rotate(${(i * 47) % 180} 0 8)"/>`;
+      return `<path d="M${(Math.cos(a) * d).toFixed(1)} ${(Math.sin(a) * d * .6 + 8).toFixed(1)}l14 -5" fill="none" stroke="${i % 3 ? '#f07f1c' : '#f59a3c'}" stroke-width="4" stroke-linecap="round" transform="rotate(${(i * 47) % 180} 0 8)"/>`;
     }).join('');
   },
   pao: () => '<path d="M-38 14c-6-26 14-42 38-42s44 16 38 42c-2 10-12 16-38 16s-36-6-38-16z" fill="#d38f3e"/><path d="M-20-12c8 6 8 18 0 26M2-16c8 6 8 22 0 30M22-12c8 6 8 18 0 26" stroke="#f2d7a4" stroke-width="4" fill="none" stroke-linecap="round"/>',
