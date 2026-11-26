@@ -100,7 +100,7 @@ def test_chat_chama_rumo_no_contrato(chat):
     assert parte['grupo'] == 'grupo04' and parte['encontrou_base']
     assert parte['fontes'] == [{'n': 1, 'doc_id': 'F01', 'titulo': 'Resolução CAD', 'orgao': 'UnB', 'pagina': 2,
                                 'url': 'https://ru.unb.br/x.pdf', 'chunk_id': 'F01-0001'}]
-    caminho, corpo, _ = chamadas[0]
+    caminho, corpo, _ = next(ch for ch in chamadas if ch[0] == '/perguntar')
     assert caminho == '/perguntar' and corpo['contexto']['campus'] == 'gama' and corpo['contexto']['data']
 
 
@@ -108,7 +108,7 @@ def test_token_do_rumo_vai_no_cabecalho(chat):
     transport, chamadas = rumo_e_llm()
     with chat(transport, rumo_api_url='http://rumo.local', rumo_api_token='tok-123') as c:
         c.post('/api/chat', json={'mensagem': 'Quanto custa o almoço no RU?'})
-    assert chamadas[0][2] == 'Bearer tok-123'
+    assert chamadas and all(ch[2] == 'Bearer tok-123' for ch in chamadas)
 
 
 def test_rumo_fora_do_ar_nao_derruba_o_mapa(chat):

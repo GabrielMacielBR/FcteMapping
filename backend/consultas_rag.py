@@ -133,3 +133,30 @@ def cabecalhos_integracao(url, token=''):
     if token:
         headers['Authorization'] = f'Bearer {token}'
     return headers
+
+
+async def cardapio_estruturado_rumo(settings, data_iso: str, refeicao: str, transport=None) -> dict | None:
+    """GET /cardapio do RUmo: o cardápio já separado por compartimento, lido do PDF da DRU, sem LLM.
+
+    Responde em menos de 1 s, contra 10 a 70 s do /perguntar (que passa pelo LLM), e não depende
+    de ler texto livre. None quando o RUmo não tem essa rota ou não respondeu.
+    """
+    url = settings.rumo_api_url.strip()
+    if not url:
+        return None
+    timeout = settings.rumo_timeout_seconds
+    try:
+        prazo = httpx.Timeout(timeout, connect=min(10, timeout))
+        async with asyncio.timeout(timeout), httpx.AsyncClient(transport=transport, timeout=prazo, follow_redirects=False) as cliente:
+            resposta = await cliente.get(f"{url.rstrip('/')}/cardapio", params={'data': data_iso, 'refeicao': refeicao},
+                                         headers=cabecalhos_integracao(url, settings.rumo_api_token.get_secret_value().strip()))
+        resposta.raise_for_status()
+        if len(resposta.content) > 512_000:
+            raise ValueError('Resposta remota excede limite')
+        dados = resposta.json()
+    except (httpx.HTTPError, TimeoutError, ValueError) as exc:
+        log.warning('grupo04: /cardapio indisponível (%s)', type(exc).__name__)
+        return None
+    if not isinstance(dados, dict) or not isinstance(dados.get('dados'), dict):
+        return None
+    return dados
