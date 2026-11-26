@@ -544,6 +544,9 @@ h1, h2, h3, .cp-titulo, .cp-detalhe h2 { letter-spacing:var(--entreletra-titulo)
 .ru-cartao:active { transform:scale(.99); }
 .ru-cartao-prato { display:grid; place-items:center; width:64px; height:64px; flex:none; border-radius:50%; background:#d9822b22; }
 .ru-cartao-prato svg { width:64px; height:64px; }
+.ru-cartao-prato .ru-fatia-borda { fill:none; }
+.ru-cartao-prato .ru-vazio path { fill:#f7f9fb; stroke:#b8c4d0; stroke-width:2.5; stroke-dasharray:8 8; }
+.ru-cartao-prato .ru-vazio text { fill:#8b9bb0; font:600 15px var(--fonte); text-anchor:middle; }
 .ru-cartao-prato:empty::before {
   content:""; width:30px; height:30px; background:#d9822b;
   -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 3v7a2 2 0 002 2 2 2 0 002-2V3M8 3v18M17 21V3c-2.2 1.4-3 3.8-3 7v4h3'/%3E%3C/svg%3E") center/contain no-repeat;

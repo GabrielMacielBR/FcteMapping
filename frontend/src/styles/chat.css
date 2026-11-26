@@ -534,6 +534,9 @@ body.mi-offline .mi-avatar { filter:grayscale(1) opacity(.65); }
 .as-prato figcaption span { color:var(--suave); font-size:var(--t-xs); text-transform:capitalize; }
 .as-prato-svg { max-width:280px; margin:0 auto; }
 .as-prato-svg svg { display:block; width:100%; height:auto; }
+.as-prato-svg .ru-fatia-borda { fill:none; }
+.as-prato-svg .ru-vazio path { fill:#f7f9fb; stroke:#b8c4d0; stroke-width:2.5; stroke-dasharray:8 8; }
+.as-prato-svg .ru-vazio text { fill:#8b9bb0; font:600 15px var(--fonte); text-anchor:middle; }
 .as-prato-svg .ru-pote-fundo { fill:#fff; stroke:#d3dce6; stroke-width:2; }
 .as-prato-itens { list-style:none; margin:6px 0 8px; padding:0; display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:4px 8px; }
 .as-prato-itens li { display:flex; align-items:center; gap:6px; min-width:0; font-size:var(--t-sm); font-weight:var(--peso-medio); line-height:1.2; }

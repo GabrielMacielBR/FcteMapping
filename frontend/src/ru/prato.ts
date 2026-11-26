@@ -715,14 +715,14 @@ export function desenharPrato(o: OpcoesPrato): string {
     if (!item) {
       vazios += `<g class="ru-fatia ru-vazio${o.carregando ? ' ru-vazio--carregando' : ''}" data-grupo="${p.grupo}"`
         + (o.carregando ? '>' : ` tabindex="0" role="button" aria-label="${esc(`${nomeGrupo}: sem item. Toque para escolher`)}">`)
-        + `<path d="${forma({...p, r: n(p.r * .82)})}"/>`
+        + `<path fill="#f7f9fb" stroke="#b8c4d0" stroke-width="2.5" stroke-dasharray="8 8" d="${forma({...p, r: n(p.r * .82)})}"/>`
         + (o.carregando ? '' : `<text x="${p.cx}" y="${p.cy + 5}">${esc(nomeGrupo)}</text>`) + '</g>';
       continue;
     }
     comida += `<g class="ru-fatia${o.selecionado === p.grupo ? ' ru-fatia--sel' : ''}" data-grupo="${p.grupo}" tabindex="0" role="button"`
       + ` aria-label="${esc(`${nomeGrupo}: ${item.nome}. Toque para trocar`)}">`
       + comidaDaFatia(p, item)
-      + `<path class="ru-fatia-borda" d="${forma({...p, r: n(p.r * 1.02)})}"/></g>`;
+      + `<path class="ru-fatia-borda" fill="none" stroke="transparent" stroke-width="5" d="${forma({...p, r: n(p.r * 1.02)})}"/></g>`;
     const texto = nomeCurto(item.nome);
     // Um pouco para fora do centro do prato: as pílulas não se amontoam no meio.
     const mx = n(p.cx + (p.cx - C) * .18), my = n(p.cy + (p.cy - C) * .18);
