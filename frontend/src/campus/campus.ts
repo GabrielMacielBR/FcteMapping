@@ -100,6 +100,8 @@ let viaduto = vazia();
 
 let config: Json = {};
 const plantas = new Map<string, Planta>();
+let listaPlantasMetadados: Json[] = [];
+let plantasSegundoPlanoIniciado = false;
 let dentro: string | null = null;
 let selecao: Selecao | null = null;
 let marcasPredio: MarcaPredio[] = [], marcasSala: MarcaSala[] = [];
@@ -183,24 +185,65 @@ async function carregar() {
   }
   progresso(0.6, 'Montando os prédios…');
   if (lista.status === 'fulfilled') {
-    await Promise.all(lista.value.filter((p: Json) => p.ambientes > 0).map(async (p: Json) => {
-      try {
-        const doc: Colecao & {properties: Json} = await json(`/api/plantas/${encodeURIComponent(p.id)}`, opc);
-        const predio = campus.features.find((f) => ['predio', 'quadra'].includes(f.properties.tipo) && f.properties.predio === p.id);
-        if (!predio) return;
-        doc.features = doc.features.filter((f) => ['ambiente', 'piso', 'porta', 'parede', 'degrau', 'rampa_trecho', 'elemento_3d'].includes(f.properties.tipo));
-        plantas.set(p.id, {id: p.id, nome: p.nome, titulo: p.titulo, doc, andares: doc.properties.andares,
-          andar: doc.properties.andares[0].nivel, predio});
-      } catch { /* planta que falha não impede as outras */ }
-    }));
-    // Ordem estável (a de predios.json), não a de chegada das respostas.
-    const ordem: string[] = lista.value.map((p: Json) => p.id);
-    const ordenadas = [...plantas.entries()].sort((x, y) => ordem.indexOf(x[0]) - ordem.indexOf(y[0]));
-    plantas.clear();
-    for (const [k, v] of ordenadas) plantas.set(k, v);
+    listaPlantasMetadados = lista.value;
+    // Carregamento progressivo em segundo plano: o mapa abre na hora sem esperar todas as plantas internas
+    carregarPlantasSegundoPlano(listaPlantasMetadados, opc);
   }
   motor = criarMotor(campus, plantas, chao);
   progresso(0.7, 'Abrindo o mapa 3D…');
+}
+
+function carregarPlantasSegundoPlano(itens: Json[], opc: RequestInit): void {
+  if (plantasSegundoPlanoIniciado) return;
+  plantasSegundoPlanoIniciado = true;
+  const listaValida = itens.filter((p: Json) => p.ambientes > 0);
+  (async () => {
+    for (const p of listaValida) {
+      if (plantas.has(p.id)) continue;
+      try {
+        const doc: Colecao & {properties: Json} = await json(`/api/plantas/${encodeURIComponent(p.id)}`, opc);
+        const predio = campus.features.find((f) => ['predio', 'quadra'].includes(f.properties.tipo) && f.properties.predio === p.id);
+        if (!predio) continue;
+        doc.features = doc.features.filter((f) => ['ambiente', 'piso', 'porta', 'parede', 'degrau', 'rampa_trecho', 'elemento_3d'].includes(f.properties.tipo));
+        plantas.set(p.id, {
+          id: p.id, nome: p.nome, titulo: p.titulo, doc, andares: doc.properties.andares,
+          andar: doc.properties.andares[0].nivel, predio,
+        });
+        motor = criarMotor(campus, plantas, chao);
+        montarListaPredios();
+        montarIndice();
+        atualizarRotulosPredio();
+        if (dentro === p.id) {
+          garantirInterior(p.id);
+          mostrarInterior(p.id, true);
+        }
+      } catch { /* planta que falha não impede as outras */ }
+    }
+  })();
+}
+
+async function garantirPlantaPrioritaria(id: string): Promise<Planta | undefined> {
+  if (plantas.has(id)) return plantas.get(id);
+  const pMeta = listaPlantasMetadados.find((p) => p.id === id);
+  if (!pMeta) return undefined;
+  const opc: RequestInit = {credentials: 'same-origin'};
+  try {
+    const doc: Colecao & {properties: Json} = await json(`/api/plantas/${encodeURIComponent(id)}`, opc);
+    const predio = campus.features.find((f) => ['predio', 'quadra'].includes(f.properties.tipo) && f.properties.predio === id);
+    if (!predio) return undefined;
+    doc.features = doc.features.filter((f) => ['ambiente', 'piso', 'porta', 'parede', 'degrau', 'rampa_trecho', 'elemento_3d'].includes(f.properties.tipo));
+    const pl: Planta = {
+      id, nome: pMeta.nome, titulo: pMeta.titulo, doc, andares: doc.properties.andares,
+      andar: doc.properties.andares[0].nivel, predio,
+    };
+    plantas.set(id, pl);
+    motor = criarMotor(campus, plantas, chao);
+    montarListaPredios();
+    montarIndice();
+    return pl;
+  } catch {
+    return undefined;
+  }
 }
 
 /* ================================================================ camadas */
@@ -301,8 +344,10 @@ function montarCampus() {
   // Prédio com exterior modelado não aparece como bloco: o modelo fica no lugar dele.
   // Peças do OSM dentro de um prédio com planta (ex.: núcleo de sanitários da UED,
   // mapeado com 11,8 m) também somem: furavam o telhado e o mapa interno.
+  const comPlantaIds = listaPlantasMetadados.map((p) => p.id as string);
   const internos = campus.features.filter((f) => f.properties.tipo === 'predio' && !f.properties.predio
-    && [...plantas.values()].some((p) => dentroDe(centro(anelExterno(f)), anelExterno(p.predio))))
+    && (plantas.size ? [...plantas.values()].some((p) => dentroDe(centro(anelExterno(f)), anelExterno(p.predio)))
+      : campus.features.some((p) => ['predio', 'quadra'].includes(p.properties.tipo) && comPlantaIds.includes(p.properties.predio) && dentroDe(centro(anelExterno(f)), anelExterno(p)))))
     .map((f) => f.properties.id);
   // Viaduto: tabuleiro, defensas, pilares e rampas em aterro, na altura de cada trecho.
   if (viaduto.features.length) {
@@ -315,7 +360,7 @@ function montarCampus() {
     filter: ['all', tipo('predio'), ['!', ['in', ['coalesce', ['get', 'predio'], ''], ['literal', comExterior]]],
       ['!', ['in', ['get', 'id'], ['literal', internos]]]],
     paint: {
-      'fill-extrusion-color': ['case', ativo, '#1767b3', ['in', ['coalesce', ['get', 'predio'], ''], ['literal', [...plantas.keys()]]], '#e9eef5', '#d9dee5'],
+      'fill-extrusion-color': ['case', ativo, '#1767b3', ['in', ['coalesce', ['get', 'predio'], ''], ['literal', [...(comPlantaIds.length ? comPlantaIds : plantas.keys())]]], '#e9eef5', '#d9dee5'],
       'fill-extrusion-height': ['case', aberto, 0.05, ['get', 'altura']],
       'fill-extrusion-opacity': 0.95,
       'fill-extrusion-vertical-gradient': true,
@@ -360,7 +405,17 @@ const alturaSala = (): Expr => ['+', ESPESSURA_PISO, ['coalesce', ['get', 'altur
 // dezenas de camadas e plantas inteiras que ninguém está olhando.
 const interioresMontados = new Set<string>();
 function garantirInterior(id: string): void {
-  if (interioresMontados.has(id) || !plantas.has(id) || !mapa?.getStyle()) return;
+  if (interioresMontados.has(id) || !mapa?.getStyle()) return;
+  if (!plantas.has(id)) {
+    garantirPlantaPrioritaria(id).then((pl) => {
+      if (pl && dentro === id) {
+        interioresMontados.add(id);
+        montarInterior(pl);
+        mostrarInterior(id, true);
+      }
+    });
+    return;
+  }
   interioresMontados.add(id);
   montarInterior(plantas.get(id)!);
 }
@@ -912,11 +967,19 @@ function abrirAtalho(a: Atalho, botao: HTMLElement): void {
 /* ---------- listas ---------- */
 
 function montarListaPredios() {
-  $('lista-predios').replaceChildren(...[...plantas.values()].map((p) => {
-    const n = p.doc.features.filter((f) => f.properties.tipo === 'ambiente' && f.properties.nomeado).length;
+  const itens = [...plantas.values()];
+  const base = itens.length > 0 ? itens : (listaPlantasMetadados.map((p) => {
+    const predio = campus?.features.find((f) => ['predio', 'quadra'].includes(f.properties.tipo) && f.properties.predio === p.id);
+    return predio ? {id: p.id as string, nome: p.nome as string, titulo: p.titulo as string, andares: [{nivel: 0, nome: 'Térreo'}], predio, doc: {type: 'FeatureCollection', features: []}} as unknown as Planta : null;
+  }).filter(Boolean) as Planta[]);
+
+  $('lista-predios').replaceChildren(...base.map((p) => {
+    const pl = plantas.get(p.id);
+    const n = pl ? pl.doc.features.filter((f) => f.properties.tipo === 'ambiente' && f.properties.nomeado).length
+      : ((listaPlantasMetadados.find((m) => m.id === p.id)?.ambientes as number) || 0);
     const li = document.createElement('li');
     const tipo = tipoDoPredio({...p.predio.properties, nome: `${p.nome} ${p.titulo || ''}`});
-    const andares = p.andares.length === 1 ? '1 andar' : `${p.andares.length} andares`;
+    const andares = (pl ? pl.andares : p.andares).length === 1 ? '1 andar' : `${(pl ? pl.andares : p.andares).length} andares`;
     li.append(botaoItem({rotulo: p.titulo ? `${p.nome} · ${p.titulo}` : p.nome, extra: `${andares} · ${n} ${n === 1 ? 'ambiente' : 'ambientes'}`,
       cor: tipo.cor, icone: tipo.icone, ir: () => selecionarPredio(p.predio, true)}));
     return li;
@@ -2091,16 +2154,16 @@ function animacaoDeEntrada(aplicado: boolean): void {
   try { primeira = !localStorage.getItem('ja-abriu'); localStorage.setItem('ja-abriu', '1'); } catch { /* ok */ }
   // Começa de cima, mais longe e girado: a descida mostra o 3D crescendo.
   mapa.jumpTo({...fim, zoom: fim.zoom - (primeira ? 1.5 : 0.8), bearing: RUMO + (primeira ? 70 : 30), pitch: 0});
-  mapa.once('idle', () => {
+  // Fecha a tela de abertura no primeiro quadro desenhado para liberar a visão do mapa de imediato
+  mapa.once('render', fecharAbertura);
+  const vez = ++contaCamera;
+  travado = vez;
+  setTimeout(() => {
     fecharAbertura();
-    const vez = ++contaCamera;
-    travado = vez;
-    setTimeout(() => {
-      mapa.easeTo({...fim, duration: primeira ? 3600 : 2000, essential: true, easing: (t) => 1 - (1 - t) ** 3});
-      // Sem jumpTo no fim (dava uma tremida): o alvo já tem padding zero.
-      mapa.once('moveend', () => { if (travado === vez) travado = 0; requestAnimationFrame(atualizarRotulosPredio); });
-    }, 250);
-  });
+    mapa.easeTo({...fim, duration: primeira ? 1600 : 1000, essential: true, easing: (t) => 1 - (1 - t) ** 3});
+    // Sem jumpTo no fim (dava uma tremida): o alvo já tem padding zero.
+    mapa.once('moveend', () => { if (travado === vez) travado = 0; requestAnimationFrame(atualizarRotulosPredio); });
+  }, 100);
 }
 
 async function iniciar() {
