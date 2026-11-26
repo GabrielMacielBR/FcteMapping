@@ -1,0 +1,41 @@
+name: Manter coleta e RUmo acordados
+
+# O plano gratuito do Render põe o serviço para dormir depois de ~15 min sem uso, e acordar
+# leva cerca de 1 min. Nesse intervalo, a tela /ru e o chat do Milton mostram o RUmo como
+# fora do ar. Este workflow chama os dois serviços a cada 10 min no horário em que o RU
+# funciona.
+#
+# Horário: segunda a sábado, 06:00 às 19:50 de Brasília (09:00 às 22:50 UTC). São ~364 h por
+# serviço no mês; os dois juntos ficam abaixo das 750 h gratuitas mesmo se estiverem na
+# mesma conta do Render. Ligado o dia inteiro, estourariam a cota e o Render suspenderia.
+
+on:
+  schedule:
+    - cron: "*/10 9-22 * * 1-6"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: manter-acordado
+  cancel-in-progress: true
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      matrix:
+        servico:
+          - nome: coleta-fcte
+            url: https://coleta-fcte.onrender.com/ping
+          - nome: rumo-api
+            url: https://rumo-api-4c8c.onrender.com/saude
+    steps:
+      - name: Chamar ${{ matrix.servico.nome }}
+        run: |
+          codigo=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 120 \
+            --retry 3 --retry-delay 15 --retry-all-errors "${{ matrix.servico.url }}" || true)
+          echo "${{ matrix.servico.nome }}: HTTP $codigo"
+          test "$codigo" = "200"

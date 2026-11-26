@@ -182,7 +182,7 @@ class Refeicao(BaseModel):
 class Unidade(BaseModel):
     unidade: str = 'RU'
     titulo: str = 'Restaurante Universitário'
-    predio: str = 'mesp'
+    predio: str = 'ru'
     refeicoes: list[Refeicao]
     aviso: str = ''
     fontes: list[dict] = Field(default_factory=list)

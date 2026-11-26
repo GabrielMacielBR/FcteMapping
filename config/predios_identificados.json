@@ -151,13 +151,13 @@
     -48.0442057,
     -15.9895832
    ],
-   "predio": "mesp",
-   "nome": "RU - Restaurante Universitário (MESP)",
-   "titulo": "Restaurante Universitário (MESP)",
+   "predio": "ru",
+   "nome": "RU - Restaurante Universitário",
+   "titulo": "Restaurante Universitário",
    "fontes": [
-    "Contorno e âncora: OSM way 302367610 (campus.geojson, predio 'mesp') e config/exteriores/mesp.json (x ao longo da fachada maior, y para o gramado da UAC)",
+    "Contorno e âncora: OSM way 302367610 (campus.geojson, predio 'ru') e config/exteriores/ru.json (x ao longo da fachada maior, y para o gramado da UAC)",
     "Fotos aéreas UnB Imagens (2023), já usadas no exterior: nave central mais alta com faixa de janelas, varanda coberta de refeições voltada ao gramado (x 14-36 m, y 19,6-24,4 m)",
-    "querobolsa.com.br/revista/o-que-voce-precisa-saber-sobre-o-restaurante-universitario-da-unb: RU da FGA inaugurado em 2014 no Módulo Esportivo e Serviços (MESP/FGA)",
+    "querobolsa.com.br/revista/o-que-voce-precisa-saber-sobre-o-restaurante-universitario-da-unb: RU da FGA inaugurado em 2014",
     "DRU/DAC UnB, Plano de contingência dos RUs 2021 (ru.unb.br/dac.unb.br): RUs de FUP, FGA e FCE com cerca de 200 m² cada e ~25 colaboradores; RU do Gama servia em média 895 refeições/dia antes da pandemia",
     "Resolução DAC 002/2024 (ru.unb.br): RU funciona em 5 unidades, cozinha operada por empresa terceirizada (bandejão self-service com catraca)",
     "jornaldebrasilia.com.br/brasilia/unb-tera-rus-em-ceilandia-gama-e-agua-limpa (2013): previsão dos RUs da FCE, FGA e Água Limpa"
@@ -233,7 +233,7 @@
     "OpenStreetMap way 201928238 (leisure=pitch, sport=multi, name=Quadra Poliesportiva)",
     "Satélite Google 2025/26: quadra descoberta com alambrado, piso pintado (área de jogo ~19 x 28,7 m)",
     "https://fcte.unb.br/wp-content/uploads/2024/07/225__Conselho_FGA.pdf (festa junina dos estudantes na quadra poliesportiva)",
-    "OSM way 302367610: o prédio vizinho ao norte é o MESP (Módulo de Serviços e Equipamentos Esportivos), onde ficariam vestiários"
+    "OSM way 302367610: o prédio vizinho ao norte é o RU, onde ficariam vestiários"
    ],
    "confianca": "estimada"
   },

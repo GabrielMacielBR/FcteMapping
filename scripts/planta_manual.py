@@ -2,7 +2,7 @@
 escrito à mão (fotos, notícias, medidas no satélite).
 
 Uso:
-    python -m scripts.planta_manual config/plantas/mesp.json [--saida frontend/public/assets/data/mesp.geojson]
+    python -m scripts.planta_manual config/plantas/ru.json [--saida frontend/public/assets/data/ru.geojson]
 
 A saída tem o mesmo formato do scripts/planta_para_geojson.py (ued.geojson, uac.geojson),
 que o mapa do campus (campus.js), o motor de rotas (rotas.js) e o servidor
@@ -23,7 +23,7 @@ para_lonlat de modelos_exterior.py / planta_para_geojson.py).
 
 {
   "predio": "RU",                      nome curto (vai para properties.predio)
-  "id": "mesp",                        id do prédio no campus.geojson e no predios.json
+  "id": "ru",                        id do prédio no campus.geojson e no predios.json
   "titulo": "Restaurante Universitário",
   "ancora": {"lat": .., "lon": .., "rotacao_graus": .., "escala": 1.0 (opcional)},
   "pe_direito_m": 4.0,                 altura de um andar (escadas e 3D)
@@ -32,7 +32,7 @@ para_lonlat de modelos_exterior.py / planta_para_geojson.py).
   "contorno": [[x, y], ...],           (opcional) contorno externo do prédio: laje do piso
                                        e limite dos ambientes; sem ele, vale a união dos
                                        ambientes de cada andar
-  "saida": "frontend/public/assets/data/mesp.geojson",   (opcional) padrão: frontend/public/assets/data/<id>.geojson
+  "saida": "frontend/public/assets/data/ru.geojson",   (opcional) padrão: frontend/public/assets/data/<id>.geojson
   "fontes": ["url ou descrição", ...],
   "observacao": "o que foi medido e o que foi inferido",
   "andares": [

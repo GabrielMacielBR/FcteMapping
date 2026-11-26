@@ -667,7 +667,7 @@ def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=Non
                 if prato:
                     parte['prato'] = prato
                 parte['acoes'] = [*parte['acoes'], {'rotulo': 'Ver no prato', 'url': prato['url'] if prato else '/ru'},
-                                  {'rotulo': 'Como chegar ao RU', 'url': link_rota('mesp'), 'rota': True}]
+                                  {'rotulo': 'Como chegar ao RU', 'url': link_rota('ru'), 'rota': True}]
             partes.append(parte | {'rotulo': parte.get('rotulo') or ROTULOS[grupo], 'pergunta': rotas[grupo]})
         if len(partes) > 1 and any(p['encontrou_base'] for p in partes):
             partes.sort(key=lambda p: not p['encontrou_base'])

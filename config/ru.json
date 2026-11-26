@@ -1,8 +1,8 @@
 {
   "_comentario": "Unidade do RU da FCTE (Gama) para a tela /ru. Horários conferidos em ru.unb.br/unidades (nov/2026). Dias: 0 = segunda ... 6 = domingo. Feriados não estão aqui: o cardápio do RUmo diz se há refeição.",
   "unidade": "RU Gama · FCTE",
-  "titulo": "Restaurante Universitário (MESP)",
-  "predio": "mesp",
+  "titulo": "Restaurante Universitário",
+  "predio": "ru",
   "refeicoes": [
     {"id": "desjejum", "nome": "Café da manhã", "inicio": "07:00", "fim": "09:30", "dias": [0, 1, 2, 3, 4]},
     {"id": "almoco", "nome": "Almoço", "inicio": "11:00", "fim": "14:30", "dias": [0, 1, 2, 3, 4]},

@@ -32,7 +32,7 @@ CAMPUS_WAY = 271258999  # amenity=university "UnB - Campus do Gama"
 AGENTE = 'ColetaFCTE/1.0 (mapa do campus, uso academico)'
 
 # Nome mostrado no mapa quando o do OSM não é o que a equipe usa.
-NOMES = {'mesp': 'RU - Restaurante Universitário (MESP)'}
+NOMES = {'ru': 'RU - Restaurante Universitário'}
 # Poligonal oficial do lote (CONPLAN 2023). Sem ela, vale o contorno do OSM.
 POLIGONAL = RAIZ / 'config' / 'campus_poligonal.json'
 
@@ -46,8 +46,9 @@ PREDIOS = {
     'ued': ('ued',),
     'uac': ('uac',),
     'ldtea': ('ldtea',),
-    'mesp': ('mesp',),
 }
+# Prédio cujo nome no OSM não é o que a equipe usa: casa pelo contorno (way).
+PREDIOS_POR_WAY = {302367610: 'ru'}
 
 
 def sem_acento(t):
@@ -305,8 +306,9 @@ def gerar(dados):
         nome = t.get('name')
         if 'building' in t and fechado and perto_do_campus(anel, campus):
             altura = float(t['height']) if t.get('height') else 3.0 * float(t.get('building:levels', 1))
-            predio = next((pid for pid, chaves in PREDIOS.items()
-                           if nome and any(sem_acento(nome).startswith(k) for k in chaves)), None)
+            predio = PREDIOS_POR_WAY.get(e['id']) if e['type'] == 'way' else None
+            predio = predio or next((pid for pid, chaves in PREDIOS.items()
+                                     if nome and any(sem_acento(nome).startswith(k) for k in chaves)), None)
             area('predio', aneis, {'id': f"osm-{e['type'][0]}{e['id']}", 'nome': NOMES.get(predio, nome),
                                    'altura': round(altura, 2), 'andares': int(float(t.get('building:levels', 1))),
                                    **({'predio': predio} if predio else {})})

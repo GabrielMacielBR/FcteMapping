@@ -1,8 +1,8 @@
 {
- "_comentario": "Planta estimada do RU (Restaurante Universitário) no prédio do MESP, sem PDF. Gerar com: python -m scripts.planta_manual config/plantas/mesp.json",
+ "_comentario": "Planta estimada do RU (Restaurante Universitário), sem PDF. Gerar com: python -m scripts.planta_manual config/plantas/ru.json",
  "predio": "RU",
- "id": "mesp",
- "titulo": "Restaurante Universitário (MESP)",
+ "id": "ru",
+ "titulo": "Restaurante Universitário",
  "ancora": {
   "lat": -15.9894754,
   "lon": -48.0439183,
@@ -28,11 +28,11 @@
    24.4
   ]
  ],
- "saida": "frontend/public/assets/data/mesp.geojson",
+ "saida": "frontend/public/assets/data/ru.geojson",
  "fontes": [
-  "Contorno e âncora: OSM way 302367610 (campus.geojson, predio 'mesp') e config/exteriores/mesp.json (x ao longo da fachada maior, y para o gramado da UAC)",
+  "Contorno e âncora: OSM way 302367610 (campus.geojson, predio 'ru') e config/exteriores/ru.json (x ao longo da fachada maior, y para o gramado da UAC)",
   "Fotos aéreas UnB Imagens (2023), já usadas no exterior: nave central mais alta com faixa de janelas, varanda coberta de refeições voltada ao gramado (x 14-36 m, y 19,6-24,4 m)",
-  "querobolsa.com.br/revista/o-que-voce-precisa-saber-sobre-o-restaurante-universitario-da-unb: RU da FGA inaugurado em 2014 no Módulo Esportivo e Serviços (MESP/FGA)",
+  "querobolsa.com.br/revista/o-que-voce-precisa-saber-sobre-o-restaurante-universitario-da-unb: RU da FGA inaugurado em 2014",
   "DRU/DAC UnB, Plano de contingência dos RUs 2021 (ru.unb.br/dac.unb.br): RUs de FUP, FGA e FCE com cerca de 200 m² cada e ~25 colaboradores; RU do Gama servia em média 895 refeições/dia antes da pandemia",
   "Resolução DAC 002/2024 (ru.unb.br): RU funciona em 5 unidades, cozinha operada por empresa terceirizada (bandejão self-service com catraca)",
   "jornaldebrasilia.com.br/brasilia/unb-tera-rus-em-ceilandia-gama-e-agua-limpa (2013): previsão dos RUs da FCE, FGA e Água Limpa",

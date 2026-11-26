@@ -80,7 +80,7 @@ O assistente abre sem login, como todas as telas do app. `RATE_LIMIT_CHAT` (padr
 
 ## Cardápio do RU (`/ru`)
 
-`/ru` mostra a refeição da vez (aberta agora ou a próxima, na hora de Brasília) numa bandeja vista de cima. No prato ficam salada, prato principal (ou a opção vegetariana, num interruptor), guarnição, feijão e arroz. Na bandeja ficam o refresco, a sobremesa e o molho. No café da manhã, o prato tem pão, complemento e fruta. Tocar num alimento mostra o nome, os alérgenos marcados e a fonte `[n]`. Dá para trocar o dia (de 7 dias atrás a 14 à frente) e a refeição. A tela tem ainda **Como chegar ao RU** (`/#rota=|mesp`), **Ver no mapa** e **Perguntar ao Milton**.
+`/ru` mostra a refeição da vez (aberta agora ou a próxima, na hora de Brasília) numa bandeja vista de cima. No prato ficam salada, prato principal (ou a opção vegetariana, num interruptor), guarnição, feijão e arroz. Na bandeja ficam o refresco, a sobremesa e o molho. No café da manhã, o prato tem pão, complemento e fruta. Tocar num alimento mostra o nome, os alérgenos marcados e a fonte `[n]`. Dá para trocar o dia (de 7 dias atrás a 14 à frente) e a refeição. A tela tem ainda **Como chegar ao RU** (`/#rota=|ru`), **Ver no mapa** e **Perguntar ao Milton**.
 
 - **Dados.** `GET /api/ru/cardapio?data=&refeicao=&hora=` (`backend/ru.py`) pergunta ao **RUmo** pelo mesmo contrato `/perguntar` do chat. O pedido traz a data no contexto e a lista "- Categoria: item [n]". A resposta é lida por regras: só linhas de lista ou "Rótulo: itens" contam, e prosa, horário e preço ficam de fora. Sem item reconhecido, o prato fica com os lugares vazios e o texto do RUmo aparece embaixo. A tela nunca inventa comida.
 - **Cache.** O cardápio fica guardado no servidor por `RU_CACHE_MINUTES` (30). Se o RUmo falhar, a tela tenta de novo depois de 2 minutos. Só consultas novas contam em `RATE_LIMIT_RU`.
@@ -217,7 +217,7 @@ Se o IndexedDB recusar a gravação e houver internet, o formulário envia diret
 
 `/planta` mostra cada prédio em 3D, andar por andar, no estilo de mapa de shopping: salas, laboratórios, banheiros, escadas e elevador com cor e ícone. Ao tocar numa sala, **Fotografar este ambiente** abre a coleta já preenchida (prédio, andar, nome, código da sala e o ponto da sala no lugar do GPS). Depois de salvar, **Escolher a próxima sala no mapa** volta ao mapa, que marca com ✓ as salas já fotografadas e mostra quantas faltam no andar.
 
-Os prédios iniciais estão em `config/plantas/predios.json` (UED, UAC, RU, LDTEA, Quadra, Praça dos Containers Norte e Sul, Praça Salar). UED e UAC vêm com as salas geradas da planta em PDF; o RU (`mesp`), sem planta oficial, é montado à mão por `python -m scripts.planta_manual config/plantas/mesp.json` a partir de fotos e medidas no satélite. Os outros começam vazios.
+Os prédios iniciais estão em `config/plantas/predios.json` (UED, UAC, RU, LDTEA, Quadra, Praça dos Containers Norte e Sul, Praça Salar). UED e UAC vêm com as salas geradas da planta em PDF; o RU (`ru`), sem planta oficial, é montado à mão por `python -m scripts.planta_manual config/plantas/ru.json` a partir de fotos e medidas no satélite. Os outros começam vazios.
 
 Categoria de sala nova vinda dos mapas gerados (por exemplo, `auditorio`) não trava nada: o servidor aceita as categorias que já aparecem nos arquivos de `config/plantas`, o editor mostra o valor como "não listada" e o mapa desenha a sala como "a validar" até ela ganhar cor e ícone em `frontend/src/shared/ambientes.ts`.
 

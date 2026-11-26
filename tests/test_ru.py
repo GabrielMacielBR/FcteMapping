@@ -93,7 +93,7 @@ def test_endpoint_desenha_o_cardapio_e_guarda_na_cache(ru):
         r = c.get('/api/ru/cardapio', params={'data': hoje, 'refeicao': 'almoco'}).json()
         assert r['refeicao']['id'] == 'almoco' and r['cardapio']['origem'] == 'rumo'
         assert len(r['cardapio']['itens']) >= 8 and r['cardapio']['fontes'][0]['doc_id'] == 'CARD-GAMA'
-        assert r['links']['rota'] == '/#rota=|mesp'
+        assert r['links']['rota'] == '/#rota=|ru'
         # Pergunta fixa com a data no contexto, como o chat.
         assert chamadas[0]['contexto']['data'] == hoje and 'almoço' in chamadas[0]['pergunta']
         de_novo = c.get('/api/ru/cardapio', params={'data': hoje, 'refeicao': 'almoco'}).json()

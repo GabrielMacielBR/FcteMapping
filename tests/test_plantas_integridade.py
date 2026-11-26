@@ -39,7 +39,7 @@ def planta(request):
 
 
 def test_ued_uac_e_ru_tem_planta():
-    assert {'ued', 'uac', 'mesp'} <= set(PLANTAS)
+    assert {'ued', 'uac', 'ru'} <= set(PLANTAS)
 
 
 @pytest.mark.parametrize('pid', MANUAIS)
@@ -174,7 +174,7 @@ def test_exteriores_validos_e_de_todos_os_predios():
     ruins = [(f['properties']['predio'], f['properties']['parte']) for f in ext['features']
              if not shape(f['geometry']).is_valid or f['properties']['base_m'] >= f['properties']['altura_m']]
     assert not ruins, f'peças de exterior inválidas: {ruins[:10]}'
-    assert {'ued', 'uac', 'mesp', 'ldtea'} <= {f['properties']['predio'] for f in ext['features']}
+    assert {'ued', 'uac', 'ru', 'ldtea'} <= {f['properties']['predio'] for f in ext['features']}
 
 
 def test_campus_valido():
