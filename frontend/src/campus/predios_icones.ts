@@ -23,7 +23,7 @@ export const TIPOS_PREDIO: Record<string, TipoPredio> = {
 
 const REGRAS: [RegExp, string][] = [
   [/^(ued|uac)$|ensino|acad[eê]mic|aula/, 'ensino'],
-  [/^mesp$|\bru\b|restaurante|refeit/, 'restaurante'],
+  [/^ru$|\bru\b|restaurante|refeit/, 'restaurante'],
   [/foguete|rocket/, 'foguete'],
   [/ldtea|energia|subesta|gerador|biog[aá]s|hidrog|solar|el[eé]tric/, 'energia'],
   [/quadra|esport|gin[aá]sio|campo/, 'esporte'],

@@ -499,6 +499,8 @@ APRESENTACAO = ('Oi! Eu sou o **Milton**, o guia do campus FCTE. Posso dizer **o
 
 def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=None):
     """`plantas()` devolve os documentos de todos os prédios (iniciais + editados)."""
+    from . import monitor_milton as monitor
+    exportador = monitor.Monitor(settings)
     llm = LLM(settings, transport)
 
     async def parte_mapa(pergunta: str, max_trechos: int = 5, redigir: bool = True) -> dict:
@@ -527,7 +529,8 @@ def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=Non
         # Proximidade/rota precisam do inventário completo e atual do mapa. O RAG
         # pode conter só parte dos prédios: seus top-k não definem os candidatos.
         if navegacao and navegacao['operacao'] != 'listar':
-            espacial = navegacao_pelo_mapa(navegacao, _ambientes(plantas()))
+            with monitor.etapa('Mapa'):
+                espacial = navegacao_pelo_mapa(navegacao, _ambientes(plantas()))
             if espacial:
                 return espacial
         resultado = None
@@ -542,7 +545,8 @@ def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=Non
             return resultado
         # Mapa fornece ambientes e ações. Conteúdo documental sempre vai ao RAG.
         if re.search(MAPA, normalizar(pergunta)) and not re.search(CONTEUDO_SERVICO, normalizar(pergunta)):
-            mapa = await parte_mapa(pergunta, max_trechos)
+            with monitor.etapa('Mapa'):
+                mapa = await parte_mapa(pergunta, max_trechos)
             if mapa['encontrou_base']:
                 return mapa
         destino, atual = urlsplit(settings.g09_api_url), urlsplit(origem)
@@ -562,44 +566,58 @@ def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=Non
     @app.post('/api/chat')
     async def chat(request: Request, entrada: ChatInput):
         throttle(request, 'chat')
-        inicio = time.monotonic()
         request_id = str(uuid4())
+        token = monitor.contexto.set((exportador, request_id, None) if exportador.fila is not None else None)
+        try:
+            with monitor.etapa('Milton') as evento:
+                resposta = await responder(request, entrada, request_id)
+                if any(p.get('indisponivel') for p in resposta['partes']):
+                    evento['detalhe'] = 'unavailable'
+                return resposta
+        finally:
+            monitor.contexto.reset(token)
+
+    async def responder(request, entrada, request_id):
+        inicio = time.monotonic()
         historico = [h.model_dump() for h in entrada.historico]
-        direta = conversa_prioritaria(entrada.mensagem, historico)
-        if direta:
-            acolhimento = direta.motivo == 'acolhimento'
-            return {'partes': [{'grupo': 'assistente', 'rotulo': 'Acolhimento' if acolhimento else 'Assistente',
-                                'resposta': direta.texto, 'encontrou_base': True, 'fontes': [],
-                                'acoes': FONTES_ACOLHIMENTO if acolhimento else []}],
-                    'milton': {'fala': '', 'humor': 'idle' if acolhimento else 'happy'},
-                    'roteamento': 'regras', 'motivo': direta.motivo, 'llm': llm.ativo, 'request_id': request_id,
-                    'tempo_ms': int((time.monotonic() - inicio) * 1000)}
-        roteamento, conversa = 'regras', None
-        retomada = retomar_localizacao(entrada.mensagem, historico)
-        pergunta = retomada or entrada.mensagem
-        rotas = rotear_por_regras(pergunta)
-        if pede_localizacao(entrada.mensagem) and not retomada:
-            rotas = {}
-            conversa = ('Para uma rota dentro do campus, me diga o destino, por exemplo “qual o banheiro mais próximo?”, '
-                        'e depois toque em **Usar minha localização** no formulário. '
-                        'Para ônibus até a FCTE, abro o Google Maps, onde você escolhe a origem e autoriza a localização.')
-        if not rotas and not conversa:
-            dominio = dominio_do_complemento(pergunta, historico)
-            if dominio:
-                anterior = next(h['texto'] for h in reversed(historico) if h['papel'] == 'usuario')
-                rotas = {dominio: (entrada.mensagem if dominio == 'grupo09' and entrada.contexto.previous_request_id
-                                  else f'{anterior}\nPergunta de seguimento: {entrada.mensagem}')}
-        if llm.ativo and 'transporte' not in rotas and not retomada and not conversa:
-            try:
-                rotas_llm, conversa = await rotear_com_llm(llm, entrada.mensagem, historico)
-                if rotas_llm or conversa:
-                    rotas, roteamento = rotas_llm, 'llm'
-            except LLMError as exc:
-                log.info('Roteador por regras (LLM falhou): %s', exc)
-        pergunta_espacial = rotear_por_regras(pergunta).get('grupo09', pergunta)
-        if pedido_navegacao(pergunta_espacial) and 'transporte' not in rotas:
-            # O roteador LLM pode reescrever "mais perto"; preserve a intenção original.
-            rotas['grupo09'] = pergunta_espacial
+        with monitor.etapa('Roteador') as decisao:
+            direta = conversa_prioritaria(entrada.mensagem, historico)
+            if direta:
+                decisao['detalhe'] = 'conversa'
+                acolhimento = direta.motivo == 'acolhimento'
+                return {'partes': [{'grupo': 'assistente', 'rotulo': 'Acolhimento' if acolhimento else 'Assistente',
+                                    'resposta': direta.texto, 'encontrou_base': True, 'fontes': [],
+                                    'acoes': FONTES_ACOLHIMENTO if acolhimento else []}],
+                        'milton': {'fala': '', 'humor': 'idle' if acolhimento else 'happy'},
+                        'roteamento': 'regras', 'motivo': direta.motivo, 'llm': llm.ativo, 'request_id': request_id,
+                        'tempo_ms': int((time.monotonic() - inicio) * 1000)}
+            roteamento, conversa = 'regras', None
+            retomada = retomar_localizacao(entrada.mensagem, historico)
+            pergunta = retomada or entrada.mensagem
+            rotas = rotear_por_regras(pergunta)
+            if pede_localizacao(entrada.mensagem) and not retomada:
+                rotas = {}
+                conversa = ('Para uma rota dentro do campus, me diga o destino, por exemplo “qual o banheiro mais próximo?”, '
+                            'e depois toque em **Usar minha localização** no formulário. '
+                            'Para ônibus até a FCTE, abro o Google Maps, onde você escolhe a origem e autoriza a localização.')
+            if not rotas and not conversa:
+                dominio = dominio_do_complemento(pergunta, historico)
+                if dominio:
+                    anterior = next(h['texto'] for h in reversed(historico) if h['papel'] == 'usuario')
+                    rotas = {dominio: (entrada.mensagem if dominio == 'grupo09' and entrada.contexto.previous_request_id
+                                      else f'{anterior}\nPergunta de seguimento: {entrada.mensagem}')}
+            if llm.ativo and 'transporte' not in rotas and not retomada and not conversa:
+                try:
+                    rotas_llm, conversa = await rotear_com_llm(llm, entrada.mensagem, historico)
+                    if rotas_llm or conversa:
+                        rotas, roteamento = rotas_llm, 'llm'
+                except LLMError as exc:
+                    log.info('Roteador por regras (LLM falhou): %s', exc)
+            pergunta_espacial = rotear_por_regras(pergunta).get('grupo09', pergunta)
+            if pedido_navegacao(pergunta_espacial) and 'transporte' not in rotas:
+                # O roteador LLM pode reescrever "mais perto"; preserve a intenção original.
+                rotas['grupo09'] = pergunta_espacial
+            decisao['detalhe'] = roteamento
         if not rotas:
             return {'partes': [{'grupo': 'assistente', 'rotulo': ROTULOS['assistente'],
                                 'resposta': conversa or (APRESENTACAO if CUMPRIMENTO.match(normalizar(pergunta)) else
@@ -623,7 +641,15 @@ def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=Non
         ru_prato = getattr(request.app.state, 'ru_prato', None)
         if 'grupo04' in rotas and ru_prato and re.search(CARDAPIO, normalizar(rotas['grupo04'])):
             prato = asyncio.ensure_future(ru_prato(request, rotas['grupo04']))
-        resultados = await asyncio.gather(*tarefas.values(), return_exceptions=True)
+        async def acompanhar(grupo, tarefa):
+            nome = {'grupo04': 'Grupo 04', 'grupo09': 'Grupo 09', 'transporte': 'Transporte'}[grupo]
+            with monitor.etapa(nome) as evento:
+                parte = await tarefa
+                if parte.get('status') in {'answered', 'insufficient', 'unavailable'}:
+                    evento['detalhe'] = parte['status']
+                return parte
+
+        resultados = await asyncio.gather(*(acompanhar(g, t) for g, t in tarefas.items()), return_exceptions=True)
         if prato is not None:
             try:
                 prato = await prato
@@ -641,7 +667,7 @@ def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=Non
                 if prato:
                     parte['prato'] = prato
                 parte['acoes'] = [*parte['acoes'], {'rotulo': 'Ver no prato', 'url': prato['url'] if prato else '/ru'},
-                                  {'rotulo': 'Como chegar ao RU', 'url': link_rota('mesp'), 'rota': True}]
+                                  {'rotulo': 'Como chegar ao RU', 'url': link_rota('ru'), 'rota': True}]
             partes.append(parte | {'rotulo': parte.get('rotulo') or ROTULOS[grupo], 'pergunta': rotas[grupo]})
         if len(partes) > 1 and any(p['encontrou_base'] for p in partes):
             partes.sort(key=lambda p: not p['encontrou_base'])

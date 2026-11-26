@@ -20,10 +20,10 @@
       "geojson": "frontend/public/assets/data/ldtea.geojson"
     },
     {
-      "id": "mesp",
+      "id": "ru",
       "nome": "RU",
-      "titulo": "Restaurante Universitário (MESP)",
-      "geojson": "frontend/public/assets/data/mesp.geojson"
+      "titulo": "Restaurante Universitário",
+      "geojson": "frontend/public/assets/data/ru.geojson"
     },
     {
       "id": "quadra",

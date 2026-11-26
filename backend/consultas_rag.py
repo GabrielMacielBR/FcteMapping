@@ -3,6 +3,7 @@ import logging
 import asyncio
 import re
 from typing import Literal
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 import httpx
@@ -65,14 +66,25 @@ def normalizar_resposta(dados, grupo):
 
 
 async def consultar(grupo, url, token, timeout, pergunta, contexto, max_trechos=5, transport=None):
+    from .monitor_milton import contexto as rastreio, etapa
+    with etapa('HTTP G09' if grupo == 'grupo09' else 'HTTP RUmo') as evento:
+        headers_trace = {}
+        if grupo == 'grupo09' and rastreio.get():
+            _, trace, span = rastreio.get()
+            headers_trace = {'X-Milton-Trace': trace, 'X-Milton-Parent': span}
+        parte = await _consultar(grupo, url, token, timeout, pergunta, contexto, max_trechos, transport, headers_trace)
+        evento['detalhe'] = parte['status']
+        return parte
+
+
+async def _consultar(grupo, url, token, timeout, pergunta, contexto, max_trechos, transport, headers_trace):
     nome, variavel = ('RAG de serviços e infraestrutura', 'G09_API_URL') if grupo == 'grupo09' else ('RUmo', 'RUMO_API_URL')
     if not url.strip():
         return indisponivel(grupo, f'O {nome} não está configurado neste servidor. Configure {variavel}.')
     try:
-        headers = {'X-Campus-RAG-Client': 'portal'}
-        if token:
-            headers['Authorization'] = f'Bearer {token}'
-        async with asyncio.timeout(timeout), httpx.AsyncClient(transport=transport, timeout=timeout, follow_redirects=False) as cliente:
+        headers = cabecalhos_integracao(url, token) | headers_trace
+        prazo = httpx.Timeout(timeout, connect=min(10, timeout))
+        async with asyncio.timeout(timeout), httpx.AsyncClient(transport=transport, timeout=prazo, follow_redirects=False) as cliente:
             resposta = await cliente.post(f"{url.rstrip('/')}/perguntar", headers=headers,
                 json={'pergunta': pergunta, 'contexto': contexto, 'max_trechos': max_trechos})
         resposta.raise_for_status()
@@ -110,3 +122,41 @@ async def perguntar_grupo09(settings, pergunta, contexto, max_trechos=5, transpo
 async def perguntar_rumo(settings, pergunta, contexto, transport=None):
     return await consultar('grupo04', settings.rumo_api_url, settings.rumo_api_token.get_secret_value().strip(),
         settings.rumo_timeout_seconds, pergunta, contexto, transport=transport)
+
+
+def cabecalhos_integracao(url, token=''):
+    """Somente o backend envia a credencial; ngrok deve devolver JSON, sem página intermediária."""
+    headers = {'X-Campus-RAG-Client': 'portal', 'Accept': 'application/json'}
+    host = (urlsplit(url).hostname or '').lower()
+    if any(host.endswith('.' + sufixo) for sufixo in ('ngrok-free.app', 'ngrok-free.dev', 'ngrok.app', 'ngrok.dev', 'ngrok.io')):
+        headers['ngrok-skip-browser-warning'] = '1'
+    if token:
+        headers['Authorization'] = f'Bearer {token}'
+    return headers
+
+
+async def cardapio_estruturado_rumo(settings, data_iso: str, refeicao: str, transport=None) -> dict | None:
+    """GET /cardapio do RUmo: o cardápio já separado por compartimento, lido do PDF da DRU, sem LLM.
+
+    Responde em menos de 1 s, contra 10 a 70 s do /perguntar (que passa pelo LLM), e não depende
+    de ler texto livre. None quando o RUmo não tem essa rota ou não respondeu.
+    """
+    url = settings.rumo_api_url.strip()
+    if not url:
+        return None
+    timeout = settings.rumo_timeout_seconds
+    try:
+        prazo = httpx.Timeout(timeout, connect=min(10, timeout))
+        async with asyncio.timeout(timeout), httpx.AsyncClient(transport=transport, timeout=prazo, follow_redirects=False) as cliente:
+            resposta = await cliente.get(f"{url.rstrip('/')}/cardapio", params={'data': data_iso, 'refeicao': refeicao},
+                                         headers=cabecalhos_integracao(url, settings.rumo_api_token.get_secret_value().strip()))
+        resposta.raise_for_status()
+        if len(resposta.content) > 512_000:
+            raise ValueError('Resposta remota excede limite')
+        dados = resposta.json()
+    except (httpx.HTTPError, TimeoutError, ValueError) as exc:
+        log.warning('grupo04: /cardapio indisponível (%s)', type(exc).__name__)
+        return None
+    if not isinstance(dados, dict) or not isinstance(dados.get('dados'), dict):
+        return None
+    return dados

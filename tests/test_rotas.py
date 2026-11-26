@@ -16,10 +16,10 @@ CASOS = [
     {'de': ENTRADA_NORTE, 'para': {'tipo': 'sala', 'predio': 'ued', 'id': 'S-001'}},
     {'de': ENTRADA_NORTE, 'para': {'tipo': 'sala', 'predio': 'ued', 'id': 'S-001'}, 'acessivel': True},
     {'de': {'tipo': 'sala', 'predio': 'ued', 'id': 'S-001'}, 'para': {'tipo': 'sala', 'predio': 'uac', 'id': 'T-005'}},
-    {'de': {'tipo': 'ponto', 'lngLat': [-48.04355, -15.99045], 'nome': 'Estacionamento leste'}, 'para': {'predio': 'mesp'}},
+    {'de': {'tipo': 'ponto', 'lngLat': [-48.04355, -15.99045], 'nome': 'Estacionamento leste'}, 'para': {'predio': 'ru'}},
     {'de': {'tipo': 'sala', 'predio': 'uac', 'id': 'T-005'}, 'para': {'tipo': 'sala', 'predio': 'uac', 'id': 'S-040'}},
-    # RU (planta_manual, config/plantas/mesp.json): T-017 é a Cozinha, só pelo corredor de serviço.
-    {'de': {'tipo': 'sala', 'predio': 'uac', 'id': 'T-005'}, 'para': {'tipo': 'sala', 'predio': 'mesp', 'id': 'T-017'}},
+    # RU (planta_manual, config/plantas/ru.json): T-017 é a Cozinha, só pelo corredor de serviço.
+    {'de': {'tipo': 'sala', 'predio': 'uac', 'id': 'T-005'}, 'para': {'tipo': 'sala', 'predio': 'ru', 'id': 'T-017'}},
 ]
 
 

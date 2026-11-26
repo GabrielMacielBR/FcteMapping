@@ -782,6 +782,9 @@ async function analyzePhoto() {
   body.append('consent', 'true');
   try {
     const response = await fetch('/api/analyze', {method: 'POST', body, credentials: 'same-origin'});
+    if (!response.ok && !response.headers.get('content-type')?.includes('application/json')) {
+      throw new Error(`O servidor da coleta não concluiu o pedido (HTTP ${response.status}). Sua foto continua selecionada.`);
+    }
     const data = await response.json();
     if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Não foi possível analisar a imagem.');
     render(data);

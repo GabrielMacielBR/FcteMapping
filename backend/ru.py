@@ -1,8 +1,10 @@
 """Cardápio do RU da FCTE para a tela /ru (prato visto de cima).
 
-O cardápio vem do RUmo (Grupo 04), pelo mesmo contrato POST /perguntar do chat. O RUmo devolve
-texto com citações [n]; aqui ele é lido como lista "- Categoria: item [n]" e cada item vira um
-setor do prato. Nada é inventado: sem itens reconhecidos, a tela mostra o texto e as fontes.
+O cardápio vem do RUmo (Grupo 04) pelo GET /cardapio: o JSON que o RUmo lê do PDF semanal da DRU,
+já separado por compartimento, com trilha (padrão, ovolacto, vegana) e alergênicos. Responde em
+menos de 1 s e não passa por LLM. Só se o RUmo não tiver essa rota a tela cai no POST /perguntar
+do chat, lendo o texto como lista "- Categoria: item [n]". Nada é inventado: sem itens, a tela
+mostra o texto e as fontes.
 
 Reserva: config/ru_cardapio.json, preenchido à mão a partir do cardápio oficial, só entra quando
 o RUmo não traz o dia. Horários das refeições: config/ru.json (ru.unb.br/unidades).
@@ -23,7 +25,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from .config import Settings
-from .consultas_rag import perguntar_rumo
+from .consultas_rag import cardapio_estruturado_rumo, perguntar_rumo
 
 log = logging.getLogger('coleta.ru')
 FUSO = ZoneInfo('America/Sao_Paulo')
@@ -182,7 +184,7 @@ class Refeicao(BaseModel):
 class Unidade(BaseModel):
     unidade: str = 'RU'
     titulo: str = 'Restaurante Universitário'
-    predio: str = 'mesp'
+    predio: str = 'ru'
     refeicoes: list[Refeicao]
     aviso: str = ''
     fontes: list[dict] = Field(default_factory=list)
@@ -309,6 +311,56 @@ SIMULADOS = {
 }
 
 
+# ---------------------------------------------------------------- cardápio estruturado do RUmo
+
+REFEICAO_RUMO = {'desjejum': 'cafe', 'almoco': 'almoco', 'jantar': 'jantar'}
+# Compartimento do JSON do RUmo -> setor do prato. Sopa e torrada (jantar) vão para "Outros".
+SLOT_SETOR = {'panificacao': 'pao', 'gordura': 'complemento', 'complemento': 'complemento', 'bebida': 'bebida',
+              'fruta': 'fruta', 'salada': 'salada', 'molho': 'molho', 'guarnicao': 'guarnicao', 'arroz': 'arroz',
+              'feijao': 'feijao', 'sobremesa': 'sobremesa'}
+ALERGENICO_ETIQUETA = {'gluten': 'glúten', 'leite': 'leite', 'ovo': 'ovo', 'soja': 'soja', 'pimenta': 'pimenta',
+                       'cogumelo': 'cogumelo', 'mel': 'mel', 'amendoim': 'oleaginosas', 'oleaginosa': 'oleaginosas',
+                       'suino': 'carne suína'}
+
+
+def itens_estruturados(resposta: dict, refeicao: str) -> tuple[list[dict], list[dict]]:
+    """Itens da tela a partir do GET /cardapio do RUmo, sem ler texto livre.
+
+    O prato principal vira "principal" na trilha padrão e "vegetariano" nas trilhas ovolacto e
+    vegana. Os alergênicos do JSON viram etiquetas. Todos os itens citam a fonte [1], o PDF da DRU.
+    """
+    alvo = REFEICAO_RUMO[refeicao]
+    cardapios = [c for c in (resposta.get('dados') or {}).get('cardapios') or [] if c.get('refeicao') == alvo]
+    if not cardapios:
+        return [], []
+    cardapio = cardapios[0]
+    itens: list[dict] = []
+    chunks = set()
+    for comp in cardapio.get('compartimentos') or []:
+        slot = comp.get('slot')
+        for op in comp.get('opcoes') or []:
+            nome = str(op.get('nome') or '').strip()
+            if not nome:
+                continue
+            chunks.add((op.get('fonte') or {}).get('chunk_id'))
+            trilha = op.get('trilha')
+            if slot == 'principal':
+                categoria = 'vegetariano' if trilha in ('ovolacto', 'vegano') else 'principal'
+            else:
+                categoria = refinar(SLOT_SETOR.get(slot, 'outros'), nome)
+            tags = (['vegano'] if trilha == 'vegano' else ['vegetariano'] if trilha == 'ovolacto' and slot == 'principal' else [])
+            tags += [ALERGENICO_ETIQUETA[a] for a in op.get('alergenicos') or [] if a in ALERGENICO_ETIQUETA]
+            tags += etiquetas(nome, categoria)
+            item = {'categoria': categoria, 'nome': (nome[:1].upper() + nome[1:])[:120], 'tags': list(dict.fromkeys(tags))[:8],
+                    'fontes': [1]}
+            if categoria == 'outros' and comp.get('titulo'):
+                item['rotulo'] = str(comp['titulo'])[:40]
+            itens.append(item)
+    fonte = next((f for f in resposta.get('fontes') or [] if f.get('chunk_id') in chunks), None)
+    fontes = [{'n': 1, **{k: fonte.get(k) for k in ('doc_id', 'titulo', 'orgao', 'pagina', 'url')}}] if fonte else []
+    return itens[:24], fontes
+
+
 def cardapio_simulado(dia: date, refeicao: str) -> list[dict]:
     opcoes = SIMULADOS.get(refeicao) or []
     if not opcoes:
@@ -376,14 +428,24 @@ def registrar(app: FastAPI, settings: Settings, throttle, transport=None):
 
     async def consultar(dia: date, r: Refeicao) -> dict:
         agora = datetime.now(FUSO).isoformat(timespec='seconds')
-        contexto = {'campus': 'gama', 'data': dia.isoformat(), 'dia_semana': DIAS[dia.weekday()]}
-        parte = await perguntar_rumo(settings, pergunta_ao_rumo(dia, r), contexto, transport)
-        itens = ler_cardapio(parte.get('resposta', ''), r.id) if parte.get('encontrou_base') else []
-        base = {'texto': parte.get('resposta', ''), 'fontes': parte.get('fontes', []), 'alertas': parte.get('alertas', []),
-                'encontrou_base': bool(parte.get('encontrou_base')), 'indisponivel': bool(parte.get('indisponivel')),
-                'request_id': parte.get('request_id'), 'atualizado_em': agora}
-        if itens:
-            return base | {'origem': 'rumo', 'itens': itens}
+        estruturado = await cardapio_estruturado_rumo(settings, dia.isoformat(), REFEICAO_RUMO[r.id], transport)
+        if estruturado is not None:
+            itens, fontes = itens_estruturados(estruturado, r.id)
+            base = {'texto': '' if itens else (estruturado.get('motivo_recusa') or estruturado.get('texto_base') or ''),
+                    'fontes': fontes, 'alertas': [], 'encontrou_base': bool(itens), 'indisponivel': False,
+                    'request_id': None, 'atualizado_em': agora}
+            if itens:
+                return base | {'origem': 'rumo', 'itens': itens}
+        else:
+            # RUmo sem a rota /cardapio (versão antiga): pergunta em texto e lê a lista.
+            contexto = {'campus': 'gama', 'data': dia.isoformat(), 'dia_semana': DIAS[dia.weekday()]}
+            parte = await perguntar_rumo(settings, pergunta_ao_rumo(dia, r), contexto, transport)
+            itens = ler_cardapio(parte.get('resposta', ''), r.id) if parte.get('encontrou_base') else []
+            base = {'texto': parte.get('resposta', ''), 'fontes': parte.get('fontes', []), 'alertas': parte.get('alertas', []),
+                    'encontrou_base': bool(parte.get('encontrou_base')), 'indisponivel': bool(parte.get('indisponivel')),
+                    'request_id': parte.get('request_id'), 'atualizado_em': agora}
+            if itens:
+                return base | {'origem': 'rumo', 'itens': itens}
         reserva = carregar_reserva(settings.ru_cardapio_path).get((dia.isoformat(), r.id))
         if reserva and reserva['itens']:
             aviso = 'O RUmo está fora do ar; este é o cardápio copiado do site da DRU.' if base['indisponivel'] \

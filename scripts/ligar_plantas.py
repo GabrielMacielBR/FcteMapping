@@ -140,7 +140,7 @@ def main():
         c = shape(alvo['geometry']).centroid
         identificados.append({'osm': alvo['properties']['id'], 'centro': [round(c.x, 7), round(c.y, 7)], 'predio': pid,
                               'nome': alvo['properties']['nome'], 'titulo': cfg.get('titulo', ''),
-                              'fontes': cfg.get('fontes', []), 'confianca': 'estimada' if pid != 'mesp' else 'media',
+                              'fontes': cfg.get('fontes', []), 'confianca': 'estimada' if pid != 'ru' else 'media',
                               **({'contorno': alvo['geometry']['coordinates'][0]} if cfg.get('contorno_predio') else {})})
         caminho_rel = str(saida.relative_to(RAIZ))
         if pid in ja:

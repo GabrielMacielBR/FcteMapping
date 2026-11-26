@@ -15,9 +15,9 @@
   "OpenStreetMap way 201928238 (leisure=pitch, sport=multi, name=Quadra Poliesportiva)",
   "Satélite Google 2025/26: quadra descoberta com alambrado, piso pintado (área de jogo ~19 x 28,7 m)",
   "https://fcte.unb.br/wp-content/uploads/2024/07/225__Conselho_FGA.pdf (festa junina dos estudantes na quadra poliesportiva)",
-  "OSM way 302367610: o prédio vizinho ao norte é o MESP (Módulo de Serviços e Equipamentos Esportivos), onde ficariam vestiários"
+  "OSM way 302367610: o prédio vizinho ao norte é o RU, onde ficariam vestiários"
  ],
- "observacao": "Medido no satélite: contorno do alambrado (OSM, 35,7 x 28,7 m) e a área de jogo pintada. Sem arquibancada nem vestiário dentro da quadra: os vestiários esportivos devem ficar no MESP, ao norte (não confirmado). Portões inferidos: um no fundo norte (lado do MESP/RU) e um na lateral oeste (lado do LDTEA). x de norte para sul, y de leste para oeste.",
+ "observacao": "Medido no satélite: contorno do alambrado (OSM, 35,7 x 28,7 m) e a área de jogo pintada. Sem arquibancada nem vestiário dentro da quadra: os vestiários esportivos devem ficar no prédio do RU, ao norte (não confirmado). Portões inferidos: um no fundo norte (lado do RU) e um na lateral oeste (lado do LDTEA). x de norte para sul, y de leste para oeste.",
  "andares": [
   {
    "nivel": 0,

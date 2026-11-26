@@ -93,11 +93,63 @@ def test_endpoint_desenha_o_cardapio_e_guarda_na_cache(ru):
         r = c.get('/api/ru/cardapio', params={'data': hoje, 'refeicao': 'almoco'}).json()
         assert r['refeicao']['id'] == 'almoco' and r['cardapio']['origem'] == 'rumo'
         assert len(r['cardapio']['itens']) >= 8 and r['cardapio']['fontes'][0]['doc_id'] == 'CARD-GAMA'
-        assert r['links']['rota'] == '/#rota=|mesp'
+        assert r['links']['rota'] == '/#rota=|ru'
         # Pergunta fixa com a data no contexto, como o chat.
         assert chamadas[0]['contexto']['data'] == hoje and 'almoço' in chamadas[0]['pergunta']
         de_novo = c.get('/api/ru/cardapio', params={'data': hoje, 'refeicao': 'almoco'}).json()
         assert de_novo['cardapio']['cache'] is True and len(chamadas) == 1
+
+
+def rumo_estruturado(chamadas):
+    """RUmo com GET /cardapio (formato real de 25/11/2026, almoço); o POST /perguntar falha."""
+    def op(nome, trilha='todas', alergenicos=()):
+        return {'id': nome.lower(), 'nome': nome, 'trilha': trilha, 'alergenicos': list(alergenicos),
+                'fonte': {'doc_id': 'F99', 'pagina': 2, 'chunk_id': 'F99-0008'}}
+
+    def responder(request):
+        chamadas.append((request.method, request.url.path, dict(request.url.params)))
+        if request.method == 'GET' and request.url.path == '/cardapio':
+            almoco = request.url.params.get('refeicao') == 'almoco'
+            cardapios = [{'unidade': 'gama', 'data': request.url.params.get('data'), 'refeicao': 'almoco', 'compartimentos': [
+                {'slot': 'salada', 'titulo': 'Salada', 'opcoes': [op('Acelga'), op('Rabanete')]},
+                {'slot': 'molho', 'titulo': 'Molho para salada', 'opcoes': [op('Chimichurri')]},
+                {'slot': 'principal', 'titulo': 'Prato principal', 'opcoes': [
+                    op('Lasanha à bolonhesa', 'padrao', ['suino', 'gluten', 'leite']),
+                    op('Isca de soja ao sugo gratinada', 'ovolacto', ['leite', 'soja']),
+                    op('Tomate recheado com homus de ervilha', 'vegano')]},
+                {'slot': 'guarnicao', 'titulo': 'Guarnição', 'opcoes': [op('Chuchu com vagem')]},
+                {'slot': 'arroz', 'titulo': 'Arroz', 'opcoes': [op('Arroz branco'), op('Arroz integral')]},
+                {'slot': 'feijao', 'titulo': 'Feijão', 'opcoes': [op('Feijão carioca')]},
+                {'slot': 'sobremesa', 'titulo': 'Sobremesa', 'opcoes': [op('Laranja')]},
+                {'slot': 'bebida', 'titulo': 'Refresco', 'opcoes': [op('Acerola')]}]}] if almoco else []
+            fontes = [{'n': 1, 'doc_id': 'F99', 'titulo': 'Cardápio semanal do RU Gama — Almoço', 'orgao': 'UnB · Diretoria do RU',
+                       'pagina': 2, 'url': 'https://ru.unb.br/x.pdf', 'chunk_id': 'F99-0008'}] if almoco else []
+            return httpx.Response(200, json={'ferramenta': 'cardapio_do_dia', 'sucesso': almoco, 'recusado': not almoco,
+                                             'motivo_recusa': None if almoco else 'Não há cardápio registrado.',
+                                             'dados': {'cardapios': cardapios}, 'fontes': fontes})
+        return httpx.Response(500)
+    return httpx.MockTransport(responder)
+
+
+def test_cardapio_vem_do_json_estruturado_sem_llm(ru):
+    chamadas = []
+    hoje = datetime.now(FUSO).date().isoformat()
+    with ru(rumo_estruturado(chamadas)) as c:
+        r = c.get('/api/ru/cardapio', params={'data': hoje, 'refeicao': 'almoco'}).json()['cardapio']
+        por = {(i['categoria'], i['nome']): i for i in r['itens']}
+        assert r['origem'] == 'rumo' and r['indisponivel'] is False
+        assert {('principal', 'Lasanha à bolonhesa'), ('salada', 'Acelga'), ('bebida', 'Acerola'), ('feijao', 'Feijão carioca')} <= set(por)
+        assert por[('vegetariano', 'Isca de soja ao sugo gratinada')]['tags'][:3] == ['vegetariano', 'leite', 'soja']
+        assert por[('vegetariano', 'Tomate recheado com homus de ervilha')]['tags'][0] == 'vegano'
+        assert 'carne suína' in por[('principal', 'Lasanha à bolonhesa')]['tags']
+        assert r['fontes'] == [{'n': 1, 'doc_id': 'F99', 'titulo': 'Cardápio semanal do RU Gama — Almoço',
+                                'orgao': 'UnB · Diretoria do RU', 'pagina': 2, 'url': 'https://ru.unb.br/x.pdf'}]
+        # Só o GET estruturado: nenhuma pergunta em texto passa pelo LLM.
+        assert chamadas == [('GET', '/cardapio', {'data': hoje, 'refeicao': 'almoco'})]
+        # Dia sem cardápio no RUmo: não inventa item e não cai no /perguntar.
+        cafe = c.get('/api/ru/cardapio', params={'data': hoje, 'refeicao': 'desjejum'}).json()['cardapio']
+        assert cafe['itens'] == [] and cafe['indisponivel'] is False
+        assert all(metodo == 'GET' for metodo, *_ in chamadas)
 
 
 def test_hora_simulada_escolhe_a_refeicao(ru):

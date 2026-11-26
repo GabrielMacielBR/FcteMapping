@@ -11,6 +11,7 @@ import {instalarRotulosElevados} from './rotulos3d.ts';
 import {criarMotor, dentroDe, femininoPredio} from './rotas.ts';
 import {alturaNoAndar} from '../shared/geoplanta.ts';
 import {COR_CHAO, pecasDoChao} from './chao3d.ts';
+import {nevoaDoEntorno} from './nevoa.ts';
 import {tipoDoPredio} from './predios_icones.ts';
 import {miltonSvg} from './milton.ts';
 import {enquadrar, margemDaTela, estadosDasPernas, andaresDasPernas, pernaEm3D, pontosComAltura, faixasDaRota,
@@ -341,6 +342,7 @@ function montarCampus() {
       'fill-extrusion-height': ['get', 'altura_m'],
       'fill-extrusion-vertical-gradient': true,
     }});
+  if (modelado) mapa.addLayer(nevoaDoEntorno());
 }
 
 // Some o exterior dos prédios abertos (por dentro ou pela rota): as salas aparecem no lugar.
@@ -646,7 +648,7 @@ function moverCamera(alvo: AlvoCamera | null, {duracao = 850, travar = true} = {
 /* ================================================================ rótulos no mapa */
 
 // Badge do prédio no mapa: ícone do tipo (ensino, RU, laboratório...) e nome. Tocar leva até ele.
-const PRINCIPAIS = new Set(['ued', 'uac', 'mesp', 'ldtea']);
+const PRINCIPAIS = new Set(['ued', 'uac', 'ru', 'ldtea']);
 
 function marcaPredio(f: Feicao): MarcaPredio {
   const p = f.properties;
@@ -996,7 +998,7 @@ function corClara(cor: string): boolean {
 
 const BOTOES = ['d-rota', 'd-entrar', 'd-fotografar', 'd-ficha', 'd-coletar', 'd-compartilhar', 'd-cardapio'];
 // Prédio do RU: o cartão leva também à tela do cardápio (/ru).
-const PREDIO_RU = 'mesp';
+const PREDIO_RU = 'ru';
 
 function detalhe({tipo, nome, fatos, cor, botoes, nota}:
   {tipo: string; nome: string; fatos: HTMLElement[]; cor?: string; botoes: Record<string, {href?: string; texto?: string} | null>; nota?: string}): void {
@@ -2001,6 +2003,8 @@ function aplicarHash(): boolean {
   if (!bruto) return false;
   let h = bruto;
   try { h = decodeURIComponent(bruto); } catch { /* "%" solto no link: usa como veio */ }
+  // O prédio do RU já teve outro id: links antigos (compartilhados ou do chat) continuam abrindo.
+  h = h.replace(/(^|[=|])m[e]sp(?=$|[/|])/g, '$1ru');
   if (h.startsWith('aqui=')) {
     const [lat, lng] = h.slice(5).split(',').map(Number);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
@@ -2017,7 +2021,7 @@ function aplicarHash(): boolean {
     return true;
   }
   if (h.startsWith('rota=')) {
-    const link = lerHashRota(bruto);
+    const link = lerHashRota(h);
     const destino = link && decodificar(link.destino);
     if (!destino) { aviso('Esse destino não existe mais no mapa. Me pergunta pelo nome que eu procuro.', 6000, 'confuso'); return false; }
     const origem = decodificar(link!.origem);
