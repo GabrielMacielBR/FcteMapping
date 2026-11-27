@@ -27,7 +27,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from .config import Settings
-from .consultas_rag import perguntar_grupo09, perguntar_rumo, indisponivel
+from .consultas_rag import fallback_g09_ativo, perguntar_grupo09, perguntar_rumo, indisponivel
 from .navegacao import pedido_navegacao, navegacao_pelo_mapa
 from .transporte import eh_transporte, iniciar_consulta
 from .conversa import conversa_prioritaria, FONTES_ACOLHIMENTO
@@ -534,7 +534,7 @@ def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=Non
             if espacial:
                 return espacial
         resultado = None
-        if navegacao and settings.g09_api_url.strip():
+        if navegacao and (settings.g09_api_url.strip() or fallback_g09_ativo(settings)):
             destino, atual = urlsplit(settings.g09_api_url), urlsplit(origem)
             if destino.hostname == atual.hostname and (destino.hostname not in {'127.0.0.1', 'localhost', '::1'} or destino.port == atual.port):
                 return indisponivel('grupo09', 'G09_API_URL aponta para o próprio orquestrador.')
@@ -561,7 +561,7 @@ def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=Non
         return {'llm': llm.ativo, 'modelo': settings.chat_llm_model if llm.ativo else None,
                 'provedor': urlsplit(settings.chat_llm_url).hostname if llm.ativo else None,
                 'transporte': True,
-                'rumo': bool(settings.rumo_api_url.strip()), 'grupo09': bool(settings.g09_api_url.strip())}
+                'rumo': bool(settings.rumo_api_url.strip()), 'grupo09': bool(settings.g09_api_url.strip()) or fallback_g09_ativo(settings)}
 
     @app.post('/api/chat')
     async def chat(request: Request, entrada: ChatInput):

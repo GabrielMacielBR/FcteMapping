@@ -61,3 +61,9 @@ services:
         sync: false
       - key: G09_TIMEOUT_SECONDS
         value: "120"
+      # Reserva light do FCTE-Campus no Render, usada quando o Mac/ngrok está fora.
+      - key: G09_FALLBACK_URL
+        value: "https://fcte-campus.onrender.com"
+      # Copie RAG_API_TOKEN do serviço fcte-campus. Vazio desliga a reserva.
+      - key: G09_FALLBACK_TOKEN
+        sync: false

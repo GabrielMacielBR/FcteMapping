@@ -105,6 +105,11 @@ class Settings(BaseSettings):
     g09_api_url: str = ''
     g09_api_token: SecretStr = SecretStr('')
     g09_timeout_seconds: int = Field(default=120, ge=5, le=300)
+    # Reserva: FCTE-Campus com perfil light no Render. Usado quando o RAG completo (Mac/ngrok)
+    # não responde. Só liga com G09_FALLBACK_TOKEN (= RAG_API_TOKEN daquele serviço no Render).
+    g09_fallback_url: str = 'https://fcte-campus.onrender.com'
+    g09_fallback_token: SecretStr = SecretStr('')
+    g09_fallback_timeout_seconds: int = Field(default=60, ge=5, le=300)
     rate_limit_chat: int = Field(default=30, ge=0, le=1000)
     # Cardápio do RU (/api/ru/cardapio): quanto tempo a resposta do RUmo fica guardada no servidor,
     # e quantas consultas novas ao RUmo por minuto (respostas guardadas não contam).

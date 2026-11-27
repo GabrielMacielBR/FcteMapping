@@ -107,6 +107,9 @@ async def _consultar(grupo, url, token, timeout, pergunta, contexto, max_trechos
             mensagem = f'O {nome} atingiu o limite de consultas. Aguarde antes de tentar novamente.'
         log.warning('%s: HTTP %s', grupo, codigo)
         return indisponivel(grupo, mensagem, codigo)
+    except httpx.ConnectTimeout:
+        log.warning('%s: tempo esgotado ao conectar', grupo)
+        return indisponivel(grupo, f'Não foi possível consultar o {nome} agora. As outras partes continuam disponíveis.', 503)
     except (httpx.TimeoutException, TimeoutError):
         return indisponivel(grupo, f'O {nome} demorou a responder. As outras partes continuam disponíveis.', 504)
     except (httpx.HTTPError, ValueError, ValidationError, AttributeError, TypeError):
@@ -114,9 +117,28 @@ async def _consultar(grupo, url, token, timeout, pergunta, contexto, max_trechos
         return indisponivel(grupo, f'Não foi possível consultar o {nome} agora. As outras partes continuam disponíveis.', 503)
 
 
+def fallback_g09_ativo(settings):
+    return bool(settings.g09_fallback_url.strip() and settings.g09_fallback_token.get_secret_value().strip())
+
+
 async def perguntar_grupo09(settings, pergunta, contexto, max_trechos=5, transport=None):
-    return await consultar('grupo09', settings.g09_api_url, settings.g09_api_token.get_secret_value().strip(),
-        settings.g09_timeout_seconds, pergunta, contexto, min(max_trechos, 5), transport)
+    """RAG completo (Mac/ngrok) primeiro; se estiver fora, repassa ao deploy light do Render.
+
+    Não recorre à reserva quando o RAG completo estourou o tempo de leitura: ele estava
+    respondendo, e somar outra espera deixaria o chat lento demais.
+    """
+    max_trechos = min(max_trechos, 5)
+    primario = await consultar('grupo09', settings.g09_api_url, settings.g09_api_token.get_secret_value().strip(),
+        settings.g09_timeout_seconds, pergunta, contexto, max_trechos, transport)
+    if not primario.get('indisponivel') or primario.get('status_http') == 504 or not fallback_g09_ativo(settings):
+        return primario
+    log.warning('grupo09: RAG completo indisponível (HTTP %s); usando o deploy light', primario.get('status_http'))
+    reserva = await consultar('grupo09', settings.g09_fallback_url, settings.g09_fallback_token.get_secret_value().strip(),
+        settings.g09_fallback_timeout_seconds, pergunta, contexto, max_trechos, transport)
+    if reserva.get('indisponivel'):
+        log.warning('grupo09: deploy light também indisponível (HTTP %s)', reserva.get('status_http'))
+        return primario
+    return reserva | {'fallback': True}
 
 
 async def perguntar_rumo(settings, pergunta, contexto, transport=None):

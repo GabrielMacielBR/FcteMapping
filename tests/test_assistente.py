@@ -258,3 +258,43 @@ def test_chat_publico_junto_com_o_mapa(tmp_path):
         assert c.get('/api/records').status_code == 200
     with TestClient(create_app(make_settings(tmp_path, app_password=senha, public_map=False))) as c:
         assert c.post('/api/chat', json={'mensagem': 'oi'}).status_code == 200
+
+
+RESPOSTA_LIGHT = {'grupo': 'grupo09', 'status': 'answered', 'resposta': 'A biblioteca fica na UAC. [1]',
+    'encontrou_base': True, 'fontes': [{'n': 1, 'doc_id': 'DOC-012', 'titulo': 'Biblioteca', 'url': 'https://bce.unb.br/'}]}
+
+
+@pytest.mark.parametrize('falha', [
+    lambda req: httpx.Response(404, text='ERR_NGROK_3200'),  # túnel sem agente no Mac
+    lambda req: (_ for _ in ()).throw(httpx.ConnectError('recusada', request=req)),
+])
+def test_rag_completo_fora_repassa_ao_deploy_light(chat, falha):
+    chamadas = []
+    def responder(req):
+        chamadas.append((req.url.host, req.headers.get('authorization')))
+        return falha(req) if req.url.host == 'g09.ngrok-free.app' else httpx.Response(200, json=RESPOSTA_LIGHT)
+    with chat(httpx.MockTransport(responder), g09_api_url='https://g09.ngrok-free.app', g09_api_token='token-mac',
+              g09_fallback_url='https://light.local', g09_fallback_token='token-render') as client:
+        parte = client.post('/api/chat', json={'mensagem': 'Como doar livros para a biblioteca?'}).json()['partes'][0]
+    assert parte['status'] == 'answered' and parte['fallback'] is True
+    assert chamadas == [('g09.ngrok-free.app', 'Bearer token-mac'), ('light.local', 'Bearer token-render')]
+
+
+def test_sem_fallback_quando_completo_responde_demora_ou_sem_token(chat):
+    chamadas = []
+    def responder(req):
+        chamadas.append(req.url.host)
+        if req.url.host == 'lento.local':
+            raise httpx.ReadTimeout('lento', request=req)
+        if req.url.host == 'fora.local':
+            return httpx.Response(503)
+        return httpx.Response(200, json=RESPOSTA_LIGHT)
+    reserva = {'g09_fallback_url': 'https://light.local', 'g09_fallback_token': 'token-render'}
+    pergunta = {'mensagem': 'Como doar livros para a biblioteca?'}
+    with chat(httpx.MockTransport(responder), g09_api_url='https://ok.local', **reserva) as client:
+        assert 'fallback' not in client.post('/api/chat', json=pergunta).json()['partes'][0]
+    with chat(httpx.MockTransport(responder), g09_api_url='https://lento.local', **reserva) as client:
+        assert client.post('/api/chat', json=pergunta).json()['partes'][0]['status_http'] == 504
+    with chat(httpx.MockTransport(responder), g09_api_url='https://fora.local') as client:
+        assert client.post('/api/chat', json=pergunta).json()['partes'][0]['status_http'] == 503
+    assert chamadas == ['ok.local', 'lento.local', 'fora.local']
