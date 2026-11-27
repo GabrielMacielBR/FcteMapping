@@ -66,23 +66,11 @@ def normalizar_resposta(dados, grupo):
 
 
 async def consultar(grupo, url, token, timeout, pergunta, contexto, max_trechos=5, transport=None):
-    from .monitor_milton import contexto as rastreio, etapa
-    with etapa('HTTP G09' if grupo == 'grupo09' else 'HTTP RUmo') as evento:
-        headers_trace = {}
-        if grupo == 'grupo09' and rastreio.get():
-            _, trace, span = rastreio.get()
-            headers_trace = {'X-Milton-Trace': trace, 'X-Milton-Parent': span}
-        parte = await _consultar(grupo, url, token, timeout, pergunta, contexto, max_trechos, transport, headers_trace)
-        evento['detalhe'] = parte['status']
-        return parte
-
-
-async def _consultar(grupo, url, token, timeout, pergunta, contexto, max_trechos, transport, headers_trace):
     nome, variavel = ('RAG de serviços e infraestrutura', 'G09_API_URL') if grupo == 'grupo09' else ('RUmo', 'RUMO_API_URL')
     if not url.strip():
         return indisponivel(grupo, f'O {nome} não está configurado neste servidor. Configure {variavel}.')
     try:
-        headers = cabecalhos_integracao(url, token) | headers_trace
+        headers = cabecalhos_integracao(url, token)
         prazo = httpx.Timeout(timeout, connect=min(10, timeout))
         async with asyncio.timeout(timeout), httpx.AsyncClient(transport=transport, timeout=prazo, follow_redirects=False) as cliente:
             resposta = await cliente.post(f"{url.rstrip('/')}/perguntar", headers=headers,

@@ -1,0 +1,59 @@
+/* 08 · Milton · Conversa (Figma 42:2059): o painel do chat (src/campus/chat.tsx) no visual
+   novo. Papel, aluno em balão marrom à direita, respostas em cartões de papel, fontes na
+   legenda e a barra de abas embaixo (a aba do Milton fica ativa). */
+.as-painel { z-index:35 !important; background:var(--cor-fundo-pagina); color:var(--cor-texto-primario); }
+.as-topo { background:var(--cor-fundo-pagina); border-bottom:0; color:var(--cor-texto-primario); padding:calc(16px + env(safe-area-inset-top, 0px)) 16px 8px; }
+.as-topo-av { width:40px !important; height:40px !important; padding:0 !important; border-radius:0 !important; background:none !important; box-shadow:none !important; }
+.as-titulo h2 { margin:0; font:600 22px/28px var(--fonte-titulo); color:var(--cor-texto-primario); }
+.as-titulo small { font:400 12px/16px var(--fonte); color:var(--cor-texto-secundario); }
+.as-icone { width:36px; height:36px; border-radius:50%; background:var(--cor-fundo-sutil); color:var(--cor-texto-primario); border:1px solid var(--cor-borda-suave); }
+.as-icone:hover { background:var(--cor-borda-suave); }
+
+.as-corpo { padding:8px 16px 12px; }
+.as-log { gap:12px; }
+.as-av { width:32px !important; height:32px !important; padding:0; border-radius:0; background:none; box-shadow:none; }
+.as-msg.usuario { justify-content:flex-end; }
+.as-bolha {
+  max-width:78%; padding:9px 13px; border-radius:16px 16px 4px 16px;
+  background:var(--aba-milton); color:var(--cor-acao-texto); font:400 14px/20px var(--fonte);
+}
+.as-bolha-bot, .as-parte, .as-pensando {
+  background:var(--cor-fundo-superficie); color:var(--cor-texto-primario); border:1px solid var(--cor-borda-suave);
+  border-radius:20px; box-shadow:none; font:400 14px/20px var(--fonte);
+}
+.as-fala { background:var(--cor-fundo-sutil); }
+.as-selo { background:var(--cor-fundo-sutil); color:var(--cor-texto-primario); font:600 12px/16px var(--fonte-titulo); }
+.as-parte.grupo04 .as-selo { background:color-mix(in srgb, var(--aba-ru) 18%, var(--cor-fundo-superficie)); color:var(--cor-texto-primario); }
+.as-sub, .as-fontes, .as-fontes a, .as-estado { color:var(--cor-texto-secundario); }
+.as-fontes { font:400 12px/16px var(--fonte); }
+.as-cita { background:var(--p-ipe-luz); color:#3b2b1c; }
+.as-acoes .u-btn, .as-localizacao .u-btn { background:var(--cor-fundo-sutil); color:var(--cor-texto-primario); border:1px solid var(--cor-borda-suave); }
+.as-acoes .u-btn--principal, .as-localizacao .u-btn--principal { background:var(--aba-milton); color:var(--cor-acao-texto); border-color:var(--aba-milton); }
+.as-pontos i { background:var(--aba-milton); }
+.as-erro { background:var(--cor-status-alerta-fundo); color:var(--cor-status-alerta-texto); border-radius:20px; }
+
+.as-rodape { background:var(--cor-fundo-pagina); border-top:0; padding:8px 16px 12px; }
+.as-sugestoes button {
+  background:var(--cor-fundo-sutil); color:var(--cor-texto-primario); border:1px solid transparent;
+  border-radius:var(--raio-pill); font:400 14px/20px var(--fonte);
+}
+.as-sugestoes button:hover { border-color:var(--cor-borda-suave); }
+.as-form { background:var(--cor-fundo-superficie); border:1px solid var(--cor-borda-suave); border-radius:20px; box-shadow:0 4px 14px rgb(74 51 38 / .1); }
+.as-form:focus-within { border-color:var(--aba-milton); box-shadow:0 0 0 3px color-mix(in srgb, var(--aba-milton) 22%, transparent); }
+.as-form textarea { color:var(--cor-texto-primario); font:400 16px/24px var(--fonte); }
+.as-form textarea::placeholder { color:var(--cor-texto-secundario); }
+.as-enviar { background:var(--aba-milton); color:var(--cor-acao-texto); }
+
+/* celular: a conversa termina acima da barra de abas */
+@media (max-width:899px) {
+  .as-painel { padding-bottom:var(--abas-h); }
+  body.teclado-aberto .as-painel { padding-bottom:0; }
+}
+/* computador: na coluna da esquerda, no lugar das telas */
+@media (min-width:900px) {
+  .as-painel { left:12px; top:12px; bottom:calc(12px + 72px + 34px); width:400px; border:1px solid var(--cor-borda-suave); box-shadow:var(--sombra-3); }
+  body.assistente-aberto .cp-top, body.assistente-aberto #painel { visibility:hidden; }
+}
+
+/* sem o fundo amarelo da gravata do mascote antigo */
+.mi-avatar, .mi-avatar::after, .as-topo-av { background:none !important; background-image:none !important; }

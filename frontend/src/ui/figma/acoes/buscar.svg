@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="24" height="24" viewBox="72 136 24 24" fill="none"><g data-parte="Acao/Buscar">
+<path data-parte="borda" d="M82.5 138.25C87.0564 138.25 90.75 141.944 90.75 146.5C90.75 147.408 90.5999 148.28 90.3291 149.097L94.6163 153.384C96.0612 154.829 96.0612 157.171 94.6163 158.616C93.1713 160.061 90.8288 160.061 89.3838 158.616L85.0967 154.329C84.2799 154.6 83.4077 154.75 82.5 154.75C77.9437 154.75 74.25 151.056 74.25 146.5C74.25 141.944 77.9437 138.25 82.5 138.25Z" fill="#F2EAD8"/>
+<g data-parte="desenho">
+<path data-parte="Vector" d="M82.5 152.5C85.8137 152.5 88.5 149.814 88.5 146.5C88.5 143.186 85.8137 140.5 82.5 140.5C79.1863 140.5 76.5 143.186 76.5 146.5C76.5 149.814 79.1863 152.5 82.5 152.5Z" fill="#9CCBE3" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426"/>
+<path data-parte="Vector_2" d="M87 151L92 156" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426"/>
+<path data-parte="Vector_3" d="M87 151L92 156" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" stroke="#9CCBE3"/>
+</g>
+</g></svg>

@@ -1776,6 +1776,7 @@ function iniciarNavegacao(): void {
   const r = rotaAtual?.resultado;
   if (!r) return;
   navegando = true;
+  document.body.classList.add('navegando');
   seguindo = true;
   foraDaRota = 0;
   rumoNav = null;
@@ -1798,6 +1799,7 @@ function iniciarNavegacao(): void {
 
 function pararNavegacao() {
   navegando = false;
+  document.body.classList.remove('navegando');
   pararPrevia();
   travado = 0;
   $('r-iniciar').hidden = false;

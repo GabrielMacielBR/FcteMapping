@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="24" height="24" viewBox="182 136 24 24" fill="none"><g data-parte="Acao/Fechar">
+<path data-parte="borda_2" d="M196.884 139.884C198.329 138.439 200.671 138.439 202.116 139.884C203.561 141.329 203.561 143.671 202.116 145.116L199.232 148L202.116 150.884C203.561 152.329 203.561 154.671 202.116 156.116C200.671 157.561 198.329 157.561 196.884 156.116L194 153.232L191.116 156.116C189.671 157.561 187.329 157.561 185.884 156.116C184.439 154.671 184.439 152.329 185.884 150.884L188.768 148L185.884 145.116C184.439 143.671 184.439 141.329 185.884 139.884C187.329 138.439 189.671 138.439 191.116 139.884L194 142.768L196.884 139.884Z" fill="#F2EAD8"/>
+<g data-parte="desenho_2">
+<path data-parte="Vector_4" d="M188.5 142.5L199.5 153.5M199.5 142.5L188.5 153.5" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426"/>
+<path data-parte="Vector_5" d="M188.5 142.5L199.5 153.5M199.5 142.5L188.5 153.5" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" stroke="#EDA9A6"/>
+</g>
+</g></svg>

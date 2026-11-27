@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="24" height="24" viewBox="842 136 24 24" fill="none"><g data-parte="Acao/3D">
+<path data-parte="borda_8" d="M852.9 137.537C853.583 137.154 854.417 137.154 855.1 137.537L860.036 140.301C861.741 139.564 863.764 140.211 864.71 141.86C865.643 143.488 865.201 145.526 863.75 146.635V152.3C863.75 153.114 863.31 153.865 862.6 154.262L857.662 157.027C857.406 158.82 855.864 160.2 854 160.2C852.136 160.2 850.594 158.82 850.338 157.027L845.4 154.262C844.69 153.864 844.25 153.114 844.25 152.3V146.635C842.799 145.526 842.357 143.488 843.29 141.86C844.235 140.211 846.258 139.565 847.963 140.301L852.9 137.537Z" fill="#F2EAD8"/>
+<g data-parte="desenho_8">
+<path data-parte="Vector_17" d="M854 139.5L861.5 143.7V152.3L854 156.5L846.5 152.3V143.7L854 139.5Z" fill="#A9C98F" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426"/>
+<path data-parte="Vector_18" d="M846.5 143.7L854 148M854 148L861.5 143.7M854 148V156.5" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426"/>
+<path data-parte="Vector_19" d="M846.5 143.7L854 148M854 148L861.5 143.7M854 148V156.5" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" stroke="#A9C98F"/>
+</g>
+</g></svg>

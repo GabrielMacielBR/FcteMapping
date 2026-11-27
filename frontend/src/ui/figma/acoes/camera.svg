@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="24" height="24" viewBox="402 200 24 24" fill="none"><g data-parte="Acao/Câmera">
+<path data-parte="borda_14" d="M416.1 202.55C416.94 202.55 417.711 203.018 418.098 203.764L418.868 205.25H419.5C422.399 205.25 424.75 207.601 424.75 210.5V216.5C424.75 219.4 422.399 221.75 419.5 221.75H408.5C405.601 221.75 403.25 219.4 403.25 216.5V210.5C403.25 207.601 405.601 205.25 408.5 205.25H409.132L409.902 203.764L409.979 203.628C410.386 202.962 411.112 202.55 411.9 202.55H416.1Z" fill="#F2EAD8"/>
+<g data-parte="desenho_14">
+<path data-parte="Vector_33" d="M419.5 207.5H408.5C406.843 207.5 405.5 208.843 405.5 210.5V216.5C405.5 218.157 406.843 219.5 408.5 219.5H419.5C421.157 219.5 422.5 218.157 422.5 216.5V210.5C422.5 208.843 421.157 207.5 419.5 207.5Z" fill="#E9A271" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426"/>
+<path data-parte="Vector_34" d="M410.5 207.5L411.9 204.8H416.1L417.5 207.5H410.5Z" fill="#E9A271" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426"/>
+<path data-parte="Vector_35" d="M414 216.7C415.767 216.7 417.2 215.267 417.2 213.5C417.2 211.733 415.767 210.3 414 210.3C412.233 210.3 410.8 211.733 410.8 213.5C410.8 215.267 412.233 216.7 414 216.7Z" fill="#FBF5E8" stroke-width="1.4" stroke-linejoin="round" stroke="#4A3426"/>
+</g>
+</g></svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="24" height="24" viewBox="512 136 24 24" fill="none"><g data-parte="Acao/Aproximar">
+<path data-parte="borda_5" d="M524 137.8C526.043 137.8 527.7 139.457 527.7 141.5V144.3H530.5C532.543 144.3 534.2 145.957 534.2 148C534.2 150.043 532.543 151.7 530.5 151.7H527.7V154.5C527.7 156.543 526.043 158.2 524 158.2C521.957 158.2 520.3 156.543 520.3 154.5V151.7H517.5C515.457 151.7 513.8 150.043 513.8 148C513.8 145.957 515.457 144.3 517.5 144.3H520.3V141.5C520.3 139.457 521.957 137.8 524 137.8Z" fill="#F2EAD8"/>
+<g data-parte="desenho_5">
+<path data-parte="Vector_10" d="M524 141.5V154.5M517.5 148H530.5" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426"/>
+<path data-parte="Vector_11" d="M524 141.5V154.5M517.5 148H530.5" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" stroke="#9CCBE3"/>
+</g>
+</g></svg>

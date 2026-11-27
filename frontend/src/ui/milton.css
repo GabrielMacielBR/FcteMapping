@@ -1,0 +1,53 @@
+/* Animações do Milton (src/ui/milton.ts). Só transform/opacity: barato até em celular fraco.
+   Cada parte gira em torno do próprio centro (transform-box: fill-box). */
+.milton { display:inline-grid; place-items:center; flex:none; --olho-x:0px; --olho-y:0px; }
+.milton-svg { display:block; width:100%; height:100%; overflow:visible; }
+.milton-svg [data-parte] { transform-box:fill-box; transform-origin:center; }
+
+/* olhos (e o brilho deles) seguem o ponteiro e piscam */
+.milton-svg [data-parte^="olho"], .milton-svg [data-parte^="brilho"] {
+  translate:var(--olho-x) var(--olho-y);
+  transition:translate .18s ease-out;
+  animation:milton-pisca 5.2s infinite;
+}
+.milton-svg [data-parte^="sobrancelhas"] { translate:calc(var(--olho-x) * .4) calc(var(--olho-y) * .5); transition:translate .25s ease-out; }
+@keyframes milton-pisca {
+  0%, 92%, 100% { scale:1 1; }
+  95% { scale:1 .08; }
+}
+
+/* respiração e orelhas */
+.milton-svg > g[data-parte] { transform-box:view-box; transform-origin:50% 90%; animation:milton-respira 4s ease-in-out infinite; }
+@keyframes milton-respira { 50% { scale:1.015 .985; } }
+.milton-svg [data-parte^="orelha esquerda"]:not([data-parte*="/"]) { transform-origin:80% 90%; animation:milton-orelha-e 7s ease-in-out infinite; }
+.milton-svg [data-parte^="orelha direita"]:not([data-parte*="/"]) { transform-origin:20% 90%; animation:milton-orelha-d 7s ease-in-out infinite 1.3s; }
+@keyframes milton-orelha-e { 0%, 86%, 100% { rotate:0deg; } 89% { rotate:-14deg; } 93% { rotate:4deg; } }
+@keyframes milton-orelha-d { 0%, 86%, 100% { rotate:0deg; } 89% { rotate:14deg; } 93% { rotate:-4deg; } }
+
+/* gestos de cada expressão */
+.milton-svg [data-parte^="bolha"] { animation:milton-bolha 1.6s ease-in-out infinite; }
+.milton-svg [data-parte="bolha_2"] { animation-delay:.35s; }
+@keyframes milton-bolha { 0%, 100% { translate:0 0; opacity:1; } 50% { translate:0 -1.6px; opacity:.55; } }
+
+.milton-svg [data-parte^="concha"] { animation:milton-fone 1.1s ease-in-out infinite; }
+.milton-svg [data-parte="concha direita"] { animation-delay:.55s; }
+@keyframes milton-fone { 50% { scale:1.1; } }
+
+.milton-svg [data-parte="cabeca inclinada"] { transform-origin:50% 85%; animation:milton-inclina 2.4s ease-in-out infinite; }
+@keyframes milton-inclina { 0%, 100% { rotate:0deg; } 50% { rotate:-5deg; } }
+
+.milton-svg [data-parte^="bochecha"] { animation:milton-bochecha 2.6s ease-in-out infinite; }
+@keyframes milton-bochecha { 50% { opacity:.55; scale:1.15; } }
+
+.milton-svg [data-parte="gota"] { animation:milton-gota 2.2s ease-in infinite; }
+@keyframes milton-gota { 0% { translate:0 -1px; opacity:0; } 20% { opacity:1; } 80% { translate:0 2.5px; opacity:1; } 100% { translate:0 3px; opacity:0; } }
+
+/* troca de expressão: um pulo curto */
+.milton-troca .milton-svg { animation:milton-pulo .42s cubic-bezier(.3,1.6,.5,1); }
+@keyframes milton-pulo { 0% { scale:.9 1.08; } 60% { scale:1.04 .97; } 100% { scale:1; } }
+
+/* sobre fundo escuro: a borda creme do Figma ("Borda tema escuro") já vem no desenho */
+
+@media (prefers-reduced-motion: reduce) {
+  .milton-svg *, .milton-svg > g, .milton-troca .milton-svg { animation:none !important; transition:none !important; }
+}

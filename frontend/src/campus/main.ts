@@ -6,7 +6,13 @@ import '../styles/campus.css';
 import '../styles/clima.css';
 import '../styles/chat.css';
 import '../styles/config.css';
-import './campus.ts';
+// Barra de abas e telas do app (Figma "Milton · Design System").
+import '../app/main.tsx';
+
+// Motor do mapa: MapLibre (padrão) ou o novo em Three.js, em migração (?motor=three).
+const MOTOR_THREE = new URLSearchParams(location.search).get('motor') === 'three';
+if (MOTOR_THREE) import('../mapa3d/main.ts');
+else import('./campus.ts');
 
 // Carrega os módulos auxiliares em idle/segundo plano para liberar banda e CPU para o mapa
 const carregarAuxiliares = () => {

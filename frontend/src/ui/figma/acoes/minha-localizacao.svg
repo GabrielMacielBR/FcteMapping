@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="24" height="24" viewBox="292 200 24 24" fill="none"><g data-parte="Acao/Minha localização">
+<path data-parte="borda_13" d="M304 199.1C306.044 199.1 307.701 200.757 307.701 202.8V204.071C309.559 204.94 311.061 206.442 311.93 208.3H313.201C315.244 208.301 316.9 209.957 316.9 212C316.9 214.044 315.244 215.7 313.201 215.701H311.929C311.06 217.559 309.559 219.06 307.701 219.929V221.201C307.7 223.244 306.044 224.9 304 224.9C301.957 224.9 300.301 223.244 300.3 221.201V219.929C298.442 219.06 296.94 217.559 296.071 215.701H294.8C292.757 215.701 291.1 214.044 291.1 212C291.1 209.957 292.757 208.3 294.8 208.3H296.071C296.94 206.441 298.441 204.939 300.3 204.07V202.8C300.3 200.757 301.957 199.1 304 199.1Z" fill="#F2EAD8"/>
+<g data-parte="desenho_13" clip-path="url(#clip0_1_3)">
+<path data-parte="Vector_29" d="M304 218.5C307.59 218.5 310.5 215.59 310.5 212C310.5 208.41 307.59 205.5 304 205.5C300.41 205.5 297.5 208.41 297.5 212C297.5 215.59 300.41 218.5 304 218.5Z" fill="#9CCBE3" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426"/>
+<path data-parte="Vector_30" d="M304 202.8V205.5M304 218.5V221.2M294.8 212H297.5M310.5 212H313.2" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426"/>
+<path data-parte="Vector_31" d="M304 202.8V205.5M304 218.5V221.2M294.8 212H297.5M310.5 212H313.2" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" stroke="#9CCBE3"/>
+<path data-parte="Vector_32" d="M304 214.4C305.325 214.4 306.4 213.325 306.4 212C306.4 210.674 305.325 209.6 304 209.6C302.675 209.6 301.6 210.674 301.6 212C301.6 213.325 302.675 214.4 304 214.4Z" fill="#4A3426" stroke-width="1.4" stroke-linejoin="round" stroke="#4A3426"/>
+</g>
+</g><defs><clipPath id="clip0_1_3">
+<rect width="24" height="24" fill="white" transform="translate(292 200)"/>
+</clipPath></defs></svg>

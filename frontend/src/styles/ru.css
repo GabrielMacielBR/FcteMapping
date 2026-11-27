@@ -6,7 +6,8 @@ html, body { margin:0; min-height:100%; }
 /* Espaço da barra de rolagem sempre reservado: a largura não muda quando o conteúdo cresce. */
 html { scrollbar-gutter:stable; overflow-y:scroll; }
 body {
-  --ru-noite:#002a54; --ru-noite-2:#0a3f7a;
+  /* cor da aba RU do design system (terracota), escurecida para o texto branco ler bem */
+  --ru-noite:#a24f2f; --ru-noite-2:#c0603a;
   background:var(--fundo); color:var(--tinta);
   padding-bottom:calc(88px + env(safe-area-inset-bottom));
 }
@@ -18,7 +19,7 @@ body {
   background:var(--ru-noite);
   border-radius:0 0 32px 32px;
 }
-:root[data-theme=dark] .ru-hero { background:#0b2647; }
+:root[data-theme=dark] .ru-hero { background:var(--cor-fundo-superficie); }
 .ru-barra { max-width:620px; margin:0 auto; display:flex; align-items:center; gap:var(--e-3); }
 .ru-icone-btn {
   display:grid; place-items:center; width:var(--toque); height:var(--toque); flex:none; border-radius:50%;

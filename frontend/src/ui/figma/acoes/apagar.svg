@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="24" height="24" viewBox="292 264 24 24" fill="none"><g data-parte="Acao/Apagar">
+<path data-parte="borda_23" d="M306.5 265.1C308.197 265.1 309.626 266.243 310.062 267.8H311.5C313.543 267.8 315.2 269.457 315.2 271.5C315.2 273.544 313.543 275.2 311.5 275.2H311.462L310.743 284.18C310.649 285.349 309.673 286.25 308.5 286.25H299.5C298.327 286.25 297.351 285.349 297.257 284.18L296.538 275.2H296.5C294.457 275.2 292.8 273.544 292.8 271.5C292.8 269.457 294.457 267.8 296.5 267.8H297.938C298.374 266.243 299.803 265.1 301.5 265.1H306.5Z" fill="#F2EAD8"/>
+<g data-parte="desenho_23">
+<path data-parte="Vector_61" d="M298.5 271.5L299.5 284H308.5L309.5 271.5H298.5Z" fill="#EDA9A6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426"/>
+<path data-parte="Vector_62" d="M296.5 271.5H311.5M301.5 271.5V268.8H306.5V271.5M302.2 275V280.5M305.8 275V280.5" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426"/>
+<path data-parte="Vector_63" d="M296.5 271.5H311.5M301.5 271.5V268.8H306.5V271.5M302.2 275V280.5M305.8 275V280.5" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" stroke="#EDA9A6"/>
+</g>
+</g></svg>

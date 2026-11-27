@@ -529,18 +529,17 @@ function animar(id: string, el: HTMLElement | null, opcoes: Parameters<typeof mo
   if (miltons[id] || !el) return;
   miltons[id] = montarMilton(el, opcoes);
 }
-/* Humores do Milton. O avatar só tem idle, thinking e happy; "confuso", "comemorando" e
-   "offline" são uma animação por cima (classe mi-<humor> no <body>, ver chat.css). */
-const MOVIMENTO: Record<string, string> = {confuso: 'idle', comemorando: 'happy', offline: 'idle'};
+/* Humores do Milton: a capivara tem uma expressão para cada um (src/ui/milton.ts); "confuso",
+   "comemorando" e "offline" ganham também uma animação por cima (classe mi-<humor> no <body>). */
 const EXTRAS = ['confuso', 'comemorando', 'offline'];
 let voltaHumor: ReturnType<typeof setTimeout> | undefined;
 function humor(h: string, ms?: number): void {
-  const movimento = MOVIMENTO[h] || h;
-  for (const m of Object.values(miltons)) m?.then((x) => x.humor(movimento, ms));
+  for (const m of Object.values(miltons)) m?.then((x) => x.humor(h, ms));
   for (const e of EXTRAS) document.body.classList.toggle(`mi-${e}`, e === h);
   clearTimeout(voltaHumor);
   if (ms && EXTRAS.includes(h)) voltaHumor = setTimeout(() => document.body.classList.remove(`mi-${h}`), ms);
   estado.set({humor: h});
+  dispatchEvent(new CustomEvent('milton-humor', {detail: h}));
 }
 
 // Sem internet, o Milton fica "offline" (cinza e quieto) até a conexão voltar.
@@ -557,12 +556,14 @@ function abrir({focar = true} = {}): void {
   document.body.classList.add('assistente-aberto');
   for (const b of botoesAbrir) b.setAttribute('aria-expanded', 'true');
   estado.set({aberto: true, focar});
+  dispatchEvent(new CustomEvent('milton-chat', {detail: true}));
 }
 
 function fechar(): void {
   document.body.classList.remove('assistente-aberto');
   for (const b of botoesAbrir) b.setAttribute('aria-expanded', 'false');
   estado.set({aberto: false});
+  dispatchEvent(new CustomEvent('milton-chat', {detail: false}));
 }
 
 for (const b of botoesAbrir) b.addEventListener('click', () => (estado.get().aberto ? fechar() : abrir()));

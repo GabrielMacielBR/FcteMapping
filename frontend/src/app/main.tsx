@@ -1,0 +1,96 @@
+/* App do Campus FCTE (Figma "Milton · Design System"): a barra de abas e as telas por cima do
+   mapa. O mapa (campus.ts) continua vivo embaixo; as telas são carregadas sob demanda.
+   Rotas por ?tela= (navegacao.ts). Telas com dados de exemplo só no modo protótipo. */
+import {lazy, Suspense, useEffect, useState, type ComponentType} from 'react';
+import {createRoot} from 'react-dom/client';
+import '../ui/ui.css';
+import './app.css';
+import './mapa.css';
+import './conversa.css';
+import {BarraAbas} from './BarraAbas.tsx';
+import {abaDe, irPara, useTela} from './navegacao.ts';
+import {MapaExtras} from './telas/MapaExtras.tsx';
+import {AvisoOffline, Notificacoes} from './telas/Estados.tsx';
+import {CHAVES, ler} from './armazem.ts';
+
+type Tela = ComponentType<{tela: string}>;
+const carregar = <K extends string>(f: () => Promise<Record<K, Tela>>, nome: K) => lazy(() => f().then((m) => ({default: m[nome]})));
+
+const Ru = carregar(() => import('./telas/Ru.tsx'), 'Ru');
+const MiltonTela = carregar(() => import('./telas/MiltonTela.tsx'), 'MiltonTela');
+const Eventos = carregar(() => import('./telas/Eventos.tsx'), 'Eventos');
+const Perfil = carregar(() => import('./telas/Perfil.tsx'), 'Perfil');
+const Abertura = carregar(() => import('./telas/Abertura.tsx'), 'Abertura');
+const Grade = carregar(() => import('./telas/Grade.tsx'), 'Grade');
+const Avaliacoes = carregar(() => import('./telas/Avaliacoes.tsx'), 'Avaliacoes');
+const Disciplina = carregar(() => import('./telas/Disciplina.tsx'), 'Disciplina');
+const Sala = carregar(() => import('./telas/Sala.tsx'), 'Sala');
+
+function telaDe(tela: string): Tela | null {
+  const raiz = tela.split('/')[0];
+  switch (raiz) {
+    case 'ru': return Ru;
+    case 'milton': return MiltonTela;
+    case 'eventos': return Eventos;
+    case 'perfil': return Perfil;
+    case 'boas-vindas': return Abertura;
+    case 'grade': return Grade;
+    case 'local': case 'avaliar': return Avaliacoes;
+    case 'disciplina': return Disciplina;
+    case 'sala': return Sala;
+    case 'avisos': return Notificacoes;
+    default: return null;
+  }
+}
+
+// Telas de fluxo (entrevista, câmera, ouvindo, abertura) ocupam a tela toda, sem a barra.
+const SEM_BARRA = /^(boas-vindas|grade|ru\/entrevista|milton\/ouvindo|eventos\/(interesses|cartaz|confere)|local|avaliar|avisos)/;
+
+const primeiraVisita = () => !ler(CHAVES.boasVindas, false);
+
+function App() {
+  const tela = useTela();
+  const aba = abaDe(tela);
+  const Componente = telaDe(tela);
+  const [humor, setHumor] = useState('neutro');
+  const [chat, setChat] = useState(false);
+
+  useEffect(() => {
+    document.body.dataset.aba = aba;
+    document.body.classList.toggle('app-tela-aberta', Boolean(Componente));
+  }, [aba, Componente]);
+
+  // O Milton da barra acompanha o humor do chat (pensando, feliz...); com a conversa aberta,
+  // a aba ativa é a do Milton.
+  useEffect(() => {
+    const f = (e: Event) => setHumor((e as CustomEvent<string>).detail || 'neutro');
+    const g = (e: Event) => setChat(Boolean((e as CustomEvent<boolean>).detail));
+    addEventListener('milton-humor', f);
+    addEventListener('milton-chat', g);
+    return () => { removeEventListener('milton-humor', f); removeEventListener('milton-chat', g); };
+  }, []);
+
+  // Primeira visita: boas-vindas do Milton (uma vez por aparelho), menos em links diretos.
+  useEffect(() => {
+    if (!tela && !location.hash && !new URLSearchParams(location.search).has('pergunta') && primeiraVisita()) irPara('boas-vindas', {substituir: true});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <>
+      <MapaExtras ativo={!Componente} />
+      {Componente && (
+        <main className={`app-tela ${SEM_BARRA.test(tela) ? 'sem-barra' : ''}`} data-aba={aba} data-tela={tela}>
+          <Suspense fallback={<div className="app-carregando" aria-busy="true" />}>
+            <Componente tela={tela} />
+          </Suspense>
+        </main>
+      )}
+      {!SEM_BARRA.test(tela) && <BarraAbas aba={chat ? 'milton' : aba} humor={humor} conversa={chat} />}
+      <AvisoOffline />
+    </>
+  );
+}
+
+const raiz = document.getElementById('app-raiz');
+if (raiz) createRoot(raiz).render(<App />);

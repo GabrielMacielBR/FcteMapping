@@ -1,0 +1,450 @@
+/* Mapa 3D do campus em Three.js, no visual "anime 2.5D" do design system: luz de fim de tarde,
+   sombreamento em faixas (toon), contorno marrom desenhado nos prédios, chão com pinceladas,
+   árvores de copa redonda que balançam com o vento, céu em degradê e nuvens pintadas.
+
+   Desempenho (tem que abrir rápido no celular):
+   - a geometria é montada num Worker (construir.worker.ts) e chega pronta em buffers;
+   - poucas chamadas de desenho: chão, marcas, prédios e contornos são uma malha cada;
+     árvores, carros e postes são instâncias;
+   - sombra calculada uma vez (o sol não anda), mapa de 2048 no computador e 1024 no celular;
+   - resolução limitada (DPR até 1,75) e o quadro só é redesenhado quando algo muda, com o
+     vento a 30 quadros por segundo quando ninguém está mexendo. */
+import * as THREE from 'three';
+import {MapControls} from 'three/examples/jsm/controls/MapControls.js';
+import {CAMPO_DE_VISAO, distanciaDoZoom, paraLngLat, paraLocal, zoomDaDistancia, type LngLat} from './geo.ts';
+
+export interface Geometria {
+  solo: Buffers; marcas: Buffers; predios: Buffers; linhas: Float32Array;
+  arvores: Float32Array; carros: Float32Array; postes: Float32Array;
+  nomesPredios: {id: string; nome: string}[]; caixa: number[]; tempos: {baixar: number; montar: number};
+}
+interface Buffers {pos: Float32Array; nor: Float32Array; cor: Float32Array; idx: Uint16Array | Uint32Array; id: Float32Array}
+
+const CELULAR = matchMedia('(max-width: 899px), (pointer: coarse)').matches;
+const REDUZIDO = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------------------------------------------------------------- pincel
+   A variação de tinta vem de uma textura de ruído calculada uma vez (256 px, repete sem
+   emenda): o shader faz duas leituras de textura por pixel em vez de calcular ruído. */
+function texturaPincel(): THREE.Texture {
+  const N = 256, dados = new Uint8Array(N * N * 4);
+  const grade = (k: number) => { const g = new Float32Array(k * k); for (let i = 0; i < g.length; i++) g[i] = Math.random(); return g; };
+  const amostra = (g: Float32Array, k: number, x: number, y: number) => {
+    const fx = x * k, fy = y * k, ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy;
+    const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+    const v = (a: number, b: number) => g[((b % k) * k) + (a % k)];
+    return (v(ix, iy) * (1 - sx) + v(ix + 1, iy) * sx) * (1 - sy) + (v(ix, iy + 1) * (1 - sx) + v(ix + 1, iy + 1) * sx) * sy;
+  };
+  const camadas = [4, 8, 16, 32].map((k) => ({k, g: grade(k)}));
+  const fino = grade(64);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    let m = 0, a = .5;
+    for (const c of camadas) { m += a * amostra(c.g, c.k, x / N, y / N); a /= 2; }
+    const i = (y * N + x) * 4;
+    dados[i] = Math.round((m / .9375) * 255);
+    dados[i + 1] = Math.round(amostra(fino, 64, x / N, y / N) * 255);   // traço fino
+    dados[i + 3] = 255;
+  }
+  const t = new THREE.DataTexture(dados, N, N);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return t;
+}
+const PINCEL = texturaPincel();
+
+type Uniformes = {uTempo: {value: number}};
+const uniformes: Uniformes = {uTempo: {value: 0}};
+
+/** Material toon com pinceladas: manchas grandes + traços finos esticados (direção do "pincel"). */
+function toon(opcoes: THREE.MeshToonMaterialParameters, {escala = .045, forca = .14, tracos = .05} = {}): THREE.MeshToonMaterial {
+  const m = new THREE.MeshToonMaterial({gradientMap: GRADIENTE, ...opcoes});
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uPincel = {value: PINCEL};
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vMundo;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vMundo;\nuniform sampler2D uPincel;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec2 q = vMundo.xz + vec2(vMundo.y * .7);
+        float mancha = texture2D(uPincel, q * ${(escala / 4).toFixed(5)}).r;
+        float traco = texture2D(uPincel, vec2(q.x * .9 + q.y * .35, q.y * 6.0) * .016).g;
+        diffuseColor.rgb *= ${(1 - forca / 2).toFixed(3)} + ${forca.toFixed(3)} * mancha + ${tracos.toFixed(3)} * (traco - .5);`);
+  };
+  return m;
+}
+
+// Três faixas de luz (sombra, meio-tom, luz): o "cel shading" do anime.
+const GRADIENTE = (() => {
+  const t = new THREE.DataTexture(new Uint8Array([120, 120, 120, 255, 190, 190, 190, 255, 255, 255, 255, 255]), 3, 1);
+  t.minFilter = t.magFilter = THREE.NearestFilter;
+  t.needsUpdate = true;
+  return t;
+})();
+
+/* ---------------------------------------------------------------- peças */
+
+function malha(b: Buffers, material: THREE.Material): THREE.Mesh {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(b.pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(b.nor, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(b.cor, 3));
+  g.setAttribute('idPredio', new THREE.BufferAttribute(b.id, 1));
+  g.setIndex(new THREE.BufferAttribute(b.idx, 1));
+  g.computeBoundingSphere();
+  return new THREE.Mesh(g, material);
+}
+
+function ceu(): THREE.Mesh {
+  const m = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: {cima: {value: new THREE.Color('#7fb8e0')}, meio: {value: new THREE.Color('#bfe0ef')}, horizonte: {value: new THREE.Color('#f8e6c6')}},
+    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform vec3 cima, meio, horizonte; varying vec3 vP;
+      void main(){ float h = max(vP.y, 0.0); vec3 c = mix(horizonte, meio, smoothstep(0.0, .18, h)); c = mix(c, cima, smoothstep(.18, .7, h)); gl_FragColor = vec4(c, 1.0); }`,
+  });
+  return new THREE.Mesh(new THREE.SphereGeometry(5000, 24, 12), m);
+}
+
+/** Nuvem pintada numa textura de canvas (gerada uma vez): bolhas brancas com base lilás. */
+function texturaNuvem(): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 128;
+  const g = c.getContext('2d')!;
+  const bolhas = [[70, 78, 40], [115, 60, 52], [165, 70, 44], [200, 84, 30], [45, 92, 26], [135, 92, 44]];
+  for (const [x, y, r] of bolhas) {
+    const gr = g.createRadialGradient(x, y - r * .3, r * .2, x, y, r);
+    gr.addColorStop(0, 'rgba(255,253,247,1)'); gr.addColorStop(.75, 'rgba(250,244,236,.95)'); gr.addColorStop(1, 'rgba(236,228,240,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  }
+  g.globalCompositeOperation = 'source-atop';
+  const base = g.createLinearGradient(0, 60, 0, 128);
+  base.addColorStop(0, 'rgba(0,0,0,0)'); base.addColorStop(1, 'rgba(185,174,220,.55)');
+  g.fillStyle = base; g.fillRect(0, 0, 256, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function nuvens(): THREE.Group {
+  const grupo = new THREE.Group();
+  const tex = texturaNuvem();
+  for (let i = 0; i < 14; i++) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({map: tex, fog: false, depthWrite: false, transparent: true, opacity: .95}));
+    const a = (i / 14) * Math.PI * 2 + Math.random() * .3, r = 1300 + Math.random() * 1500;
+    s.position.set(Math.cos(a) * r, 260 + Math.random() * 280, Math.sin(a) * r);
+    const k = 380 + Math.random() * 420;
+    s.scale.set(k, k / 2, 1);
+    grupo.add(s);
+  }
+  return grupo;
+}
+
+/** Árvores: copa de três bolhas + tronco, instanciadas; o vento move só a copa. */
+function arvores(dados: Float32Array): THREE.InstancedMesh | null {
+  const n = dados.length / 3;
+  if (!n) return null;
+  const partes: THREE.BufferGeometry[] = [];
+  const pintar = (g: THREE.BufferGeometry, cor: string) => {
+    const c = new THREE.Color(cor), arr = new Float32Array(g.attributes.position.count * 3);
+    for (let i = 0; i < arr.length; i += 3) { arr[i] = c.r; arr[i + 1] = c.g; arr[i + 2] = c.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    return g.index ? g.toNonIndexed() : g;
+  };
+  // ~70 triângulos por árvore (antes ~350): 3 bolhas facetadas, que combinam com o toon
+  partes.push(pintar(new THREE.CylinderGeometry(.13, .2, 2.4, 5, 1, true).translate(0, 1.2, 0), '#a77a55'));
+  for (const [x, y, z, r] of [[0, 3.15, 0, 1.05], [.6, 2.65, .35, .78], [-.55, 2.8, -.3, .82]]) {
+    partes.push(pintar(new THREE.IcosahedronGeometry(r, 0).translate(x, y, z), '#ffffff'));
+  }
+  const g = mesclar(partes);
+  const mat = toon({vertexColors: true}, {escala: .3, forca: .12, tracos: .04});
+  const anterior = mat.onBeforeCompile;
+  mat.onBeforeCompile = (s, r) => {
+    anterior.call(mat, s, r);
+    s.uniforms.uTempo = uniformes.uTempo;
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uTempo;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        float alto = max(position.y - 1.8, 0.0);
+        vec2 sem = vec2(instanceMatrix[3].x, instanceMatrix[3].z);
+        float fase = uTempo * 1.4 + sem.x * .07 + sem.y * .05;
+        transformed.x += sin(fase) * .14 * alto;
+        transformed.z += cos(fase * .8) * .09 * alto;`);
+  };
+  const im = new THREE.InstancedMesh(g, mat, n);
+  const tons = ['#7fae54', '#8fbb5c', '#6f9f4c', '#9cc464', '#a9c96a', '#86b458', '#c7a95f'].map((c) => new THREE.Color(c));
+  const o = new THREE.Object3D();
+  for (let i = 0; i < n; i++) {
+    const x = dados[i * 3], z = dados[i * 3 + 1], r = dados[i * 3 + 2];
+    const k = Math.max(1.1, r / 1.25) * (.9 + ((i * 37) % 10) / 50);
+    o.position.set(x, 0, z); o.rotation.set(0, (i * 1.7) % 6.28, 0); o.scale.set(k, k * (.95 + ((i * 13) % 7) / 40), k);
+    o.updateMatrix();
+    im.setMatrixAt(i, o.matrix);
+    im.setColorAt(i, i % 11 === 0 ? tons[6] : tons[i % 6]);
+  }
+  im.castShadow = true; im.receiveShadow = true;
+  return im;
+}
+
+function carros(dados: Float32Array): THREE.InstancedMesh | null {
+  const n = dados.length / 3;
+  if (!n) return null;
+  const corpo = new THREE.BoxGeometry(1.8, .75, 4.3).translate(0, .55, 0);
+  const cabine = new THREE.BoxGeometry(1.55, .55, 2.2).translate(0, 1.18, -.2);
+  const g = mesclar([corpo.toNonIndexed(), cabine.toNonIndexed()]);
+  const im = new THREE.InstancedMesh(g, toon({}), n);
+  const cores = ['#f3d27a', '#eda9a6', '#9ccbe3', '#f4efe6', '#b9aedc', '#e79a76', '#a9c98f', '#5e6a7a'].map((c) => new THREE.Color(c));
+  const o = new THREE.Object3D();
+  for (let i = 0; i < n; i++) {
+    o.position.set(dados[i * 3], 0, dados[i * 3 + 1]);
+    o.rotation.set(0, -dados[i * 3 + 2] * Math.PI / 180, 0);
+    o.updateMatrix();
+    im.setMatrixAt(i, o.matrix);
+    im.setColorAt(i, cores[i % cores.length]);
+  }
+  im.castShadow = true;
+  return im;
+}
+
+function postes(dados: Float32Array): THREE.InstancedMesh | null {
+  const n = dados.length / 3;
+  if (!n) return null;
+  const g = mesclar([new THREE.CylinderGeometry(.09, .12, 1, 5).translate(0, .5, 0).toNonIndexed(), new THREE.SphereGeometry(.28, 6, 4).translate(0, 1.02, 0).toNonIndexed()]);
+  const im = new THREE.InstancedMesh(g, toon({color: '#5e584c'}), n);
+  const o = new THREE.Object3D();
+  for (let i = 0; i < n; i++) {
+    const h = dados[i * 3 + 2];
+    o.position.set(dados[i * 3], 0, dados[i * 3 + 1]); o.scale.set(1, h, 1); o.updateMatrix();
+    im.setMatrixAt(i, o.matrix);
+  }
+  return im;
+}
+
+/** Junta geometrias não indexadas com os mesmos atributos (posição, normal e, se houver, cor). */
+function mesclar(gs: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const total = gs.reduce((s, g) => s + g.attributes.position.count, 0);
+  const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), cor = new Float32Array(total * 3).fill(1);
+  let o = 0;
+  for (const g of gs) {
+    pos.set(g.attributes.position.array as Float32Array, o * 3);
+    nor.set(g.attributes.normal.array as Float32Array, o * 3);
+    if (g.attributes.color) cor.set(g.attributes.color.array as Float32Array, o * 3);
+    o += g.attributes.position.count;
+  }
+  const r = new THREE.BufferGeometry();
+  r.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  r.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  r.setAttribute('color', new THREE.BufferAttribute(cor, 3));
+  return r;
+}
+
+/* ---------------------------------------------------------------- mapa */
+
+export interface Mapa3D {
+  canvas: HTMLCanvasElement;
+  irPara(o: {centro?: LngLat; zoom?: number; rumo?: number; inclinacao?: number; duracao?: number}): void;
+  zoom(): number;
+  info(): Record<string, number>;
+  aoClicarPredio(f: (p: {id: string; nome: string} | null, lngLat: LngLat | null) => void): void;
+  destruir(): void;
+}
+
+export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
+  // Sem MSAA (caro em GPU integrada). Resolução até 1,5x (1,25x no celular); se o quadro
+  // ficar lento, desce sozinha até 1x e depois desliga o vento parado (ver medir()).
+  const renderer = new THREE.WebGLRenderer({antialias: false, powerPreference: 'high-performance'});
+  let dpr = Math.min(devicePixelRatio || 1, CELULAR ? 1.25 : 1.5);
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(container.clientWidth, container.clientHeight);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.NoToneMapping;   // cor chapada, como pintura
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  container.replaceChildren(renderer.domElement);
+  renderer.domElement.style.touchAction = 'none';
+
+  const cena = new THREE.Scene();
+  cena.fog = new THREE.Fog('#dfe6c9', 800, 3000);
+  cena.add(ceu());
+  const grupoNuvens = nuvens();
+  cena.add(grupoNuvens);
+
+  // luz de fim de tarde (sol a oeste-noroeste, como a foto de referência do campus)
+  cena.add(new THREE.HemisphereLight('#dcecf5', '#b89a6c', 1.05));
+  const sol = new THREE.DirectionalLight('#ffe9c7', 2.1);
+  sol.position.set(-380, 520, -240);
+  sol.castShadow = true;
+  const tam = CELULAR ? 1024 : 2048;
+  sol.shadow.mapSize.set(tam, tam);
+  Object.assign(sol.shadow.camera, {left: -650, right: 650, top: 650, bottom: -650, near: 50, far: 1600});
+  sol.shadow.bias = -.0006;
+  sol.shadow.normalBias = .6;
+  cena.add(sol);
+
+  // chão de fundo: cerrado pintado até o horizonte
+  const fundo = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2), toon({color: '#a5be72'}, {escala: .012, forca: .22, tracos: .06}));
+  fundo.receiveShadow = true;
+  cena.add(fundo);
+
+  const solo = malha(geo.solo, toon({vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1}, {escala: .06, forca: .16, tracos: .07}));
+  solo.receiveShadow = true;
+  cena.add(solo);
+  const marcas = malha(geo.marcas, new THREE.MeshBasicMaterial({vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2}));
+  cena.add(marcas);
+
+  const matPredios = toon({vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1}, {escala: .08, forca: .1, tracos: .05});
+  const predios = malha(geo.predios, matPredios);
+  predios.castShadow = true; predios.receiveShadow = true;
+  cena.add(predios);
+
+  const gLinhas = new THREE.BufferGeometry();
+  gLinhas.setAttribute('position', new THREE.BufferAttribute(geo.linhas, 3));
+  const linhas = new THREE.LineSegments(gLinhas, new THREE.LineBasicMaterial({color: '#4a3426', transparent: true, opacity: .55}));
+  cena.add(linhas);
+
+  for (const extra of [arvores(geo.arvores), carros(geo.carros), postes(geo.postes)]) if (extra) cena.add(extra);
+
+  // câmera e controles de mapa (arrastar move, dois dedos/botão direito giram e inclinam)
+  const camera = new THREE.PerspectiveCamera(CAMPO_DE_VISAO, container.clientWidth / container.clientHeight, 2, 12000);
+  const controles = new MapControls(camera, renderer.domElement);
+  controles.enableDamping = true;
+  controles.dampingFactor = .09;
+  controles.screenSpacePanning = false;
+  controles.minDistance = 25;
+  controles.maxDistance = 1800;
+  controles.maxPolarAngle = 1.32;
+  controles.zoomToCursor = true;
+
+  /* Centro óptico na parte livre da tela: no computador, à direita do painel (424 px);
+     no celular, acima da folha. O alvo da câmera continua o mesmo; só a projeção desloca. */
+  function centroOptico() {
+    const w = container.clientWidth, h = container.clientHeight;
+    const dx = w >= 900 ? -212 : 0, dy = w >= 900 ? 0 : Math.round(h * .17);
+    camera.setViewOffset(w, h, dx, dy, w, h);
+    camera.updateProjectionMatrix();
+  }
+  centroOptico();
+
+  const limite = 900;
+  const posicionar = (alvo: THREE.Vector3, dist: number, rumoGraus: number, inclGraus: number) => {
+    const r = THREE.MathUtils.degToRad(rumoGraus), i = THREE.MathUtils.degToRad(inclGraus);
+    // rumo do MapLibre: 0 = norte para cima; a câmera fica "atrás" do alvo
+    const dx = Math.sin(r) * Math.sin(i), dz = -Math.cos(r) * Math.sin(i);
+    camera.position.set(alvo.x - dx * dist, alvo.y + Math.cos(i) * dist, alvo.z - dz * dist);
+    controles.target.copy(alvo);
+    camera.lookAt(alvo);
+  };
+  // abre enquadrando os prédios: cabe a maior dimensão da caixa na menor dimensão da tela;
+  // no celular a folha cobre ~35% de baixo, então o alvo sobe um pouco na tela.
+  {
+    const [x0, z0, x1, z1] = geo.caixa.every(Number.isFinite) ? geo.caixa : [-300, -400, 300, 100];
+    const meia = Math.max(x1 - x0, z1 - z0) / 2 * 1.08;
+    const aspecto = container.clientWidth / container.clientHeight;
+    const dist = meia / Math.tan(THREE.MathUtils.degToRad(CAMPO_DE_VISAO / 2)) / Math.min(1, aspecto * 1.25);
+    const rumo = THREE.MathUtils.degToRad(-32.3);
+    const avanco = 0;
+    posicionar(new THREE.Vector3((x0 + x1) / 2 + Math.sin(rumo) * avanco, 0, (z0 + z1) / 2 - Math.cos(rumo) * avanco), Math.min(dist, 1700), -32.3, 50);
+  }
+  controles.update();
+
+  /* ---- animação de câmera (irPara) ---- */
+  let voo: {de: THREE.Vector3; para: THREE.Vector3; camDe: THREE.Vector3; camPara: THREE.Vector3; t0: number; dur: number} | null = null;
+  const irPara: Mapa3D['irPara'] = ({centro, zoom, rumo, inclinacao, duracao = 900}) => {
+    const alvo = centro ? new THREE.Vector3(paraLocal(centro)[0], 0, paraLocal(centro)[1]) : controles.target.clone();
+    const dist = zoom !== undefined ? distanciaDoZoom(zoom, container.clientHeight) : camera.position.distanceTo(controles.target);
+    const atual = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controles.target));
+    const rumoAtual = THREE.MathUtils.radToDeg(Math.atan2(-(camera.position.x - controles.target.x), (camera.position.z - controles.target.z))) ;
+    const camDe = camera.position.clone(), de = controles.target.clone();
+    posicionar(alvo, dist, rumo ?? rumoAtual, inclinacao ?? THREE.MathUtils.radToDeg(atual.phi));
+    const camPara = camera.position.clone();
+    if (REDUZIDO || duracao <= 0) { controles.update(); acordar(); return; }
+    camera.position.copy(camDe); controles.target.copy(de);
+    voo = {de, para: alvo, camDe, camPara, t0: performance.now(), dur: duracao};
+    acordar();
+  };
+
+  /* ---- clique em prédio ---- */
+  const raio = new THREE.Raycaster();
+  let aoClicar: ((p: {id: string; nome: string} | null, lngLat: LngLat | null) => void) | null = null;
+  let inicio: [number, number] | null = null;
+  renderer.domElement.addEventListener('pointerdown', (e) => { inicio = [e.clientX, e.clientY]; });
+  renderer.domElement.addEventListener('pointerup', (e) => {
+    if (!inicio || Math.hypot(e.clientX - inicio[0], e.clientY - inicio[1]) > 6 || !aoClicar) return;
+    const r = renderer.domElement.getBoundingClientRect();
+    raio.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+    const [hit] = raio.intersectObjects([predios, fundo], false);
+    if (!hit) { aoClicar(null, null); return; }
+    const id = hit.object === predios && hit.face ? (predios.geometry.attributes.idPredio as THREE.BufferAttribute).getX(hit.face.a) : 0;
+    const lngLat = paraLngLat(hit.point.x, hit.point.z);
+    aoClicar(id ? geo.nomesPredios[id] : null, lngLat);
+  });
+
+  /* ---- laço de desenho sob demanda ---- */
+  let mexendo = 0, ultimo = 0, quadro = 0, sombraPronta = false;
+  // Medição: média do intervalo entre quadros desenhados enquanto alguém mexe.
+  let somaMs = 0, nQuadros = 0, ventoParado = !REDUZIDO;
+  const medir = (dt: number) => {
+    if (dt <= 0 || dt > 250) return;
+    somaMs += dt; nQuadros++;
+    if (nQuadros < 45) return;
+    const media = somaMs / nQuadros;
+    somaMs = 0; nQuadros = 0;
+    if (media > 25 && dpr > 1) { dpr = Math.max(1, dpr - .25); renderer.setPixelRatio(dpr); renderer.setSize(container.clientWidth, container.clientHeight); }
+    else if (media > 30 && ventoParado) ventoParado = false;   // GPU fraca: sem animação quando ninguém mexe
+  };
+  const acordar = () => { mexendo = performance.now(); if (!quadro) quadro = requestAnimationFrame(desenhar); };
+  controles.addEventListener('change', acordar);
+  function desenhar(agora: number) {
+    quadro = 0;
+    if (document.hidden) return;
+    if (voo) {
+      const t = Math.min(1, (agora - voo.t0) / voo.dur), k = t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+      controles.target.lerpVectors(voo.de, voo.para, k);
+      camera.position.lerpVectors(voo.camDe, voo.camPara, k);
+      if (t >= 1) voo = null;
+      mexendo = agora;
+    }
+    controles.update();
+    // mantém o alvo dentro do campus
+    controles.target.x = THREE.MathUtils.clamp(controles.target.x, -limite, limite);
+    controles.target.z = THREE.MathUtils.clamp(controles.target.z, -limite, limite);
+    const ativo = agora - mexendo < 600;
+    // ocioso: vento e nuvens a ~24 fps (se a GPU aguenta); com movimento reduzido: nada
+    if (ativo || (ventoParado && agora - ultimo > 41)) {
+      if (ativo && ultimo) medir(agora - ultimo);
+      uniformes.uTempo.value = REDUZIDO ? 0 : agora / 1000;
+      grupoNuvens.rotation.y = REDUZIDO ? 0 : agora / 900000;
+      if (!sombraPronta) { renderer.shadowMap.needsUpdate = true; sombraPronta = true; }
+      renderer.render(cena, camera);
+      ultimo = agora;
+    }
+    if (ativo || ventoParado) quadro = requestAnimationFrame(desenhar);
+  }
+  document.addEventListener('visibilitychange', acordar);
+
+  const redimensionar = () => {
+    camera.aspect = container.clientWidth / container.clientHeight;
+    centroOptico();
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    acordar();
+  };
+  const ro = new ResizeObserver(redimensionar);
+  ro.observe(container);
+  // compila os shaders antes do primeiro quadro (evita o engasgo na primeira imagem)
+  renderer.compile(cena, camera);
+  acordar();
+
+
+  return {
+    canvas: renderer.domElement,
+    irPara,
+    zoom: () => zoomDaDistancia(camera.position.distanceTo(controles.target), container.clientHeight),
+    info: () => ({...renderer.info.render, dpr: renderer.getPixelRatio()}),
+    aoClicarPredio(f) { aoClicar = f; },
+    destruir() { ro.disconnect(); cancelAnimationFrame(quadro); controles.dispose(); renderer.dispose(); },
+  };
+}

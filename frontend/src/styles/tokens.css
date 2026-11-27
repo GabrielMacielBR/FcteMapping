@@ -1,77 +1,105 @@
-/* Design system do Campus FCTE (UnB). Carregado antes do CSS de cada página.
-   Cores institucionais: Azul UnB (Pantone 654, #003366) e Verde UnB (Pantone 348, #006633).
-   Linguagem de navegação inspirada no Waze: mapa em primeiro plano, controles flutuantes
-   redondos, uma folha inferior com a busca, cartões bem arredondados e pouca coisa na tela.
-   Documentação: docs/design-system.md */
-@font-face {
-  font-family:"Inter"; font-style:normal; font-weight:100 900; font-display:swap;
-  src:url("/assets/fonts/InterVariable.woff2") format("woff2");
-}
+/* Design system do Campus FCTE: "Milton · Design System" (Figma). Carregado antes do CSS de cada página.
+   Papel, tinta marrom e uma cor por aba (Mapa azul, RU terracota, Eventos turquesa, Milton
+   marrom, Perfil lilás). Dois temas: claro (papel) e escuro (azul profundo).
+   Os tokens antigos (--azul-*, --tinta, --superficie...) continuam existindo e apontam para a
+   paleta nova, para as páginas antigas mudarem junto. Títulos em Outfit, texto em DM Sans. */
+@import '@fontsource-variable/outfit/wght.css';
+@import '@fontsource-variable/dm-sans/opsz.css';
 
 :root {
-  /* ---------- marca ---------- */
-  --unb-azul:#003366;
-  --unb-verde:#006633;
+  /* ---------- Figma: cores semânticas (claro) ---------- */
+  --cor-fundo-pagina:#f4ebd9;
+  --cor-fundo-superficie:#fbf6ec;
+  --cor-fundo-sutil:#efe4cf;
+  --cor-borda-suave:#e6dac3;
+  --cor-texto-primario:#3b3a36;
+  --cor-texto-secundario:#5e584c;
+  --cor-ilustracao-traco:#4a3426;
+  --cor-ilustracao-halo:#f2ead8;
+  --cor-ilustracao-detalhe:#fbf5e8;
+  --cor-status-sucesso-fundo:#dcebcf;
+  --cor-status-sucesso-texto:#3b5a2c;
+  --cor-status-alerta-fundo:#f7e3c8;
+  --cor-status-alerta-texto:#7a4a1c;
+  --cor-sombra:31 23 15;
+  /* uma cor por aba; --cor-acao-fundo segue a aba da tela (data-aba) */
+  --aba-mapa:#2f6690; --aba-ru:#c0603a; --aba-eventos:#2b8ca3; --aba-milton:#8a5a3b; --aba-perfil:#6e4a86;
+  --cor-acao-fundo:var(--aba-mapa);
+  --cor-acao-texto:#fff8ee;
+  /* paleta das ilustrações (luz / sombra) */
+  --p-ipe-luz:#f3d27a; --p-ipe-sombra:#d9ae4e;
+  --p-rosa-luz:#eda9a6; --p-rosa-sombra:#d3827f;
+  --p-salvia-luz:#a9c98f; --p-salvia-sombra:#7fa567;
+  --p-lilas-luz:#b9aedc; --p-lilas-sombra:#9487bf;
+  --p-ceu-luz:#9ccbe3; --p-ceu-sombra:#6fa6c4;
+  --p-terracota-luz:#e79a76; --p-terracota-sombra:#c0603a;
+  --p-inativo-luz:#e2d9c8; --p-inativo-sombra:#cbbfa8;
+  --p-capivara-pelo:#c49a6c; --p-capivara-pelo-sombra:#a27a50;
+  --p-capivara-focinho:#8f6a48; --p-capivara-focinho-sombra:#6f4e32;
+  --p-capivara-orelha-sombra:#835e3a; --p-capivara-bochecha:#d3827f;
+  /* espaço e forma do Figma */
+  --espaco-sm:8px; --espaco-md:12px; --espaco-lg:16px; --espaco-xl:24px;
+  --raio-pill:999px; --raio-cartao:14px; --raio-folha:24px;
+  --sombra-flutuante:0 4px 16px rgb(var(--cor-sombra) / .16);
+  --fonte-titulo:"Outfit Variable","Outfit",system-ui,sans-serif;
 
-  --azul-900:#001a33;
-  --azul-800:#00264d;
-  --azul-700:#003366;   /* Azul UnB: marca, texto forte, botão principal */
-  --azul-600:#0a4a85;
-  --azul-500:#1767b3;   /* ação e foco sobre fundo claro */
-  --azul-300:#8fb6de;
-  --azul-100:#e1ecf7;
-  --azul-50:#f2f7fc;
+  /* ---------- tokens antigos, apontando para a paleta nova ---------- */
+  --unb-azul:#2f6690;
+  --unb-verde:#4f7a3a;
+  --azul-900:#1d3e58;
+  --azul-800:#24506f;
+  --azul-700:#2f6690;   /* ação principal do mapa */
+  --azul-600:#3a76a3;
+  --azul-500:#3f7fb0;
+  --azul-300:#9ccbe3;
+  --azul-100:#e3edf1;
+  --azul-50:#f1f2ee;
+  --verde-800:#3b5a2c;
+  --verde-700:#4f7a3a;
+  --verde-500:#7fa567;
+  --verde-100:#dcebcf;
+  --verde-50:#eef4e6;
+  --alerta-600:#a5522d;
+  --alerta-100:#f7e3c8;
+  --erro-600:#b3412e;
+  --erro-100:#f6ddd5;
+  --destaque:#f3d27a;
 
-  --verde-800:#004d26;
-  --verde-700:#006633;  /* Verde UnB: sucesso, coletado, "você está aqui" */
-  --verde-500:#1e8a50;
-  --verde-100:#dcf0e3;
-  --verde-50:#effaf3;
+  --tinta:var(--cor-texto-primario);
+  --tinta-2:var(--cor-texto-secundario);
+  --suave:#7a7263;
+  --linha:var(--cor-borda-suave);
+  --linha-forte:#d6c7ab;
+  --superficie:var(--cor-fundo-superficie);
+  --superficie-2:var(--cor-fundo-sutil);
+  --fundo:var(--cor-fundo-pagina);
+  --vidro:rgb(251 246 236 / .96);
+  --sombra-cor:var(--cor-sombra);
 
-  --alerta-600:#b4531c;
-  --alerta-100:#fdebdc;
-  --erro-600:#b3261e;
-  --erro-100:#fce4e2;
-  --destaque:#ffc72c;   /* só para chamar atenção pontual (selecionado no mapa) */
-
-  /* ---------- neutros (levemente azulados) ---------- */
-  --tinta:#0e1e30;      /* texto principal */
-  --tinta-2:#334457;    /* texto secundário */
-  --suave:#5f6e80;      /* legendas, metadados */
-  --linha:#dfe5ec;
-  --linha-forte:#c6d0db;
-  --superficie:#ffffff;
-  --superficie-2:#f4f7fa;  /* campos, fundo de grupo */
-  --fundo:#eef2f6;
-  --vidro:rgba(255,255,255,.94);
-  --sombra-cor:0 26 51;
-
-  /* ---------- tipografia (escala e pesos do iOS) ----------
-     iPhone/Mac: SF Pro do sistema (-apple-system). A Apple não permite embutir a SF em sites;
-     nos outros aparelhos vale a Inter (SIL OFL, hospedada em /assets/fonts), a mais parecida.
-     Escala do iOS: legenda 12, nota 13, subtítulo 15, corpo 17, título 20/22.
-     Pesos: 400 texto, 500 rótulo, 600 destaque, 700 só título (menos peso = hierarquia clara). */
-  --fonte:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
+  /* ---------- tipografia (Figma) ----------
+     Display 30/36, H1 22/28, H2 18/24, Botão 15/20 em Outfit SemiBold;
+     Corpo 16/24, Pequeno 14/20, Legenda 12/16 em DM Sans. */
+  --fonte:"DM Sans Variable","DM Sans",system-ui,"Segoe UI",Roboto,sans-serif;
   --t-xs:12px;
-  --t-sm:13px;
+  --t-sm:14px;
   --t-md:15px;
-  --t-lg:17px;
-  --t-xl:20px;
+  --t-lg:16px;
+  --t-xl:18px;
   --t-2xl:22px;
   --peso-medio:500;
   --peso-forte:600;
-  --peso-titulo:700;
-  --entreletra-titulo:-0.012em;
+  --peso-titulo:600;
+  --entreletra-titulo:0;
 
   /* ---------- espaço, forma, profundidade ---------- */
   --e-1:4px; --e-2:8px; --e-3:12px; --e-4:16px; --e-5:20px; --e-6:24px; --e-8:32px;
-  --r-sm:8px; --r-md:12px; --r-lg:16px; --r-xl:22px; --r-pill:999px;
-  --toque:44px;          /* alvo mínimo de toque */
-  --toque-lg:52px;
-  --sombra-1:0 1px 2px rgb(var(--sombra-cor) / .10), 0 1px 1px rgb(var(--sombra-cor) / .06);
-  --sombra-2:0 4px 14px rgb(var(--sombra-cor) / .16);
-  --sombra-3:0 12px 32px rgb(var(--sombra-cor) / .22);
-  --foco:0 0 0 3px #fff, 0 0 0 5px var(--azul-500);
+  --r-sm:8px; --r-md:12px; --r-lg:14px; --r-xl:24px; --r-pill:999px;
+  --toque:44px;
+  --toque-lg:48px;
+  --sombra-1:0 1px 2px rgb(var(--sombra-cor) / .08);
+  --sombra-2:0 4px 16px rgb(var(--sombra-cor) / .16);
+  --sombra-3:0 10px 28px rgb(var(--sombra-cor) / .2);
+  --foco:0 0 0 3px var(--cor-fundo-superficie), 0 0 0 5px var(--cor-acao-fundo);
 
   /* ---------- movimento ---------- */
   --rapido:.15s;
@@ -79,6 +107,7 @@
   --curva:cubic-bezier(.2,.8,.2,1);
 
   font-family:var(--fonte);
+  font-optical-sizing:auto;
   color:var(--tinta);
   font-synthesis:none;
   -webkit-font-smoothing:antialiased;
@@ -88,40 +117,55 @@
   :root { --rapido:0s; --medio:0s; }
 }
 
-/* ---------- tema escuro (tema.js põe data-theme="dark" no <html>) ----------
-   Como o modo noturno do Waze: superfícies azul-noite, texto claro, azul e verde mais vivos
-   para continuar legíveis sobre o escuro. Os mesmos nomes de token: as páginas não mudam. */
+/* ---------- tema escuro "Azul profundo" (tema.js põe data-theme="dark" no <html>) ---------- */
 :root[data-theme=dark] {
   color-scheme:dark;
-  --azul-900:#e8f1fb;
-  --azul-800:#cfe2f7;
-  --azul-700:#2f80d4;
-  --azul-600:#4a93e0;
-  --azul-500:#62acf2;
+  --cor-fundo-pagina:#0f1830;
+  --cor-fundo-superficie:#18233f;
+  --cor-fundo-sutil:#22305a;
+  --cor-borda-suave:#2a3a60;
+  --cor-texto-primario:#eef2fa;
+  --cor-texto-secundario:#aebbd6;
+  --cor-status-sucesso-fundo:#24402f;
+  --cor-status-sucesso-texto:#bfe0a8;
+  --cor-status-alerta-fundo:#4a3420;
+  --cor-status-alerta-texto:#f3cf9e;
+  --cor-sombra:0 0 0;
+  --aba-mapa:#8cb8e0; --aba-ru:#f0a274; --aba-eventos:#8fd0df; --aba-milton:#d9b48a; --aba-perfil:#c3a8dd;
+  --cor-acao-texto:#0f1830;
+
+  --unb-azul:#8cb8e0;
+  --azul-900:#e3eefa;
+  --azul-800:#cfe0f3;
+  --azul-700:#8cb8e0;
+  --azul-600:#a3c7e8;
+  --azul-500:#8cb8e0;
   --azul-300:#36618f;
-  --azul-100:#1b3150;
-  --azul-50:#15243a;
-  --verde-800:#9fe3bd;
-  --verde-700:#23a064;
-  --verde-500:#3cc07c;
-  --verde-100:#173a2a;
-  --verde-50:#12261c;
-  --alerta-600:#ffb27a;
-  --alerta-100:#3a2a1a;
-  --erro-600:#ff8a80;
-  --erro-100:#3d1d1d;
-  --tinta:#e7eef6;
-  --tinta-2:#b9c6d4;
-  --suave:#8b9bb0;
-  --linha:#22324a;
-  --linha-forte:#33465f;
-  --superficie:#121c2b;
-  --superficie-2:#1a2739;
-  --fundo:#0b1420;
-  --vidro:rgba(18,28,43,.92);
-  --sombra-cor:0 0 0;
-  --foco:0 0 0 3px #121c2b, 0 0 0 5px var(--azul-500);
+  --azul-100:#22305a;
+  --azul-50:#1b2849;
+  --verde-800:#bfe0a8;
+  --verde-700:#a9c98f;
+  --verde-500:#a9c98f;
+  --verde-100:#24402f;
+  --verde-50:#1c3226;
+  --alerta-600:#f0a274;
+  --alerta-100:#4a3420;
+  --erro-600:#f0a08e;
+  --erro-100:#4a2626;
+  --suave:#8f9cba;
+  --linha-forte:#3a4c78;
+  --vidro:rgb(24 35 63 / .96);
+  --foco:0 0 0 3px var(--cor-fundo-superficie), 0 0 0 5px var(--cor-acao-fundo);
 }
+
+/* cor de ação por aba (Botão primário = cor da aba) */
+[data-aba=mapa] { --cor-acao-fundo:var(--aba-mapa); }
+[data-aba=ru] { --cor-acao-fundo:var(--aba-ru); }
+[data-aba=eventos] { --cor-acao-fundo:var(--aba-eventos); }
+[data-aba=milton] { --cor-acao-fundo:var(--aba-milton); }
+[data-aba=perfil] { --cor-acao-fundo:var(--aba-perfil); }
+
+h1, h2, h3, .titulo { font-family:var(--fonte-titulo); font-weight:600; letter-spacing:0; }
 
 /* ---------- componentes base (usados em todas as páginas) ---------- */
 
@@ -133,19 +177,19 @@
 }
 .u-fab:active { transform:scale(.94); }
 .u-fab svg { width:22px; height:22px; }
-.u-fab[aria-pressed=true] { background:var(--azul-700); color:#fff; }
+.u-fab[aria-pressed=true] { background:var(--cor-acao-fundo); color:var(--cor-acao-texto); }
 
 /* Botões de ação: principal (azul cheio), secundário (contorno), fantasma. */
 .u-btn {
   display:inline-flex; align-items:center; justify-content:center; gap:var(--e-2);
-  min-height:var(--toque); padding:0 var(--e-5); border-radius:var(--r-pill); border:1.5px solid var(--linha-forte);
-  background:var(--superficie); color:var(--azul-700); font:var(--peso-forte) var(--t-md)/1.2 var(--fonte);
+  min-height:var(--toque); padding:0 var(--e-6); border-radius:var(--r-pill); border:1px solid var(--cor-borda-suave);
+  background:var(--cor-fundo-sutil); color:var(--cor-texto-primario); font:600 15px/20px var(--fonte-titulo);
   text-decoration:none; cursor:pointer; transition:background var(--rapido), transform var(--rapido) var(--curva);
 }
 .u-btn:active { transform:scale(.98); }
 .u-btn svg { width:20px; height:20px; flex:none; }
-.u-btn--principal { background:var(--azul-700); border-color:var(--azul-700); color:#fff; }
-.u-btn--principal:hover { background:var(--azul-600); }
+.u-btn--principal { background:var(--cor-acao-fundo); border-color:var(--cor-acao-fundo); color:var(--cor-acao-texto); }
+.u-btn--principal:hover { filter:brightness(1.06); }
 .u-btn--verde { background:var(--verde-700); border-color:var(--verde-700); color:#fff; }
 .u-btn--fantasma { border-color:transparent; background:transparent; }
 .u-btn--bloco { display:flex; width:100%; min-height:var(--toque-lg); }
@@ -158,7 +202,7 @@
 }
 .u-chip .bola { display:grid; place-items:center; width:22px; height:22px; border-radius:50%; color:#fff; }
 .u-chip .bola svg { width:13px; height:13px; }
-.u-chip[aria-pressed=true] { background:var(--azul-700); border-color:var(--azul-700); color:#fff; }
+.u-chip[aria-pressed=true] { background:var(--cor-acao-fundo); border-color:var(--cor-acao-fundo); color:var(--cor-acao-texto); }
 
 /* Etiqueta de tipo (pequena, dentro de cartão). */
 .u-tag {

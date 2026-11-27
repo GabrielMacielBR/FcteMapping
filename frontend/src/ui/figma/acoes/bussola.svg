@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="24" height="24" viewBox="732 136 24 24" fill="none"><g data-parte="Acao/Bússola">
+<path data-parte="borda_7" d="M744 137.25C749.937 137.25 754.75 142.063 754.75 148C754.75 153.937 749.937 158.75 744 158.75C738.063 158.75 733.25 153.937 733.25 148C733.25 142.063 738.063 137.25 744 137.25Z" fill="#F2EAD8"/>
+<g data-parte="desenho_7">
+<path data-parte="Vector_14" d="M744 156.5C748.694 156.5 752.5 152.694 752.5 148C752.5 143.306 748.694 139.5 744 139.5C739.306 139.5 735.5 143.306 735.5 148C735.5 152.694 739.306 156.5 744 156.5Z" fill="#B9AEDC" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426"/>
+<path data-parte="Vector_15" d="M744 142L746.6 148.5H741.4L744 142Z" fill="#E9A271" stroke-width="1.4" stroke-linejoin="round" stroke="#4A3426"/>
+<path data-parte="Vector_16" d="M744 154L741.4 148.5H746.6L744 154Z" fill="#FBF5E8" stroke-width="1.4" stroke-linejoin="round" stroke="#4A3426"/>
+</g>
+</g></svg>

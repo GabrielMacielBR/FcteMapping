@@ -101,7 +101,6 @@ class Settings(BaseSettings):
     rumo_api_token: SecretStr = SecretStr('')
     rumo_timeout_seconds: int = Field(default=90, ge=5, le=300)
     # API documental independente do Grupo 09 (FCTE-Campus).
-    g09_monitor_ativo: bool = False
     g09_api_url: str = ''
     g09_api_token: SecretStr = SecretStr('')
     g09_timeout_seconds: int = Field(default=120, ge=5, le=300)

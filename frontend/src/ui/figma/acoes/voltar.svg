@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="24" height="24" viewBox="292 136 24 24" fill="none"><g data-parte="Acao/Voltar">
+<path data-parte="borda_3" d="M303.884 138.884C305.329 137.439 307.671 137.439 309.116 138.884C310.561 140.329 310.561 142.671 309.116 144.116L305.233 148L309.116 151.884C310.561 153.329 310.561 155.671 309.116 157.116C307.671 158.561 305.329 158.561 303.884 157.116L297.384 150.616C295.939 149.171 295.939 146.829 297.384 145.384L303.884 138.884Z" fill="#F2EAD8"/>
+<g data-parte="desenho_3">
+<path data-parte="Vector_6" d="M306.5 141.5L300 148L306.5 154.5" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426"/>
+<path data-parte="Vector_7" d="M306.5 141.5L300 148L306.5 154.5" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" stroke="#9CCBE3"/>
+</g>
+</g></svg>

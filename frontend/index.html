@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#003366">
+  <meta name="theme-color" content="#f4ebd9">
   <title>Campus FCTE · UnB Gama</title>
   <meta name="description" content="Mapa 3D do campus da FCTE (UnB Gama): prédios, salas, banheiros e caminhos.">
   <link rel="manifest" href="/manifest.webmanifest">
@@ -32,8 +32,20 @@
     <span class="cp-mira-sombra"></span>
   </div>
 
-  <!-- Marca e, dentro de um prédio, o prédio aberto com os andares. -->
+  <!-- Topo: busca com o Milton, atalhos e, dentro de um prédio, os andares. -->
   <header class="cp-top">
+    <div class="cp-search">
+      <span id="milton-busca" class="cp-search-milton" aria-hidden="true"></span>
+      <input id="busca" type="search" placeholder="Para onde vamos?" autocomplete="off" enterkeyhint="search"
+             role="combobox" aria-expanded="false" aria-controls="resultados" aria-autocomplete="list" aria-label="Buscar prédio, sala ou serviço">
+      <button id="falar" class="cp-search-mic" type="button" aria-label="Falar para onde quer ir" aria-pressed="false" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg>
+      </button>
+      <button id="limpar" class="cp-search-clear" type="button" aria-label="Limpar busca" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div id="atalhos" class="cp-quick" role="group" aria-label="Encontrar no campus"></div>
     <nav id="dentro" class="cp-inside" aria-label="Prédio aberto" hidden>
       <button id="sair" class="cp-inside-back" type="button" aria-label="Sair do prédio e voltar ao campus">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
@@ -99,56 +111,31 @@
   <section id="painel" class="cp-sheet" data-altura="baixo" aria-label="Busca e informações">
     <div id="alca" class="cp-grip" aria-hidden="true"><span></span></div>
 
-    <div class="cp-search">
-      <svg class="cp-search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
-      <input id="busca" type="search" placeholder="Para onde? Ou pergunte pro Milton…" autocomplete="off" enterkeyhint="search"
-             role="combobox" aria-expanded="false" aria-controls="resultados" aria-autocomplete="list" aria-label="Buscar prédio, sala ou serviço">
-      <button id="falar" class="cp-search-mic" type="button" aria-label="Falar para onde quer ir" aria-pressed="false" hidden>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg>
-      </button>
-      <button id="limpar" class="cp-search-clear" type="button" aria-label="Limpar busca" hidden>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-      </button>
-    </div>
-
     <div class="cp-sheet-body">
       <!-- Início: atalhos e prédios -->
       <div id="v-inicio" class="cp-view">
-        <!-- Milton é o protagonista do app (projeto da Residência em IA): cartão de destaque com
-             perguntas prontas que já abrem a conversa. -->
-        <div class="mi-heroi mi-cena">
+        <!-- Próxima aula e sugestões do Milton (React, src/app/telas/MapaExtras.tsx). -->
+        <div id="inicio-extra"></div>
+        <!-- Dica do Milton (Figma: "dica"): abre a conversa. A classe mi-heroi marca até onde a
+             folha recolhida vai (campus.ts, alturaRecolhida). -->
+        <div class="mi-heroi">
           <button id="abrir-assistente-2" class="mi-cartao" type="button" aria-controls="assistente">
-            <!-- Como a foto do meme: o Milton em pé atrás da mesinha de papelão "RECLAMAÇÕES". -->
-            <span class="mi-diorama" aria-hidden="true">
-              <span id="milton-cartao" class="mi-avatar"></span>
-              <svg class="mi-mesinha" viewBox="0 0 112 50">
-                <path d="M2 10.5L110 10.5L108 17L4 17Z" fill="#d8b47c" stroke="#7a5a32" stroke-width="1.2" stroke-linejoin="round"/>
-                <path d="M9 17L103 17L100 48L12 48Z" fill="#c69a5e" stroke="#7a5a32" stroke-width="1.2" stroke-linejoin="round"/>
-                <path d="M30 20.5h22M58 44h26" stroke="#a97f47" stroke-width="1" stroke-linecap="round" opacity=".7"/>
-                <text x="56" y="35.5" font-size="8.6" font-weight="800" text-anchor="middle" fill="#2a1c10" font-family="'Comic Neue','Comic Sans MS',system-ui,sans-serif" letter-spacing=".3">RECLAMAÇÕES</text>
-                <g transform="rotate(6 86 6)"><rect x="72" y="1.5" width="27" height="9.5" rx="1" fill="#4fae55" stroke="#2f7a35" stroke-width=".8"/>
-                  <text x="85.5" y="8.6" font-size="6.4" font-weight="800" text-anchor="middle" fill="#10251a" font-family="system-ui,sans-serif">MILTON</text></g>
-                <g transform="rotate(-4 14 5)"><rect x="4" y="1" width="21" height="10" rx="1" fill="#fbfaf6" stroke="#9a9384" stroke-width=".7"/>
-                  <rect x="10.5" y="3.4" width="8" height="5" rx=".8" fill="none" stroke="#3a3027" stroke-width=".8"/><path d="M9 9h11" stroke="#3a3027" stroke-width=".8" stroke-linecap="round"/></g>
-              </svg>
-            </span>
-            <span class="txt">
-              <span class="mi-nome"><strong>Milton</strong><span class="mi-selo">IA</span></span>
-              <small>Reclamações, dúvidas e caminhos do campus. Pergunte que eu te levo lá.</small>
-              <span class="mi-cta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.1A8 8 0 1 1 20 12Z"/><path d="M9 11h.01M12.5 11h.01M16 11h.01"/></svg><span>Falar com o Milton</span></span>
-            </span>
+            <span id="milton-cartao" class="mi-avatar" aria-hidden="true"></span>
+            <span class="txt">Pergunte onde fica uma sala ou o que tem no RU hoje. Eu te levo lá.</span>
           </button>
+          <div id="inicio-acao"></div>
         </div>
-        <!-- RU agora: resumo da refeição da vez (src/campus/ru_cartao.ts), leva à tela /ru. -->
-        <a id="ru-cartao" class="ru-cartao" href="/ru" aria-label="Cardápio do RU">
-          <span id="ru-cartao-prato" class="ru-cartao-prato" aria-hidden="true"></span>
-          <span class="ru-cartao-txt">
-            <span class="ru-cartao-cab"><strong>RU agora</strong><small id="ru-cartao-quando">Restaurante Universitário</small></span>
-            <span id="ru-cartao-itens" class="ru-cartao-itens">Veja o cardápio montado no prato</span>
-          </span>
-          <svg class="ru-cartao-seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
-        </a>
-        <div id="atalhos" class="cp-quick" role="group" aria-label="Encontrar no campus"></div>
+        <!-- Hoje no campus: RU (real, src/campus/ru_cartao.ts) e o evento do dia (protótipo). -->
+        <div class="hoje-campus">
+          <a id="ru-cartao" class="ru-cartao" href="/?tela=ru" aria-label="Cardápio do RU">
+            <span id="ru-cartao-prato" class="ru-cartao-prato" aria-hidden="true"></span>
+            <span class="ru-cartao-txt">
+              <strong id="ru-cartao-quando" class="ru-cartao-cab">RU</strong>
+              <span id="ru-cartao-itens" class="ru-cartao-itens">Veja o cardápio de hoje</span>
+            </span>
+          </a>
+          <div id="hoje-extra" class="hoje-extra"></div>
+        </div>
         <button id="compartilhar-local" class="cp-share-me" type="button">
           <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1"/></svg></span>
           <span class="txt"><strong>Compartilhar onde estou</strong><small>Manda um link com seu ponto no campus</small></span>
@@ -182,10 +169,11 @@
         </div>
         <h2 id="d-nome" class="cp-title"></h2>
         <ul id="d-fatos" class="cp-facts"></ul>
+        <div id="detalhe-extra"></div>
         <div class="cp-actions">
           <button id="d-rota" class="u-btn u-btn--principal u-btn--bloco" type="button" hidden>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 2.6a2 2 0 012.8 0l8 8a2 2 0 010 2.8l-8 8a2 2 0 01-2.8 0l-8-8a2 2 0 010-2.8z" fill="currentColor"/><path d="M9 15v-2.5a2 2 0 012-2h4.5M13.5 8l2.5 2.5-2.5 2.5" fill="none" stroke="var(--azul-700)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span class="rotulo">Como chegar</span>
+            <span class="rotulo">Me leva lá</span>
           </button>
           <button id="d-milton" class="u-btn u-btn--milton u-btn--bloco" type="button">
             <span class="mi-ia" aria-hidden="true">IA</span>
@@ -299,6 +287,12 @@
       </div>
     </div>
   </section>
+
+  <!-- Rota em andamento (Figma "Rota em andamento"): preenchido por src/app/telas/MapaExtras.tsx. -->
+  <div id="nav-extra"></div>
+
+  <!-- App: barra de abas e telas (src/app/main.tsx). -->
+  <div id="app-raiz"></div>
 
   <!-- Painel do assistente (React, src/campus/chat.tsx): tela cheia no celular, coluna à direita no computador. -->
   <div id="assistente-raiz"></div>

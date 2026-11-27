@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="24" height="24" viewBox="622 200 24 24" fill="none"><g data-parte="Acao/Compartilhar">
+<path data-parte="borda_16" d="M639.5 200.95C642.178 200.95 644.35 203.121 644.35 205.799C644.35 208.478 642.178 210.65 639.5 210.65C639.189 210.65 638.886 210.619 638.591 210.563L635.864 212L638.592 213.435C638.886 213.379 639.19 213.35 639.5 213.35C642.178 213.35 644.35 215.521 644.35 218.2C644.35 220.878 642.178 223.05 639.5 223.05C637.412 223.05 635.632 221.73 634.949 219.879L629.074 216.788C628.822 216.828 628.563 216.85 628.299 216.85C625.621 216.85 623.45 214.678 623.45 212C623.45 209.321 625.621 207.15 628.299 207.15C628.562 207.15 628.82 207.171 629.071 207.211L634.949 204.118C635.633 202.268 637.413 200.95 639.5 200.95Z" fill="#F2EAD8"/>
+<g data-parte="desenho_16">
+<path data-parte="Vector_39" d="M630.2 210.8L637.8 206.8M630.2 213.2L637.8 217.2" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426"/>
+<path data-parte="Vector_40" d="M639.5 208.4C640.936 208.4 642.1 207.236 642.1 205.8C642.1 204.364 640.936 203.2 639.5 203.2C638.064 203.2 636.9 204.364 636.9 205.8C636.9 207.236 638.064 208.4 639.5 208.4Z" fill="#A9C98F" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426"/>
+<path data-parte="Vector_41" d="M628.3 214.6C629.736 214.6 630.9 213.436 630.9 212C630.9 210.564 629.736 209.4 628.3 209.4C626.864 209.4 625.7 210.564 625.7 212C625.7 213.436 626.864 214.6 628.3 214.6Z" fill="#A9C98F" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426"/>
+<path data-parte="Vector_42" d="M639.5 220.8C640.936 220.8 642.1 219.636 642.1 218.2C642.1 216.764 640.936 215.6 639.5 215.6C638.064 215.6 636.9 216.764 636.9 218.2C636.9 219.636 638.064 220.8 639.5 220.8Z" fill="#A9C98F" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426"/>
+<path data-parte="Vector_43" d="M630.2 210.8L637.8 206.8M630.2 213.2L637.8 217.2" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" stroke="#A9C98F"/>
+</g>
+</g></svg>

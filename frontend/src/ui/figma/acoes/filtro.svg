@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="24" height="24" viewBox="402 264 24 24" fill="none"><g data-parte="Acao/Filtro">
+<path data-parte="borda_24" d="M421.5 267.25C422.366 267.25 423.155 267.747 423.529 268.529C423.903 269.31 423.795 270.237 423.252 270.911L417.95 277.492V282.5C417.95 283.333 417.489 284.099 416.753 284.489L413.353 286.288C412.655 286.657 411.816 286.635 411.14 286.228C410.464 285.821 410.05 285.089 410.05 284.3V277.492L404.748 270.911C404.205 270.237 404.097 269.31 404.471 268.529C404.845 267.747 405.634 267.25 406.5 267.25H421.5Z" fill="#F2EAD8"/>
+<g data-parte="desenho_24">
+<path data-parte="Vector_64" d="M406.5 269.5H421.5L415.7 276.7V282.5L412.3 284.3V276.7L406.5 269.5Z" fill="#9CCBE3" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426"/>
+</g>
+</g></svg>
