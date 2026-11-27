@@ -7,6 +7,7 @@
    Cada escolha fica no aparelho (localStorage) e vale na hora. */
 
 import {$} from '../shared/dom.ts';
+import {chaveMotorMapa, motorMapa} from '../shared/motor-mapa.ts';
 
 const ler = (k: string, padrao: string): string => { try { const v = localStorage.getItem(k); return v === null ? padrao : v; } catch { return padrao; } };
 const gravar = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* sem armazenamento: vale só agora */ } };
@@ -57,6 +58,10 @@ function desenhar() {
       <a class="cf-coletar" href="/coleta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg>
         <span><strong>Coletar fotos e dados</strong><small>Fotografe e registre um ambiente do campus</small></span></a>
 
+      <h3>Motor do mapa</h3>
+      ${grupo('Motor do mapa', [['maplibre', 'MapLibre'], ['three', 'Three.js']], motorMapa, 'data-motor')}
+      <p class="cf-nota">A troca recarrega a página e fica salva neste navegador.</p>
+
       <h3>Aparência</h3>
       ${grupo('Tema', [['auto', 'Automático'], ['claro', 'Claro'], ['escuro', 'Escuro']], tema, 'data-tema')}
       ${chave('cf-intro', 'Animação de abertura', 'A câmera desce até o campus ao abrir', ler('sem-intro', window.modoLeveFcte ? 'sim' : 'nao') !== 'sim')}
@@ -83,6 +88,14 @@ function desenhar() {
 
   painel.querySelector('.cf-fechar')!.addEventListener('click', () => abrir(false));
   const marcado = (e: Event) => (e.target as HTMLInputElement).checked;
+  painel.querySelectorAll<HTMLButtonElement>('[data-motor]').forEach((botao) => botao.addEventListener('click', () => {
+    const motor = botao.dataset.motor!;
+    gravar(chaveMotorMapa, motor);
+    if (motor === motorMapa) return;
+    const destino = new URL(location.href);
+    destino.searchParams.set('motor', motor);
+    location.assign(destino.href);
+  }));
   painel.querySelectorAll<HTMLElement>('[data-tema]').forEach((b) => b.addEventListener('click', () => {
     gravar('tema', b.dataset.tema!);
     window.temaFcte?.aplicar(b.dataset.tema);

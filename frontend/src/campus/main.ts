@@ -6,9 +6,9 @@ import '../styles/chat.css';
 import '../styles/config.css';
 // Barra de abas e telas do app (Figma "Milton · Design System").
 import '../app/main.tsx';
+import {motorMapa} from '../shared/motor-mapa.ts';
 
 const parametros = new URLSearchParams(location.search);
-const motorThree = parametros.get('motor') === 'three';
 const perguntaDireta = parametros.has('pergunta');
 let mapaSolicitado = false;
 
@@ -18,7 +18,7 @@ function iniciarMapaVisivel() {
     || document.body.dataset.aba === 'milton' || perguntaDireta;
   if (mapaSolicitado || !usaMapa) return;
   mapaSolicitado = true;
-  if (motorThree) void import('../mapa3d/main.ts');
+  if (motorMapa === 'three') void import('../mapa3d/main.ts');
   else void import('./campus.ts');
 
   const agendar = window.requestIdleCallback || ((f: () => void) => setTimeout(f, 1000));

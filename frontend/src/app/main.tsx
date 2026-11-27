@@ -6,6 +6,7 @@ import {createRoot} from 'react-dom/client';
 import '../ui/ui.css';
 import './app.css';
 import './mapa.css';
+import {motorMapa} from '../shared/motor-mapa.ts';
 import './conversa.css';
 import {BarraAbas} from './BarraAbas.tsx';
 import {abaDe, irPara, useTela} from './navegacao.ts';
@@ -59,7 +60,7 @@ function App() {
     document.body.dataset.aba = aba;
     document.body.classList.toggle('app-tela-aberta', Boolean(Componente));
     const painelLateral = matchMedia('(min-width:900px)');
-    const three = new URLSearchParams(location.search).get('motor') === 'three';
+    const three = motorMapa === 'three';
     const atualizar = () => {
       const cobreMapa = Boolean(Componente) && tela !== 'avaliar/aula' && !(three && painelLateral.matches);
       document.body.toggleAttribute('data-mapa-encoberto', cobreMapa);
