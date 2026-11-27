@@ -4,6 +4,7 @@
    motor MapLibre até serem portados (fase 2). */
 import {criarMapa, type Geometria} from './cena.ts';
 import ConstruirWorker from './construir.worker.ts?worker';
+import {contem} from './plantas.ts';
 
 function progresso(frac: number, texto?: string) {
   const ab = document.getElementById('abertura');
@@ -34,7 +35,16 @@ async function iniciar() {
   progresso(.85, 'Pintando…');
   const container = document.getElementById('mapa')!;
   const mapa = criarMapa(container, geo);
-  mapa.aoClicarPredio((p) => { if (p) aviso(p.nome); });
+  for (const [id, passo] of [['zoom-mais', 1], ['zoom-menos', -1]] as const) {
+    document.getElementById(id)?.addEventListener('click', () => mapa.irPara({zoom: mapa.zoom() + passo, duracao: 300}));
+  }
+  mapa.aoClicarPredio((p, ponto) => {
+    if (!p) return;
+    const edificio = geo.edificios.find(e => e.id === p.id) ??
+      (ponto && geo.edificios.find(e => contem(e.anel, ponto)));
+    if (edificio) mapa.irPara({centro: edificio.centro, zoom: 19.2});
+    else aviso(p.nome);
+  });
   requestAnimationFrame(() => requestAnimationFrame(() => {
     const ab = document.getElementById('abertura');
     ab?.classList.add('saindo');

@@ -59,7 +59,7 @@ function desenhar() {
 
       <h3>Aparência</h3>
       ${grupo('Tema', [['auto', 'Automático'], ['claro', 'Claro'], ['escuro', 'Escuro']], tema, 'data-tema')}
-      ${chave('cf-intro', 'Animação de abertura', 'A câmera desce até o campus ao abrir', ler('sem-intro', 'nao') !== 'sim')}
+      ${chave('cf-intro', 'Animação de abertura', 'A câmera desce até o campus ao abrir', ler('sem-intro', window.modoLeveFcte ? 'sim' : 'nao') !== 'sim')}
       ${chave('cf-leve', 'Modo leve', 'Para celular mais fraco: menos detalhe e resolução menor (recarrega o mapa)', Boolean(window.modoLeveFcte))}
 
       <h3>Tempo e hora</h3>

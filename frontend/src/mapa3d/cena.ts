@@ -11,14 +11,17 @@
      vento a 30 quadros por segundo quando ninguém está mexendo. */
 import * as THREE from 'three';
 import {MapControls} from 'three/examples/jsm/controls/MapControls.js';
+import {interiores} from './interiores.ts';
+import type {Edificio, Faixa} from './plantas.ts';
 import {CAMPO_DE_VISAO, distanciaDoZoom, paraLngLat, paraLocal, zoomDaDistancia, type LngLat} from './geo.ts';
 
 export interface Geometria {
+  edificios: Edificio[]; faixas: Faixa[];
   solo: Buffers; marcas: Buffers; predios: Buffers; linhas: Float32Array;
   arvores: Float32Array; carros: Float32Array; postes: Float32Array;
   nomesPredios: {id: string; nome: string}[]; caixa: number[]; tempos: {baixar: number; montar: number};
 }
-interface Buffers {pos: Float32Array; nor: Float32Array; cor: Float32Array; idx: Uint16Array | Uint32Array; id: Float32Array}
+export interface Buffers {pos: Float32Array; nor: Float32Array; cor: Float32Array; idx: Uint16Array | Uint32Array; id: Float32Array}
 
 const CELULAR = matchMedia('(max-width: 899px), (pointer: coarse)').matches;
 const REDUZIDO = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -296,14 +299,17 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
   const marcas = malha(geo.marcas, new THREE.MeshBasicMaterial({vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2}));
   cena.add(marcas);
 
-  const matPredios = toon({vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1}, {escala: .08, forca: .1, tracos: .05});
+  const matPredios = new THREE.MeshToonMaterial({gradientMap: GRADIENTE, vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1});
   const predios = malha(geo.predios, matPredios);
-  predios.castShadow = true; predios.receiveShadow = true;
+  // Os brises são mais finos que um texel da sombra do campus. Na fachada,
+  // usamos a luz toon e o degradê dos vértices; o prédio ainda sombreia o piso.
+  predios.castShadow = true;
   cena.add(predios);
 
   const gLinhas = new THREE.BufferGeometry();
   gLinhas.setAttribute('position', new THREE.BufferAttribute(geo.linhas, 3));
-  const linhas = new THREE.LineSegments(gLinhas, new THREE.LineBasicMaterial({color: '#4a3426', transparent: true, opacity: .55}));
+  const materialLinha = new THREE.LineBasicMaterial({color: '#4a3426', transparent: true, opacity: .55});
+  const linhas: THREE.LineSegments = new THREE.LineSegments(gLinhas, materialLinha);
   cena.add(linhas);
 
   for (const extra of [arvores(geo.arvores), carros(geo.carros), postes(geo.postes)]) if (extra) cena.add(extra);
@@ -376,8 +382,12 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
     if (!inicio || Math.hypot(e.clientX - inicio[0], e.clientY - inicio[1]) > 6 || !aoClicar) return;
     const r = renderer.domElement.getBoundingClientRect();
     raio.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-    const [hit] = raio.intersectObjects([predios, fundo], false);
+    const [hit] = raio.intersectObjects(piso ? [piso, predios, fundo] : [predios, fundo], false);
     if (!hit) { aoClicar(null, null); return; }
+    if (piso && hit.object === piso && hit.face) {
+      interno.abrirSala(piso.geometry.attributes.idPredio.getX(hit.face.a));
+      return;
+    }
     const id = hit.object === predios && hit.face ? (predios.geometry.attributes.idPredio as THREE.BufferAttribute).getX(hit.face.a) : 0;
     const lngLat = paraLngLat(hit.point.x, hit.point.z);
     aoClicar(id ? geo.nomesPredios[id] : null, lngLat);
@@ -386,7 +396,7 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
   /* ---- laço de desenho sob demanda ---- */
   let mexendo = 0, ultimo = 0, quadro = 0, sombraPronta = false;
   // Medição: média do intervalo entre quadros desenhados enquanto alguém mexe.
-  let somaMs = 0, nQuadros = 0, ventoParado = !REDUZIDO;
+  let somaMs = 0, nQuadros = 0, ventoParado = !REDUZIDO && !CELULAR;
   const medir = (dt: number) => {
     if (dt <= 0 || dt > 250) return;
     somaMs += dt; nQuadros++;
@@ -396,11 +406,61 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
     if (media > 25 && dpr > 1) { dpr = Math.max(1, dpr - .25); renderer.setPixelRatio(dpr); renderer.setSize(container.clientWidth, container.clientHeight); }
     else if (media > 30 && ventoParado) ventoParado = false;   // GPU fraca: sem animação quando ninguém mexe
   };
-  const acordar = () => { mexendo = performance.now(); if (!quadro) quadro = requestAnimationFrame(desenhar); };
+  const encoberto = () => document.hidden || document.body.hasAttribute('data-mapa-encoberto');
+  const acordar = () => {
+    mexendo = performance.now();
+    if (!quadro && !encoberto()) quadro = requestAnimationFrame(desenhar);
+  };
+  const visibilidade = () => {
+    if (encoberto()) { cancelAnimationFrame(quadro); quadro = 0; ultimo = 0; }
+    else acordar();
+  };
   controles.addEventListener('change', acordar);
+  let piso: THREE.Mesh | undefined;
+  let coresOriginais: Float32Array | undefined;
+  let posicoesOriginais: Float32Array | undefined;
+  const matPiso = new THREE.MeshToonMaterial({gradientMap: GRADIENTE, vertexColors: true});
+  function recortar(g: THREE.BufferGeometry, total: number, intervalos: number[][]) {
+    g.clearGroups();
+    let inicio = 0;
+    for (const [de, ate] of intervalos) {
+      if (de > inicio) g.addGroup(inicio, de - inicio, 0);
+      inicio = ate;
+    }
+    if (total > inicio) g.addGroup(inicio, total - inicio, 0);
+  }
+  const interno = interiores(container, geo.edificios, e => irPara({centro: e.centro, zoom: 19.2}), (id, buffers) => {
+    if (piso) { cena.remove(piso); piso.geometry.dispose(); piso = undefined; }
+    const ocultas = geo.faixas.filter(f => f.dono === id && id);
+    predios.material = id ? [matPredios] : matPredios;
+    linhas.material = id ? [materialLinha] : materialLinha;
+    recortar(predios.geometry, geo.predios.idx.length, ocultas.map(f => [f.inicio, f.fim]));
+    recortar(linhas.geometry, geo.linhas.length / 3, ocultas.map(f => [f.linhaInicio, f.linhaFim]));
+    if (buffers) {
+      coresOriginais = buffers.cor;
+      posicoesOriginais = buffers.pos;
+      piso = malha({...buffers, cor: buffers.cor.slice(), pos: buffers.pos.slice()}, matPiso);
+      cena.add(piso);
+    } else { coresOriginais = undefined; posicoesOriginais = undefined; }
+    sombraPronta = false;
+  }, acordar, () => irPara({zoom: 17.3}), indice => {
+    if (!piso || !coresOriginais || !posicoesOriginais) return;
+    const {color, position, idPredio} = piso.geometry.attributes;
+    color.array.set(coresOriginais);
+    position.array.set(posicoesOriginais);
+    const cor = new THREE.Color('#1767b3');
+    if (indice) for (let v = 0; v < idPredio.count; v++) {
+      if (idPredio.getX(v) !== indice) continue;
+      color.setXYZ(v, cor.r, cor.g, cor.b);
+      position.setY(v, posicoesOriginais[v * 3 + 1] + .35);
+    }
+    color.needsUpdate = true;
+    position.needsUpdate = true;
+    piso.geometry.computeBoundingSphere();
+    acordar();
+  });
   function desenhar(agora: number) {
-    quadro = 0;
-    if (document.hidden) return;
+    if (encoberto()) { quadro = 0; return; }
     if (voo) {
       const t = Math.min(1, (agora - voo.t0) / voo.dur), k = t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
       controles.target.lerpVectors(voo.de, voo.para, k);
@@ -418,13 +478,16 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
       if (ativo && ultimo) medir(agora - ultimo);
       uniformes.uTempo.value = REDUZIDO ? 0 : agora / 1000;
       grupoNuvens.rotation.y = REDUZIDO ? 0 : agora / 900000;
+      camera.updateMatrixWorld();
+      interno.atualizar(camera, paraLngLat(controles.target.x, controles.target.z), zoomDaDistancia(camera.position.distanceTo(controles.target), container.clientHeight));
       if (!sombraPronta) { renderer.shadowMap.needsUpdate = true; sombraPronta = true; }
       renderer.render(cena, camera);
       ultimo = agora;
     }
-    if (ativo || ventoParado) quadro = requestAnimationFrame(desenhar);
+    quadro = ativo || ventoParado ? requestAnimationFrame(desenhar) : 0;
   }
-  document.addEventListener('visibilitychange', acordar);
+  document.addEventListener('visibilitychange', visibilidade);
+  addEventListener('mapa-visibilidade', visibilidade);
 
   const redimensionar = () => {
     camera.aspect = container.clientWidth / container.clientHeight;
@@ -445,6 +508,12 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
     zoom: () => zoomDaDistancia(camera.position.distanceTo(controles.target), container.clientHeight),
     info: () => ({...renderer.info.render, dpr: renderer.getPixelRatio()}),
     aoClicarPredio(f) { aoClicar = f; },
-    destruir() { ro.disconnect(); cancelAnimationFrame(quadro); controles.dispose(); renderer.dispose(); },
+    destruir() {
+      interno.destruir(); piso?.geometry.dispose(); matPiso.dispose();
+      ro.disconnect(); cancelAnimationFrame(quadro);
+      document.removeEventListener('visibilitychange', visibilidade);
+      removeEventListener('mapa-visibilidade', visibilidade);
+      controles.dispose(); renderer.dispose();
+    },
   };
 }

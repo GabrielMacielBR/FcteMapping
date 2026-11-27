@@ -1,0 +1,7 @@
+.tres-rotulos { position:absolute; inset:0; overflow:hidden; pointer-events:none }
+.tres-predio,.tres-sala { position:absolute; left:0; top:0; white-space:nowrap; max-width:150px; overflow:hidden; text-overflow:ellipsis; border-radius:1rem; font:600 12px/1.25 system-ui }
+.tres-predio { pointer-events:auto; cursor:pointer; background:#233045; color:white; border:1px solid #ffffff60; padding:3px 8px 3px 3px }
+.tres-predio svg { width:23px; height:23px; background:var(--tipo); border-radius:50%; padding:4px; vertical-align:middle; margin-right:4px }
+.tres-sala { color:#17283c; background:#ffffffe0; padding:2px 5px }
+.tres-sala { pointer-events:auto; cursor:pointer; border:0 }
+.tres-sala svg { width:20px; height:20px; vertical-align:middle; margin-right:4px; border-radius:50%; padding:3px; background:var(--tipo); color:#18273a }

@@ -4,7 +4,7 @@
 [hidden] { display:none !important; }
 html, body { height:100%; margin:0; overflow:hidden; background:#53604f; -webkit-tap-highlight-color:transparent; }
 button, input, a { font:inherit; color:inherit; }
-.cp-map { position:fixed; inset:0; }
+#mapa.cp-map { position:fixed; inset:0; }
 
 /* ---------------------------------------------------------------- topo */
 .cp-top {

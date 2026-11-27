@@ -42,6 +42,8 @@ body.teclado-aberto .barra-abas { display:none; }
 @keyframes tela-entra { from { opacity:0; translate:0 8px; } }
 .app-carregando { min-height:60vh; }
 body.app-tela-aberta .cp-top, body.app-tela-aberta .cp-fabs, body.app-tela-aberta #painel, body.app-tela-aberta .cp-toast { visibility:hidden; }
+body[data-mapa-encoberto] #mapa,
+body[data-mapa-encoberto] :is(.cl-chuva, .cl-neblina, .cl-clarao) { visibility:hidden; }
 
 .pagina, .fluxo {
   display:flex; flex-direction:column; gap:12px; min-height:100%;

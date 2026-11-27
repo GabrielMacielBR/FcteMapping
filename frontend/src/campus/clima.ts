@@ -493,16 +493,18 @@ function criarChuva(tela: HTMLCanvasElement, mapa: MapLibre.Map) {
     const ativo = estado.intensidade > 0;
     tela.hidden = !ativo;
     if (!ativo) { gotas = []; respingos = []; return; }
+    if (document.hidden || document.body.hasAttribute('data-mapa-encoberto')) return;
     medir();
     const n = quantas();
     while (gotas.length < n) gotas.push(nova());
     gotas.length = n;
     if (reduzMovimento) desenhar(0);           // chuva parada: só o desenho das gotas
-    else if (!document.hidden) quadro = requestAnimationFrame(passo);
+    else quadro = requestAnimationFrame(passo);
   }
 
   addEventListener('resize', () => estado.intensidade > 0 && reiniciar());
   document.addEventListener('visibilitychange', () => (document.hidden ? parar() : reiniciar()));
+  addEventListener('mapa-visibilidade', reiniciar);
   mapa.on('rotateend', () => reduzMovimento && estado.intensidade > 0 && desenhar(0));
 
   return {

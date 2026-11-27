@@ -50,15 +50,15 @@ const nav = navigator as Navigator & {deviceMemory?: number; connection?: {saveD
 const semAcento = (t: string | null | undefined) => (t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const reduzMovimento = matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* Modo leve (celular fraco): resolução 1x, sem antialias, árvores e carros só de perto e sem
-   chuva/neblina animadas. "auto" liga com até 4 GB de memória, até 4 núcleos ou economia de
-   dados; a pessoa pode forçar nas configurações (localStorage "mapa-leve" = sim/nao/auto). */
+   chuva/neblina animadas. "auto" também cobre celulares que não expõem a memória ao navegador.
+   A pessoa pode escolher nas configurações (localStorage "mapa-leve" = sim/nao/auto). */
 const MODO_LEVE = (() => {
   let v = 'auto';
   try { v = localStorage.getItem('mapa-leve') || 'auto'; } catch { /* sem armazenamento */ }
   if (v === 'sim') return true;
   if (v === 'nao') return false;
   const mem = nav.deviceMemory, nucleos = nav.hardwareConcurrency;
-  return Boolean((mem && mem <= 4) || (nucleos && nucleos <= 4) || nav.connection?.saveData);
+  return matchMedia('(pointer: coarse)').matches || Boolean((mem && mem <= 4) || (nucleos && nucleos <= 4) || nav.connection?.saveData);
 })();
 window.modoLeveFcte = MODO_LEVE;
 const largo = () => innerWidth >= 900;
@@ -101,7 +101,6 @@ let viaduto = vazia();
 let config: Json = {};
 const plantas = new Map<string, Planta>();
 let listaPlantasMetadados: Json[] = [];
-let plantasSegundoPlanoIniciado = false;
 let dentro: string | null = null;
 let selecao: Selecao | null = null;
 let marcasPredio: MarcaPredio[] = [], marcasSala: MarcaSala[] = [];
@@ -186,44 +185,34 @@ async function carregar() {
   progresso(0.6, 'Montando os prédios…');
   if (lista.status === 'fulfilled') {
     listaPlantasMetadados = lista.value;
-    // Carregamento progressivo em segundo plano: o mapa abre na hora sem esperar todas as plantas internas
-    carregarPlantasSegundoPlano(listaPlantasMetadados, opc);
   }
   motor = criarMotor(campus, plantas, chao);
   progresso(0.7, 'Abrindo o mapa 3D…');
 }
 
-function carregarPlantasSegundoPlano(itens: Json[], opc: RequestInit): void {
-  if (plantasSegundoPlanoIniciado) return;
-  plantasSegundoPlanoIniciado = true;
-  const listaValida = itens.filter((p: Json) => p.ambientes > 0);
-  (async () => {
-    for (const p of listaValida) {
-      if (plantas.has(p.id)) continue;
-      try {
-        const doc: Colecao & {properties: Json} = await json(`/api/plantas/${encodeURIComponent(p.id)}`, opc);
-        const predio = campus.features.find((f) => ['predio', 'quadra'].includes(f.properties.tipo) && f.properties.predio === p.id);
-        if (!predio) continue;
-        doc.features = doc.features.filter((f) => ['ambiente', 'piso', 'porta', 'parede', 'degrau', 'rampa_trecho', 'elemento_3d'].includes(f.properties.tipo));
-        plantas.set(p.id, {
-          id: p.id, nome: p.nome, titulo: p.titulo, doc, andares: doc.properties.andares,
-          andar: doc.properties.andares[0].nivel, predio,
-        });
-        motor = criarMotor(campus, plantas, chao);
-        montarListaPredios();
-        montarIndice();
-        atualizarRotulosPredio();
-        if (dentro === p.id) {
-          garantirInterior(p.id);
-          mostrarInterior(p.id, true);
-        }
-      } catch { /* planta que falha não impede as outras */ }
+async function carregarPlantasSegundoPlano(): Promise<void> {
+  for (const p of listaPlantasMetadados) {
+    if (p.ambientes <= 0 || plantas.has(p.id)) continue;
+    if (await garantirPlantaPrioritaria(p.id) && dentro === p.id) {
+      garantirInterior(p.id);
+      mostrarInterior(p.id, true);
     }
-  })();
+  }
+  atualizarRotulosPredio();
 }
+
+const plantasEmCarga = new Map<string, Promise<Planta | undefined>>();
 
 async function garantirPlantaPrioritaria(id: string): Promise<Planta | undefined> {
   if (plantas.has(id)) return plantas.get(id);
+  const emCarga = plantasEmCarga.get(id);
+  if (emCarga) return emCarga;
+  const carga = carregarPlanta(id).finally(() => plantasEmCarga.delete(id));
+  plantasEmCarga.set(id, carga);
+  return carga;
+}
+
+async function carregarPlanta(id: string): Promise<Planta | undefined> {
   const pMeta = listaPlantasMetadados.find((p) => p.id === id);
   if (!pMeta) return undefined;
   const opc: RequestInit = {credentials: 'same-origin'};
@@ -387,7 +376,7 @@ function montarCampus() {
       'fill-extrusion-height': ['get', 'altura_m'],
       'fill-extrusion-vertical-gradient': true,
     }});
-  if (modelado) mapa.addLayer(nevoaDoEntorno());
+  if (modelado && !MODO_LEVE) mapa.addLayer(nevoaDoEntorno());
 }
 
 // Some o exterior dos prédios abertos (por dentro ou pela rota): as salas aparecem no lugar.
@@ -2063,8 +2052,9 @@ function visaoGeral(animar = true) {
 }
 
 let marcaCompartilhada: MapLibre.Marker | null = null;
-function aplicarHash(): boolean {
-  const bruto = location.hash.slice(1);
+async function aplicarHash(): Promise<boolean> {
+  const hash = location.hash;
+  const bruto = hash.slice(1);
   if (!bruto) return false;
   let h = bruto;
   try { h = decodeURIComponent(bruto); } catch { /* "%" solto no link: usa como veio */ }
@@ -2087,6 +2077,11 @@ function aplicarHash(): boolean {
   }
   if (h.startsWith('rota=')) {
     const link = lerHashRota(h);
+    if (link) {
+      const predios = [link.origem, link.destino].filter((ponta): ponta is string => Boolean(ponta && !ponta.includes(':')));
+      await Promise.all(predios.map((ponta) => garantirPlantaPrioritaria(ponta.split('/')[0])));
+      if (location.hash !== hash) return false;
+    }
     const destino = link && decodificar(link.destino);
     if (!destino) { aviso('Esse destino não existe mais no mapa. Me pergunta pelo nome que eu procuro.', 6000, 'confuso'); return false; }
     const origem = decodificar(link!.origem);
@@ -2097,7 +2092,8 @@ function aplicarHash(): boolean {
     return true;
   }
   const [predio, sala] = h.split('/');
-  if (!plantas.has(predio)) return false;
+  const planta = await garantirPlantaPrioritaria(predio);
+  if (!planta || location.hash !== hash) return false;
   if (sala) {
     const f = ambienteDe(plantas.get(predio), sala);
     if (f) {
@@ -2109,7 +2105,7 @@ function aplicarHash(): boolean {
       return true;
     }
   }
-  const alvo = alvoCamera(anelExterno(plantas.get(predio)!.predio), {rumo: RUMO, zoomMin: ZOOM_ENTRA + 0.2, zoomMax: 19});
+  const alvo = alvoCamera(anelExterno(planta.predio), {rumo: RUMO, zoomMin: ZOOM_ENTRA + 0.2, zoomMax: 19});
   if (alvo) mapa.jumpTo({...alvo, padding: {top: 0, bottom: 0, left: 0, right: 0}});
   entrar(predio);
   return true;
@@ -2147,8 +2143,8 @@ function vistaDosPredios() {
 
 function animacaoDeEntrada(aplicado: boolean): void {
   if (aplicado) { fecharAbertura(); return; }
-  let semIntro = false;
-  try { semIntro = localStorage.getItem('sem-intro') === 'sim'; } catch { /* ok */ }
+  let semIntro = MODO_LEVE;
+  try { const escolha = localStorage.getItem('sem-intro'); if (escolha) semIntro = escolha === 'sim'; } catch { /* ok */ }
   const fim = vistaDosPredios();
   if (!fim) { fecharAbertura(); return; }
   if (reduzMovimento || semIntro) { mapa.jumpTo(fim); fecharAbertura(); return; }
@@ -2263,16 +2259,21 @@ async function iniciar() {
       .catch((e) => console.warn('clima indisponível', e));
     montarRotulosPredio();
     // Link quebrado não pode derrubar o resto da carga (os eventos abaixo não seriam ligados).
-    let aplicado = false;
-    try { aplicado = aplicarHash(); } catch (e) { console.error(e); }
-    animacaoDeEntrada(aplicado);
-    // Motor de rotas no Worker, quando o mapa já está de pé (não disputa a abertura).
-    (window.requestIdleCallback || ((f: () => void) => setTimeout(f, 2500)))(iniciarWorkerRotas, {timeout: 6000});
+    const hashInicial = location.hash;
+    void aplicarHash().catch((e) => { console.error(e); return false; }).then((aplicado) => {
+      if (location.hash === hashInicial) animacaoDeEntrada(aplicado);
+      else fecharAbertura();
+    });
+    // Primeiro desenha o campus. O Worker recebe o inventário depois que as plantas chegam.
+    const agendar = window.requestIdleCallback || ((f: () => void) => setTimeout(f, 350));
+    mapa.once('render', () => agendar(() => {
+      void carregarPlantasSegundoPlano().then(iniciarWorkerRotas).catch((e) => console.warn('plantas internas:', e));
+    }, {timeout: 1600}));
     // Créditos num "i": o texto só aparece quando a pessoa toca (OSM e Esri pedem o crédito acessível).
     const creditos = mapa.getContainer().querySelector('.maplibregl-ctrl-attrib');
     creditos?.querySelector('.maplibregl-ctrl-attrib-button')?.addEventListener('click', () => creditos!.classList.toggle('cp-aberto'));
     // Links internos (ex.: "Ver no mapa" do assistente) trocam só o #: abre a sala sem recarregar.
-    addEventListener('hashchange', () => { try { aplicarHash(); } catch (e) { console.error(e); } });
+    addEventListener('hashchange', () => { void aplicarHash().catch(console.error); });
     // Navegação: gesto da pessoa no mapa para de puxar a câmera para o GPS.
     mapa.on('movestart', (ev) => { if (ev.originalEvent) pararDeSeguir(); });
 

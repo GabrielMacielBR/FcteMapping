@@ -1,5 +1,3 @@
-// Mesma ordem das folhas de estilo de antes: MapLibre primeiro, as regras do app por cima.
-import '../shared/maplibre.ts';
 import '../styles/tokens.css';
 import '../styles/abertura.css';
 import '../styles/campus.css';
@@ -9,28 +7,34 @@ import '../styles/config.css';
 // Barra de abas e telas do app (Figma "Milton · Design System").
 import '../app/main.tsx';
 
-// Motor do mapa: MapLibre (padrão) ou o novo em Three.js, em migração (?motor=three).
-const MOTOR_THREE = new URLSearchParams(location.search).get('motor') === 'three';
-if (MOTOR_THREE) import('../mapa3d/main.ts');
-else import('./campus.ts');
+const parametros = new URLSearchParams(location.search);
+const motorThree = parametros.get('motor') === 'three';
+const perguntaDireta = parametros.has('pergunta');
+let mapaSolicitado = false;
 
-// Carrega os módulos auxiliares em idle/segundo plano para liberar banda e CPU para o mapa
-const carregarAuxiliares = () => {
-  import('./ru_cartao.ts');
-  import('./config.ts');
-  import('./chat.tsx');
-};
+function iniciarMapaVisivel() {
+  // O chat também consulta o mapa para localizar salas e calcular rotas.
+  const usaMapa = !document.body.hasAttribute('data-mapa-encoberto')
+    || document.body.dataset.aba === 'milton' || perguntaDireta;
+  if (mapaSolicitado || !usaMapa) return;
+  mapaSolicitado = true;
+  if (motorThree) void import('../mapa3d/main.ts');
+  else void import('./campus.ts');
 
-if (new URLSearchParams(location.search).has('pergunta')) {
-  import('./chat.tsx');
-  import('./ru_cartao.ts');
-  import('./config.ts');
-} else {
   const agendar = window.requestIdleCallback || ((f: () => void) => setTimeout(f, 1000));
-  agendar(carregarAuxiliares, {timeout: 2500});
-
-  const abrirChatUrgente = () => { import('./chat.tsx').then(() => window.milton?.abrir()); };
-  document.getElementById('abrir-assistente')?.addEventListener('click', abrirChatUrgente, {once: true});
-  document.getElementById('abrir-assistente-2')?.addEventListener('click', abrirChatUrgente, {once: true});
-  document.getElementById('config')?.addEventListener('click', () => { import('./config.ts'); }, {once: true});
+  agendar(() => {
+    void import('./ru_cartao.ts');
+    void import('./config.ts');
+    void import('./chat.tsx');
+  }, {timeout: 2500});
 }
+addEventListener('mapa-visibilidade', iniciarMapaVisivel);
+
+if (perguntaDireta) void import('./chat.tsx');
+
+const abrirChatUrgente = () => { void import('./chat.tsx').then(() => window.milton?.abrir()); };
+document.getElementById('abrir-assistente')?.addEventListener('click', abrirChatUrgente, {once: true});
+document.getElementById('abrir-assistente-2')?.addEventListener('click', abrirChatUrgente, {once: true});
+document.getElementById('config')?.addEventListener('click', () => {
+  if (!window.configFcte) void import('./config.ts').then(() => window.configFcte?.abrir());
+}, {once: true});

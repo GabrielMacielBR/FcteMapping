@@ -58,7 +58,17 @@ function App() {
   useEffect(() => {
     document.body.dataset.aba = aba;
     document.body.classList.toggle('app-tela-aberta', Boolean(Componente));
-  }, [aba, Componente]);
+    const painelLateral = matchMedia('(min-width:900px)');
+    const three = new URLSearchParams(location.search).get('motor') === 'three';
+    const atualizar = () => {
+      const cobreMapa = Boolean(Componente) && tela !== 'avaliar/aula' && !(three && painelLateral.matches);
+      document.body.toggleAttribute('data-mapa-encoberto', cobreMapa);
+      dispatchEvent(new Event('mapa-visibilidade'));
+    };
+    atualizar();
+    painelLateral.addEventListener('change', atualizar);
+    return () => painelLateral.removeEventListener('change', atualizar);
+  }, [aba, Componente, tela]);
 
   // O Milton da barra acompanha o humor do chat (pensando, feliz...); com a conversa aberta,
   // a aba ativa é a do Milton.
@@ -68,12 +78,6 @@ function App() {
     addEventListener('milton-humor', f);
     addEventListener('milton-chat', g);
     return () => { removeEventListener('milton-humor', f); removeEventListener('milton-chat', g); };
-  }, []);
-
-  // Primeira visita: boas-vindas do Milton (uma vez por aparelho), menos em links diretos.
-  useEffect(() => {
-    if (!tela && !location.hash && !new URLSearchParams(location.search).has('pergunta') && primeiraVisita()) irPara('boas-vindas', {substituir: true});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
@@ -93,4 +97,10 @@ function App() {
 }
 
 const raiz = document.getElementById('app-raiz');
-if (raiz) createRoot(raiz).render(<App />);
+if (raiz) {
+  const parametros = new URLSearchParams(location.search);
+  if (!parametros.get('tela') && !location.hash && !parametros.has('pergunta') && primeiraVisita()) {
+    irPara('boas-vindas', {substituir: true});
+  }
+  createRoot(raiz).render(<App />);
+}

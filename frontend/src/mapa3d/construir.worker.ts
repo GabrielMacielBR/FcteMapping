@@ -5,6 +5,8 @@
    Cores: paleta "pintada" do design system (papel, sálvia, ipê, terracota). */
 import {Earcut} from 'three/src/extras/Earcut.js';
 import {paraLocal, type LngLat} from './geo.ts';
+import {centroAnel, contem, envelope, type Edificio, type Faixa} from './plantas.ts';
+import {infoDe} from '../shared/ambientes.ts';
 
 type Anel = LngLat[];
 interface Feicao {type: 'Feature'; geometry: {type: string; coordinates: unknown}; properties: Record<string, unknown>}
@@ -79,7 +81,7 @@ function plano(m: Malha, poligono: Anel[], y: number, c: [number, number, number
 function prisma(m: Malha, linhas: number[], poligono: Anel[], base: number, topo: number, corParede: [number, number, number],
   corTopo: [number, number, number], id: number, comLinhas: boolean) {
   if (topo - base < 0.01) return;
-  for (const anel of poligono) {
+  for (const [indiceAnel, anel] of poligono.entries()) {
     const pts = anel.map(paraLocal);
     if (pts.length > 1 && pts[0][0] === pts.at(-1)![0] && pts[0][1] === pts.at(-1)![1]) pts.pop();
     const n = pts.length;
@@ -87,17 +89,17 @@ function prisma(m: Malha, linhas: number[], poligono: Anel[], base: number, topo
     // área com sinal para saber o sentido do anel (paredes viradas para fora)
     let area = 0;
     for (let i = 0; i < n; i++) { const [x1, z1] = pts[i], [x2, z2] = pts[(i + 1) % n]; area += x1 * z2 - x2 * z1; }
-    const horario = area > 0;
+    const faceExterna = (area > 0) === (indiceAnel === 0);
     for (let i = 0; i < n; i++) {
       const [x1, z1] = pts[i], [x2, z2] = pts[(i + 1) % n];
       const dx = x2 - x1, dz = z2 - z1, len = Math.hypot(dx, dz) || 1;
-      const s = horario ? 1 : -1;
-      const nrm: [number, number, number] = [(-dz / len) * s, 0, (dx / len) * s];
+      const s = faceExterna ? 1 : -1;
+      const nrm: [number, number, number] = [(dz / len) * s, 0, (-dx / len) * s];
       // sombra suave pintada: paredes um pouco mais escuras embaixo (só a cor, sem custo de luz)
       const embaixo: [number, number, number] = [corParede[0] * .9, corParede[1] * .9, corParede[2] * .92];
       const a = m.vert(x1, base, z1, nrm, embaixo, id), b = m.vert(x2, base, z2, nrm, embaixo, id);
       const c = m.vert(x2, topo, z2, nrm, corParede, id), d = m.vert(x1, topo, z1, nrm, corParede, id);
-      if (horario) m.idx.push(a, c, b, a, d, c); else m.idx.push(a, b, c, a, c, d);
+      if (faceExterna) m.idx.push(a, c, b, a, d, c); else m.idx.push(a, b, c, a, c, d);
       if (comLinhas) {
         linhas.push(x1, topo, z1, x2, topo, z2);
         // aresta vertical só onde a parede dobra (canto de verdade, não curva suave)
@@ -120,7 +122,64 @@ async function lerJson(url: string): Promise<Colecao | null> {
   try { const r = await fetch(url); return r.ok ? await r.json() : null; } catch { return null; }
 }
 
-self.onmessage = async () => {
+async function carregarInterior(id: string) {
+  const resposta = await fetch('/api/plantas/' + encodeURIComponent(id));
+  if (!resposta.ok) throw new Error('Planta indisponível');
+  const doc = await resposta.json() as Colecao & {properties: {andares: {nivel: number; nome: string}[]; referencia_vertical_m?: number; pe_direito?: number}};
+  const ref = doc.properties.referencia_vertical_m ?? 0, pe = doc.properties.pe_direito ?? 4.1;
+  const pisos = doc.properties.andares.map(({nivel, nome}) => {
+    const m = new Malha(), laje = ref + nivel * pe, piso = laje + .12;
+    const features = doc.features.filter(f => f.properties.andar === nivel);
+    const ambientes = features.filter(f => f.properties.tipo === 'ambiente');
+    const salas = ambientes.map(f => {
+      const p = f.properties, info = infoDe(p);
+      return {codigo: String(p.id), nome: String(p.nome || p.id), nomeado: !!p.nomeado,
+        centro: p.rotulo as LngLat || centroAnel(aneis(f.geometry)[0][0]),
+        altura: piso + Number(p.rampa_id ? .2 : p.altura_m ?? info.altura), area: Number(p.area_m2),
+        categoria: info.um, icone: info.icone, cor: info.cor};
+    });
+    const ids = new Map(ambientes.map((f, i) => [f.properties.id, i + 1]));
+    const rampas = new Map(ambientes.filter(f => f.properties.rampa_id).map(f => [f.properties.rampa_id, ids.get(f.properties.id)!]));
+    for (const f of features) {
+      const p = f.properties, info = infoDe(p);
+      const origem = ref + Number(p.andar_origem ?? Math.max(0, nivel - 1)) * pe + .12;
+      let base = piso, topo: number, tinta: string;
+      let sala = ids.get(p.ambiente_id) ?? 0;
+      switch (p.tipo) {
+        case 'piso':
+          base = nivel === 0 ? 0 : laje; topo = piso + Number(p.altura_m ?? 0); tinta = '#d9dde3'; break;
+        case 'ambiente':
+          if (p.rampa_id || p.modelo_id) continue;
+          base += Number(p.base_m ?? 0); topo = piso + Number(p.altura_m ?? info.altura);
+          tinta = String(p.cor_hex ?? info.cor); sala = ids.get(p.id)!; break;
+        case 'porta':
+          topo = piso + .2; tinta = '#fbf8f1'; break;
+        case 'degrau': {
+          const h = Number(p.altura_escada ?? pe);
+          base = origem + .2 + Number(p.base_subida ?? 0) * h;
+          topo = origem + .2 + Number(p.subida) * h; tinta = '#f29a6c'; break;
+        }
+        case 'rampa_trecho':
+          base = origem + Number(p.base_m); topo = origem + Number(p.altura_m);
+          tinta = String(p.cor_hex ?? '#f6c177'); sala = rampas.get(p.rampa_id) ?? 0; break;
+        case 'elemento_3d':
+          base += Number(p.base_m); topo = piso + Number(p.altura_m); tinta = String(p.cor_hex ?? '#72787b'); break;
+        default: continue;
+      }
+      const cor = rgb(tinta);
+      for (const pol of aneis(f.geometry)) prisma(m, [], pol, base, topo, cor, cor, sala, false);
+    }
+    return {nivel, nome, salas, buffers: m.pronto()};
+  });
+  (self as unknown as Worker).postMessage({pisos}, pisos.flatMap(p => Object.values(p.buffers).map(a => a.buffer)));
+}
+
+self.onmessage = async ({data}) => {
+  if (data?.planta) {
+    try { await carregarInterior(data.planta); }
+    catch { self.postMessage({erro: true}); }
+    return;
+  }
   const t0 = performance.now();
   const [campus, chao, exteriores, viaduto] = await Promise.all([
     lerJson('/assets/data/campus.geojson'), lerJson('/assets/data/chao.geojson'),
@@ -170,8 +229,29 @@ self.onmessage = async () => {
 
   // prédios: o modelo detalhado (exteriores) onde existe; o bloco simples nos outros
   const comExterior = new Set((exteriores?.features || []).map((f) => String(f.properties.predio)));
+  const edificios: Edificio[] = [];
+  const donos = new Map<string, string>();
+  for (const f of campus?.features || []) {
+    const p = f.properties, anel = aneis(f.geometry)[0]?.[0];
+    if (p.predio && anel) edificios.push({id: String(p.predio), nome: String(p.nome), anel: envelope(anel), centro: centroAnel(anel), altura: Number(p.altura) || 3});
+  }
+  for (const f of campus?.features || []) {
+    const anel = aneis(f.geometry)[0]?.[0];
+    if (f.properties.tipo !== 'predio' || f.properties.predio || !anel) continue;
+    const praca = edificios.find(e => e.id.startsWith('praca-containers-') && contem(e.anel, centroAnel(anel)));
+    if (praca) donos.set(String(f.properties.id), praca.id);
+  }
+  const faixas: Faixa[] = [];
+  function registrar(chave: string) {
+    const dono = donos.get(chave) || chave;
+    const ultima = faixas.at(-1);
+    if (ultima?.dono === dono) return;
+    if (ultima) { ultima.fim = predios.idx.length; ultima.linhaFim = linhas.length / 3; }
+    faixas.push({dono, inicio: predios.idx.length, fim: 0, linhaInicio: linhas.length / 3, linhaFim: 0});
+  }
   for (const f of exteriores?.features || []) {
     const p = f.properties, chave = String(p.predio);
+    registrar(chave);
     const id = idPredio(chave, nomePor.get(chave) || chave);
     const base = Number(p.base_m) || 0, topo = Number(p.altura_m) || 0;
     const cor = pintado(String(p.cor_hex || '#d8d2c4'));
@@ -180,11 +260,13 @@ self.onmessage = async () => {
   }
   for (const f of campus?.features || []) {
     const p = f.properties;
-    if (p.tipo !== 'predio' || comExterior.has(String(p.predio))) continue;
     const chave = String(p.predio || p.id);
+    if (p.tipo !== 'predio' || comExterior.has(chave)) continue;
+    registrar(chave);
     const id = idPredio(chave, String(p.nome || chave));
     for (const pol of aneis(f.geometry)) prisma(predios, linhas, pol, 0, Number(p.altura) || 6, pintado('#e3d5bb', .1), pintado('#c9b48f', .1), id, true);
   }
+  registrar('');
   for (const f of viaduto?.features || []) {
     const p = f.properties;
     for (const pol of aneis(f.geometry)) prisma(predios, linhas, pol, Number(p.base_m) || 0, Number(p.altura_m) || 0, pintado(String(p.cor_hex || '#8a8f98'), .2), pintado(String(p.cor_hex || '#8a8f98'), .15), 0, p.tipo === 'tabuleiro');
@@ -200,9 +282,11 @@ self.onmessage = async () => {
     }
   }
   const t2 = performance.now();
+  faixas.at(-1)!.fim = predios.idx.length;
+  faixas.at(-1)!.linhaFim = linhas.length / 3;
   const s = solo.pronto(), m = marcas.pronto(), pr = predios.pronto();
   const ln = new Float32Array(linhas), ar = new Float32Array(arvores), ca = new Float32Array(carros), po = new Float32Array(postes);
   const transferir = [s, m, pr].flatMap((x) => [x.pos.buffer, x.nor.buffer, x.cor.buffer, x.idx.buffer, x.id.buffer]).concat([ln.buffer, ar.buffer, ca.buffer, po.buffer]);
-  (self as unknown as Worker).postMessage({solo: s, marcas: m, predios: pr, linhas: ln, arvores: ar, carros: ca, postes: po, nomesPredios, caixa,
+  (self as unknown as Worker).postMessage({solo: s, marcas: m, predios: pr, linhas: ln, arvores: ar, carros: ca, postes: po, nomesPredios, caixa, edificios, faixas,
     tempos: {baixar: Math.round(t1 - t0), montar: Math.round(t2 - t1)}}, transferir as Transferable[]);
 };
