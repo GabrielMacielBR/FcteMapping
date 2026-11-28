@@ -9,7 +9,8 @@ import type {Alvo, Linha, ResultadoRota, Rota} from '../campus/rotas.ts';
 import {entenderFrase, lerHashRota, montarHashRota} from '../campus/rotavista.ts';
 import {criarGpsCampus} from '../campus/gps.ts';
 import {registrarNavegacaoChat} from '../campus/navegacao_chat.ts';
-import {iconeHtml, infoDe} from '../shared/ambientes.ts';
+import {infoDe} from '../shared/ambientes.ts';
+import {iconeHtml} from '../shared/icone-ambiente.ts';
 import {tipoDoPredio} from '../campus/predios_icones.ts';
 import {imgFigma} from '../ui/figma-urls.ts';
 import type {Colecao, Feicao, LngLat, Planta} from '../shared/tipos.ts';
@@ -447,8 +448,49 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
   const gps = criarGpsCampus(() => navigator.geolocation, ({ponto}) => {
     meuPonto = ponto;
     mapa.marcador('eu', [ponto[0], ponto[1], .3], marcaEu);
-    if (navegando && seguirGps) seguirPosicao(ponto);
+    if (navegando && seguirGps) {
+      seguirPosicao(ponto);
+      conferirRota(ponto);
+      if (rota?.resultado) acompanharAndar(trechoMaisPerto(ponto, rota.resultado));
+    }
   });
+  /* Saiu do caminho (mais de 15 m em duas leituras seguidas): refaz a rota a partir daqui,
+     como no mapa MapLibre. Chegou a menos de 10 m do fim: encerra. */
+  let foraDaRota = 0, ultimoRecalculo = 0;
+  function distanciaAteRota(p: LngLat, r: Rota): number {
+    const [px, pz] = paraLocal(p);
+    let min = Infinity;
+    for (const l of r.linhas as Linha[]) {
+      const c = l.geometry.coordinates.map((x) => paraLocal(x));
+      for (let i = 1; i < c.length; i++) {
+        const [ax, az] = c[i - 1], [bx, bz] = c[i];
+        const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / ((dx * dx + dz * dz) || 1)));
+        min = Math.min(min, Math.hypot(px - (ax + dx * t), pz - (az + dz * t)));
+      }
+    }
+    return min;
+  }
+  function conferirRota(p: LngLat) {
+    const r = rota?.resultado;
+    if (!r || !rota) return;
+    if (metros(p, r.destino) < 10) { pararNavegacao(); aviso(`Chegamos! ${rota.destino?.nome || ''}`, 5000); return; }
+    foraDaRota = distanciaAteRota(p, r) > 15 ? foraDaRota + 1 : 0;
+    if (foraDaRota < 2 || Date.now() - ultimoRecalculo < 8000) return;
+    foraDaRota = 0;
+    ultimoRecalculo = Date.now();
+    rota.origem = {tipo: 'ponto', lngLat: p, nome: 'Sua localização'};
+    atualizarCampos();
+    aviso('Você saiu do caminho. Refazendo a rota…', 2500);
+    const vez0 = vez;
+    void pedirRota(rota.origem, rota.destino!, rota.acessivel).then((res) => {
+      if (!rota || vez0 !== vez || !res || 'erro' in res || !res.linhas?.length) return;
+      rota.resultado = res;
+      const {trechos} = trechosDa(res);
+      mapa.rota(trechos);
+      $('r-tempo').textContent = `${res.minutos} min`;
+      $('r-distancia').textContent = `${distTexto(res.metros)} a pé${rota.acessivel ? ' · sem escadas' : ''}`;
+    });
+  }
   function vigiar() {
     if (vigia !== null || !navigator.geolocation) return;
     vigia = navigator.geolocation.watchPosition((p) => gps.registrar(p), () => {}, {enableHighAccuracy: true, maximumAge: 4000});
@@ -537,14 +579,38 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
   }
   campo.addEventListener('blur', () => { setTimeout(() => { if (!escolhendo) campo.placeholder = 'Para onde vamos?'; }, 200); });
 
-  function trechosDa(r: Rota): {trechos: TrechoRota[]; pontos: [number, number, number][]} {
-    const trechos: TrechoRota[] = [], pontos: [number, number, number][] = [];
+  function trechosDa(r: Rota): {trechos: TrechoRota[]; pontos: [number, number, number][]; onde: {predio: string; andar: number}[]} {
+    const trechos: TrechoRota[] = [], pontos: [number, number, number][] = [], onde: {predio: string; andar: number}[] = [];
     for (const l of r.linhas as Linha[]) {
       const y = alturaPiso(l.properties.predio, l.properties.andar);
-      const t: TrechoRota = l.geometry.coordinates.map((c) => { const [x, z] = paraLocal(c); pontos.push([c[0], c[1], y]); return [x, y, z]; });
+      const t: TrechoRota = l.geometry.coordinates.map((c) => {
+        const [x, z] = paraLocal(c);
+        pontos.push([c[0], c[1], y]);
+        onde.push({predio: l.properties.predio, andar: l.properties.andar});
+        return [x, y, z];
+      });
       trechos.push(t);
     }
-    return {trechos, pontos};
+    return {trechos, pontos, onde};
+  }
+  /* Andar acompanha a rota: entrando num prédio ou trocando de andar (escada, rampa,
+     elevador), o interior mostra o piso daquele trecho. */
+  let andarAtual = '';
+  function acompanharAndar(o: {predio: string; andar: number} | undefined) {
+    if (!o || !o.predio) { andarAtual = ''; return; }
+    const chave = `${o.predio}:${o.andar}`;
+    if (chave === andarAtual) return;
+    andarAtual = chave;
+    mapa.andar(o.predio, o.andar);
+  }
+  function trechoMaisPerto(p: LngLat, r: Rota) {
+    const {pontos, onde} = trechosDa(r);
+    let melhor = 0, min = Infinity;
+    for (let i = 0; i < pontos.length; i++) {
+      const d = metros(p, [pontos[i][0], pontos[i][1]]);
+      if (d < min) { min = d; melhor = i; }
+    }
+    return onde[melhor];
   }
   function pino(classe: string, icone: string) {
     const el = document.createElement('div');
@@ -682,7 +748,8 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
       return;
     }
     // Sem GPS: prévia andando pela linha (6x a velocidade de caminhada).
-    const {pontos} = trechosDa(r);
+    const {pontos, onde} = trechosDa(r);
+    andarAtual = '';
     const acum = [0];
     for (let i = 1; i < pontos.length; i++) acum.push(acum[i - 1] + metros([pontos[i - 1][0], pontos[i - 1][1]], [pontos[i][0], pontos[i][1]]));
     const total = acum[acum.length - 1] || 1;
@@ -699,6 +766,7 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
       const p: [number, number, number] = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k + .4];
       mapa.marcador('previa', p, marca);
       marcarPasso(s);
+      acompanharAndar(onde[k < .5 ? i - 1 : i]);
       if (agora - ultimaCamera > 650) { ultimaCamera = agora; seguirPosicao([p[0], p[1]]); }
       if (s >= total) { pararNavegacao(); aviso(`Chegamos! ${rota?.destino?.nome || ''}`, 5000); return; }
       previa = requestAnimationFrame(passo);

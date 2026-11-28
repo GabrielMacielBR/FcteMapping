@@ -11,10 +11,11 @@
    Contas puras em sol.js. Chamado por campus.js depois de montar as camadas. */
 
 import {FIGMA_DE, imgFigma} from '../ui/figma-urls.ts';
+import {JANELA, VIDROS, pontosDeLuz} from './luzes.ts';
 import {posicaoSol, posicaoLua, ambiente, climaDoCodigo, SIMULACOES, horaHoje, rumoDoVento, misturar} from './sol.ts';
 import type {Ambiente, Astro, Tempo} from './sol.ts';
 import type {MapLibre} from '../shared/maplibre.ts';
-import type {Colecao, Feicao, LngLat} from '../shared/tipos.ts';
+import type {Colecao} from '../shared/tipos.ts';
 
 // Resposta do Open-Meteo e expressões do MapLibre: formatos abertos.
 type Json = any;
@@ -45,68 +46,19 @@ const VELHO_MS = 3 * 3600e3;          // previsão guardada com mais de 3 h não
 const BLOCOS = ['chao-3d', 'viaduto', 'predios', 'predios-telhado', 'exteriores'];
 const COR: Record<string, string> = {'fill-extrusion': 'fill-extrusion-color', fill: 'fill-color', line: 'line-color', background: 'background-color'};
 const LAMPADA = '#ffe9b0';
-const JANELA = '#ffcf7a';
 // Peças que são lâmpadas ou vidro (chao3d.js e scripts/modelos_paisagismo.py).
 const ACENDE: Record<string, [Json, string, string]> = {
   'chao-3d': [['all', ['==', ['get', 'tipo'], 'poste'], ['==', ['get', 'cor_hex'], '#e9e6d8']], LAMPADA, 'luzes'],
   exteriores: [['all', ['==', ['get', 'parte'], 'detalhe'], ['in', ['get', 'cor_hex'], ['literal', ['#d9dcd8', '#f6f3e8']]]], LAMPADA, 'luzes'],
 };
-const VIDROS = ['janela', 'vidro'];
 
 const reduzMovimento = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const lerCache = (): Guardado | null => { try { return JSON.parse(localStorage.getItem(CHAVE) || 'null'); } catch { return null; } };
 const gravarCache = (v: Guardado) => { try { localStorage.setItem(CHAVE, JSON.stringify(v)); } catch { /* modo privado */ } };
 
-/* ================================================================ pontos de luz */
+/* Pontos de luz: src/campus/luzes.ts (também usado pelo mapa Three.js). */
+export {pontosDeLuz};
 
-function metrosPorGrau(lat: number): [number, number] { return [111320 * Math.cos((lat * Math.PI) / 180), 110574]; }
-
-/** Pontos de luz no chão: postes, abrigos, luminárias dos pátios e vidraças. */
-export function pontosDeLuz(chao: Colecao | null | undefined, exteriores: Colecao | null | undefined): Colecao {
-  const pts: Feicao[] = [];
-  const ponto = (c: LngLat, raio: number, forca: number, cor: string, nucleo = false) => pts.push({type: 'Feature',
-    properties: {raio, forca, cor, nucleo}, geometry: {type: 'Point', coordinates: c}});
-  for (const f of chao?.features || []) {
-    const t = f.properties.tipo, c = f.geometry.coordinates;
-    // Poço de luz de um poste de rua: ~8 m de raio, suave (com muitos postes, halos fortes se somavam).
-    if (t === 'poste') {
-      ponto(c, 8, 0.5, '#ffcf85', true);
-      // ~5% dos postes têm lâmpada com defeito e piscam à noite (sempre os mesmos, pela posição).
-      const h = Math.abs(Math.sin(c[0] * 91731.7 + c[1] * 47123.3) * 10000) % 1;
-      if (h < 0.05) pts.at(-1)!.properties.pisca = true;
-    }
-    else if (t === 'ponto_onibus') ponto(c, 4, 0.6, '#f4f1ff', true);
-    else if (t === 'guarita') ponto(c, 9, 0.6, '#ffe2a8', true);
-  }
-  // Luminárias dos pátios: várias peças empilhadas por luminária; junta pelo centro (~0,5 m).
-  const lampadas = new Map<string, LngLat>();
-  for (const f of exteriores?.features || []) {
-    const p = f.properties;
-    const anel: LngLat[] | undefined = f.geometry.type === 'Polygon' ? f.geometry.coordinates[0] : f.geometry.coordinates?.[0]?.[0];
-    if (!anel) continue;
-    if (p.parte === 'detalhe' && (p.cor_hex === '#d9dcd8' || p.cor_hex === '#f6f3e8')) {
-      const n = anel.length - 1 || 1;
-      const c: LngLat = [anel.slice(0, n).reduce((s, q) => s + q[0], 0) / n, anel.slice(0, n).reduce((s, q) => s + q[1], 0) / n];
-      const chave = `${Math.round(c[0] * 2e5)}:${Math.round(c[1] * 2e5)}`;
-      if (!lampadas.has(chave)) lampadas.set(chave, c);
-    } else if (VIDROS.includes(p.parte)) {
-      // Luz que sai da vidraça: pontos a cada ~6 m ao longo do contorno.
-      const [kx, ky] = metrosPorGrau(anel[0][1]);
-      for (let i = 0; i + 1 < anel.length; i++) {
-        const [a, b] = [anel[i], anel[i + 1]];
-        const m = Math.hypot((b[0] - a[0]) * kx, (b[1] - a[1]) * ky);
-        if (m < 2) continue;
-        const k = Math.ceil(m / 6);
-        for (let j = 0; j < k; j++) {
-          const t = (j + 0.5) / k;
-          ponto([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], 5, 0.35, JANELA);
-        }
-      }
-    }
-  }
-  for (const c of lampadas.values()) ponto(c, 6, 0.75, '#ffe2a8', true);
-  return {type: 'FeatureCollection', features: pts};
-}
 
 /* ================================================================ cor dos blocos */
 

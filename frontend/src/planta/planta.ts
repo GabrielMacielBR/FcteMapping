@@ -4,7 +4,8 @@
 
 import * as db from '../coleta/db.ts';
 import {CENTRO_FGA, caixaDe, cantosFundo, alturaNoAndar, andarDaLigacao} from '../shared/geoplanta.ts';
-import {CATEGORIAS, DISCRETOS, infoDe, elevacaoSelecao, alturaDoRotulo, iconeHtml} from '../shared/ambientes.ts';
+import {CATEGORIAS, DISCRETOS, infoDe, elevacaoSelecao, alturaDoRotulo} from '../shared/ambientes.ts';
+import {iconeHtml} from '../shared/icone-ambiente.ts';
 import {instalarRotulosElevados} from '../campus/rotulos3d.ts';
 import maplibregl, {type MapLibre} from '../shared/maplibre.ts';
 import {$, msg, type Json} from '../shared/dom.ts';

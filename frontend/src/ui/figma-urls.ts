@@ -1,7 +1,9 @@
 /* URLs dos ícones exportados do Figma (src/ui/figma), para o React (Icone.tsx) e para o código
    sem React (mapa, listas, clima). Os ícones já vêm coloridos, com contorno e borda creme:
    não precisam de fundo colorido atrás (ver .icone-figma em ui.css). */
-const URLS = import.meta.glob('./figma/**/*.svg', {query: '?url', import: 'default', eager: true}) as Record<string, string>;
+// Fora do Vite (testes no Node importando clima.ts), import.meta.glob não existe: fica sem ícones.
+let URLS: Record<string, string> = {};
+try { URLS = import.meta.glob('./figma/**/*.svg', {query: '?url', import: 'default', eager: true}) as Record<string, string>; } catch { /* Node */ }
 const MAPA: Record<string, string> = {};
 for (const [caminho, url] of Object.entries(URLS)) MAPA[caminho.replace('./figma/', '').replace('.svg', '')] = url;
 

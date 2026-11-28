@@ -6,7 +6,8 @@
      até uma sala, atravessando prédios e andares (rotas.js). Localização e rota podem
      ser compartilhadas por link. */
 
-import {CATEGORIAS, DISCRETOS, iconeHtml, infoDe, elevacaoSelecao, alturaDoRotulo} from '../shared/ambientes.ts';
+import {CATEGORIAS, DISCRETOS, infoDe, elevacaoSelecao, alturaDoRotulo} from '../shared/ambientes.ts';
+import {iconeHtml} from '../shared/icone-ambiente.ts';
 import {instalarRotulosElevados} from './rotulos3d.ts';
 import {criarMotor, dentroDe, femininoPredio} from './rotas.ts';
 import {alturaNoAndar} from '../shared/geoplanta.ts';

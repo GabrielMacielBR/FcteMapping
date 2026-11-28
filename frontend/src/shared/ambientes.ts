@@ -1,7 +1,6 @@
 /* Tipos de ambiente: nome, cor e altura do bloco no 3D, ícone do rótulo.
    Usado pelo mapa interno (planta) e pelo mapa do campus, para a
    mesma sala aparecer igual nos dois. */
-import {FIGMA_DE, imgFigma} from '../ui/figma-urls.ts';
 import type {Props} from './tipos.ts';
 
 export interface Categoria {
@@ -46,13 +45,6 @@ export function alturaDoRotulo(p: Props, meta: Props, selecionado = false): numb
     && ![...DISCRETOS, 'rampa', 'escada'].includes(p.categoria) ? .8 : 0;
   return (meta.referencia_vertical_m || 0) + p.andar * (meta.pe_direito || 4.1)
     + .12 + topo + realce;
-}
-
-/** Ícone de um ambiente: o do Figma quando existe (src/ui/figma), senão o desenho antigo (rampa). */
-export function iconeHtml(chave: string | undefined, px = 24): string {
-  if (!chave) return '';
-  const nome = FIGMA_DE[chave];
-  return (nome && imgFigma(nome, px)) || ICONES[chave] || '';
 }
 
 export const ICONES: Record<string, string> = {

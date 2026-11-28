@@ -19,9 +19,10 @@ export interface Geometria {
   edificios: Edificio[]; faixas: Faixa[];
   solo: Buffers; marcas: Buffers; predios: Buffers; linhas: Float32Array;
   arvores: Float32Array; carros: Float32Array; postes: Float32Array;
+  luzes?: Float32Array;
   nomesPredios: {id: string; nome: string}[]; caixa: number[]; tempos: {baixar: number; montar: number};
 }
-export interface Buffers {pos: Float32Array; nor: Float32Array; cor: Float32Array; idx: Uint16Array | Uint32Array; id: Float32Array}
+export interface Buffers {pos: Float32Array; nor: Float32Array; cor: Float32Array; idx: Uint16Array | Uint32Array; id: Float32Array; luz?: Float32Array}
 
 const CELULAR = matchMedia('(max-width: 899px), (pointer: coarse)').matches;
 const REDUZIDO = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -61,6 +62,18 @@ const PINCEL = texturaPincel();
 type Uniformes = {uTempo: {value: number}};
 const uniformes: Uniformes = {uTempo: {value: 0}};
 
+/* Noite e tempo fechado (clima): a tinta escurece só a luz difusa dentro do shader; o que
+   brilha (janelas, lâmpadas, poços de luz) é somado depois e continua aceso. */
+const TINTA = {uTintaCor: {value: new THREE.Color('#ffffff')}, uTintaForca: {value: 0}, uJanelas: {value: 0}, uLampadas: {value: 0}};
+function comTinta(s: {uniforms: Record<string, unknown>; fragmentShader: string}, brilho = false) {
+  Object.assign(s.uniforms, TINTA);
+  s.fragmentShader = s.fragmentShader
+    .replace('#include <common>', '#include <common>\nuniform vec3 uTintaCor;\nuniform float uTintaForca;\nuniform float uJanelas;\nuniform float uLampadas;' + (brilho ? '\nvarying float vBrilho;' : ''))
+    .replace('#include <opaque_fragment>', `outgoingLight *= mix(vec3(1.0), uTintaCor, uTintaForca);
+      ${brilho ? `outgoingLight += diffuseColor.rgb * 0.0 + (step(.5, vBrilho) * step(vBrilho, 1.5) * uJanelas * vec3(1.0, .78, .42) + step(1.5, vBrilho) * uLampadas * vec3(1.0, .93, .74)) * 1.15;` : ''}
+      #include <opaque_fragment>`);
+}
+
 /** Material toon com pinceladas: manchas grandes + traços finos esticados (direção do "pincel"). */
 function toon(opcoes: THREE.MeshToonMaterialParameters, {escala = .045, forca = .14, tracos = .05} = {}): THREE.MeshToonMaterial {
   const m = new THREE.MeshToonMaterial({gradientMap: GRADIENTE, ...opcoes});
@@ -76,6 +89,7 @@ function toon(opcoes: THREE.MeshToonMaterialParameters, {escala = .045, forca = 
         float mancha = texture2D(uPincel, q * ${(escala / 4).toFixed(5)}).r;
         float traco = texture2D(uPincel, vec2(q.x * .9 + q.y * .35, q.y * 6.0) * .016).g;
         diffuseColor.rgb *= ${(1 - forca / 2).toFixed(3)} + ${forca.toFixed(3)} * mancha + ${tracos.toFixed(3)} * (traco - .5);`);
+    comTinta(s);
   };
   return m;
 }
@@ -96,6 +110,7 @@ function malha(b: Buffers, material: THREE.Material): THREE.Mesh {
   g.setAttribute('normal', new THREE.BufferAttribute(b.nor, 3));
   g.setAttribute('color', new THREE.BufferAttribute(b.cor, 3));
   g.setAttribute('idPredio', new THREE.BufferAttribute(b.id, 1));
+  if (b.luz) g.setAttribute('brilho', new THREE.BufferAttribute(b.luz, 1));
   g.setIndex(new THREE.BufferAttribute(b.idx, 1));
   g.computeBoundingSphere();
   return new THREE.Mesh(g, material);
@@ -212,18 +227,101 @@ function carros(dados: Float32Array): THREE.InstancedMesh | null {
   return im;
 }
 
-function postes(dados: Float32Array): THREE.InstancedMesh | null {
-  const n = dados.length / 3;
+/* Postes nos modelos do mapa MapLibre (chao.geojson): "via" (alto, braço com luminária),
+   "estacionamento" (alto, dois braços) e "caminho" (baixo, lanterna no topo). O fuste é uma
+   instância esticada na altura; a cabeça é outra, só posicionada no topo (não deforma). */
+function postes(dados: Float32Array): THREE.Group | null {
+  const N = 6, n = dados.length / N;
   if (!n) return null;
-  const g = mesclar([new THREE.CylinderGeometry(.09, .12, 1, 5).translate(0, .5, 0).toNonIndexed(), new THREE.SphereGeometry(.28, 6, 4).translate(0, 1.02, 0).toNonIndexed()]);
-  const im = new THREE.InstancedMesh(g, toon({color: '#5e584c'}), n);
+  const grupo = new THREE.Group();
+  const fuste = new THREE.InstancedMesh(new THREE.CylinderGeometry(.08, .13, 1, 6).translate(0, .5, 0), toon({color: '#5e6166'}), n);
+  const braco = (l: number) => [new THREE.BoxGeometry(.07, .07, l).translate(0, -.05, -l / 2).toNonIndexed(),
+    new THREE.BoxGeometry(.32, .12, .7).translate(0, -.16, -l).toNonIndexed()];
+  const cabecas = [
+    mesclar(braco(1)),                                                                            // via: um braço (escala no comprimento)
+    mesclar([...braco(1), ...braco(1).map((g) => g.clone().rotateY(Math.PI))]),                     // estacionamento: dois braços
+    mesclar([new THREE.CylinderGeometry(.18, .12, .32, 6).translate(0, -.1, 0).toNonIndexed(),     // caminho: lanterna
+      new THREE.ConeGeometry(.26, .16, 6).translate(0, .14, 0).toNonIndexed()]),
+  ];
+  const contagem = [0, 0, 0];
+  for (let i = 0; i < n; i++) contagem[Math.max(0, dados[i * N + 5])]++;
+  const malhasCabeca = cabecas.map((g, k) => new THREE.InstancedMesh(g, toon({color: '#dcd6c6'}), Math.max(1, contagem[k])));
+  const usados = [0, 0, 0];
   const o = new THREE.Object3D();
   for (let i = 0; i < n; i++) {
-    const h = dados[i * 3 + 2];
-    o.position.set(dados[i * 3], 0, dados[i * 3 + 1]); o.scale.set(1, h, 1); o.updateMatrix();
-    im.setMatrixAt(i, o.matrix);
+    const [x, z, h, b, rumo] = [dados[i * N], dados[i * N + 1], dados[i * N + 2], dados[i * N + 3], dados[i * N + 4]];
+    const m = Math.max(0, dados[i * N + 5]);
+    o.position.set(x, 0, z); o.rotation.set(0, 0, 0); o.scale.set(1, h, 1); o.updateMatrix();
+    fuste.setMatrixAt(i, o.matrix);
+    // braço aponta para o rumo (graus a partir do norte, sentido horário)
+    o.position.set(x, h, z); o.rotation.set(0, -THREE.MathUtils.degToRad(rumo), 0); o.scale.set(1, 1, m === 2 ? 1 : Math.max(.6, b)); o.updateMatrix();
+    malhasCabeca[m].setMatrixAt(usados[m]++, o.matrix);
   }
-  return im;
+  malhasCabeca.forEach((mh, k) => { mh.count = contagem[k]; mh.castShadow = true; });
+  fuste.castShadow = true;
+  grupo.add(fuste, ...malhasCabeca);
+  return grupo;
+}
+
+/* Luz da noite: poço de luz no chão (disco com falloff, soma de cores) e o núcleo brilhante
+   da lâmpada (ponto que sempre olha para a câmera). Tudo em 3 chamadas de desenho. */
+function luzesDaNoite(dados: Float32Array) {
+  const N = 10, n = dados.length / N;
+  const grupo = new THREE.Group();
+  grupo.visible = false;
+  if (!n) return {grupo, definir() {}, piscar() {}};
+  const uForca = {value: 0}, uPisca = {value: 0};
+  const disco = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+  const material = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: {uForca, uPisca},
+    vertexShader: `attribute vec3 aCor; attribute vec2 aForcaPisca; varying vec2 vUv; varying vec3 vCor; varying float vForca;
+      uniform float uForca; uniform float uPisca;
+      void main(){ vUv = uv * 2.0 - 1.0; vCor = aCor; vForca = aForcaPisca.x * (aForcaPisca.y > .5 ? uPisca : uForca);
+        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `varying vec2 vUv; varying vec3 vCor; varying float vForca;
+      void main(){ float d = length(vUv); if (d > 1.0) discard; float k = pow(1.0 - d, 1.8);
+        gl_FragColor = vec4(vCor * k * vForca * 1.5, 1.0); }`,
+  });
+  const pocos = new THREE.InstancedMesh(disco, material, n);
+  const cor = new Float32Array(n * 3), fp = new Float32Array(n * 2);
+  const o = new THREE.Object3D();
+  const cabecas: number[] = [], corCabeca: number[] = [], piscaCabeca: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const [x, z, raio, forca, r, g, b, nucleo, pisca, altura] = Array.from(dados.subarray(i * N, i * N + N));
+    o.position.set(x, .2, z); o.scale.set(raio, 1, raio); o.updateMatrix();
+    pocos.setMatrixAt(i, o.matrix);
+    cor.set([r, g, b], i * 3); fp.set([forca, pisca], i * 2);
+    if (nucleo) { cabecas.push(x, Math.max(.6, altura - .2), z); corCabeca.push(r, g, b); piscaCabeca.push(pisca); }
+  }
+  pocos.geometry.setAttribute('aCor', new THREE.InstancedBufferAttribute(cor, 3));
+  pocos.geometry.setAttribute('aForcaPisca', new THREE.InstancedBufferAttribute(fp, 2));
+  pocos.frustumCulled = false;
+  pocos.renderOrder = 2;
+  // núcleo: sprite redondo com halo (pontos com tamanho em metros)
+  const gPontos = new THREE.BufferGeometry();
+  gPontos.setAttribute('position', new THREE.Float32BufferAttribute(cabecas, 3));
+  gPontos.setAttribute('aCor', new THREE.Float32BufferAttribute(corCabeca, 3));
+  gPontos.setAttribute('aPisca', new THREE.Float32BufferAttribute(piscaCabeca, 1));
+  const matNucleo = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: {uForca, uPisca, uEscala: {value: 600}},
+    vertexShader: `attribute vec3 aCor; attribute float aPisca; varying vec3 vCor; varying float vForca; uniform float uForca; uniform float uPisca; uniform float uEscala;
+      void main(){ vCor = aCor; vForca = aPisca > .5 ? uPisca : uForca; vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = clamp(uEscala * 1.6 / -mv.z, 2.0, 46.0); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `varying vec3 vCor; varying float vForca;
+      void main(){ float d = length(gl_PointCoord - .5) * 2.0; if (d > 1.0) discard;
+        float k = smoothstep(1.0, 0.0, d); vec3 c = mix(vCor, vec3(1.0, .98, .9), smoothstep(.45, 0.0, d));
+        gl_FragColor = vec4(c * (k * k) * vForca * 1.4, 1.0); }`,
+  });
+  const nucleos = new THREE.Points(gPontos, matNucleo);
+  nucleos.frustumCulled = false;
+  nucleos.renderOrder = 3;
+  grupo.add(pocos, nucleos);
+  return {
+    grupo,
+    definir(forca: number) { uForca.value = forca; grupo.visible = forca > .01; },
+    piscar(valor: number) { uPisca.value = valor; },
+  };
 }
 
 /** Junta geometrias não indexadas com os mesmos atributos (posição, normal e, se houver, cor). */
@@ -267,6 +365,18 @@ export interface Mapa3D {
   marcador(id: string, ponto: [number, number, number] | null, el?: HTMLElement): void;
   /** Abre a ficha de uma sala no interior (quando o prédio abrir). */
   focarSala(predio: string, codigo: string): void;
+  /** Mostra um andar do prédio aberto (navegação: troca sozinho ao subir ou descer). */
+  andar(predio: string, nivel: number): void;
+  /** Sol/lua do clima (formato da luz do MapLibre: position = [raio, azimute, polar]). */
+  luz(l: {position?: number[]; color?: string; intensity?: number}): void;
+  /** Céu do clima (formato do céu do MapLibre). */
+  ceu(c: Record<string, unknown>): void;
+  /** Tinta do clima sobre a cena (noite, nuvem, chuva, neblina): cor e força 0..1. */
+  tinta(cor: string, forca: number): void;
+  /** Postes, luminárias e janelas acesos (0..1 cada, do clima: fotocélula e tempo fechado). */
+  luzes(postes: number, janelas: number): void;
+  /** Lâmpadas com defeito (≈5% dos postes): opacidade atual do pisca. */
+  pisca(valor: number): void;
   info(): Record<string, number>;
   aoClicarPredio(f: (p: {id: string; nome: string} | null, lngLat: LngLat | null) => void): void;
   destruir(): void;
@@ -315,10 +425,17 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
   const solo = malha(geo.solo, toon({vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1}, {escala: .06, forca: .16, tracos: .07}));
   solo.receiveShadow = true;
   cena.add(solo);
-  const marcas = malha(geo.marcas, new THREE.MeshBasicMaterial({vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2}));
+  const matMarcas = new THREE.MeshBasicMaterial({vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2});
+  matMarcas.onBeforeCompile = (s) => comTinta(s);
+  const marcas = malha(geo.marcas, matMarcas);
   cena.add(marcas);
 
   const matPredios = new THREE.MeshToonMaterial({gradientMap: GRADIENTE, vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1});
+  matPredios.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float brilho;\nvarying float vBrilho;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBrilho = brilho;');
+    comTinta(s, true);
+  };
   const predios = malha(geo.predios, matPredios);
   // Os brises são mais finos que um texel da sombra do campus. Na fachada,
   // usamos a luz toon e o degradê dos vértices; o prédio ainda sombreia o piso.
@@ -332,6 +449,8 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
   cena.add(linhas);
 
   for (const extra of [arvores(geo.arvores), carros(geo.carros), postes(geo.postes)]) if (extra) cena.add(extra);
+  const noite = luzesDaNoite(geo.luzes || new Float32Array());
+  cena.add(noite.grupo);
 
   // câmera e controles de mapa (arrastar move, dois dedos/botão direito giram e inclinam)
   const camera = new THREE.PerspectiveCamera(CAMPO_DE_VISAO, container.clientWidth / container.clientHeight, 2, 12000);
@@ -439,6 +558,7 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
   let coresOriginais: Float32Array | undefined;
   let posicoesOriginais: Float32Array | undefined;
   const matPiso = new THREE.MeshToonMaterial({gradientMap: GRADIENTE, vertexColors: true});
+  matPiso.onBeforeCompile = (s) => comTinta(s);
   function recortar(g: THREE.BufferGeometry, total: number, intervalos: number[][]) {
     g.clearGroups();
     let inicio = 0;
@@ -603,6 +723,41 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
     enquadrar,
     interior(ligado) { comInterior = ligado; acordar(); },
     focarSala(predio, codigo) { interno.focar(predio, codigo); acordar(); },
+    andar(predio, nivel) { interno.andar(predio, nivel); acordar(); },
+    tinta(cor, forca) {
+      TINTA.uTintaCor.value.set(cor);
+      TINTA.uTintaForca.value = Math.max(0, Math.min(.82, forca * .9));
+      acordar();
+    },
+    luzes(postesAcesos, janelas) {
+      TINTA.uJanelas.value = janelas;
+      TINTA.uLampadas.value = postesAcesos;
+      noite.definir(postesAcesos);
+      acordar();
+    },
+    pisca(valor) { noite.piscar(valor); acordar(); },
+    luz({position, color, intensity}) {
+      // Mesma convenção do MapLibre: azimute a partir do norte, no sentido horário; polar a partir do zênite.
+      if (position && position.length >= 3) {
+        const az = THREE.MathUtils.degToRad(position[1]), po = THREE.MathUtils.degToRad(Math.min(position[2], 88));
+        sol.position.set(Math.sin(po) * Math.sin(az) * 700, Math.cos(po) * 700 + 60, -Math.sin(po) * Math.cos(az) * 700);
+      }
+      if (color) sol.color.set(color);
+      if (intensity !== undefined) {
+        sol.intensity = .35 + intensity * 3.2;      // 0..1 do MapLibre -> luz toon
+        hemi.intensity = .45 + intensity * 1.1;
+      }
+      sombraPronta = false;
+      acordar();
+    },
+    ceu(c) {
+      const u = (malhaCeu.material as THREE.ShaderMaterial).uniforms;
+      const cor = (k: string) => (typeof c[k] === 'string' ? String(c[k]) : null);
+      if (cor('sky-color')) { u.cima.value.set(cor('sky-color')!); u.meio.value.copy(u.cima.value).lerp(new THREE.Color(cor('horizon-color') || cor('sky-color')!), .45); }
+      if (cor('horizon-color')) { u.horizonte.value.set(cor('horizon-color')!); hemi.color.set(cor('horizon-color')!).lerp(new THREE.Color('#ffffff'), .4); }
+      if (cor('fog-color')) (cena.fog as THREE.Fog).color.set(cor('fog-color')!);
+      acordar();
+    },
     tema: aplicarTema,
     rota(trechos) {
       for (const m of [...grupoRota.children] as THREE.Mesh[]) { grupoRota.remove(m); m.geometry.dispose(); }

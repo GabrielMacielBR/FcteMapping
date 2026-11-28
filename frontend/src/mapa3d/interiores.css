@@ -25,3 +25,8 @@
 .tres-pino.destino { width:36px; height:36px; margin:-34px 0 0 -18px; }
 .tres-pino.destino > .icone-figma { width:36px; height:36px; }
 .tres-pino.previa { width:20px; height:20px; margin:-10px 0 0 -10px; border-radius:50%; background:#f3d27a; border:3px solid #4a3426; box-shadow:0 2px 8px rgb(0 0 0 / .3); }
+
+/* Véu do clima sobre a cena 3D (cena.ts): multiplica as cores pela tinta da noite/tempo. */
+.tres-veu { position:absolute; inset:0; pointer-events:none; mix-blend-mode:multiply; opacity:0; transition:opacity 1.2s ease, background-color 1.2s ease; }
+.tres-veu { z-index:0; }
+.tres-rotulos, .tres-marcas { z-index:1; }

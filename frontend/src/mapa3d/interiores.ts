@@ -4,7 +4,7 @@ import {paraLocal, type LngLat} from './geo.ts';
 import {contem, type Edificio} from './plantas.ts';
 import type {Buffers} from './cena.ts';
 import PlantaWorker from './construir.worker.ts?worker';
-import {iconeHtml} from '../shared/ambientes.ts';
+import {iconeHtml} from '../shared/icone-ambiente.ts';
 import estilos from './interiores.css?inline';
 
 interface Rotulo {nome: string; centro: LngLat; altura: number}
@@ -122,7 +122,10 @@ export function interiores(container: HTMLElement, edificios: Edificio[], voar: 
       // Veio da busca ou de um link (#predio/sala): abre o andar e a ficha daquela sala.
       const alvo = pendente && pendente.predio === id ? pendente.codigo : '';
       pendente = null;
-      const piso = (alvo && pisos.find((p) => p.salas.some((s) => s.codigo === alvo))) || pisos[0];
+      const nivelPedido = andarPendente && andarPendente.predio === id ? andarPendente.nivel : null;
+      andarPendente = null;
+      const piso = (alvo && pisos.find((p) => p.salas.some((s) => s.codigo === alvo)))
+        || (nivelPedido !== null && pisos.find((p) => p.nivel === nivelPedido)) || pisos[0];
       trocar(piso);
       if (alvo) abrirSala(piso.salas.findIndex((s) => s.codigo === alvo) + 1);
     };
@@ -136,6 +139,16 @@ export function interiores(container: HTMLElement, edificios: Edificio[], voar: 
       if (piso) { if (piso !== atual) trocar(piso); abrirSala(piso.salas.findIndex((s) => s.codigo === codigo) + 1); return; }
     }
     pendente = {predio, codigo};
+  }
+  let andarPendente: {predio: string; nivel: number} | null = null;
+  /** Troca para o andar `nivel` do prédio (na hora, ou assim que o prédio abrir). */
+  function andar(predio: string, nivel: number) {
+    if (ativo === predio && pisos.length) {
+      const piso = pisos.find((p) => p.nivel === nivel);
+      if (piso && piso !== atual) trocar(piso);
+      return;
+    }
+    andarPendente = {predio, nivel};
   }
   const PRINCIPAIS = new Set(['ued', 'uac', 'ru', 'ldtea']);
   const v = new THREE.Vector3();
@@ -167,5 +180,5 @@ export function interiores(container: HTMLElement, edificios: Edificio[], voar: 
       }
     }
   }
-  return {atualizar, abrirSala, focar, destruir() { worker?.terminate(); controlador.abort(); camada.remove(); nav.hidden = true; }};
+  return {atualizar, abrirSala, focar, andar, destruir() { worker?.terminate(); controlador.abort(); camada.remove(); nav.hidden = true; }};
 }

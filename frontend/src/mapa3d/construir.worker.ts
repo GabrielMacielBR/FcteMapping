@@ -7,6 +7,9 @@ import {Earcut} from 'three/src/extras/Earcut.js';
 import {paraLocal, type LngLat} from './geo.ts';
 import {centroAnel, contem, envelope, type Edificio, type Faixa} from './plantas.ts';
 import {infoDe} from '../shared/ambientes.ts';
+import {pecasDoChao} from '../campus/chao3d.ts';
+import {pontosDeLuz} from '../campus/luzes.ts';
+import type {Colecao as ColecaoMapa} from '../shared/tipos.ts';
 
 type Anel = LngLat[];
 interface Feicao {type: 'Feature'; geometry: {type: string; coordinates: unknown}; properties: Record<string, unknown>}
@@ -39,16 +42,18 @@ function pintado(hex: string, quanto = .28): [number, number, number] {
 
 /* ---------------------------------------------------------------- acumulador de malha */
 class Malha {
-  pos: number[] = []; nor: number[] = []; cor: number[] = []; idx: number[] = []; id: number[] = [];
+  pos: number[] = []; nor: number[] = []; cor: number[] = []; idx: number[] = []; id: number[] = []; luz: number[] = [];
+  /** Brilho à noite das próximas peças: 0 nada, 1 vidraça (acende amarela), 2 lâmpada. */
+  brilho = 0;
   vert(x: number, y: number, z: number, n: [number, number, number], c: [number, number, number], id: number): number {
-    this.pos.push(x, y, z); this.nor.push(...n); this.cor.push(...c); this.id.push(id);
+    this.pos.push(x, y, z); this.nor.push(...n); this.cor.push(...c); this.id.push(id); this.luz.push(this.brilho);
     return this.pos.length / 3 - 1;
   }
   pronto() {
     const pos = new Float32Array(this.pos), nor = new Float32Array(this.nor), cor = new Float32Array(this.cor);
     const idx = this.pos.length / 3 > 65535 ? new Uint32Array(this.idx) : new Uint16Array(this.idx);
-    const id = new Float32Array(this.id);
-    return {pos, nor, cor, idx, id};
+    const id = new Float32Array(this.id), luz = new Float32Array(this.luz);
+    return {pos, nor, cor, idx, id, luz};
   }
 }
 
@@ -207,7 +212,9 @@ self.onmessage = async ({data}) => {
       const [x, z] = paraLocal(f.geometry.coordinates as LngLat);
       if (tipo === 'arvore') arvores.push(x, z, Number(p.raio_m) || 2.5);
       else if (tipo === 'carro') carros.push(x, z, Number(p.rumo) || 0);
-      else if (tipo === 'poste') postes.push(x, z, Number(p.altura_m) || 7);
+      // Postes: modelo (via, estacionamento, caminho), altura, braço e direção do braço.
+      // Cuia e globo dos pátios já vêm desenhados no modelo dos prédios (desenhado: false).
+      else if (tipo === 'poste' && p.desenhado !== false) postes.push(x, z, Number(p.altura_m) || 7, Number(p.braco_m) || 0, Number(p.rumo) || 0, ['via', 'estacionamento', 'caminho'].indexOf(String(p.modelo)));
       continue;
     }
     if (tipo === 'marca') {
@@ -256,7 +263,12 @@ self.onmessage = async ({data}) => {
     const base = Number(p.base_m) || 0, topo = Number(p.altura_m) || 0;
     const cor = pintado(String(p.cor_hex || '#d8d2c4'));
     const grande = topo - base >= 1.2;
+    // Vidraças acendem à noite; as peças claras das luminárias dos pátios viram lâmpada.
+    const parte = String(p.parte);
+    predios.brilho = ['janela', 'vidro', 'entrada-vidro', 'entrada-porta-vidro'].includes(parte) ? 1
+      : parte === 'detalhe' && (p.cor_hex === '#d9dcd8' || p.cor_hex === '#f6f3e8') ? 2 : 0;
     for (const pol of aneis(f.geometry)) prisma(predios, linhas, pol, base, topo, cor, [cor[0] * 1.04, cor[1] * 1.03, cor[2] * 1.0], id, grande);
+    predios.brilho = 0;
   }
   for (const f of campus?.features || []) {
     const p = f.properties;
@@ -270,6 +282,28 @@ self.onmessage = async ({data}) => {
   for (const f of viaduto?.features || []) {
     const p = f.properties;
     for (const pol of aneis(f.geometry)) prisma(predios, linhas, pol, Number(p.base_m) || 0, Number(p.altura_m) || 0, pintado(String(p.cor_hex || '#8a8f98'), .2), pintado(String(p.cor_hex || '#8a8f98'), .15), 0, p.tipo === 'tabuleiro');
+  }
+
+  // Peças do chão, as mesmas do mapa MapLibre (chao3d.ts e obras3d.ts): praça solar ao lado
+  // do LDTEA (pergolado com módulos em faixas), canteiro de obras da quadra (mureta, máquinas,
+  // equipe, cones, placas), bancos, abrigos de ônibus, guarita, alambrado, mesas e totens.
+  // Árvores, carros e postes ficam de fora: aqui eles são instâncias (cena.ts).
+  if (chao) {
+    const INSTANCIAS = new Set(['arvore', 'copa', 'tronco', 'carro', 'poste']);
+    for (const f of pecasDoChao(chao as unknown as ColecaoMapa).features) {
+      const p = f.properties;
+      if (INSTANCIAS.has(String(p.tipo))) continue;
+      const base = Number(p.base_m) || 0, topo = Number(p.altura_m) || 0;
+      const cor = pintado(String(p.cor_hex || '#b9b2a6'), .12);
+      for (const pol of aneis(f.geometry as Feicao['geometry'])) prisma(predios, linhas, pol, base, topo, cor, [cor[0] * 1.05, cor[1] * 1.05, cor[2] * 1.03], 0, topo - base >= 2);
+    }
+    // Quadra interditada pela obra: o rótulo avisa, como no mapa MapLibre.
+    const obras = chao.features.filter((f) => f.properties.tipo === 'area_obra' && f.properties.interditada);
+    for (const e of edificios) {
+      if (e.id === 'quadra' || /quadra/i.test(e.nome)) {
+        if (obras.some((o) => contem(aneis(o.geometry)[0][0], e.centro))) e.nome = 'Quadra · em obras';
+      }
+    }
   }
 
   // caixa dos prédios com modelo detalhado: o núcleo do campus (a câmera abre enquadrando ela)
@@ -286,7 +320,14 @@ self.onmessage = async ({data}) => {
   faixas.at(-1)!.linhaFim = linhas.length / 3;
   const s = solo.pronto(), m = marcas.pronto(), pr = predios.pronto();
   const ln = new Float32Array(linhas), ar = new Float32Array(arvores), ca = new Float32Array(carros), po = new Float32Array(postes);
-  const transferir = [s, m, pr].flatMap((x) => [x.pos.buffer, x.nor.buffer, x.cor.buffer, x.idx.buffer, x.id.buffer]).concat([ln.buffer, ar.buffer, ca.buffer, po.buffer]);
-  (self as unknown as Worker).postMessage({solo: s, marcas: m, predios: pr, linhas: ln, arvores: ar, carros: ca, postes: po, nomesPredios, caixa, edificios, faixas,
+  // Luzes da noite (as mesmas do clima do MapLibre): x, z, raio, força, r, g, b, núcleo, pisca, altura.
+  const luzes: number[] = [];
+  for (const f of pontosDeLuz(chao as unknown as ColecaoMapa, exteriores as unknown as ColecaoMapa).features) {
+    const q = f.properties, [x, z] = paraLocal(f.geometry.coordinates as LngLat), [r, g, b] = rgb(String(q.cor));
+    luzes.push(x, z, Number(q.raio), Number(q.forca), r, g, b, q.nucleo ? 1 : 0, q.pisca ? 1 : 0, Number(q.altura) || 0);
+  }
+  const lz = new Float32Array(luzes);
+  const transferir = [s, m, pr].flatMap((x) => [x.pos.buffer, x.nor.buffer, x.cor.buffer, x.idx.buffer, x.id.buffer, x.luz.buffer]).concat([ln.buffer, ar.buffer, ca.buffer, po.buffer, lz.buffer]);
+  (self as unknown as Worker).postMessage({solo: s, marcas: m, predios: pr, linhas: ln, arvores: ar, carros: ca, postes: po, luzes: lz, nomesPredios, caixa, edificios, faixas,
     tempos: {baixar: Math.round(t1 - t0), montar: Math.round(t2 - t1)}}, transferir as Transferable[]);
 };
