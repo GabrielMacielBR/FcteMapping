@@ -5,7 +5,7 @@
 import {useEffect, useState} from 'react';
 import {Botao, CaixaMilton, Milton} from '../../ui/componentes.tsx';
 import {Icone} from '../../ui/Icone.tsx';
-import {abrirNoMapa, irPara, voltar} from '../navegacao.ts';
+import {irPara, voltar} from '../navegacao.ts';
 import {PROTOTIPO} from '../prototipo.ts';
 import {contaDisponivel, resumoDe, type Resumo} from '../conta.ts';
 import {idDaSala, lembrarSala, salaDaRota, type SalaAberta} from '../../shared/sala-aberta.ts';
@@ -103,8 +103,8 @@ function SalaReal({sala}: {sala: SalaAberta}) {
           : 'Seja a primeira pessoa a contar como é essa sala: ar, projetor, tomadas, barulho.'}</p>
       </section>
       <div className="botoes-dupla">
-        <Botao onClick={() => { lembrarSala(sala); irPara(`avaliar/aula/${id}`); }}>Avaliar</Botao>
-        <Botao tipo="secundario" onClick={() => abrirNoMapa(`#${id}`)}>Ver no mapa</Botao>
+        <Botao onClick={() => { lembrarSala(sala); irPara(`local/${id}/avaliar`); }}>Avaliar</Botao>
+        <Botao tipo="secundario" onClick={() => { lembrarSala(sala); irPara(`local/${id}`); }}>Ver avaliações</Botao>
       </div>
       <div className="espaco-flex" />
       <div className="sala-pergunte">

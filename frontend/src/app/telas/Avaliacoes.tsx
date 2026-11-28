@@ -13,6 +13,7 @@ import {resumoDe, type AlvoTipo} from '../conta.ts';
 import {ler} from '../armazem.ts';
 import {idDaSala, salaDaRota, type SalaAberta} from '../../shared/sala-aberta.ts';
 import {Ru} from './Ru.tsx';
+import {AvaliarLugar} from './AvaliarLugar.tsx';
 
 function Marcas({opcoes, sel, setSel}: {opcoes: string[]; sel: string[]; setSel: (v: string[]) => void}) {
   return (
@@ -156,6 +157,8 @@ function FotoDaSala() {
 export function Avaliacoes({tela}: {tela: string}) {
   // Sala clicada no mapa: avaliação real (com conta), também fora do protótipo.
   const partes = tela.split('/');
+  // Lugar clicado no mapa (banheiro, sala, cantina…): avaliação com estrelas do Figma 07.
+  if (partes[0] === 'local' && partes.length >= 3) return <AvaliarLugar key={tela} lugar={salaDaRota(partes[1], partes[2])!} abrirAvaliar={partes[3] === 'avaliar'} />;
   if (tela.startsWith('avaliar/aula/') && partes.length >= 4) return <DepoisDaAula sala={salaDaRota(partes[2], partes.slice(3).join('/'))} />;
   if (tela.startsWith('avaliar/foto-sala/')) return <FotoDaSala />;
   if (!PROTOTIPO) {

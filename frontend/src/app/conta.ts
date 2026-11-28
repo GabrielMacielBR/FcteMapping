@@ -244,6 +244,18 @@ export async function resumoDe(alvo_tipo: AlvoTipo, alvo_id: string): Promise<Re
   return data ? {total: data.total, nota: data.nota === null ? null : Number(data.nota), ultima: data.ultima} : {total: 0, nota: null, ultima: null};
 }
 
+export interface Recente {id: string; nota: number; comentario: string; criado_em: string}
+/** Marcas mais citadas nos últimos 30 dias e comentários recentes (views públicas, sem autor). */
+export async function detalhesDe(alvo_tipo: AlvoTipo, alvo_id: string): Promise<{marcas: {marca: string; vezes: number}[]; recentes: Recente[]}> {
+  if (!contaDisponivel) return {marcas: [], recentes: []};
+  const c = await obterCliente();
+  const [m, r] = await Promise.all([
+    c.from('avaliacoes_marcas').select('marca, vezes').eq('alvo_tipo', alvo_tipo).eq('alvo_id', alvo_id).order('vezes', {ascending: false}).limit(6),
+    c.from('avaliacoes_recentes').select('id, nota, comentario, criado_em').eq('alvo_tipo', alvo_tipo).eq('alvo_id', alvo_id).order('criado_em', {ascending: false}).limit(5),
+  ]);
+  return {marcas: (m.data || []) as {marca: string; vezes: number}[], recentes: (r.data || []) as Recente[]};
+}
+
 export interface MinhaAvaliacao {alvo_tipo: AlvoTipo; alvo_id: string; nota: number; criado_em: string}
 /** "Suas contribuições": só as da própria pessoa (RLS). */
 export async function minhasAvaliacoes(): Promise<MinhaAvaliacao[]> {

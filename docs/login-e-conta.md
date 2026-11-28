@@ -68,6 +68,7 @@ Verificado com a chave pública e sem login: as tabelas pessoais voltam `[]`, o 
 | `frontend/src/app/telas/Eventos.tsx` | Com `contaDisponivel`, encaminha para as telas reais de `EventosReais.tsx`; sem Supabase, protótipo (exemplos) ou aviso "sem eventos". Avaliar evento usa o mesmo hook. |
 | `frontend/src/app/telas/EventosReais.tsx` | Eventos reais: lista pública (`eventos_publicos`, sem login), filtros Para você/Hoje/Semana/Editais pelos interesses do aparelho, detalhe com "Quero ir" (local) e "Denunciar" (tabela `denuncias`, pede login), publicar cartaz (foto opcional que **não sobe**, só ajuda a conferir; formulário título/data/hora/local/link/temas, rascunho em `fcte-rascunho-evento`), login na hora de publicar com volta automática (`Pendente` tipo `evento`). Interesses perguntados na 1ª vez em Eventos. |
 | `frontend/src/app/telas/Perfil.tsx` | Linha "Entrar com Google" / "Conta Google · Nome — Sair" em Configurações; avatar com a inicial; "Suas contribuições" real quando logado (`minhasAvaliacoes`); "Apagar tudo" apaga também a linha de `preferencias`. |
+| `frontend/src/app/telas/AvaliarLugar.tsx` | Figma 07 real para qualquer lugar do mapa: `local/<predio>/<sala>[/avaliar]`. Resumo com estrelas, marcas +/− (`avaliacoes_marcas`), recentes (`avaliacoes_recentes`), folha "Como estava agora?" com estrelas, marcas e comentário. O tipo (banheiro, sala, cantina, outro) define as marcas e o `alvo_tipo` (`sala` ou `local`). |
 | `frontend/src/app/telas/Sala.tsx` | `sala/<predio>/<sala>` mostra a sala clicada só com o resumo real. `sala` sozinho = I-9 de exemplo do Figma, **só** no modo protótipo. |
 | `frontend/src/shared/sala-aberta.ts` | Os dois motores do mapa (`mapa3d/interiores.ts`, `campus/campus.ts`) marcam a sala aberta em `#v-detalhe[data-sala]`; `MapaExtras.tsx` leva essa sala para as telas Sala e Avaliar. |
 | `frontend/src/app/main.tsx` | Chama `iniciarConta()` e escuta `fcte-ir`. Não manda para as boas-vindas quando a URL tem `?code=`. |
@@ -85,7 +86,7 @@ Verificado com a chave pública e sem login: as tabelas pessoais voltam `[]`, o 
 ## O que falta
 
 - Deploy: commit e push só com autorização do dono do projeto. As duas `VITE_SUPABASE_*` precisam estar no Render antes do build, e a mudança do CSP no `backend/main.py` precisa ir junto.
-- Rodar `supabase/migrations/20261128_eventos_publicacao.sql` no SQL Editor (sem ele, publicar evento dá erro de RLS).
+- Rodar no SQL Editor `supabase/migrations/20261128_eventos_publicacao.sql` (sem ele, publicar evento dá erro de RLS) e `20261128_avaliacoes_publicas.sql` (views de marcas e recentes; sem elas o resumo mostra só nota e contagem).
 - Eventos ainda não aparecem como pino no mapa, e o cartaz (imagem) não sobe; a lista usa o cartaz desenhado do Figma.
 - Fotos de sala (`fotos_sala`, com rostos borrados antes de subir): a tela existe, mas não grava nada.
 - Endpoint de moderação no backend (secret key) para fotos, eventos e avaliações de disciplina.

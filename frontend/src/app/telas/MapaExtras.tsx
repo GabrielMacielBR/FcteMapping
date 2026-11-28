@@ -16,6 +16,7 @@ import {abrirNoMapa, irPara} from '../navegacao.ts';
 import {PROTOTIPO} from '../prototipo.ts';
 import {contaDisponivel, resumoDe, type Resumo} from '../conta.ts';
 import {idDaSala, lembrarSala, salaDoDetalhe, type SalaAberta} from '../../shared/sala-aberta.ts';
+import {tipoDoLugar} from './AvaliarLugar.tsx';
 
 const el = (id: string) => document.getElementById(id);
 
@@ -78,8 +79,9 @@ function useSalaAberta(): SalaAberta | null {
 
 function DetalheExtra({sala}: {sala: SalaAberta}) {
   const id = idDaSala(sala);
+  const tipo = tipoDoLugar(sala);
   const [resumo, setResumo] = useState<Resumo | null>(null);
-  useEffect(() => { setResumo(null); void resumoDe('sala', id).then(setResumo); }, [id]);
+  useEffect(() => { setResumo(null); void resumoDe(tipo.alvo, id).then(setResumo); }, [tipo.alvo, id]);
   const ir = (tela: string) => { lembrarSala(sala); irPara(tela); };
   return (
     <div className="detalhe-extra">
@@ -87,8 +89,8 @@ function DetalheExtra({sala}: {sala: SalaAberta}) {
         <span className="nota-chip"><Icone nome="acoes/estrela" tamanho={14} />{resumo.nota.toLocaleString('pt-BR')} <small>({resumo.total})</small></span>
       )}
       <div className="botoes-tres">
-        <Botao tipo="secundario" onClick={() => ir(`sala/${id}`)}>Avaliações</Botao>
-        <Botao tipo="secundario" onClick={() => ir(`avaliar/aula/${id}`)}>Avaliar</Botao>
+        <Botao tipo="secundario" onClick={() => ir(tipo.alvo === 'sala' ? `sala/${id}` : `local/${id}`)}>Avaliações</Botao>
+        <Botao tipo="secundario" onClick={() => ir(`local/${id}/avaliar`)}>Avaliar</Botao>
         <Botao tipo="secundario" onClick={() => ir(`avaliar/foto-sala/${id}`)}>Tirar foto</Botao>
       </div>
     </div>
