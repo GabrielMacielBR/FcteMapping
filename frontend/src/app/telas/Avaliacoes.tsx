@@ -161,6 +161,8 @@ export function Avaliacoes({tela}: {tela: string}) {
   if (partes[0] === 'local' && partes.length >= 3) return <AvaliarLugar key={tela} lugar={salaDaRota(partes[1], partes[2])!} abrirAvaliar={partes[3] === 'avaliar'} />;
   if (tela.startsWith('avaliar/aula/') && partes.length >= 4) return <DepoisDaAula sala={salaDaRota(partes[2], partes.slice(3).join('/'))} />;
   if (tela.startsWith('avaliar/foto-sala/')) return <FotoDaSala />;
+  // "Valeu!" vale para toda avaliação real (lugar, sala, evento), não só para o protótipo.
+  if (tela === 'local/obrigado') return <Obrigado />;
   if (!PROTOTIPO) {
     return (
       <div className="pagina centro-vertical">

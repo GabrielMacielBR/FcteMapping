@@ -421,7 +421,9 @@ button.tile-info { cursor:pointer; }
   margin-top:calc(64px + env(safe-area-inset-top, 0px)); min-height:calc(100dvh - 64px - var(--abas-h)) !important;
   padding:10px 18px 16px; gap:12px; border-radius:24px 24px 0 0; box-shadow:0 -4px 18px rgb(0 0 0 / .16);
 }
-.folha-alca-botao { align-self:center; display:grid; place-items:center; width:64px; height:16px; margin:-4px 0 -6px; padding:0; border:0; background:none; cursor:pointer; }
+.folha-alca-botao { align-self:stretch; display:grid; place-items:center; height:44px; margin:-10px -18px -18px; padding:0; border:0; background:none; cursor:grab; touch-action:none; }
+.folha-alca-botao:focus-visible { outline:none; }
+.folha-alca-botao:focus-visible span { box-shadow:var(--foco); }
 .folha-alca-botao span { width:40px; height:5px; border-radius:3px; background:var(--cor-borda-suave); }
 .sala-cab { gap:12px; }
 .sala-rotulo { font:700 12px/normal var(--fonte) !important; letter-spacing:.06em; text-transform:uppercase; color:var(--cor-texto-secundario); }

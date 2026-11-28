@@ -2,7 +2,7 @@
    - sala/<prédio>/<sala>: a sala clicada no mapa, só com dado real (resumo público das
      avaliações: contagem, nota e data; sem autor nem texto, por privacidade).
    - sala (sem nada): a I-9 de exemplo do Figma, só no modo protótipo. */
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {Botao, CaixaMilton, Milton} from '../../ui/componentes.tsx';
 import {Icone} from '../../ui/Icone.tsx';
 import {irPara, voltar} from '../navegacao.ts';
@@ -10,6 +10,35 @@ import {PROTOTIPO} from '../prototipo.ts';
 import {contaDisponivel, resumoDe, type Resumo} from '../conta.ts';
 import {idDaSala, lembrarSala, salaDaRota, type SalaAberta} from '../../shared/sala-aberta.ts';
 import {perguntarAoMilton} from './MiltonTela.tsx';
+
+/* Alça da folha da sala: toque fecha; arrastar para baixo leva a folha junto e, passando de
+   90 px, fecha e volta ao mapa. Área de toque de 44 px (a barrinha sozinha era pequena demais). */
+function AlcaFechar() {
+  const ref = useRef<HTMLButtonElement>(null);
+  const estado = useRef({y0: 0, dy: 0, ativo: false});
+  const folha = () => ref.current?.closest<HTMLElement>('.sala-folha') || null;
+  const fechar = () => irPara('', {substituir: true});
+  return (
+    <button ref={ref} type="button" className="folha-alca-botao" aria-label="Fechar a ficha da sala"
+      onPointerDown={(e) => { estado.current = {y0: e.clientY, dy: 0, ativo: true}; e.currentTarget.setPointerCapture(e.pointerId); const f = folha(); if (f) f.style.transition = 'none'; }}
+      onPointerMove={(e) => {
+        const st = estado.current;
+        if (!st.ativo) return;
+        st.dy = Math.max(0, e.clientY - st.y0);
+        const f = folha(); if (f) f.style.transform = `translateY(${st.dy}px)`;
+      }}
+      onPointerUp={() => {
+        const st = estado.current; st.ativo = false;
+        const f = folha();
+        if (st.dy > 90 || st.dy < 6) { fechar(); return; }
+        if (f) { f.style.transition = 'transform .2s ease-out'; f.style.transform = ''; }
+      }}
+      onPointerCancel={() => { estado.current.ativo = false; const f = folha(); if (f) { f.style.transform = ''; f.style.transition = ''; } }}
+      onKeyDown={(e) => { if (e.key === 'Escape') fechar(); }}>
+      <span />
+    </button>
+  );
+}
 
 const METRICAS = [['Iluminação', 4.6], ['Silêncio', 4.2], ['Ar-condicionado', 3.4], ['Tomadas', 2.8]] as const;
 const AULAS = [['08:00', 'Cálculo 2', 'Seg e qua'], ['10:00', 'Física 1', 'Ter e qui'], ['14:00', 'Cálculo 2 · turma B', 'Qui']];
@@ -30,7 +59,7 @@ function SalaExemplo() {
   return (
     <div className="pagina pagina--folha sala-folha">
       {/* Folha aberta sobre o mapa (Figma 73:7863): a alça fecha e volta para o mapa. */}
-      <button type="button" className="folha-alca-botao" aria-label="Fechar a ficha da sala" onClick={() => voltar('')}><span /></button>
+      <AlcaFechar />
       <header className="sala-cab">
         <Icone nome="badges/aula" tamanho={42} />
         <span className="linha-texto"><small className="sala-rotulo">Sala de aula · UED</small><strong className="sala-nome">I-9</strong><small>Térreo · 64 m² · 40 lugares</small></span>
@@ -87,7 +116,7 @@ function SalaReal({sala}: {sala: SalaAberta}) {
   const quando = resumo?.ultima ? new Date(resumo.ultima).toLocaleDateString('pt-BR', {day: 'numeric', month: 'short'}) : '';
   return (
     <div className="pagina pagina--folha sala-folha">
-      <button type="button" className="folha-alca-botao" aria-label="Fechar a ficha da sala" onClick={() => voltar('')}><span /></button>
+      <AlcaFechar />
       <header className="sala-cab">
         <Icone nome="badges/aula" tamanho={42} />
         <span className="linha-texto"><small className="sala-rotulo">{sala.categoria} · {sala.predioNome}</small><strong className="sala-nome">{sala.nome}</strong>{fatos && <small>{fatos}</small>}</span>

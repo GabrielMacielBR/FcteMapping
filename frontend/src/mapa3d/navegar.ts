@@ -95,6 +95,14 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
     $('alca').setAttribute('aria-expanded', String(nome !== 'mini'));
   }
 
+  // Quem abre a ficha de sala (interiores.ts) muda o data-altura direto: a folha só fica
+  // "recolhida" (conteúdo escondido) enquanto estiver mesmo em 'mini'.
+  new MutationObserver(() => {
+    const mini = $('painel').dataset.altura === 'mini';
+    document.body.classList.toggle('folha-recolhida', mini);
+    $('alca').setAttribute('aria-expanded', String(!mini));
+  }).observe($('painel'), {attributes: true, attributeFilter: ['data-altura']});
+
   /* Alça da folha: arrasta (acompanha o dedo e encaixa na altura mais perto) ou toca
      (recolhe para ver o mapa / volta). Teclado: Enter e espaço fazem o mesmo que o toque. */
   {
