@@ -18,14 +18,14 @@
 <mask id="stroke11_1_3" fill="white">
 <path d="M193.562 153.188H210.438Z"/>
 </mask>
-<path data-parte="faixa" d="M193.562 153.188H210.438" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426" mask="url(#stroke11_1_3)"/>
+<path data-parte="faixa" d="M193.562 153.188H210.438" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426"/>
 <mask id="stroke12_1_3" fill="white">
 <path d="M197.625 145.375V149.75Z"/>
 </mask>
-<path data-parte="argola" d="M197.625 145.375V149.75" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426" mask="url(#stroke12_1_3)"/>
+<path data-parte="argola" d="M197.625 145.375V149.75" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426"/>
 <mask id="stroke13_1_3" fill="white">
 <path d="M206.375 145.375V149.75Z"/>
 </mask>
-<path data-parte="argola_2" d="M206.375 145.375V149.75" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426" mask="url(#stroke13_1_3)"/>
+<path data-parte="argola_2" d="M206.375 145.375V149.75" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426"/>
 <path data-parte="dia" d="M200.375 158.5C200.375 158.931 200.546 159.344 200.851 159.649C201.156 159.954 201.569 160.125 202 160.125C202.431 160.125 202.844 159.954 203.149 159.649C203.454 159.344 203.625 158.931 203.625 158.5C203.625 158.069 203.454 157.656 203.149 157.351C202.844 157.046 202.431 156.875 202 156.875C201.569 156.875 201.156 157.046 200.851 157.351C200.546 157.656 200.375 158.069 200.375 158.5Z" fill="#4A3426"/>
 </g><defs><path id="stroke9_1_3" d="M197 147.875H207C207.995 147.875 208.948 148.27 209.652 148.973C210.355 149.677 210.75 150.63 210.75 151.625V160.375C210.75 161.37 210.355 162.323 209.652 163.027C208.948 163.73 207.995 164.125 207 164.125H197C196.005 164.125 195.052 163.73 194.348 163.027C193.645 162.323 193.25 161.37 193.25 160.375V151.625C193.25 150.63 193.645 149.677 194.348 148.973C195.052 148.27 196.005 147.875 197 147.875Z"/></defs></svg>

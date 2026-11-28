@@ -65,7 +65,7 @@ body[data-mapa-encoberto] :is(.cl-chuva, .cl-neblina, .cl-clarao) { visibility:h
 .centro-vertical .rodape-fixo { align-self:stretch; }
 .lista-simples { list-style:none; margin:0; padding:0; display:grid; gap:8px; }
 .lista-simples .cartao p { margin:2px 0 0; }
-.vazio { flex:1; display:grid; place-content:center; justify-items:center; gap:10px; padding:24px 12px; text-align:center; }
+.app-tela .vazio { flex:1; display:grid; place-content:center; justify-items:center; gap:10px; padding:24px 12px; text-align:center; }
 .vazio-pequeno { display:grid; gap:10px; justify-items:start; }
 .link-acao { padding:0; border:0; background:none; cursor:pointer; color:var(--cor-acao-fundo); font:600 14px/20px var(--fonte-titulo); text-decoration:none; }
 .link-acao:hover { text-decoration:underline; }

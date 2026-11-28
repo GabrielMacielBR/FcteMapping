@@ -335,3 +335,20 @@ export function suavizarRumo(atual: number, alvo: number, fator: number): number
   const d = ((alvo - atual + 540) % 360) - 180;
   return (atual + d * Math.max(0, Math.min(1, fator)) + 360) % 360;
 }
+
+/* Frase de rota em português: "estou na UED e quero ir pra cantina", "da LDTEA pra I10",
+   "como chego na biblioteca". Usada pela busca dos dois motores de mapa. */
+export function entenderFrase(texto: string): {de: string | null; para: string} | null {
+  const t = texto.trim();
+  const padroes = [
+    /^(?:eu\s+)?(?:estou|to|tô|estamos)\s+(?:na|no|em|perto\s+d[aeo])\s+(.+?)\s*,?\s*(?:e\s+)?(?:quero|queria|preciso|vou|gostaria\s+de)\s+(?:ir\s+)?(?:para|pra|pro|até|ao|à|a|na|no)\s+(.+)$/i,
+    /^(?:sair\s+)?d[aeo]s?\s+(.+?)\s+(?:para|pra|pro|até|ao|à)\s+(.+)$/i,
+    /^(?:como\s+(?:chego|chegar|vou)|quero\s+ir|ir|me\s+leva|leva\s+me)\s+(?:para|pra|pro|até|ao|à|a|na|no)\s+(.+)$/i,
+  ];
+  const limpa = (s: string) => s.replace(/^(?:a|o|as|os)\s+/i, '').replace(/[?.!]+$/, '').trim();
+  for (const [i, re] of padroes.entries()) {
+    const m = t.match(re);
+    if (m) return i === 2 ? {de: null, para: limpa(m[1])} : {de: limpa(m[1]), para: limpa(m[2])};
+  }
+  return null;
+}

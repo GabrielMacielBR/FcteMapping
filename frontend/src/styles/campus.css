@@ -559,3 +559,7 @@ h1, h2, h3, .cp-titulo, .cp-detalhe h2 { letter-spacing:var(--entreletra-titulo)
 :root[data-theme=dark] .ru-cartao-cab small { color:#ffb27a; }
 .ru-cartao-itens { color:var(--tinta-2); font-size:var(--t-sm); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .ru-cartao-seta { width:20px; height:20px; flex:none; color:var(--suave); }
+
+/* Interior no MapLibre: lugares com badge do Figma; áreas abertas só com o nome (como no Three.js). */
+.cp-room .ico:has(> .icone-figma) { width:22px; height:22px; }
+.cp-room.discreto { background:none !important; box-shadow:none !important; border:0 !important; text-shadow:0 0 3px var(--cor-fundo-superficie), 0 0 3px var(--cor-fundo-superficie); }

@@ -22,17 +22,17 @@
 <mask id="stroke4_1_3" fill="white">
 <path d="M82 149.125V152.875C82 154.125 82.5208 154.75 83.5625 154.75C84.6042 154.75 85.125 154.125 85.125 152.875V149.125"/>
 </mask>
-<path data-parte="garfo" d="M82 149.125V152.875C82 154.125 82.5208 154.75 83.5625 154.75C84.6042 154.75 85.125 154.125 85.125 152.875V149.125" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426" mask="url(#stroke4_1_3)"/>
+<path data-parte="garfo" d="M82 149.125V152.875C82 154.125 82.5208 154.75 83.5625 154.75C84.6042 154.75 85.125 154.125 85.125 152.875V149.125" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426"/>
 <mask id="stroke5_1_3" fill="white">
 <path d="M83.5625 154.75V164.125Z"/>
 </mask>
-<path data-parte="cabo do garfo" d="M83.5625 154.75V164.125" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426" mask="url(#stroke5_1_3)"/>
+<path data-parte="cabo do garfo" d="M83.5625 154.75V164.125" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426"/>
 <mask id="stroke6_1_3" fill="white">
 <path d="M102 149.125C103.458 150.792 103.875 153.292 103.25 156.625H102"/>
 </mask>
-<path data-parte="faca" d="M102 149.125C103.458 150.792 103.875 153.292 103.25 156.625H102" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426" mask="url(#stroke6_1_3)"/>
+<path data-parte="faca" d="M102 149.125C103.458 150.792 103.875 153.292 103.25 156.625H102" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426"/>
 <mask id="stroke7_1_3" fill="white">
 <path d="M102 149.125V164.125Z"/>
 </mask>
-<path data-parte="cabo da faca" d="M102 149.125V164.125" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426" mask="url(#stroke7_1_3)"/>
+<path data-parte="cabo da faca" d="M102 149.125V164.125" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426"/>
 </g><defs><path id="stroke1_1_3" d="M85.75 156.625C85.75 158.448 86.4743 160.197 87.7636 161.486C89.053 162.776 90.8016 163.5 92.625 163.5C94.4484 163.5 96.197 162.776 97.4864 161.486C98.7757 160.197 99.5 158.448 99.5 156.625C99.5 154.802 98.7757 153.053 97.4864 151.764C96.197 150.474 94.4484 149.75 92.625 149.75C90.8016 149.75 89.053 150.474 87.7636 151.764C86.4743 153.053 85.75 154.802 85.75 156.625Z"/></defs></svg>

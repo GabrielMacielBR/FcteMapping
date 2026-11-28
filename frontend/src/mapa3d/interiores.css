@@ -1,7 +1,27 @@
+/* Rótulos do mapa Three.js no visual do Figma: papel, texto marrom e o badge colorido do Figma. */
 .tres-rotulos { position:absolute; inset:0; overflow:hidden; pointer-events:none }
-.tres-predio,.tres-sala { position:absolute; left:0; top:0; white-space:nowrap; max-width:150px; overflow:hidden; text-overflow:ellipsis; border-radius:1rem; font:600 12px/1.25 system-ui }
-.tres-predio { pointer-events:auto; cursor:pointer; background:#233045; color:white; border:1px solid #ffffff60; padding:3px 8px 3px 3px }
-.tres-predio svg { width:23px; height:23px; background:var(--tipo); border-radius:50%; padding:4px; vertical-align:middle; margin-right:4px }
-.tres-sala { color:#17283c; background:#ffffffe0; padding:2px 5px }
-.tres-sala { pointer-events:auto; cursor:pointer; border:0 }
-.tres-sala svg { width:20px; height:20px; vertical-align:middle; margin-right:4px; border-radius:50%; padding:3px; background:var(--tipo); color:#18273a }
+.tres-predio, .tres-sala {
+  position:absolute; left:0; top:0; display:inline-flex; align-items:center; gap:5px; max-width:170px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:auto; cursor:pointer;
+  border-radius:var(--raio-pill); font:600 12px/16px var(--fonte-titulo); color:var(--cor-texto-primario);
+  background:var(--cor-fundo-superficie); border:1px solid var(--cor-borda-suave); box-shadow:0 2px 8px rgb(var(--cor-sombra) / .16);
+}
+.tres-predio { padding:2px 10px 2px 2px; }
+.tres-sala { padding:2px 8px 2px 2px; font-size:11px; }
+.tres-predio > .icone-figma { width:26px; height:26px; }
+.tres-sala > .icone-figma { width:22px; height:22px; }
+.tres-predio > svg, .tres-sala > svg { width:22px; height:22px; flex:none; border-radius:50%; padding:4px; background:var(--tipo); color:#fff; }
+.tres-sala:not(:has(> .icone-figma, > svg)) { padding:2px 8px; }
+/* áreas abertas (jardim, pátio, circulação): só o nome, sem pílula, para não disputar com os lugares */
+.tres-sala.discreto { background:none; border:0; box-shadow:none; padding:0 4px; font:500 11px/14px var(--fonte); color:var(--cor-texto-secundario);
+  text-shadow:0 0 3px var(--cor-fundo-superficie), 0 0 3px var(--cor-fundo-superficie); }
+
+/* Marcadores presos ao mapa (navegar.ts): você está aqui, origem, destino e a prévia andando. */
+.tres-marcas { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+.tres-marcas > * { position:absolute; left:0; top:0; }
+.tres-eu { width:18px; height:18px; margin:-9px 0 0 -9px; border-radius:50%; background:#2f6690; border:3px solid #fff;
+  box-shadow:0 0 0 6px rgb(47 102 144 / .25), 0 2px 6px rgb(0 0 0 / .3); }
+.tres-pino.origem { width:16px; height:16px; margin:-8px 0 0 -8px; border-radius:50%; background:#a9c98f; border:3px solid #4a3426; }
+.tres-pino.destino { width:36px; height:36px; margin:-34px 0 0 -18px; }
+.tres-pino.destino > .icone-figma { width:36px; height:36px; }
+.tres-pino.previa { width:20px; height:20px; margin:-10px 0 0 -10px; border-radius:50%; background:#f3d27a; border:3px solid #4a3426; box-shadow:0 2px 8px rgb(0 0 0 / .3); }

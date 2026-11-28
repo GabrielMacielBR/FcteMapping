@@ -10,6 +10,7 @@
      (&vel=60 faz o relógio andar 60x mais rápido).
    Contas puras em sol.js. Chamado por campus.js depois de montar as camadas. */
 
+import {FIGMA_DE, imgFigma} from '../ui/figma-urls.ts';
 import {posicaoSol, posicaoLua, ambiente, climaDoCodigo, SIMULACOES, horaHoje, rumoDoVento, misturar} from './sol.ts';
 import type {Ambiente, Astro, Tempo} from './sol.ts';
 import type {MapLibre} from '../shared/maplibre.ts';
@@ -530,7 +531,8 @@ const ICONES: Record<string, string> = {
   raio: '<svg viewBox="0 0 24 24" stroke-linejoin="round"><path d="M6.5 14h11a4 4 0 00.5-8 6 6 0 00-11.4 1.6A3.3 3.3 0 006.5 14z" fill="#b9c2ce" stroke="#5d6b7d" stroke-width="1.7"/><path d="M12.5 12.5l-3 5h3l-1.5 4.5 4.5-6h-3l1.5-3.5z" fill="#f5b82e" stroke="#c98a0b" stroke-width="1"/></svg>',
   neve: '<svg viewBox="0 0 24 24" fill="none" stroke="#6f8fb3" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/></svg>',
 };
-const ICONE = (nome: string) => ICONES[nome] || ICONES.nuvem;
+// Ícones do Figma (Clima); o desenho antigo só se faltar algum.
+const ICONE = (nome: string) => imgFigma(FIGMA_DE[nome] || 'clima/nuvem', 30) || ICONES[nome] || ICONES.nuvem;
 
 const graus = (t: number | null | undefined) => (t == null || Number.isNaN(t) ? '–' : `${Math.round(t)}°`);
 const hhmm = (iso: string | null | undefined) => (iso || '').slice(11, 16);

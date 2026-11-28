@@ -18,5 +18,5 @@
 <mask id="stroke26_1_3" fill="white">
 <path d="M532 151V164.125Z"/>
 </mask>
-<path data-parte="lombada" d="M532 151V164.125" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426" mask="url(#stroke26_1_3)"/>
+<path data-parte="lombada" d="M532 151V164.125" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426"/>
 </g><defs><path id="stroke24_1_3" d="M532 151C529.083 148.917 526.167 148.292 523.25 149.125V162.25C526.167 161.417 529.083 162.042 532 164.125C534.917 162.042 537.833 161.417 540.75 162.25V149.125C537.833 148.292 534.917 148.917 532 151Z"/></defs></svg>

@@ -45,7 +45,7 @@
 <mask id="stroke46_1_4" fill="white">
 <path d="M468 73C469.333 71.8667 470.667 71.8667 472 73C473.333 74.1333 474.667 74.1333 476 73"/>
 </mask>
-<path data-parte="boca_5" d="M468 73C469.333 71.8667 470.667 71.8667 472 73C473.333 74.1333 474.667 74.1333 476 73" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426" mask="url(#stroke46_1_4)"/>
+<path data-parte="boca_5" d="M468 73C469.333 71.8667 470.667 71.8667 472 73C473.333 74.1333 474.667 74.1333 476 73" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" stroke="#4A3426"/>
 <path data-parte="olho_9" d="M457.5 52L467 50.2C466.733 53.7333 465.167 55.5 462.3 55.5C459.433 55.5 457.833 54.3333 457.5 52Z" fill="#4A3426"/>
 <path data-parte="olho_10" d="M486.5 52L477 50.2C477.267 53.7333 478.833 55.5 481.7 55.5C484.567 55.5 486.167 54.3333 486.5 52Z" fill="#4A3426"/>
 <mask id="stroke47_1_4" fill="white">

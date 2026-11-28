@@ -5,6 +5,7 @@
 import {criarMapa, type Geometria} from './cena.ts';
 import ConstruirWorker from './construir.worker.ts?worker';
 import {contem} from './plantas.ts';
+import {instalarNavegacao} from './navegar.ts';
 
 function progresso(frac: number, texto?: string) {
   const ab = document.getElementById('abertura');
@@ -38,6 +39,7 @@ async function iniciar() {
   for (const [id, passo] of [['zoom-mais', 1], ['zoom-menos', -1]] as const) {
     document.getElementById(id)?.addEventListener('click', () => mapa.irPara({zoom: mapa.zoom() + passo, duracao: 300}));
   }
+  instalarNavegacao(mapa, (predio, codigo) => mapa.focarSala(predio, codigo));
   mapa.aoClicarPredio((p, ponto) => {
     if (!p) return;
     const edificio = geo.edificios.find(e => e.id === p.id) ??

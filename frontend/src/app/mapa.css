@@ -227,3 +227,23 @@ body.app-tela-aberta .cl-chip, body.navegando .cl-chip { visibility:hidden; }
 @media (min-width:900px) {
   .cp-top .cl-chip { position:fixed; top:12px; right:72px; left:auto; margin:0; }
 }
+
+/* dica no topo da escolha de partida/destino */
+#resultados .dica-escolha { white-space:normal; padding:4px 4px 8px; font:400 13px/18px var(--fonte); color:var(--cor-texto-secundario); }
+
+/* Menu do campo "De" (só abre ao tocar nele): preso logo abaixo do campo, como um menu suspenso. */
+.cp-partida--menu {
+  margin:-2px 0 2px; gap:0; overflow:hidden; border-radius:0 0 14px 14px;
+  background:var(--cor-fundo-superficie); border:1px solid var(--cor-borda-suave); border-top:0;
+  box-shadow:0 6px 14px rgb(var(--cor-sombra) / .1); animation:menu-abre .16s var(--curva);
+}
+.cp-partida--menu .cp-opcao { min-height:48px; border:0; border-radius:0; background:none; }
+.cp-partida--menu .cp-opcao + .cp-opcao { border-top:1px solid var(--cor-borda-suave); }
+.cp-partida--menu .cp-opcao .ico { width:30px; height:30px; }
+#r-de[aria-expanded=true] { border-radius:14px 14px 0 0; }
+@keyframes menu-abre { from { opacity:0; translate:0 -4px; } }
+@media (prefers-reduced-motion: reduce) { .cp-partida--menu { animation:none; } }
+
+/* Campo De/Para vazio: só o convite ("Escolha o ponto de partida"), na mesma altura do preenchido. */
+.cp-route-field.vazio { justify-content:center; }
+.cp-route-field.vazio small { display:none; }

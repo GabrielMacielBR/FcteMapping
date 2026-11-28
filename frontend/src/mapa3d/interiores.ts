@@ -4,7 +4,7 @@ import {paraLocal, type LngLat} from './geo.ts';
 import {contem, type Edificio} from './plantas.ts';
 import type {Buffers} from './cena.ts';
 import PlantaWorker from './construir.worker.ts?worker';
-import {ICONES} from '../shared/ambientes.ts';
+import {iconeHtml} from '../shared/ambientes.ts';
 import estilos from './interiores.css?inline';
 
 interface Rotulo {nome: string; centro: LngLat; altura: number}
@@ -46,10 +46,12 @@ export function interiores(container: HTMLElement, edificios: Edificio[], voar: 
     ficha.href = '/planta?predio=' + predio + '#' + codigo;
     ficha.querySelector('.rotulo')!.textContent = 'Fotos e propostas';
     const rota = elId('d-rota');
-    rota.onclick = () => location.assign('/#rota=|' + predio + '/' + codigo);
+    const nomePredio = elId('dentro-nome').textContent || ativo;
+    rota.onclick = () => dispatchEvent(new CustomEvent('mapa3d-rota', {detail: {tipo: 'sala', predio: ativo, id: sala.codigo, nome: `${sala.nome} (${nomePredio})`}}));
+    void predio; void codigo;
     foto.hidden = ficha.hidden = rota.hidden = false;
     elId('d-milton').hidden = true;
-    elId('v-inicio').hidden = true;
+    for (const v of ['v-inicio', 'v-lista', 'v-rota', 'v-mira']) elId(v).hidden = true;
     elId('v-detalhe').hidden = false;
     elId('painel').dataset.altura = 'meio';
     if (innerWidth < 900) elId('painel').style.height = '38dvh';
@@ -68,9 +70,9 @@ export function interiores(container: HTMLElement, edificios: Edificio[], voar: 
     else {
       const sala = r as Sala;
       if (sala.icone) {
-        el.innerHTML = ICONES[sala.icone] || '';
+        el.innerHTML = iconeHtml(sala.icone);
         el.style.setProperty('--tipo', sala.cor);
-      }
+      } else el.classList.add('discreto');   // jardim, pátio, circulação: só o nome
       el.addEventListener('click', () => abrirSala((atual?.salas.indexOf(sala) ?? -1) + 1));
     }
     el.append(document.createTextNode(edificio ? r.nome.split(' - ')[0] : r.nome));
@@ -117,18 +119,33 @@ export function interiores(container: HTMLElement, edificios: Edificio[], voar: 
         return b;
       }));
       nav.hidden = false;
-      trocar(pisos[0]);
+      // Veio da busca ou de um link (#predio/sala): abre o andar e a ficha daquela sala.
+      const alvo = pendente && pendente.predio === id ? pendente.codigo : '';
+      pendente = null;
+      const piso = (alvo && pisos.find((p) => p.salas.some((s) => s.codigo === alvo))) || pisos[0];
+      trocar(piso);
+      if (alvo) abrirSala(piso.salas.findIndex((s) => s.codigo === alvo) + 1);
     };
     w.postMessage({planta: id});
   }
+  let pendente: {predio: string; codigo: string} | null = null;
+  /** Abre a ficha de uma sala: se o prédio já está aberto, na hora; senão quando ele abrir. */
+  function focar(predio: string, codigo: string) {
+    if (ativo === predio && pisos.length) {
+      const piso = pisos.find((p) => p.salas.some((s) => s.codigo === codigo));
+      if (piso) { if (piso !== atual) trocar(piso); abrirSala(piso.salas.findIndex((s) => s.codigo === codigo) + 1); return; }
+    }
+    pendente = {predio, codigo};
+  }
+  const PRINCIPAIS = new Set(['ued', 'uac', 'ru', 'ldtea']);
   const v = new THREE.Vector3();
   const vista = new THREE.Matrix4(), anterior = new THREE.Matrix4();
-  function atualizar(camera: THREE.Camera, alvo: LngLat, zoom: number) {
+  function atualizar(camera: THREE.Camera, alvo: LngLat, zoom: number, permitirInterior = true) {
     vista.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     if (!reposicionar && vista.equals(anterior)) return;
     reposicionar = false;
     anterior.copy(vista);
-    const proximo = zoom >= 18 ? edificios.find(e => contem(e.anel, alvo))?.id : '';
+    const proximo = permitirInterior && zoom >= 18 ? edificios.find(e => contem(e.anel, alvo))?.id : '';
     const id = proximo && (ativo === proximo || zoom >= 18.4) ? proximo : '';
     if (id !== ativo) selecionar(id);
     const w = container.clientWidth, h = container.clientHeight;
@@ -138,7 +155,10 @@ export function interiores(container: HTMLElement, edificios: Edificio[], voar: 
       const x = (v.x + 1) * w / 2, y = (1 - v.y) * h / 2;
       const largura = Math.min(150, (r.el.textContent?.length || 0) * 7 + (r.id ? 34 : 8));
       const caixa = [x - largura / 2, y - 15, x + largura / 2, y + 15];
-      const oculto = (r.id === ativo && pisos.length > 0) || Math.abs(v.z) > 1 || x < 0 || x > w || y < 0 || y > h ||
+      // Afastado, só os prédios grandes (UED, UAC, LDTEA, RU); os outros a partir do zoom 18,
+      // a mesma regra do mapa MapLibre (campus.ts, atualizarRotulosPredio).
+      const pequeno = Boolean(r.id) && !PRINCIPAIS.has(r.id!) && zoom < 18;
+      const oculto = pequeno || (r.id === ativo && pisos.length > 0) || Math.abs(v.z) > 1 || x < 0 || x > w || y < 0 || y > h ||
         caixas.some(c => caixa[0] < c[2] && caixa[2] > c[0] && caixa[1] < c[3] && caixa[3] > c[1]);
       r.el.hidden = oculto;
       if (!oculto) {
@@ -147,5 +167,5 @@ export function interiores(container: HTMLElement, edificios: Edificio[], voar: 
       }
     }
   }
-  return {atualizar, abrirSala, destruir() { worker?.terminate(); controlador.abort(); camada.remove(); nav.hidden = true; }};
+  return {atualizar, abrirSala, focar, destruir() { worker?.terminate(); controlador.abort(); camada.remove(); nav.hidden = true; }};
 }

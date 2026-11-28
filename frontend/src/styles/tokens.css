@@ -220,3 +220,14 @@ h1, h2, h3, .titulo { font-family:var(--fonte-titulo); font-weight:600; letter-s
 ::-webkit-scrollbar-thumb { border-radius:10px; border:3px solid transparent; background:var(--linha-forte); background-clip:padding-box; }
 ::-webkit-scrollbar-thumb:hover { border-width:2px; background-color:var(--suave); }
 ::-webkit-scrollbar-corner, ::-webkit-scrollbar-button { display:none; background:transparent; }
+
+/* ---------- ícones do Figma (src/ui/figma-urls.ts) ----------
+   Já vêm com cor da paleta, contorno marrom e borda creme: ocupam o espaço do ícone antigo
+   e dispensam o círculo colorido que ficava atrás do desenho. */
+.icone-figma { display:block; flex:none; width:100%; height:100%; object-fit:contain; pointer-events:none; }
+:is(.bola, .ico, .cl-chip-ico):has(> .icone-figma) { background:none !important; box-shadow:none !important; padding:0 !important; }
+.u-btn > .icone-figma { width:22px; height:22px; }
+.cp-ferr > .icone-figma { width:26px; height:26px; }
+.cp-back > .icone-figma, .cp-inside-back > .icone-figma { width:20px; height:20px; }
+.cp-search-mic > .icone-figma, .cp-search-clear > .icone-figma { width:24px; height:24px; }
+#interiores[aria-pressed=false] > .icone-figma { filter:grayscale(1); opacity:.5; }

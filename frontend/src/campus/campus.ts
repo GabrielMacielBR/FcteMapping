@@ -6,7 +6,7 @@
      até uma sala, atravessando prédios e andares (rotas.js). Localização e rota podem
      ser compartilhadas por link. */
 
-import {CATEGORIAS, DISCRETOS, ICONES, infoDe, elevacaoSelecao, alturaDoRotulo} from '../shared/ambientes.ts';
+import {CATEGORIAS, DISCRETOS, iconeHtml, infoDe, elevacaoSelecao, alturaDoRotulo} from '../shared/ambientes.ts';
 import {instalarRotulosElevados} from './rotulos3d.ts';
 import {criarMotor, dentroDe, femininoPredio} from './rotas.ts';
 import {alturaNoAndar} from '../shared/geoplanta.ts';
@@ -14,7 +14,7 @@ import {COR_CHAO, pecasDoChao} from './chao3d.ts';
 import {nevoaDoEntorno} from './nevoa.ts';
 import {tipoDoPredio} from './predios_icones.ts';
 import {miltonSvg} from './milton.ts';
-import {enquadrar, margemDaTela, estadosDasPernas, andaresDasPernas, pernaEm3D, pontosComAltura, faixasDaRota,
+import {entenderFrase, enquadrar, margemDaTela, estadosDasPernas, andaresDasPernas, pernaEm3D, pontosComAltura, faixasDaRota,
   pernaDosPassos, distanciaAteRota, lerHashRota, montarHashRota,
   percursoDaRota, pontoNoPercurso, projecaoNaRota, suavizarRumo} from './rotavista.ts';
 import {$, type Json} from '../shared/dom.ts';
@@ -764,7 +764,7 @@ function marcaSala(p: Planta, f: Feicao): MarcaSala {
     const ico = document.createElement('span');
     ico.className = 'ico';
     ico.style.background = info.cor === '#fbf8f1' ? '#2f8f8a' : info.cor;
-    ico.innerHTML = ICONES[info.icone];
+    ico.innerHTML = iconeHtml(info.icone);
     el.append(ico);
   }
   const nome = document.createElement('span');
@@ -931,7 +931,7 @@ function montarAtalhos() {
     b.className = 'u-chip';
     b.dataset.cats = a.cats.join(',');
     b.setAttribute('aria-pressed', 'false');
-    b.innerHTML = `<span class="bola" style="background:${a.cor}">${a.icone ? ICONES[a.icone] : SVG.pino}</span>`;
+    b.innerHTML = `<span class="bola" style="background:${a.cor}">${a.icone ? iconeHtml(a.icone) : SVG.pino}</span>`;
     b.append(a.nome);
     b.addEventListener('click', () => abrirAtalho(a, b));
     box.append(b);
@@ -1006,7 +1006,7 @@ function itemSala(p: Planta, f: Feicao): Item {
   const info = infoDe(s);
   const alvo: Ponta = {tipo: 'sala', predio: p.id, id: s.id, nome: `${s.nome} (${p.nome})`};
   return {rotulo: s.nome, extra: `${p.nome} · ${nomeAndar(p, s.andar)}`, cor: info.cor === '#fbf8f1' ? '#2f8f8a' : info.cor,
-    icone: info.icone ? ICONES[info.icone] : null, distancia: meuPonto ? metros(meuPonto, rotuloDe(f)) : null,
+    icone: info.icone ? iconeHtml(info.icone) : null, distancia: meuPonto ? metros(meuPonto, rotuloDe(f)) : null,
     chave: semAcento(`${s.nome} ${info.um} ${s.id} ${p.nome} ${p.titulo}`), alvo,
     ir: () => (escolhendo ? definirPonta(alvo) : selecionarSala(p.id, s.id, true))};
 }
@@ -1191,20 +1191,7 @@ function procurar(texto: string, limite = 12): Item[] {
 }
 
 // "estou na UED e quero ir para a cantina", "da biblioteca para o banheiro", "como chego na UAC"
-export function entenderFrase(texto: string): {de: string | null; para: string} | null {
-  const t = texto.trim();
-  const padroes = [
-    /^(?:eu\s+)?(?:estou|to|tô|estamos)\s+(?:na|no|em|perto\s+d[aeo])\s+(.+?)\s*,?\s*(?:e\s+)?(?:quero|queria|preciso|vou|gostaria\s+de)\s+(?:ir\s+)?(?:para|pra|pro|até|ao|à|a|na|no)\s+(.+)$/i,
-    /^(?:sair\s+)?d[aeo]s?\s+(.+?)\s+(?:para|pra|pro|até|ao|à)\s+(.+)$/i,
-    /^(?:como\s+(?:chego|chegar|vou)|quero\s+ir|ir|me\s+leva|leva\s+me)\s+(?:para|pra|pro|até|ao|à|a|na|no)\s+(.+)$/i,
-  ];
-  const limpa = (s: string) => s.replace(/^(?:a|o|as|os)\s+/i, '').replace(/[?.!]+$/, '').trim();
-  for (const [i, re] of padroes.entries()) {
-    const m = t.match(re);
-    if (m) return i === 2 ? {de: null, para: limpa(m[1])} : {de: limpa(m[1]), para: limpa(m[2])};
-  }
-  return null;
-}
+export {entenderFrase};
 
 function montarBusca() {
   const campo = $('busca');
@@ -1214,7 +1201,6 @@ function montarBusca() {
     $('lista-titulo').textContent = escolhendo === 'origem' ? 'De onde você sai?' : escolhendo === 'destino' ? 'Para onde você vai?' : campo.value.trim() ? 'Resultados' : 'Buscar';
     const extras: Item[] = [];
     if (escolhendo === 'origem') extras.push({rotulo: 'Minha localização', extra: 'Usar o GPS do aparelho', cor: 'var(--azul-500)', icone: SVG.inicio, ir: () => usarGps()});
-    if (escolhendo) extras.push({rotulo: 'Escolher no mapa', extra: 'Toque no ponto do mapa', cor: '#5f6e80', icone: SVG.pino, ir: () => escolherNoMapa()});
     if (frase && !escolhendo) extras.push({rotulo: frase.de ? `De ${frase.de} para ${frase.para}` : `Ir para ${frase.para}`, extra: 'Traçar a rota a pé', cor: 'var(--verde-700)', icone: SVG.reto, ir: () => rotaPorFrase(frase)});
     // AI first: pergunta em linguagem natural (ou nada encontrado) vai para o Milton.
     const texto = campo.value.trim();
@@ -1326,7 +1312,7 @@ function atualizarCamposRota(): void {
   $('r-para').classList.toggle('vazio', !destino);
   $('r-acessivel').setAttribute('aria-pressed', String(acessivel));
   // Sem partida: as duas opções grandes aparecem; escolhida, somem (toca no "De" para trocar).
-  $('r-rapidos').hidden = Boolean(origem);
+  $('r-rapidos').hidden = true;   // menu do "De": só abre ao tocar no campo
   $('r-acessivel-chk').checked = Boolean(acessivel);
   // O campo que mudou dá um "pulo" (Waze): fica claro o que foi escolhido.
   for (const [id, x] of [['r-de', origem], ['r-para', destino]] as [string, Ponta | null][]) {
@@ -1353,12 +1339,6 @@ function escolherPonta(qual: Escolha): void {
   mostrarVista('v-lista', {alt: 'alto'});
   $('busca').value = '';
   $('busca').focus();
-}
-
-function escolherNoMapa() {
-  $('busca').value = '';
-  $('busca').blur();
-  abrirMira(escolhendo || 'destino');
 }
 
 /* ---------- escolher no mapa com o pino fixo (como no Waze) ----------
@@ -1402,32 +1382,6 @@ function atualizarNomeMira() {
     const el = $('mira-nome');
     if (el.textContent !== nome) { el.textContent = nome; el.parentElement!.classList.remove('troca'); void el.offsetWidth; el.parentElement!.classList.add('troca'); }
   });
-}
-
-function abrirMira(qual: Escolha): void {
-  escolhendo = null;
-  mirando = qual;
-  sairDaBusca();
-  $('aviso').hidden = true;
-  $('mira-titulo').textContent = qual === 'origem' ? 'Arraste o mapa até de onde você sai' : 'Arraste o mapa até para onde você vai';
-  $('mira-confirmar').textContent = qual === 'origem' ? 'Confirmar partida' : 'Confirmar destino';
-  mostrarVista('v-mira', {alt: 'baixo'});
-  document.body.classList.add('mirando');
-  const el = $('mira');
-  el.classList.toggle('destino', qual === 'destino');
-  el.hidden = false;
-  el.classList.remove('cai'); void el.offsetWidth; el.classList.add('cai');
-  posicionarMira();
-  setTimeout(posicionarMira, 320);   // depois da folha baixar
-  // Começa onde faz sentido (a ponta já escolhida ou você), sem pular se já está perto.
-  const atual = rotaAtual?.[qual];
-  const centroIni = (atual && 'lngLat' in atual ? atual.lngLat : null) || (qual === 'origem' && meuPonto && motor.dentroDoCampus(meuPonto) ? meuPonto : null);
-  if (centroIni || mapa.getZoom() < 17) {
-    const [x, y] = pontoDaMira(), tela = mapa.getContainer();
-    mapa.easeTo({center: centroIni || mapa.getCenter(), zoom: Math.max(mapa.getZoom(), 17.6),
-      offset: [x - tela.clientWidth / 2, y - tela.clientHeight / 2], duration: reduzMovimento ? 0 : 700, essential: true});
-  }
-  atualizarNomeMira();
 }
 
 function fecharMira() {
@@ -1613,7 +1567,7 @@ function mostrarResultado(r: Rota, mover = true): void {
   $('r-passos').replaceChildren(...r.passos.map((p, i) => {
     const li = document.createElement('li');
     li.className = `cp-step ${p.icone}${i === r.passos.length - 1 ? ' fim' : ''}`;
-    const icone = SVG[p.icone] || ICONES[p.icone] || SVG.reto;
+    const icone = SVG[p.icone] || iconeHtml(p.icone) || SVG.reto;
     li.innerHTML = `<span class="ico">${icone}</span>`;
     const txt = document.createElement('span');
     txt.className = 'txt';
@@ -2291,7 +2245,7 @@ async function iniciar() {
       if (dentro && !marcasSala.length && mapa.getZoom() >= ZOOM_SALAS) atualizarSalas();
       requestAnimationFrame(() => { evitarSobreposicao(marcasPredio.filter((m) => m._map), (m) => (m.principal ? 3 : m.importante ? 2 : 1)); marcarSalaAtiva(); });
     });
-    mapa.on('rotate', () => { $('bussola').querySelector('svg')!.style.transform = `rotate(${-mapa.getBearing()}deg)`; });
+    mapa.on('rotate', () => { $('bussola').querySelector<HTMLElement>('svg, img')!.style.transform = `rotate(${-mapa.getBearing()}deg)`; });
 
     mapa.on('click', (ev) => {
       if (mirando) {
@@ -2349,10 +2303,17 @@ async function iniciar() {
     else if (sel?.tipo === 'ponto') abrirRota({tipo: 'ponto', lngLat: sel.lngLat, nome: 'Ponto compartilhado'});
   });
   $('d-compartilhar').addEventListener('click', compartilharSelecao);
-  $('r-de').addEventListener('click', () => escolherPonta('origem'));
-  $('r-aqui').addEventListener('click', () => { vibrar(); usarGps(); });
+  // "De": mostra as duas opções (GPS ou escolher de onde vai sair).
+  $('r-de').addEventListener('click', () => {
+    const opcoes = $('r-rapidos');
+    opcoes.hidden = !opcoes.hidden;
+    $('r-de').setAttribute('aria-expanded', String(!opcoes.hidden));
+    if (!opcoes.hidden) opcoes.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+  });
+  $('r-aqui').addEventListener('click', () => { vibrar(); $('r-rapidos').hidden = true; usarGps(); });
   $('r-acessivel-chk').addEventListener('change', () => $('r-acessivel').click());
-  $('r-no-mapa').addEventListener('click', () => { vibrar(); $('r-rapidos').classList.remove('chama'); abrirMira('origem'); });
+  // Partida: GPS ou escolher na busca (arrastar o mapa até o ponto confundia).
+  $('r-no-mapa').addEventListener('click', () => { vibrar(); $('r-rapidos').hidden = true; escolherPonta('origem'); });
   $('mira-confirmar').addEventListener('click', confirmarMira);
   $('mira-cancelar').addEventListener('click', cancelarMira);
   $('mira-gps').addEventListener('click', () => {

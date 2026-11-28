@@ -1,6 +1,7 @@
 /* Tipos de ambiente: nome, cor e altura do bloco no 3D, ícone do rótulo.
    Usado pelo mapa interno (planta) e pelo mapa do campus, para a
    mesma sala aparecer igual nos dois. */
+import {FIGMA_DE, imgFigma} from '../ui/figma-urls.ts';
 import type {Props} from './tipos.ts';
 
 export interface Categoria {
@@ -12,21 +13,22 @@ export interface Categoria {
 }
 
 // Altura em metros: salas sobem como blocos, corredor e jardim ficam rentes ao piso.
+// Ícone: todo lugar com função tem badge do Figma (figma-urls.ts); áreas abertas (DISCRETOS) ficam só com o nome.
 export const CATEGORIAS: Record<string, Categoria> = {
-  sala:        {nome: 'Salas', um: 'Sala',          cor: '#f2d39c', altura: 2.4},
-  laboratorio: {nome: 'Laboratórios', um: 'Laboratório',   cor: '#a3c4ec', altura: 2.4},
+  sala:        {nome: 'Salas', um: 'Sala',          cor: '#f2d39c', altura: 2.4, icone: 'sala'},
+  laboratorio: {nome: 'Laboratórios', um: 'Laboratório',   cor: '#a3c4ec', altura: 2.4, icone: 'laboratorio'},
   banheiro:    {nome: 'Banheiros', um: 'Banheiro',      cor: '#7ccdbd', altura: 2.4, icone: 'wc'},
   // Escada fica rente ao piso: os degraus sobem por cima dela (camada 'degraus').
   escada:      {nome: 'Escadas', um: 'Escada',        cor: '#f29a6c', altura: 0.2, icone: 'escada'},
   elevador:    {nome: 'Elevador', um: 'Elevador',       cor: '#e2706f', altura: 2.8, icone: 'elevador'},
   rampa:       {nome: 'Rampas', um: 'Rampa',            cor: '#f6c177', altura: 0.7, icone: 'rampa'},
   convivencia: {nome: 'Cantina e copa', um: 'Convivência', cor: '#f3a8bf', altura: 2.4, icone: 'cafe'},
-  servico:     {nome: 'Apoio técnico', um: 'Apoio técnico',  cor: '#cbc3dc', altura: 2.4},
+  servico:     {nome: 'Apoio técnico', um: 'Apoio técnico',  cor: '#cbc3dc', altura: 2.4, icone: 'oficina'},
   circulacao:  {nome: 'Circulação', um: 'Circulação',     cor: '#fbf8f1', altura: 0.2},
   jardim:      {nome: 'Jardins', um: 'Jardim',        cor: '#a8d08d', altura: 0.45},
   patio:       {nome: 'Pátios', um: 'Pátio',         cor: '#e7dfcd', altura: 0.2},
   // Espaço fechado sem carimbo na planta: bloco cinza até alguém dar nome.
-  outro:       {nome: 'A validar', um: 'Ambiente a validar', cor: '#d4d0c8', altura: 2.4},
+  outro:       {nome: 'A validar', um: 'Ambiente a validar', cor: '#d4d0c8', altura: 2.4, icone: 'predio'},
 };
 export const DISCRETOS = new Set(['circulacao', 'jardim', 'patio']);
 
@@ -44,6 +46,13 @@ export function alturaDoRotulo(p: Props, meta: Props, selecionado = false): numb
     && ![...DISCRETOS, 'rampa', 'escada'].includes(p.categoria) ? .8 : 0;
   return (meta.referencia_vertical_m || 0) + p.andar * (meta.pe_direito || 4.1)
     + .12 + topo + realce;
+}
+
+/** Ícone de um ambiente: o do Figma quando existe (src/ui/figma), senão o desenho antigo (rampa). */
+export function iconeHtml(chave: string | undefined, px = 24): string {
+  if (!chave) return '';
+  const nome = FIGMA_DE[chave];
+  return (nome && imgFigma(nome, px)) || ICONES[chave] || '';
 }
 
 export const ICONES: Record<string, string> = {

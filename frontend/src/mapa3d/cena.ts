@@ -246,10 +246,27 @@ function mesclar(gs: THREE.BufferGeometry[]): THREE.BufferGeometry {
 
 /* ---------------------------------------------------------------- mapa */
 
+/** Trecho da rota já em metros locais: [x, y, z] (y = altura do piso daquele andar). */
+export type TrechoRota = [number, number, number][];
+
 export interface Mapa3D {
   canvas: HTMLCanvasElement;
   irPara(o: {centro?: LngLat; zoom?: number; rumo?: number; inclinacao?: number; duracao?: number}): void;
   zoom(): number;
+  rumo(): number;
+  inclinacao(): number;
+  centro(): LngLat;
+  vistaInicial(): void;
+  /** Enquadra pontos (lng, lat, altura) na parte livre da tela. */
+  enquadrar(pontos: [number, number, number][], o?: {rumo?: number; inclinacao?: number; duracao?: number}): void;
+  interior(ligado: boolean): void;
+  tema(escuro: boolean): void;
+  /** Desenha a rota (faixa azul com borda clara, acompanhando o piso de cada andar); null apaga. */
+  rota(trechos: TrechoRota[] | null): void;
+  /** Elemento HTML preso a um ponto do mapa (pinos de origem, destino, você está aqui). null remove. */
+  marcador(id: string, ponto: [number, number, number] | null, el?: HTMLElement): void;
+  /** Abre a ficha de uma sala no interior (quando o prédio abrir). */
+  focarSala(predio: string, codigo: string): void;
   info(): Record<string, number>;
   aoClicarPredio(f: (p: {id: string; nome: string} | null, lngLat: LngLat | null) => void): void;
   destruir(): void;
@@ -272,12 +289,14 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
 
   const cena = new THREE.Scene();
   cena.fog = new THREE.Fog('#dfe6c9', 800, 3000);
-  cena.add(ceu());
+  const malhaCeu = ceu();
+  cena.add(malhaCeu);
   const grupoNuvens = nuvens();
   cena.add(grupoNuvens);
 
   // luz de fim de tarde (sol a oeste-noroeste, como a foto de referência do campus)
-  cena.add(new THREE.HemisphereLight('#dcecf5', '#b89a6c', 1.05));
+  const hemi = new THREE.HemisphereLight('#dcecf5', '#b89a6c', 1.05);
+  cena.add(hemi);
   const sol = new THREE.DirectionalLight('#ffe9c7', 2.1);
   sol.position.set(-380, 520, -240);
   sol.castShadow = true;
@@ -394,7 +413,7 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
   });
 
   /* ---- laço de desenho sob demanda ---- */
-  let mexendo = 0, ultimo = 0, quadro = 0, sombraPronta = false;
+  let mexendo = 0, ultimo = 0, quadro = 0, sombraPronta = false, comInterior = true;
   // Medição: média do intervalo entre quadros desenhados enquanto alguém mexe.
   let somaMs = 0, nQuadros = 0, ventoParado = !REDUZIDO && !CELULAR;
   const medir = (dt: number) => {
@@ -479,7 +498,8 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
       uniformes.uTempo.value = REDUZIDO ? 0 : agora / 1000;
       grupoNuvens.rotation.y = REDUZIDO ? 0 : agora / 900000;
       camera.updateMatrixWorld();
-      interno.atualizar(camera, paraLngLat(controles.target.x, controles.target.z), zoomDaDistancia(camera.position.distanceTo(controles.target), container.clientHeight));
+      interno.atualizar(camera, paraLngLat(controles.target.x, controles.target.z), zoomDaDistancia(camera.position.distanceTo(controles.target), container.clientHeight), comInterior);
+      posicionarMarcadores();
       if (!sombraPronta) { renderer.shadowMap.needsUpdate = true; sombraPronta = true; }
       renderer.render(cena, camera);
       ultimo = agora;
@@ -497,6 +517,73 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
   };
   const ro = new ResizeObserver(redimensionar);
   ro.observe(container);
+  /* ---- rota, marcadores, tema e câmera para a navegação (navegar.ts) ---- */
+  const grupoRota = new THREE.Group();
+  cena.add(grupoRota);
+  // A rota fica por cima de tudo (como no Waze): dá para ver o trecho que passa dentro do prédio.
+  const matBorda = new THREE.MeshBasicMaterial({color: '#fbf6ec', side: THREE.DoubleSide, depthTest: false, depthWrite: false, transparent: true, opacity: .95});
+  const matFaixa = new THREE.MeshBasicMaterial({color: '#2f6690', side: THREE.DoubleSide, depthTest: false, depthWrite: false, transparent: true});
+  /** Faixa plana de largura `w` ao longo da linha, um pouco acima do piso de cada trecho. */
+  function faixa(pts: TrechoRota, w: number, y: number): THREE.BufferGeometry {
+    const pos: number[] = [], idx: number[] = [];
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+      let dx = b[0] - a[0], dz = b[2] - a[2];
+      const l = Math.hypot(dx, dz) || 1;
+      dx /= l; dz /= l;
+      const [x, h, z] = pts[i];
+      pos.push(x - dz * w / 2, h + y, z + dx * w / 2, x + dz * w / 2, h + y, z - dx * w / 2);
+      if (i) { const k = i * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    return g;
+  }
+  const camadaMarcas = document.createElement('div');
+  camadaMarcas.className = 'tres-marcas';
+  container.append(camadaMarcas);
+  const marcasMapa = new Map<string, {el: HTMLElement; pos: THREE.Vector3}>();
+  const vm = new THREE.Vector3();
+  function posicionarMarcadores() {
+    const w = container.clientWidth, h = container.clientHeight;
+    for (const {el, pos} of marcasMapa.values()) {
+      vm.copy(pos).project(camera);
+      const fora = Math.abs(vm.z) > 1;
+      el.hidden = fora;
+      if (!fora) el.style.transform = 'translate(' + Math.round((vm.x + 1) * w / 2) + 'px,' + Math.round((1 - vm.y) * h / 2) + 'px)';
+    }
+  }
+  const rumoAtual = () => THREE.MathUtils.radToDeg(Math.atan2(-(camera.position.x - controles.target.x), (camera.position.z - controles.target.z)));
+  const inclinacaoAtual = () => THREE.MathUtils.radToDeg(new THREE.Spherical().setFromVector3(camera.position.clone().sub(controles.target)).phi);
+  const enquadrar: Mapa3D['enquadrar'] = (pontos, {rumo, inclinacao, duracao = 900} = {}) => {
+    if (!pontos.length) return;
+    const xs = pontos.map((p) => paraLocal([p[0], p[1]]));
+    const x0 = Math.min(...xs.map((p) => p[0])), x1 = Math.max(...xs.map((p) => p[0]));
+    const z0 = Math.min(...xs.map((p) => p[1])), z1 = Math.max(...xs.map((p) => p[1]));
+    const meia = Math.max(30, Math.max(x1 - x0, z1 - z0) / 2 * 1.25);
+    const aspecto = container.clientWidth / container.clientHeight;
+    const dist = Math.min(1700, meia / Math.tan(THREE.MathUtils.degToRad(CAMPO_DE_VISAO / 2)) / Math.min(1, aspecto * 1.1));
+    irPara({centro: paraLngLat((x0 + x1) / 2, (z0 + z1) / 2), zoom: zoomDaDistancia(dist, container.clientHeight), rumo, inclinacao, duracao});
+  };
+  const CORES_TEMA = {
+    claro: {cima: '#7fb8e0', meio: '#bfe0ef', horizonte: '#f8e6c6', nevoa: '#dfe6c9', ceuLuz: '#dcecf5', chaoLuz: '#b89a6c', hemi: 1.05, sol: 2.1, corSol: '#ffe9c7'},
+    // noite "Azul profundo" do Figma: céu marinho, luz fria e mais fraca
+    escuro: {cima: '#0f1830', meio: '#1b2849', horizonte: '#36466e', nevoa: '#1b2849', ceuLuz: '#8fa5d6', chaoLuz: '#2a2a3a', hemi: .75, sol: .9, corSol: '#b9c8f0'},
+  };
+  const aplicarTema = (escuro: boolean) => {
+    const c = CORES_TEMA[escuro ? 'escuro' : 'claro'];
+    const u = (malhaCeu.material as THREE.ShaderMaterial).uniforms;
+    u.cima.value.set(c.cima); u.meio.value.set(c.meio); u.horizonte.value.set(c.horizonte);
+    (cena.fog as THREE.Fog).color.set(c.nevoa);
+    hemi.color.set(c.ceuLuz); hemi.groundColor.set(c.chaoLuz); hemi.intensity = c.hemi;
+    sol.color.set(c.corSol); sol.intensity = c.sol;
+    grupoNuvens.visible = !escuro;
+    acordar();
+  };
+  aplicarTema(document.documentElement.dataset.theme === 'dark');
+  addEventListener('tema', (e) => aplicarTema((e as CustomEvent<{tema: string}>).detail.tema === 'escuro'));
+
   // compila os shaders antes do primeiro quadro (evita o engasgo na primeira imagem)
   renderer.compile(cena, camera);
   acordar();
@@ -506,6 +593,40 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
     canvas: renderer.domElement,
     irPara,
     zoom: () => zoomDaDistancia(camera.position.distanceTo(controles.target), container.clientHeight),
+    rumo: rumoAtual,
+    inclinacao: inclinacaoAtual,
+    centro: () => paraLngLat(controles.target.x, controles.target.z),
+    vistaInicial: () => {
+      const [x0, z0, x1, z1] = geo.caixa.every(Number.isFinite) ? geo.caixa : [-300, -400, 300, 100];
+      enquadrar([[...paraLngLat(x0, z0), 0], [...paraLngLat(x1, z1), 0]], {rumo: -32.3, inclinacao: 50});
+    },
+    enquadrar,
+    interior(ligado) { comInterior = ligado; acordar(); },
+    focarSala(predio, codigo) { interno.focar(predio, codigo); acordar(); },
+    tema: aplicarTema,
+    rota(trechos) {
+      for (const m of [...grupoRota.children] as THREE.Mesh[]) { grupoRota.remove(m); m.geometry.dispose(); }
+      for (const t of trechos || []) {
+        if (t.length < 2) continue;
+        const borda = new THREE.Mesh(faixa(t, 2.6, .25), matBorda), meio = new THREE.Mesh(faixa(t, 1.6, .3), matFaixa);
+        borda.renderOrder = 5; meio.renderOrder = 6;
+        grupoRota.add(borda, meio);
+      }
+      acordar();
+    },
+    marcador(id, ponto, el) {
+      const atual = marcasMapa.get(id);
+      if (!ponto) { atual?.el.remove(); marcasMapa.delete(id); acordar(); return; }
+      const [x, z] = paraLocal([ponto[0], ponto[1]]);
+      if (atual && (!el || el === atual.el)) atual.pos.set(x, ponto[2], z);
+      else {
+        atual?.el.remove();
+        const novo = el || document.createElement('div');
+        camadaMarcas.append(novo);
+        marcasMapa.set(id, {el: novo, pos: new THREE.Vector3(x, ponto[2], z)});
+      }
+      acordar();
+    },
     info: () => ({...renderer.info.render, dpr: renderer.getPixelRatio()}),
     aoClicarPredio(f) { aoClicar = f; },
     destruir() {
