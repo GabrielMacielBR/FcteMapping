@@ -57,3 +57,12 @@
 
 /* sem o fundo amarelo da gravata do mascote antigo */
 .mi-avatar, .mi-avatar::after, .as-topo-av { background:none !important; background-image:none !important; }
+
+/* Milton sem IA (Figma 52:2967) */
+.as-sem-ia { display:grid; gap:10px; padding:13px; border-radius:20px; background:var(--cor-fundo-superficie); border:1px solid var(--cor-borda-suave); }
+.as-sem-ia > p { margin:0; font:400 14px/20px var(--fonte); color:var(--cor-texto-primario); }
+.as-ainda { display:grid; gap:4px; padding:10px 12px; border-radius:14px; background:var(--cor-status-sucesso-fundo); color:var(--cor-status-sucesso-texto); }
+.as-ainda strong { font:600 14px/20px var(--fonte-titulo); }
+.as-ainda span { font:400 13px/18px var(--fonte); }
+.as-sem-ia-acoes { display:flex; flex-wrap:wrap; gap:8px; }
+.as-sem-ia-acoes > * { padding:8px 14px; border-radius:999px; border:0; background:var(--cor-fundo-sutil); color:var(--cor-texto-primario); font:400 14px/20px var(--fonte); text-decoration:none; cursor:pointer; }

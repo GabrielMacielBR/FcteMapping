@@ -13,6 +13,7 @@ import {abaDe, irPara, useTela} from './navegacao.ts';
 import {MapaExtras} from './telas/MapaExtras.tsx';
 import {AvisoOffline, Notificacoes} from './telas/Estados.tsx';
 import {CHAVES, ler} from './armazem.ts';
+import {iniciarConta} from './conta.ts';
 
 type Tela = ComponentType<{tela: string}>;
 const carregar = <K extends string>(f: () => Promise<Record<K, Tela>>, nome: K) => lazy(() => f().then((m) => ({default: m[nome]})));
@@ -45,7 +46,7 @@ function telaDe(tela: string): Tela | null {
 }
 
 // Telas de fluxo (entrevista, câmera, ouvindo, abertura) ocupam a tela toda, sem a barra.
-const SEM_BARRA = /^(boas-vindas|grade|ru\/entrevista|milton\/ouvindo|eventos\/(interesses|cartaz|confere)|local|avaliar|avisos)/;
+const SEM_BARRA = /^(boas-vindas|grade|ru\/entrevista|milton\/ouvindo|eventos\/(interesses|cartaz|confere)|local|avaliar|avisos|disciplina)/;
 
 const primeiraVisita = () => !ler(CHAVES.boasVindas, false);
 
@@ -62,7 +63,9 @@ function App() {
     const painelLateral = matchMedia('(min-width:900px)');
     const three = motorMapa === 'three';
     const atualizar = () => {
-      const cobreMapa = Boolean(Componente) && tela !== 'avaliar/aula' && !(three && painelLateral.matches);
+      // Folhas por cima do mapa (Figma 59:5900 Depois da aula, 73:7863 Sala).
+      const sobreOMapa = /^(avaliar\/aula|sala)(\/|$)/.test(tela);
+      const cobreMapa = Boolean(Componente) && !sobreOMapa && !(three && painelLateral.matches);
       document.body.toggleAttribute('data-mapa-encoberto', cobreMapa);
       dispatchEvent(new Event('mapa-visibilidade'));
     };
@@ -99,8 +102,11 @@ function App() {
 
 const raiz = document.getElementById('app-raiz');
 if (raiz) {
+  iniciarConta();
+  // conta.ts pede para abrir uma tela depois de voltar do Google (ex.: "Valeu!").
+  addEventListener('fcte-ir', (e) => irPara((e as CustomEvent<string>).detail, {substituir: true}));
   const parametros = new URLSearchParams(location.search);
-  if (!parametros.get('tela') && !location.hash && !parametros.has('pergunta') && primeiraVisita()) {
+  if (!parametros.get('tela') && !location.hash && !parametros.has('pergunta') && !parametros.has('code') && primeiraVisita()) {
     irPara('boas-vindas', {substituir: true});
   }
   createRoot(raiz).render(<App />);

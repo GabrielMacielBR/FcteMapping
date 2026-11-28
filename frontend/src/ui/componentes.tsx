@@ -104,10 +104,11 @@ export function Progresso({total, atual}: {total: number; atual: number}) {
 
 /* ---------- Opção grande (entrevistas) ---------- */
 
-export function Opcao({icone, titulo, texto, ativo, onClick}: {icone?: string; titulo: string; texto?: string; ativo?: boolean; onClick?: () => void}) {
+export function Opcao({icone, figura, titulo, texto, ativo, onClick}: {icone?: string; figura?: string; titulo: string; texto?: string; ativo?: boolean; onClick?: () => void}) {
   return (
     <button type="button" className={`opcao ${ativo ? 'opcao--ativa' : ''}`} aria-pressed={ativo} onClick={onClick}>
       {icone && <span className="opcao-icone"><Icone nome={icone} tamanho={36} /></span>}
+      {figura && <span className="opcao-icone"><Icone nome={figura} tamanho={48} /></span>}
       <span className="opcao-texto"><strong>{titulo}</strong>{texto && <small>{texto}</small>}</span>
     </button>
   );
@@ -168,7 +169,7 @@ export function Rostos({valor, aoMudar}: {valor: Nota3 | null; aoMudar: (v: Nota
     <div className="rostos" role="radiogroup" aria-label="Como foi">
       {ROSTOS.map((r) => (
         <button key={r.id} type="button" role="radio" aria-checked={valor === r.id} className={valor === r.id ? 'ativo' : ''} onClick={() => aoMudar(r.id)}>
-          <Milton tamanho={36} humor={r.humor} seguir={false} />
+          <Milton tamanho={44} humor={r.humor} seguir={false} />
           <span>{r.rotulo}</span>
         </button>
       ))}
@@ -183,7 +184,8 @@ export function Folha({aberta, aoFechar, children, rotulo}: {aberta: boolean; ao
   useEffect(() => {
     if (!aberta) return;
     const anterior = document.activeElement as HTMLElement | null;
-    painel.current?.querySelector<HTMLElement>('button, input, textarea, [tabindex]')?.focus({preventScroll: true});
+    // O foco vai para a folha (leitor de tela anuncia o título), sem acender o anel no 1º botão.
+    painel.current?.focus({preventScroll: true});
     const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') aoFechar(); };
     addEventListener('keydown', tecla);
     return () => { removeEventListener('keydown', tecla); anterior?.focus?.({preventScroll: true}); };
@@ -191,7 +193,7 @@ export function Folha({aberta, aoFechar, children, rotulo}: {aberta: boolean; ao
   if (!aberta) return null;
   return createPortal(
     <div className="folha-fundo" onClick={(e) => { if (e.target === e.currentTarget) aoFechar(); }}>
-      <div ref={painel} className="folha" role="dialog" aria-modal="true" aria-label={rotulo}>
+      <div ref={painel} className="folha" role="dialog" aria-modal="true" aria-label={rotulo} tabIndex={-1}>
         <span className="folha-alca" aria-hidden="true" />
         {children}
       </div>
@@ -218,14 +220,15 @@ export function Linha({icone, milton, titulo, texto, direita, onClick, href}: {i
 
 /* ---------- Caixa "Peça qualquer coisa ao Milton…" ---------- */
 
-export function CaixaMilton({placeholder = 'Peça qualquer coisa ao Milton…', aoEnviar, aoFalar}: {placeholder?: string; aoEnviar: (t: string) => void; aoFalar?: () => void}) {
+export function CaixaMilton({placeholder = 'Peça qualquer coisa ao Milton…', aoEnviar, aoFalar, milton = false}: {placeholder?: string; aoEnviar: (t: string) => void; aoFalar?: () => void; milton?: boolean}) {
   const campo = useRef<HTMLInputElement>(null);
   return (
-    <form className="caixa-milton" onSubmit={(e) => {
+    <form className={`caixa-milton ${milton ? 'caixa-milton--rosto' : ''}`} onSubmit={(e) => {
       e.preventDefault();
       const t = campo.current?.value.trim();
       if (t) { aoEnviar(t); campo.current!.value = ''; }
     }}>
+      {milton && <Milton tamanho={28} seguir={false} />}
       <input ref={campo} type="text" placeholder={placeholder} aria-label={placeholder.replace('…', '')} enterKeyHint="send" autoComplete="off" maxLength={1000} />
       {aoFalar && <BotaoRedondo icone="acoes/microfone" rotulo="Falar com o Milton" onClick={aoFalar} tamanho={42} />}
     </form>

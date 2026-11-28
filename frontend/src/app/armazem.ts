@@ -16,6 +16,8 @@ export function ler<T>(chave: string, padrao: T): T {
 export function gravar<T>(chave: string, valor: T): void {
   memoria.set(chave, valor);
   try { localStorage.setItem(chave, JSON.stringify(valor)); } catch { /* fica na memória */ }
+  // conta.ts sobe as preferências para a conta, se a pessoa entrou.
+  dispatchEvent(new CustomEvent('fcte-preferencia', {detail: chave}));
 }
 
 export function useGuardado<T>(chave: string, padrao: T): [T, (v: T) => void] {
@@ -29,5 +31,9 @@ export const CHAVES = {
   curso: 'fcte-curso',
   interesses: 'fcte-interesses',
   ru: 'fcte-ru-perfil',
+  ruPerguntado: 'fcte-ru-perguntado',
+  avisos: 'fcte-avisos',
+  voz: 'fcte-voz',
+  ruCache: 'fcte-ru-cache',
   localizacao: 'fcte-localizacao',
 } as const;

@@ -34,6 +34,9 @@
 
   <!-- Topo: busca com o Milton, atalhos e, dentro de um prédio, os andares. -->
   <header class="cp-top">
+    <button id="busca-voltar" class="cp-busca-voltar" type="button" aria-label="Voltar" hidden>
+      <img class="icone-figma" src="/src/ui/figma/acoes/voltar.svg" alt="" aria-hidden="true">
+    </button>
     <div class="cp-search">
       <span id="milton-busca" class="cp-search-milton" aria-hidden="true"></span>
       <input id="busca" type="search" placeholder="Para onde vamos?" autocomplete="off" enterkeyhint="search"
@@ -147,6 +150,7 @@
 
       <!-- Resultados da busca ou de um atalho -->
       <div id="v-lista" class="cp-view" hidden>
+        <div id="busca-filtros" class="cp-filtros" role="group" aria-label="Filtrar resultados" hidden></div>
         <div class="cp-view-head">
           <button id="lista-voltar" class="cp-back" type="button" aria-label="Voltar">
             <img class="icone-figma" src="/src/ui/figma/acoes/voltar.svg" alt="" aria-hidden="true">
@@ -167,13 +171,25 @@
             <img class="icone-figma" src="/src/ui/figma/acoes/fechar.svg" alt="" aria-hidden="true">
           </button>
         </div>
-        <h2 id="d-nome" class="cp-title"></h2>
-        <ul id="d-fatos" class="cp-facts"></ul>
+        <!-- Figma 11:454 (Destino): Milton apontando, nome, uma linha de dados, dica e
+             "Me leva lá" + "Detalhes"; o resto das ações abre em Detalhes. -->
+        <div class="cp-destino">
+          <span id="d-avatar" class="cp-destino-avatar" aria-hidden="true"><img class="icone-figma" src="/src/ui/figma/milton/apontando.svg" alt=""></span>
+          <div class="cp-destino-texto">
+            <h2 id="d-nome" class="cp-title"></h2>
+            <ul id="d-fatos" class="cp-facts"></ul>
+          </div>
+        </div>
         <div id="detalhe-extra"></div>
-        <div class="cp-actions">
+        <div class="cp-destino-acoes">
           <button id="d-rota" class="u-btn u-btn--principal u-btn--bloco" type="button" hidden>
             <span class="rotulo">Me leva lá</span>
           </button>
+          <button id="d-detalhes" class="u-btn" type="button" aria-expanded="false" aria-controls="d-mais">
+            <span class="rotulo">Detalhes</span>
+          </button>
+        </div>
+        <div id="d-mais" class="cp-actions">
           <button id="d-milton" class="u-btn u-btn--milton u-btn--bloco" type="button">
             <span class="mi-ia" aria-hidden="true">IA</span>
             <span class="rotulo">Perguntar ao Milton</span>

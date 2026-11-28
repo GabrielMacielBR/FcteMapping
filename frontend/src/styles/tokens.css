@@ -11,6 +11,7 @@
   --cor-fundo-pagina:#f4ebd9;
   --cor-fundo-superficie:#fbf6ec;
   --cor-fundo-sutil:#efe4cf;
+  --cor-fundo-selecionado:#fff4e8; --cor-texto-link:#4f6b3e; --cor-destaque-selecao:var(--p-terracota-sombra);
   --cor-borda-suave:#e6dac3;
   --cor-texto-primario:#3b3a36;
   --cor-texto-secundario:#5e584c;
@@ -31,8 +32,8 @@
   --p-rosa-luz:#eda9a6; --p-rosa-sombra:#d3827f;
   --p-salvia-luz:#a9c98f; --p-salvia-sombra:#7fa567;
   --p-lilas-luz:#b9aedc; --p-lilas-sombra:#9487bf;
-  --p-ceu-luz:#9ccbe3; --p-ceu-sombra:#6fa6c4;
-  --p-terracota-luz:#e79a76; --p-terracota-sombra:#c0603a;
+  --p-ceu-luz:#9ccbe3; --p-ceu-sombra:#73a8c6;
+  --p-terracota-luz:#e9a271; --p-terracota-sombra:#c97c4c;
   --p-inativo-luz:#e2d9c8; --p-inativo-sombra:#cbbfa8;
   --p-capivara-pelo:#c49a6c; --p-capivara-pelo-sombra:#a27a50;
   --p-capivara-focinho:#8f6a48; --p-capivara-focinho-sombra:#6f4e32;
@@ -123,6 +124,7 @@
   --cor-fundo-pagina:#0f1830;
   --cor-fundo-superficie:#18233f;
   --cor-fundo-sutil:#22305a;
+  --cor-fundo-selecionado:#2b3b62; --cor-texto-link:#f3d27a; --cor-destaque-selecao:#e08a5c;
   --cor-borda-suave:#2a3a60;
   --cor-texto-primario:#eef2fa;
   --cor-texto-secundario:#aebbd6;
@@ -159,11 +161,15 @@
 }
 
 /* cor de ação por aba (Botão primário = cor da aba) */
-[data-aba=mapa] { --cor-acao-fundo:var(--aba-mapa); }
-[data-aba=ru] { --cor-acao-fundo:var(--aba-ru); }
-[data-aba=eventos] { --cor-acao-fundo:var(--aba-eventos); }
-[data-aba=milton] { --cor-acao-fundo:var(--aba-milton); }
-[data-aba=perfil] { --cor-acao-fundo:var(--aba-perfil); }
+/* Valores do Figma (variável cor/acao/fundo em cada seção). No claro, RU e Eventos usam um tom
+   mais fechado que o da aba, para o texto creme passar em contraste. */
+:root { --acao-mapa:#2f6690; --acao-ru:#b4532e; --acao-eventos:#1f7489; --acao-milton:#8a5a3b; --acao-perfil:#6e4a86; }
+:root[data-theme=dark] { --acao-mapa:#8cb8e0; --acao-ru:#f0a274; --acao-eventos:#8fd0df; --acao-milton:#d9b48a; --acao-perfil:#c3a8dd; }
+[data-aba=mapa] { --cor-acao-fundo:var(--acao-mapa); }
+[data-aba=ru] { --cor-acao-fundo:var(--acao-ru); }
+[data-aba=eventos] { --cor-acao-fundo:var(--acao-eventos); }
+[data-aba=milton] { --cor-acao-fundo:var(--acao-milton); }
+[data-aba=perfil] { --cor-acao-fundo:var(--acao-perfil); }
 
 h1, h2, h3, .titulo { font-family:var(--fonte-titulo); font-weight:600; letter-spacing:0; }
 
@@ -224,7 +230,10 @@ h1, h2, h3, .titulo { font-family:var(--fonte-titulo); font-weight:600; letter-s
 /* ---------- ícones do Figma (src/ui/figma-urls.ts) ----------
    Já vêm com cor da paleta, contorno marrom e borda creme: ocupam o espaço do ícone antigo
    e dispensam o círculo colorido que ficava atrás do desenho. */
-.icone-figma { display:block; flex:none; width:100%; height:100%; object-fit:contain; pointer-events:none; }
+.icone-figma { display:block; flex:none; object-fit:contain; pointer-events:none; }
+/* Sem tamanho declarado (as <img> do index.html), o ícone ocupa a caixa onde está; com
+   width/height (imgFigma, <Icone>), vale o tamanho pedido. */
+.icone-figma:not([width]) { width:100%; height:100%; }
 :is(.bola, .ico, .cl-chip-ico):has(> .icone-figma) { background:none !important; box-shadow:none !important; padding:0 !important; }
 .u-btn > .icone-figma { width:22px; height:22px; }
 .cp-ferr > .icone-figma { width:26px; height:26px; }

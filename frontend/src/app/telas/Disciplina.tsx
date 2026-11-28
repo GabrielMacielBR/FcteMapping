@@ -5,7 +5,7 @@ import {useState} from 'react';
 import {BotaoRedondo, CaixaMilton, Chip, Etiqueta, Milton} from '../../ui/componentes.tsx';
 import {Icone} from '../../ui/Icone.tsx';
 import {DISCIPLINA as D} from '../dados.ts';
-import {voltar} from '../navegacao.ts';
+import {irPara, voltar} from '../navegacao.ts';
 import {perguntarAoMilton} from './MiltonTela.tsx';
 import {Barras} from './Sala.tsx';
 
@@ -31,7 +31,7 @@ export function Disciplina() {
         <div className="chips"><Chip className="chip-contorno">Lista 5 · sex</Chip><Chip className="chip-contorno">Prova 2 · em 12 dias</Chip></div>
       </section>
 
-      <div className="segmentado" role="tablist" aria-label="Disciplina">
+      <div className="segmentado segmentado--pilula disc-abas" role="tablist" aria-label="Disciplina">
         {ABAS.map((a) => <button key={a} type="button" role="tab" aria-selected={aba === a} className={aba === a ? 'ativo' : ''} onClick={() => setAba(a)}>{a}</button>)}
       </div>
 
@@ -63,8 +63,10 @@ export function Disciplina() {
         <div className="qa-resposta"><Milton tamanho={32} seguir={false} /><p className="t-pequeno forte">AVL, heaps e hash. Vale 35% da nota e costuma seguir as listas 4 e 5.</p></div>
         <div className="chips"><Chip className="chip-contorno">Plano de ensino · p. 3</Chip><Chip className="chip-contorno">Listas 4 e 5</Chip></div>
       </section>
-      <div className="chips chips--rolar">{D.perguntas.map((q) => <Chip key={q} onClick={() => perguntar(q)}>{q}</Chip>)}</div>
-      <CaixaMilton placeholder="Pergunte sobre a disciplina…" aoEnviar={perguntar} />
+      <div className="espaco-flex" />
+      <div className="disc-pergunte">
+        <CaixaMilton milton placeholder="Pergunte sobre a disciplina…" aoEnviar={perguntar} aoFalar={() => irPara('milton/ouvindo')} />
+      </div>
     </div>
   );
 }

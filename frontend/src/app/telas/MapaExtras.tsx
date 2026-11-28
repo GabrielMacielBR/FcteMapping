@@ -3,7 +3,8 @@
    lugares marcados no index.html:
    - #milton-busca: o Milton na barra "Para onde vamos?";
    - #inicio-extra / #hoje-extra: próxima aula, dica e evento do dia (protótipo);
-   - #detalhe-extra: nota, dica da turma, fotos e Avaliar no detalhe de sala/banheiro (protótipo);
+   - #detalhe-extra: nota real da sala (resumo público) e Avaliações · Avaliar · Tirar foto, com a
+     sala clicada (shared/sala-aberta.ts);
    - #nav-extra: faixa da instrução no topo e "Chega 9:56 · Encerrar" na rota em andamento (real);
    - cartão de sugestão do Milton sob a busca (protótipo). */
 import {useEffect, useState} from 'react';
@@ -13,6 +14,8 @@ import {Icone} from '../../ui/Icone.tsx';
 import {EVENTOS, PROXIMA_AULA} from '../dados.ts';
 import {abrirNoMapa, irPara} from '../navegacao.ts';
 import {PROTOTIPO} from '../prototipo.ts';
+import {contaDisponivel, resumoDe, type Resumo} from '../conta.ts';
+import {idDaSala, lembrarSala, salaDoDetalhe, type SalaAberta} from '../../shared/sala-aberta.ts';
 
 const el = (id: string) => document.getElementById(id);
 
@@ -57,50 +60,36 @@ function EventoDoDia() {
   );
 }
 
-/* ---------- detalhe de sala / banheiro ---------- */
+/* ---------- detalhe de sala ---------- */
 
-function useDetalhe(): {tipo: string; nome: string} | null {
-  const [info, setInfo] = useState<{tipo: string; nome: string} | null>(null);
+// A sala aberta na folha (marcada pelos motores em shared/sala-aberta.ts).
+function useSalaAberta(): SalaAberta | null {
+  const [sala, setSala] = useState<SalaAberta | null>(null);
   useEffect(() => {
-    const ler = () => {
-      const v = el('v-detalhe');
-      setInfo(v && !v.hidden ? {tipo: el('d-tipo')?.textContent || '', nome: el('d-nome')?.textContent || ''} : null);
-    };
-    const obs = new MutationObserver(ler);
     const v = el('v-detalhe');
-    if (v) obs.observe(v, {attributes: true, attributeFilter: ['hidden']});
-    for (const id of ['d-tipo', 'd-nome']) {
-      const n = el(id);
-      if (n) obs.observe(n, {childList: true, characterData: true, subtree: true});
-    }
+    const ler = () => setSala(v && !v.hidden ? salaDoDetalhe() : null);
+    const obs = new MutationObserver(ler);
+    if (v) obs.observe(v, {attributes: true, attributeFilter: ['hidden', 'data-sala']});
     ler();
     return () => obs.disconnect();
   }, []);
-  return info;
+  return sala;
 }
 
-function FotosSala() {
-  return (
-    <div className="fotos-sala" aria-label="Fotos da sala">
-      <i className="foto f1" /><i className="foto f2" /><i className="foto f3" />
-      <button type="button" className="foto-mais" onClick={() => irPara('sala')}><strong>+11</strong><small>fotos</small></button>
-    </div>
-  );
-}
-
-function DetalheExtra({tipo}: {tipo: string}) {
-  const sala = /sala|aula|laborat/i.test(tipo);
-  const banheiro = /banheiro/i.test(tipo);
-  if (!sala && !banheiro) return null;
+function DetalheExtra({sala}: {sala: SalaAberta}) {
+  const id = idDaSala(sala);
+  const [resumo, setResumo] = useState<Resumo | null>(null);
+  useEffect(() => { setResumo(null); void resumoDe('sala', id).then(setResumo); }, [id]);
+  const ir = (tela: string) => { lembrarSala(sala); irPara(tela); };
   return (
     <div className="detalhe-extra">
-      <span className="nota-chip"><Icone nome="acoes/estrela" tamanho={14} />{sala ? '4,3' : '4,2'} <small>({sala ? 38 : 24})</small></span>
-      <div className="dica"><Milton tamanho={32} seguir={false} /><p>{sala ? 'Sua aula de Cálculo 2 é aqui às 14h. Dica da turma: senta perto da janela, o ar do fundo é fraco.' : 'Geralmente limpo e com papel. À tarde costuma faltar sabonete.'}</p></div>
-      {sala && <FotosSala />}
+      {resumo && resumo.total > 0 && resumo.nota !== null && (
+        <span className="nota-chip"><Icone nome="acoes/estrela" tamanho={14} />{resumo.nota.toLocaleString('pt-BR')} <small>({resumo.total})</small></span>
+      )}
       <div className="botoes-tres">
-        <Botao tipo="secundario" onClick={() => irPara(sala ? 'sala' : 'local')}>Avaliações</Botao>
-        <Botao tipo="secundario" onClick={() => irPara(sala ? 'avaliar/aula' : 'local')}>Avaliar</Botao>
-        <Botao tipo="secundario" onClick={() => irPara('avaliar/foto-sala')}>Tirar foto</Botao>
+        <Botao tipo="secundario" onClick={() => ir(`sala/${id}`)}>Avaliações</Botao>
+        <Botao tipo="secundario" onClick={() => ir(`avaliar/aula/${id}`)}>Avaliar</Botao>
+        <Botao tipo="secundario" onClick={() => ir(`avaliar/foto-sala/${id}`)}>Tirar foto</Botao>
       </div>
     </div>
   );
@@ -181,7 +170,7 @@ function SugestaoMilton() {
 }
 
 export function MapaExtras({ativo}: {ativo: boolean}) {
-  const detalhe = useDetalhe();
+  const sala = useSalaAberta();
   const navegando = useNavegando();
   return (
     <>
@@ -189,7 +178,7 @@ export function MapaExtras({ativo}: {ativo: boolean}) {
       {PROTOTIPO && <Portal id="inicio-extra"><ProximaAula /></Portal>}
       {PROTOTIPO && <Portal id="inicio-acao"><DicaDaAula /></Portal>}
       {PROTOTIPO && <Portal id="hoje-extra"><EventoDoDia /></Portal>}
-      {PROTOTIPO && detalhe && <Portal id="detalhe-extra"><DetalheExtra tipo={`${detalhe.tipo} ${detalhe.nome}`} /></Portal>}
+      {(PROTOTIPO || contaDisponivel) && sala && <Portal id="detalhe-extra"><DetalheExtra key={idDaSala(sala)} sala={sala} /></Portal>}
       {navegando && <Portal id="nav-extra"><NavegacaoAtiva /></Portal>}
       {PROTOTIPO && ativo && !navegando && <SugestaoMilton />}
     </>

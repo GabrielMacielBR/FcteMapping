@@ -3,8 +3,10 @@
 import {useEffect, useState} from 'react';
 import {Milton} from '../../ui/componentes.tsx';
 import {urlIcone} from '../../ui/Icone.tsx';
-import {NOTIFICACOES} from '../dados.ts';
-import {irPara, voltar} from '../navegacao.ts';
+import {NOTIFICACOES, PROXIMA_AULA} from '../dados.ts';
+import {abrirNoMapa, irPara, voltar} from '../navegacao.ts';
+import {PROTOTIPO} from '../prototipo.ts';
+import {CHAVES, ler} from '../armazem.ts';
 
 export function AvisoOffline() {
   const [online, setOnline] = useState(navigator.onLine);
@@ -16,13 +18,26 @@ export function AvisoOffline() {
     addEventListener('offline', off);
     return () => { removeEventListener('online', on); removeEventListener('offline', off); };
   }, []);
+  useEffect(() => { document.body.classList.toggle('sem-internet', !online); }, [online]);
   if (online || fechado) return null;
+  // Figma 52:2918: o aviso entra no lugar da busca e a folha mostra o que está salvo no celular.
+  const cache = ler<{salvoEm?: number} | null>(CHAVES.ruCache, null);
+  const salvoEm = cache?.salvoEm ? new Date(cache.salvoEm) : null;
+  const hojeSalvo = salvoEm && salvoEm.toDateString() === new Date().toDateString();
   return (
-    <div className="aviso-offline" role="status">
-      <Milton tamanho={36} humor="erro" seguir={false} />
-      <span><strong>Sem internet</strong><small>Mapa, rotas e respostas salvas continuam funcionando.</small></span>
-      <button type="button" className="fechar-x" aria-label="Fechar aviso" onClick={() => setFechado(true)}>×</button>
-    </div>
+    <>
+      <div className="aviso-offline" role="status">
+        <Milton tamanho={36} humor="erro" seguir={false} />
+        <span><strong>Sem internet</strong><small>Mapa, rotas e respostas salvas continuam funcionando.</small></span>
+        <button type="button" className="fechar-x" aria-label="Fechar aviso" onClick={() => setFechado(true)}>×</button>
+      </div>
+      <section className="salvo-celular" aria-label="Salvo no celular">
+        <p className="t-legenda">Salvo no celular</p>
+        {PROTOTIPO && <button type="button" className="salvo-item" onClick={() => abrirNoMapa('#rota=|uac')}><strong>{PROXIMA_AULA.nome} · {PROXIMA_AULA.hora}</strong><small>{PROXIMA_AULA.local} · rota salva</small></button>}
+        {hojeSalvo && <button type="button" className="salvo-item" onClick={() => irPara('ru')}><strong>Cardápio de hoje</strong><small>Atualizado às {salvoEm!.getHours()}h{String(salvoEm!.getMinutes()).padStart(2, '0')}</small></button>}
+        <button type="button" className="salvo-item" onClick={() => irPara('')}><strong>Mapa do campus</strong><small>Prédios, salas e rotas a pé</small></button>
+      </section>
+    </>
   );
 }
 

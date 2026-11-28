@@ -1,0 +1,20 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="96" height="72" viewBox="0 0 96 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Frame" clip-path="url(#clip0_0_589)">
+<path id="Vector" d="M96 0H0V72H96V0Z" fill="#EADCC0"/>
+<path id="Vector_2" d="M96 0H0V24H96V0Z" fill="#F3E8D2"/>
+<path id="Vector_3" d="M25.6 4.8H6.4V40H25.6V4.8Z" fill="#C9E0C0"/>
+<path id="Vector_4" d="M51.2 4.8H32V40H51.2V4.8Z" fill="#C9E0C0"/>
+<path id="Vector_5" d="M76.8 4.8H57.6V40H76.8V4.8Z" fill="#C9E0C0"/>
+<path id="Vector_6" d="M96 48H0V72H96V48Z" fill="#C9AE84"/>
+<path id="Vector_7" d="M48 61.6C65.6731 61.6 80 58.3765 80 54.4C80 50.4236 65.6731 47.2 48 47.2C30.3269 47.2 16 50.4236 16 54.4C16 58.3765 30.3269 61.6 48 61.6Z" fill="#A6845A"/>
+<g id="Group">
+<path id="Vector_8" d="M16 60C18.2091 60 20 58.2091 20 56C20 53.7909 18.2091 52 16 52C13.7909 52 12 53.7909 12 56C12 58.2091 13.7909 60 16 60Z" fill="#6F8E5A"/>
+<path id="Vector_9" d="M80 60C82.2091 60 84 58.2091 84 56C84 53.7909 82.2091 52 80 52C77.7909 52 76 53.7909 76 56C76 58.2091 77.7909 60 80 60Z" fill="#6F8E5A"/>
+</g>
+</g>
+<defs>
+<clipPath id="clip0_0_589">
+<rect width="96" height="72" fill="white"/>
+</clipPath>
+</defs>
+</svg>

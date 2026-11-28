@@ -5,6 +5,8 @@ import {contem, type Edificio} from './plantas.ts';
 import type {Buffers} from './cena.ts';
 import PlantaWorker from './construir.worker.ts?worker';
 import {iconeHtml} from '../shared/icone-ambiente.ts';
+import {marcarSalaAberta} from '../shared/sala-aberta.ts';
+import {alturaDoConteudo} from '../shared/folha-inicio.ts';
 import estilos from './interiores.css?inline';
 
 interface Rotulo {nome: string; centro: LngLat; altura: number}
@@ -51,10 +53,13 @@ export function interiores(container: HTMLElement, edificios: Edificio[], voar: 
     void predio; void codigo;
     foto.hidden = ficha.hidden = rota.hidden = false;
     elId('d-milton').hidden = true;
+    marcarSalaAberta({predio: ativo, codigo: sala.codigo, nome: sala.nome, predioNome: nomePredio, andar: atual?.nome || '',
+      area: Number.isFinite(sala.area) ? Math.round(sala.area) : null, categoria: sala.categoria});
     for (const v of ['v-inicio', 'v-lista', 'v-rota', 'v-mira']) elId(v).hidden = true;
     elId('v-detalhe').hidden = false;
     elId('painel').dataset.altura = 'meio';
-    if (innerWidth < 900) elId('painel').style.height = '38dvh';
+    // Folha do tamanho da ficha (o cartão do React entra logo depois: mede de novo).
+    if (innerWidth < 900) for (const ms of [0, 150, 450]) setTimeout(() => document.documentElement.style.setProperty('--folha', `${alturaDoConteudo()}px`), ms);
   }
   function marca(r: Rotulo, edificio?: Edificio) {
     const el = document.createElement('button');

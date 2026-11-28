@@ -37,6 +37,7 @@ export const EVENTOS: Evento[] = [
 export const INTERESSES = ['Tecnologia', 'Robótica', 'Bolsas e editais', 'Empreender', 'Cultura', 'Esporte', 'Monitoria', 'Festas'];
 
 export const LOCAL_EXEMPLO = {
+  id: 'ued/banheiro-terreo',
   nome: 'Banheiro · UED térreo', linha: '2 min a pé · aberto', icone: 'badges/banheiro',
   nota: 4.2, total: 24, periodo: 'últimos 30 dias',
   resumo: 'Geralmente limpo e com papel. À tarde costuma faltar sabonete. Tem acessível no fim do corredor.',

@@ -1,0 +1,90 @@
+# Login e conta opcional (Supabase + Google)
+
+Estado em 2026-11-28. Para quem vai continuar o trabalho no frontend do coleta-fcte.
+
+## Em uma frase
+
+O app funciona inteiro sem conta. A conta (login com Google via Supabase Auth) é opcional e só
+é pedida na hora de **avaliar ou publicar**. Com conta, as preferências do aparelho sincronizam
+com a tabela `preferencias`, e as avaliações vão para `avaliacoes`. Cada pessoa só lê e escreve
+as próprias linhas (RLS). O público só vê resumos: contagem, nota e data, sem autor e sem e-mail.
+
+A regra vem do Figma "Milton · Design System", página **Fluxos** (36:2): "Login Google só para
+avaliar e publicar. Autoria e moderação, sem expor e-mail."
+
+## O que já está configurado (fora do código)
+
+| Onde | O quê |
+|---|---|
+| Supabase (mesmo projeto do coleta) | Tabelas, views, trigger, bucket e políticas de `supabase/migrations/20261128_conta_opcional.sql`, **já aplicados** pelo SQL Editor. |
+| Supabase → Authentication → Sign In / Providers → Google | Ativado com o Client ID e o Client Secret do Google. O secret do Google fica **só** aqui. |
+| Supabase → Authentication → URL Configuration | Site URL = endereço do coleta no Render. Redirect URLs = `<render>/**` e `http://localhost:5173/**`. |
+| Google Cloud Console | Projeto próprio, tela de consentimento "Externo" com escopos padrão (openid, email, profile) e cliente OAuth "Aplicativo da Web". A URI de redirecionamento é `https://<projeto>.supabase.co/auth/v1/callback`. Se o app estiver em modo **Teste**, só os e-mails em "Usuários de teste" conseguem entrar. |
+| `frontend/.env.local` (fora do git, `*.local` no .gitignore) | `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` (chave `sb_publishable_…`). |
+| Render → Environment | Precisa das mesmas duas `VITE_SUPABASE_*` **antes do build**: o Vite embute as variáveis `VITE_` no build, que roda no `buildCommand` do `render.yaml`. Sem elas, o site sai sem login e tudo segue funcionando localmente. |
+
+O que **não muda**: `SUPABASE_URL`, `SUPABASE_SECRET_KEY` e `SUPABASE_BUCKET` do backend, a
+tabela `collections` e o bucket `campus-photos` (coleta/mapeamento).
+
+Nunca coloque a secret key (`sb_secret_…` / `service_role`) em variável `VITE_`: tudo que
+começa com `VITE_` vai para o navegador. A string `sb_secret_` que aparece no bundle é código da
+própria biblioteca supabase-js (uma checagem de prefixo), não uma chave.
+
+## Banco (resumo do SQL)
+
+| Objeto | Acesso pelo navegador | Observação |
+|---|---|---|
+| `perfis` | dono: select/insert/update/delete | ainda não usado pelo app |
+| `preferencias` (`dados` jsonb) | dono: tudo | sincronizada por `conta.ts` |
+| `avaliacoes` | dono: select/insert/delete | 1 por pessoa + alvo + dia (`avaliacoes_uma_por_dia`; o insert repetido dá erro `23505`). Disciplina entra `pendente` (trigger); o resto, `publicada`. |
+| `avaliacoes_resumo` (view) | anon e logado: select | só `alvo_tipo, alvo_id, total, nota, ultima`. Roda como o dono, de propósito; o aviso "security definer view" do painel é esperado. |
+| `fotos_sala`, `eventos`, `denuncias` | dono | criados, **ainda não usados** no app. Fotos e eventos entram `pendente`. |
+| `eventos_publicos` (view) | anon e logado: select | sem `user_id` |
+| bucket `fotos-salas` (privado) | dono, na pasta `<user_id>/…` | ainda não usado |
+
+A moderação (passar `pendente` para `publicada`) é para ser feita pelo backend com a secret
+key, que passa por cima do RLS. Esse endpoint ainda não existe.
+
+Verificado com a chave pública e sem login: as tabelas pessoais voltam `[]`, o insert em
+`avaliacoes` dá 401 (RLS) e `collections` continua com 401.
+
+`alvo_id` usado hoje:
+
+| Tipo | Formato do `alvo_id` |
+|---|---|
+| sala | `<predio>/<codigo da sala>`, por exemplo `ued/T-004` (mesmo id da planta) |
+| ru | `almoco-YYYY-MM-DD` |
+| local | `ued/banheiro-terreo` (exemplo do protótipo) |
+| evento | `hackathon` (exemplo do protótipo) |
+
+## Código
+
+| Arquivo | Papel |
+|---|---|
+| `frontend/src/app/conta.ts` | Cliente Supabase **carregado sob demanda** (`import()`): só ao entrar, ao voltar do Google (`?code=`) ou se já há sessão salva (`localStorage['fcte-conta']`). Login Google com PKCE (`signInWithOAuth`, volta para a mesma tela). `useConta()` devolve `{usuario: {id, nome, inicial}, carregando}`. Sincroniza preferências: ao entrar, o remoto preenche o que falta no aparelho e o local sobe; depois, cada `gravar()` do `armazem.ts` dispara `fcte-preferencia` e sobe com debounce de 1,2 s. Também exporta `enviarAvaliacao`, `resumoDe`, `minhasAvaliacoes` e `apagarPreferenciasDaConta`. Normaliza a URL (a do `.env.local` veio com `/rest/v1/`). `contaDisponivel` é falso se faltar alguma `VITE_`. |
+| `frontend/src/app/avaliar.tsx` | `useEnviarAvaliacao()`: sem conta, abre a folha "Só falta entrar" (`EntrarGoogle`) e guarda a avaliação em `sessionStorage['fcte-pendente']`. Na volta do Google, `conta.ts` envia sozinho e dispara `fcte-ir` → abre `local/obrigado`. Sem `VITE_` (protótipo), só navega. O resultado fica em `fcte-ultima-avaliacao` (`ok`, `repetida`, `erro` ou `prototipo`). |
+| `frontend/src/app/telas/Avaliacoes.tsx` | Banheiro (`local`), Depois do almoço, Depois da aula (`avaliar/aula/<predio>/<sala>`) e "Valeu!" (busca a contagem real em `avaliacoes_resumo`; mostra "Já anotei" se for repetida). |
+| `frontend/src/app/telas/Eventos.tsx` | Avaliar evento usa o mesmo hook. |
+| `frontend/src/app/telas/Perfil.tsx` | Linha "Entrar com Google" / "Conta Google · Nome — Sair" em Configurações; avatar com a inicial; "Suas contribuições" real quando logado (`minhasAvaliacoes`); "Apagar tudo" apaga também a linha de `preferencias`. |
+| `frontend/src/app/telas/Sala.tsx` | `sala/<predio>/<sala>` mostra a sala clicada só com o resumo real. `sala` sozinho = I-9 de exemplo do Figma, **só** no modo protótipo. |
+| `frontend/src/shared/sala-aberta.ts` | Os dois motores do mapa (`mapa3d/interiores.ts`, `campus/campus.ts`) marcam a sala aberta em `#v-detalhe[data-sala]`; `MapaExtras.tsx` leva essa sala para as telas Sala e Avaliar. |
+| `frontend/src/app/main.tsx` | Chama `iniciarConta()` e escuta `fcte-ir`. Não manda para as boas-vindas quando a URL tem `?code=`. |
+| `backend/main.py` | O CSP `connect-src` passou a incluir `https://<projeto>.supabase.co`, derivado da `SUPABASE_URL` já existente. **Sem isso o login quebra em produção.** No `npm run dev` o CSP não é aplicado, por isso só aparece no Render. |
+| `frontend/package.json` / lock | `@supabase/supabase-js@2`. O lock foi refeito à mão: no Windows, o `npm install` apaga os campos `libc` do `package-lock.json`. Reconstrua com o lock antigo mais só as entradas novas. |
+
+## Como testar localmente
+
+1. `cd frontend && npx vite --host`. **Reinicie** o Vite depois de mudar o `.env.local`.
+2. Login: abra `http://localhost:5173/?tela=perfil` e clique em "Entrar com Google". Na volta, o título vira "Oi, <nome>".
+3. Avaliação de sala real: no mapa, busque uma sala, toque em **Avaliar** e depois em **Enviar**. A linha aparece em `avaliacoes` no Supabase; repetir no mesmo dia mostra "Já anotei".
+4. Avaliação de exemplo (protótipo): `/?prototipo=1&tela=local` → Avaliar → Enviar.
+5. Checagem de tipos: `npx tsc -p tsconfig.app.json --noEmit`. O `tsconfig.json` raiz só tem references; `tsc -p .` não checa nada.
+
+## O que falta
+
+- Deploy: commit e push só com autorização do dono do projeto. As duas `VITE_SUPABASE_*` precisam estar no Render antes do build, e a mudança do CSP no `backend/main.py` precisa ir junto.
+- Publicar eventos (`eventos` + cartaz no bucket `fotos-salas`) e fotos de sala (`fotos_sala`, com rostos borrados antes de subir). Hoje as telas do Figma existem, mas não gravam nada.
+- Endpoint de moderação no backend (secret key) para fotos, eventos e avaliações de disciplina.
+- Usar a tabela `perfis` (curso e semestre) e decidir se o nome do Google aparece em algum lugar. Hoje aparece só para a própria pessoa.
+- Termos de uso e privacidade: o checkbox da folha "Só falta entrar" ainda não tem link para um texto.
+- O modo protótipo (`?prototipo=1` ou `npm run dev`) mantém telas com dados de exemplo; o site público mostra só dado real.

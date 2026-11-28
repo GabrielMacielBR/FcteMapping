@@ -1,9 +1,14 @@
-/* 12 · Sala com a folha aberta (Figma 73:7863): Resumo · Fotos · Avaliações · Aulas.
-   Protótipo: notas, fotos e aulas são de exemplo (dados.ts). */
-import {useState} from 'react';
-import {BotaoRedondo, CaixaMilton, Milton} from '../../ui/componentes.tsx';
+/* 12 · Sala com a folha aberta (Figma 73:7863).
+   - sala/<prédio>/<sala>: a sala clicada no mapa, só com dado real (resumo público das
+     avaliações: contagem, nota e data; sem autor nem texto, por privacidade).
+   - sala (sem nada): a I-9 de exemplo do Figma, só no modo protótipo. */
+import {useEffect, useState} from 'react';
+import {Botao, CaixaMilton, Milton} from '../../ui/componentes.tsx';
 import {Icone} from '../../ui/Icone.tsx';
-import {voltar} from '../navegacao.ts';
+import {abrirNoMapa, irPara, voltar} from '../navegacao.ts';
+import {PROTOTIPO} from '../prototipo.ts';
+import {contaDisponivel, resumoDe, type Resumo} from '../conta.ts';
+import {idDaSala, lembrarSala, salaDaRota, type SalaAberta} from '../../shared/sala-aberta.ts';
 import {perguntarAoMilton} from './MiltonTela.tsx';
 
 const METRICAS = [['Iluminação', 4.6], ['Silêncio', 4.2], ['Ar-condicionado', 3.4], ['Tomadas', 2.8]] as const;
@@ -20,35 +25,44 @@ export function Barras({itens}: {itens: readonly (readonly [string, number])[]})
   );
 }
 
-export function Sala() {
+function SalaExemplo() {
   const [aba, setAba] = useState('Resumo');
   return (
-    <div className="pagina pagina--folha">
+    <div className="pagina pagina--folha sala-folha">
+      {/* Folha aberta sobre o mapa (Figma 73:7863): a alça fecha e volta para o mapa. */}
+      <button type="button" className="folha-alca-botao" aria-label="Fechar a ficha da sala" onClick={() => voltar('')}><span /></button>
       <header className="sala-cab">
-        <BotaoRedondo icone="acoes/voltar" rotulo="Voltar" tamanho={36} onClick={() => voltar('')} />
-        <Icone nome="badges/aula" tamanho={40} />
-        <span className="linha-texto"><small className="t-rotulo">Sala de aula · UED</small><strong className="t-h1">I-9</strong><small>Térreo · 64 m² · 40 lugares</small></span>
+        <Icone nome="badges/aula" tamanho={42} />
+        <span className="linha-texto"><small className="sala-rotulo">Sala de aula · UED</small><strong className="sala-nome">I-9</strong><small>Térreo · 64 m² · 40 lugares</small></span>
         <span className="nota-chip"><Icone nome="acoes/estrela" tamanho={14} />4,3 <small>(38)</small></span>
       </header>
-      <div className="segmentado" role="tablist" aria-label="Sobre a sala">
+      <div className="segmentado segmentado--pilula" role="tablist" aria-label="Sobre a sala">
         {ABAS.map((a) => <button key={a} type="button" role="tab" aria-selected={aba === a} className={aba === a ? 'ativo' : ''} onClick={() => setAba(a)}>{a}</button>)}
       </div>
       {aba === 'Resumo' && (
-        <section className="cartao cartao--grande">
-          <header className="topo"><Milton tamanho={32} seguir={false} /><div className="topo-texto"><h2 className="t-h2">O que dizem da I-9</h2><p className="t-legenda">Resumo de 38 avaliações e 14 fotos · hoje</p></div></header>
-          <p className="t-pequeno forte">Clara e silenciosa, projetor bom. Tomadas só na parede do fundo. Fica cheia na terça de manhã.</p>
+        <section className="resumo-milton">
+          <header><Milton tamanho={32} seguir={false} /><span><strong>O que dizem da I-9</strong><small>Resumo de 38 avaliações e 14 fotos · hoje</small></span></header>
+          <p>Clara e silenciosa, projetor bom. Tomadas só na parede do fundo. Fica cheia na terça de manhã.</p>
           <Barras itens={METRICAS} />
         </section>
       )}
       {(aba === 'Resumo' || aba === 'Fotos 14') && (
-        <div className={`fotos-sala ${aba === 'Fotos 14' ? 'fotos-sala--grade' : ''}`}>
+        <div className={`fotos-sala ${aba === 'Fotos 14' ? 'fotos-sala--grade' : 'fotos-sala--tres'}`}>
           {Array.from({length: aba === 'Fotos 14' ? 9 : 3}, (_, i) => <i key={i} className={`foto f${(i % 3) + 1}`} />)}
         </div>
       )}
       {(aba === 'Resumo' || aba === 'Avaliações') && (
         <ul className="lista-simples">
-          <li className="cartao avaliacao-linha"><span className="t-legenda">Estudante de Software · ontem</span><span className="nota-chip"><Icone nome="acoes/estrela" tamanho={12} />5</span></li>
-          {aba === 'Avaliações' && <li className="cartao avaliacao-linha"><span className="t-legenda">Estudante de Energia · semana passada</span><span className="nota-chip"><Icone nome="acoes/estrela" tamanho={12} />4</span></li>}
+          <li className="avaliacao-cartao">
+            <span className="avaliacao-cab"><b>Estudante de Software · ontem</b><span className="nota-chip"><Icone nome="acoes/estrela" tamanho={14} />5</span></span>
+            <p>Cadeiras novas e wi-fi pegou bem. Leva casaco, o ar é forte na frente.</p>
+          </li>
+          {aba === 'Avaliações' && (
+            <li className="avaliacao-cartao">
+              <span className="avaliacao-cab"><b>Estudante de Energia · semana passada</b><span className="nota-chip"><Icone nome="acoes/estrela" tamanho={14} />4</span></span>
+              <p>Boa pra prova, mas as tomadas do fundo estão soltas.</p>
+            </li>
+          )}
         </ul>
       )}
       {aba === 'Aulas' && (
@@ -57,7 +71,59 @@ export function Sala() {
         </ul>
       )}
       <div className="espaco-flex" />
-      <CaixaMilton placeholder="Pergunte sobre esta sala…" aoEnviar={(t) => perguntarAoMilton(`Sobre a sala I-9 da UED: ${t}`)} />
+      <div className="sala-pergunte">
+        <CaixaMilton milton placeholder="Pergunte sobre esta sala…" aoEnviar={(t) => perguntarAoMilton(`Sobre a sala I-9 da UED: ${t}`)} aoFalar={() => irPara('milton/ouvindo')} />
+      </div>
     </div>
   );
+}
+
+function SalaReal({sala}: {sala: SalaAberta}) {
+  const id = idDaSala(sala);
+  const [resumo, setResumo] = useState<Resumo | null | undefined>(undefined);
+  useEffect(() => { setResumo(undefined); void resumoDe('sala', id).then(setResumo).catch(() => setResumo(null)); }, [id]);
+  const fatos = [sala.andar, sala.area ? `${sala.area} m²` : ''].filter(Boolean).join(' · ');
+  const tem = resumo && resumo.total > 0 && resumo.nota !== null;
+  const quando = resumo?.ultima ? new Date(resumo.ultima).toLocaleDateString('pt-BR', {day: 'numeric', month: 'short'}) : '';
+  return (
+    <div className="pagina pagina--folha sala-folha">
+      <button type="button" className="folha-alca-botao" aria-label="Fechar a ficha da sala" onClick={() => voltar('')}><span /></button>
+      <header className="sala-cab">
+        <Icone nome="badges/aula" tamanho={42} />
+        <span className="linha-texto"><small className="sala-rotulo">{sala.categoria} · {sala.predioNome}</small><strong className="sala-nome">{sala.nome}</strong>{fatos && <small>{fatos}</small>}</span>
+        {tem && <span className="nota-chip"><Icone nome="acoes/estrela" tamanho={14} />{resumo!.nota!.toLocaleString('pt-BR')} <small>({resumo!.total})</small></span>}
+      </header>
+      <section className="resumo-milton">
+        <header><Milton tamanho={32} seguir={false} humor={resumo === undefined ? 'pensando' : 'neutro'} /><span>
+          <strong>O que dizem {sala.nome.match(/^(sala|lab)/i) ? 'da' : 'de'} {sala.nome}</strong>
+          <small>{resumo === undefined ? 'Vendo as avaliações…' : tem ? `${resumo!.total} ${resumo!.total === 1 ? 'avaliação' : 'avaliações'} · última em ${quando}` : 'Ninguém avaliou ainda'}</small>
+        </span></header>
+        <p>{resumo === undefined ? '' : !contaDisponivel ? 'As avaliações ainda não estão ligadas neste site.'
+          : tem ? `Nota média ${resumo!.nota!.toLocaleString('pt-BR')} de 5. Eu mostro só o resumo; quem avaliou não aparece.`
+          : 'Seja a primeira pessoa a contar como é essa sala: ar, projetor, tomadas, barulho.'}</p>
+      </section>
+      <div className="botoes-dupla">
+        <Botao onClick={() => { lembrarSala(sala); irPara(`avaliar/aula/${id}`); }}>Avaliar</Botao>
+        <Botao tipo="secundario" onClick={() => abrirNoMapa(`#${id}`)}>Ver no mapa</Botao>
+      </div>
+      <div className="espaco-flex" />
+      <div className="sala-pergunte">
+        <CaixaMilton milton placeholder="Pergunte sobre esta sala…" aoEnviar={(t) => perguntarAoMilton(`Sobre ${sala.nome} da ${sala.predioNome}: ${t}`)} aoFalar={() => irPara('milton/ouvindo')} />
+      </div>
+    </div>
+  );
+}
+
+export function Sala({tela}: {tela: string}) {
+  const partes = tela.split('/');
+  const sala = salaDaRota(partes[1], partes.slice(2).join('/'));
+  if (sala) return <SalaReal sala={sala} />;
+  if (PROTOTIPO) return <SalaExemplo />;
+  return <SemSala />;
+}
+
+// Fora do protótipo, /?tela=sala sem sala nenhuma não tem o que mostrar: volta ao mapa.
+function SemSala() {
+  useEffect(() => { voltar(''); }, []);
+  return null;
 }

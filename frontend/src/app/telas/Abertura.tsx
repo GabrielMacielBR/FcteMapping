@@ -13,9 +13,9 @@ function CabecaMapa() {
     <div className="abertura-mapa" aria-hidden="true">
       <img src={fotoMapa} alt="" />
       <span className="pilula-ao-vivo">FCTE · Gama · ao vivo</span>
-      <Icone nome="badges/aula" tamanho={28} className="abertura-pino p1" />
-      <Icone nome="badges/ru" tamanho={28} className="abertura-pino p2" />
-      <Icone nome="badges/banheiro" tamanho={24} className="abertura-pino p3" />
+      <Icone nome="badges/aula" tamanho={38} className="abertura-pino p1" />
+      <Icone nome="badges/ru" tamanho={34} className="abertura-pino p2" />
+      <Icone nome="badges/banheiro" tamanho={30} className="abertura-pino p3" />
     </div>
   );
 }
@@ -32,17 +32,17 @@ function BaixeOApp() {
     <div className="abertura">
       <CabecaMapa />
       <div className="abertura-corpo">
-        <Milton tamanho={64} humor="feliz" />
+        <Milton tamanho={84} humor="feliz" />
         <h1 className="t-h1 abertura-titulo">O Milton é melhor no app</h1>
         <ul className="vantagens">
           {vantagens.map((v) => (
-            <li key={v.titulo}><span className="check" aria-hidden="true">✓</span><span><strong>{v.titulo}</strong><small>{v.texto}</small></span></li>
+            <li key={v.titulo}><span className="check" aria-hidden="true"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 7.2 5.8 10 11 4.2" /></svg></span><span><strong>{v.titulo}</strong><small>{v.texto}</small></span></li>
           ))}
         </ul>
         <div className="abertura-rodape">
           <div className="lojas">
-            <a className="loja" href="#" onClick={(e) => e.preventDefault()} aria-disabled="true"><span aria-hidden="true">▶</span><span><small>Baixar no</small>Google Play</span></a>
-            <a className="loja" href="#" onClick={(e) => e.preventDefault()} aria-disabled="true"><span aria-hidden="true">⤓</span><span><small>Baixar na</small>App Store</span></a>
+            <a className="loja" href="#" onClick={(e) => e.preventDefault()} aria-disabled="true"><svg aria-hidden="true" viewBox="0 0 22 22"><path d="M5 3.5v15l13-7.5z" fill="currentColor" /></svg><span><small>Baixar no</small>Google Play</span></a>
+            <a className="loja" href="#" onClick={(e) => e.preventDefault()} aria-disabled="true"><svg aria-hidden="true" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="16" height="16" rx="4" /><path d="M11 6.5v8M7.5 11.5 11 15l3.5-3.5" /></svg><span><small>Baixar na</small>App Store</span></a>
           </div>
           <Botao tipo="texto" onClick={() => irPara('boas-vindas', {substituir: true})}>Continuar no navegador</Botao>
         </div>
@@ -53,19 +53,19 @@ function BaixeOApp() {
 
 function BoasVindas() {
   const tiles = [
-    {icone: 'badges/aula', texto: 'Acho sua sala'},
-    {icone: 'badges/ru', texto: 'Monto seu prato'},
-    {icone: 'badges/evento', texto: 'Te aviso de eventos'},
+    {icone: 'badges/aula', texto: 'Acho sua\nsala'},
+    {icone: 'badges/ru', texto: 'Monto seu\nprato'},
+    {icone: 'badges/evento', texto: 'Te aviso de\neventos'},
   ];
   return (
     <div className="abertura">
       <CabecaMapa />
       <div className="abertura-corpo">
-        <Milton tamanho={72} humor="feliz" />
+        <Milton tamanho={110} humor="feliz" />
         <h1 className="t-h1 abertura-titulo">Oi, eu sou o Milton</h1>
         <p className="t-pequeno centro">Te ajudo a achar salas, comer bem no RU e não perder nada do campus.</p>
         <ul className="tiles">
-          {tiles.map((t) => <li key={t.texto}><Icone nome={t.icone} tamanho={32} /><span>{t.texto}</span></li>)}
+          {tiles.map((t) => <li key={t.texto}><Icone nome={t.icone} tamanho={40} /><span style={{whiteSpace: 'pre-line'}}>{t.texto}</span></li>)}
         </ul>
         <div className="abertura-rodape">
           <Botao bloco onClick={() => irPara('boas-vindas/local', {substituir: true})}>Vamos lá</Botao>
@@ -94,7 +94,7 @@ function Localizacao() {
         <div className="mapa-local" aria-hidden="true"><img src={fotoMapa} alt="" /><span className="ponto-voce" /></div>
         <h1 className="t-h1 abertura-titulo">Posso usar sua localização?</h1>
         <p className="t-pequeno centro">Pra te guiar no campus e avisar quando sua aula estiver perto.</p>
-        <div className="aviso-privacidade"><Icone nome="sistema/privacidade" tamanho={28} /><p>Fica só no seu celular. Dá pra desligar no Perfil.</p></div>
+        <div className="aviso-privacidade"><Icone nome="sistema/privacidade" tamanho={26} /><p>Fica só no seu celular. Dá pra desligar no Perfil.</p></div>
         <div className="abertura-rodape">
           <Botao bloco onClick={permitir} disabled={pedindo}>{pedindo ? 'Esperando o celular…' : 'Permitir'}</Botao>
           <Botao tipo="texto" onClick={depois}>Agora não</Botao>

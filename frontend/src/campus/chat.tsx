@@ -293,6 +293,10 @@ function CartaoParte({p: inicial}: {p: Parte}) {
   );
 }
 
+// Falhas da IA (sem servidor, 5xx, origem recusada): mostra o cartão "sem IA". Limite de
+// perguntas e demora continuam com a frase própria.
+const semIa = (erro: string) => !/muitas perguntas|demorou|segundinhos/i.test(erro);
+
 function MsgResposta({resposta}: {resposta: Resposta}) {
   return (
     <div className="as-msg bot">
@@ -301,12 +305,19 @@ function MsgResposta({resposta}: {resposta: Resposta}) {
         {resposta.milton?.fala ? (
           <div className="as-bolha-bot as-fala"><p>{inline(resposta.milton.fala, [])}</p></div>
         ) : null}
-        {resposta.erro ? (
-          <p className="as-erro">
-            {resposta.erro}
-            {resposta.offline ? <> O mapa e a <a href="/coleta">coleta</a> continuam funcionando sem internet.</> : null}
-          </p>
-        ) : (resposta.partes || []).map((p, i) => <CartaoParte key={i} p={p} />)}
+        {resposta.erro ? (semIa(resposta.erro) ? (
+          // Figma 52:2967 (Milton sem IA): diz o que não dá e o que ainda funciona.
+          <div className="as-sem-ia">
+            <p>Minha parte de IA está fora do ar agora. Isso eu não consigo responder.</p>
+            <div className="as-ainda"><strong>Ainda funciona:</strong><span>Achar salas e rotas · cardápio do RU · ônibus</span></div>
+            <div className="as-sem-ia-acoes">
+              <button type="button" onClick={() => { const c = document.querySelector<HTMLTextAreaElement>('#mensagem'); if (c) { c.value = 'Onde fica '; c.focus(); } }}>Onde fica…</button>
+              <a href="/?tela=ru">Cardápio</a>
+            </div>
+          </div>
+        ) : (
+          <p className="as-erro">{resposta.erro}</p>
+        )) : (resposta.partes || []).map((p, i) => <CartaoParte key={i} p={p} />)}
       </div>
     </div>
   );

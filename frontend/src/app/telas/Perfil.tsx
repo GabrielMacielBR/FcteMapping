@@ -1,21 +1,23 @@
-/* Perfil: 11 · Suas contribuições (Figma 59:6413) e os ajustes do app (ícones de Sistema).
-   Real: tema, perfil do RU, localização, coleta de fotos. Contribuições, grade, interesses,
-   avisos e disciplina usam dados de exemplo (modo protótipo). */
-import {useEffect, useState} from 'react';
-import {Milton} from '../../ui/componentes.tsx';
+/* 09 · Perfil (Figma 44:2266): Perfil 1 · Perfil e configurações (60:7429) e
+   Perfil 2 · O que o Milton sabe (44:2458); 11 · Suas contribuições (59:6413).
+   Fluxos (36:2): tudo o que o Milton aprende fica no aparelho e aparece aqui, onde dá para
+   editar e apagar. Real: curso, RU, interesses, tema, voz. Grade, mobilidade, rotina aprendida
+   e contribuições são de exemplo (modo protótipo). */
+import {useEffect, useState, type ReactNode} from 'react';
+import {Botao, BotaoRedondo, Folha, Milton} from '../../ui/componentes.tsx';
 import {Icone} from '../../ui/Icone.tsx';
-import {CONTRIBUICOES as C, DISCIPLINA} from '../dados.ts';
-import {irPara} from '../navegacao.ts';
+import {CONTRIBUICOES as C} from '../dados.ts';
+import {irPara, voltar} from '../navegacao.ts';
 import {PROTOTIPO, desligarPrototipo} from '../prototipo.ts';
+import {CHAVES, gravar, ler, useGuardado} from '../armazem.ts';
+import {resumoPerfil, type PerfilRu} from './Ru.tsx';
+import {apagarPreferenciasDaConta, contaDisponivel, entrarComGoogle, minhasAvaliacoes, sair, useConta, type MinhaAvaliacao} from '../conta.ts';
 
 declare global {
   interface Window {temaFcte?: {atual(): string; preferencia(): string; trocar(): string; aplicar(p?: string): string}}
 }
 
-function Ajuste({icone, titulo, texto, onClick, href, direita}: {icone: string; titulo: string; texto: string; onClick?: () => void; href?: string; direita?: React.ReactNode}) {
-  const miolo = <><Icone nome={icone} tamanho={36} /><span className="linha-texto"><strong>{titulo}</strong><small>{texto}</small></span>{direita ?? <Icone nome="acoes/avancar" tamanho={18} />}</>;
-  return href ? <a className="linha" href={href}>{miolo}</a> : <button type="button" className="linha" onClick={onClick}>{miolo}</button>;
-}
+const NOME_TEMA: Record<string, string> = {auto: 'Automático', claro: 'Claro', escuro: 'Escuro'};
 
 function useTema(): [string, (p: string) => void] {
   const [pref, setPref] = useState(() => window.temaFcte?.preferencia() || 'auto');
@@ -27,58 +29,227 @@ function useTema(): [string, (p: string) => void] {
   const mudar = (p: string) => {
     try { localStorage.setItem('tema', p); } catch { /* ok */ }
     window.temaFcte?.aplicar(p);
+    setPref(p);
   };
   return [pref, mudar];
 }
 
-function Contribuicoes() {
+/* ---------- peças das listas agrupadas ---------- */
+
+function Grupo({titulo, children}: {titulo: string; children: ReactNode}) {
   return (
-    <section className="contribuicoes" aria-labelledby="contrib-titulo">
-      <header className="topo"><Milton tamanho={40} humor="feliz" /><div className="topo-texto"><h2 id="contrib-titulo" className="t-h1">Suas contribuições</h2><p>Você ajudou {C.ajudou} pessoas este mês</p></div></header>
+    <section className="grupo-perfil">
+      <h2 className="rotulo-secao">{titulo}</h2>
+      <div className="grupo-lista">{children}</div>
+    </section>
+  );
+}
+
+function Item({icone, titulo, texto, onClick, href, valor, chave}: {icone: string; titulo: string; texto?: string; onClick?: () => void; href?: string; valor?: string; chave?: {ligado: boolean; aoMudar: (v: boolean) => void}}) {
+  const miolo = (
+    <>
+      <Icone nome={icone} tamanho={32} />
+      <span className="linha-texto"><strong>{titulo}</strong>{texto && <small>{texto}</small>}</span>
+      {valor && <span className="item-valor">{valor}</span>}
+      {!chave && <Icone nome="acoes/avancar" tamanho={18} className="item-seta" />}
+    </>
+  );
+  if (chave) {
+    return (
+      <label className="item-perfil">
+        <Icone nome={icone} tamanho={32} />
+        <span className="linha-texto"><strong>{titulo}</strong>{texto && <small>{texto}</small>}</span>
+        <input type="checkbox" role="switch" className="chave" checked={chave.ligado} onChange={(e) => chave.aoMudar(e.target.checked)} />
+      </label>
+    );
+  }
+  return href ? <a className="item-perfil" href={href}>{miolo}</a> : <button type="button" className="item-perfil" onClick={onClick}>{miolo}</button>;
+}
+
+/* ---------- Perfil 1 ---------- */
+
+function PerfilInicio() {
+  const [tema, mudarTema] = useTema();
+  const [escolherTema, setEscolherTema] = useState(false);
+  const [curso] = useGuardado<{nome: string; semestre: number} | null>(CHAVES.curso, null);
+  const [ru] = useGuardado<PerfilRu | null>(CHAVES.ru, null);
+  const [interesses] = useGuardado<string[] | null>(CHAVES.interesses, null);
+  const [avisos, setAvisos] = useGuardado(CHAVES.avisos, true);
+  const [voz, setVoz] = useGuardado(CHAVES.voz, true);
+  const cursoCurto = curso ? `${curso.nome.replace('Engenharia', 'Eng.')} · ${curso.semestre}º semestre` : 'Conta seu curso pro Milton';
+  const {usuario, carregando} = useConta();
+  const [erroLogin, setErroLogin] = useState('');
+  return (
+    <div className="pagina pagina--perfil">
+      <header className="perfil-cab">
+        <span className="avatar" aria-hidden="true">{usuario ? usuario.inicial : PROTOTIPO && !contaDisponivel ? 'M' : <Icone nome="abas/perfil-inativo" tamanho={30} />}</span>
+        <div className="topo-texto"><h1>{usuario ? `Oi, ${usuario.nome}` : 'Seu perfil'}</h1><p>{cursoCurto}</p></div>
+        <BotaoRedondo icone="acoes/editar" rotulo="Editar curso e semestre" tamanho={40} className="redondo--limpo" onClick={() => irPara('grade')} />
+      </header>
+      {PROTOTIPO && <div className="dica dica--legenda"><Milton tamanho={28} seguir={false} /><p>Essa semana aprendi: você prefere a UED e almoça às 12h. Certo?</p></div>}
+
+      <Grupo titulo="Sobre você">
+        {PROTOTIPO && <Item icone="sistema/grade" titulo="Aulas e grade" texto="3 aulas hoje · UED e UAC" onClick={() => irPara('grade')} />}
+        <Item icone="badges/ru" titulo="Comida no RU" texto={ru?.feito ? (resumoPerfil(ru) || 'Perfil montado') : 'Me conta como você come'} onClick={() => irPara('ru/entrevista')} />
+        {PROTOTIPO && <Item icone="sistema/interesses" titulo="Interesses" texto={(interesses || ['Tecnologia', 'Bolsas e editais', 'Esporte']).map((i) => i.toLowerCase()).join(' · ').replace(/^./, (c) => c.toUpperCase())} onClick={() => irPara('eventos/interesses')} />}
+        {PROTOTIPO && <Item icone="badges/onibus" titulo="Como você chega" texto="Ônibus 0.110 · rampas" />}
+        {(usuario || (PROTOTIPO && !contaDisponivel)) && <Item icone="acoes/estrela" titulo="Suas contribuições" texto={usuario ? 'O que você avaliou e o que mudou' : `${C.avaliacoes} avaliações · ${C.fotos} fotos · ${C.eventos} eventos`} onClick={() => irPara('perfil/contribuicoes')} />}
+      </Grupo>
+
+      <Grupo titulo="Configurações">
+        {contaDisponivel && (usuario
+          ? <Item icone="sistema/privacidade" titulo={`Conta Google · ${usuario.nome}`} texto="Seu e-mail não aparece pra ninguém" valor="Sair" onClick={() => void sair()} />
+          : <Item icone="sistema/privacidade" titulo={carregando ? 'Entrando…' : 'Entrar com Google'} texto="Opcional: só pra avaliar e publicar, e guardar suas preferências"
+                  onClick={() => { setErroLogin(''); void entrarComGoogle().catch(() => setErroLogin('Não consegui abrir o login do Google.')); }} />)}
+        {PROTOTIPO && <Item icone="sistema/avisos" titulo="Avisos" texto="Aula 15 min antes · fila do RU" chave={{ligado: avisos, aoMudar: setAvisos}} />}
+        <Item icone="sistema/tema" titulo="Tema" valor={NOME_TEMA[tema] || 'Automático'} onClick={() => setEscolherTema(true)} />
+        <Item icone="sistema/voz" titulo="Respostas por voz" chave={{ligado: voz, aoMudar: setVoz}} />
+        <Item icone="sistema/privacidade" titulo="O que o Milton sabe de você" texto="Ver, editar ou apagar" onClick={() => irPara('perfil/sabe')} />
+      </Grupo>
+
+      <Grupo titulo="Mapa">
+        <Item icone="acoes/camera" titulo="Coletar fotos e dados" texto="Ajude a mapear o campus" href="/coleta" />
+        <Item icone="acoes/configuracoes" titulo="Mais ajustes do mapa" texto="3D, interiores, motor do mapa" onClick={() => { irPara(''); setTimeout(() => document.getElementById('config')?.click(), 60); }} />
+      </Grupo>
+
+      {erroLogin && <p className="t-legenda erro-envio" role="alert">{erroLogin}</p>}
+      {PROTOTIPO && <p className="t-legenda centro">Modo protótipo: algumas telas usam dados de exemplo. <button type="button" className="link-acao" onClick={desligarPrototipo}>Sair</button></p>}
+
+      <Folha aberta={escolherTema} aoFechar={() => setEscolherTema(false)} rotulo="Tema">
+        <h2 className="t-h1">Tema</h2>
+        <div className="grupo-lista" role="radiogroup" aria-label="Tema">
+          {Object.entries(NOME_TEMA).map(([id, nome]) => (
+            <button key={id} type="button" role="radio" aria-checked={tema === id} className="item-perfil item-opcao" onClick={() => { mudarTema(id); setEscolherTema(false); }}>
+              <span className="linha-texto"><strong>{nome}</strong><small>{id === 'auto' ? 'Igual ao celular' : id === 'claro' ? 'Papel creme' : 'Azul profundo'}</small></span>
+              <span className={`radio ${tema === id ? 'radio--ligado' : ''}`} aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      </Folha>
+    </div>
+  );
+}
+
+/* ---------- Perfil 2 · O que eu sei de você ---------- */
+
+interface Saber {titulo: string; onde: string; apagar: () => void}
+
+function OQueSei() {
+  const [, setTique] = useState(0);
+  const atualizar = () => setTique((t) => t + 1);
+  const apagarChave = (chave: string) => () => { try { localStorage.removeItem(chave); } catch { /* ok */ } gravar(chave, null); atualizar(); };
+  const curso = ler<{nome: string; semestre: number} | null>(CHAVES.curso, null);
+  const ru = ler<PerfilRu | null>(CHAVES.ru, null);
+  const interesses = ler<string[] | null>(CHAVES.interesses, null);
+  const [aprendidos, setAprendidos] = useState(PROTOTIPO ? [
+    {titulo: 'Almoça por volta das 12h', onde: 'Aprendi pelo uso · você confirmou'},
+    {titulo: 'Prefere rampas a escadas', onde: 'Aprendi pelo uso · você confirmou'},
+  ] : []);
+  const contou: Saber[] = [];
+  if (curso) contou.push({titulo: `${curso.nome.replace('Engenharia', 'Eng.')}, ${curso.semestre}º semestre`, onde: 'No Mapa', apagar: apagarChave(CHAVES.curso)});
+  if (ru?.feito) contou.push({titulo: (resumoPerfil(ru) || 'Perfil do RU').replace(/^./, (c) => c.toUpperCase()), onde: 'No RU', apagar: apagarChave(CHAVES.ru)});
+  if (interesses?.length) contou.push({titulo: interesses.join(', '), onde: 'Em Eventos', apagar: apagarChave(CHAVES.interesses)});
+  const [confirmar, setConfirmar] = useState(false);
+  const apagarTudo = () => {
+    try { for (const k of Object.keys(localStorage)) if (k.startsWith('fcte-') && k !== 'fcte-prototipo') localStorage.removeItem(k); } catch { /* ok */ }
+    for (const k of Object.values(CHAVES)) gravar(k, null);
+    void apagarPreferenciasDaConta();
+    setAprendidos([]);
+    setConfirmar(false);
+    atualizar();
+  };
+  const vazio = !contou.length && !aprendidos.length;
+  return (
+    <div className="pagina pagina--perfil">
+      <header className="topo">
+        <BotaoRedondo icone="acoes/voltar" rotulo="Voltar" tamanho={40} onClick={() => voltar('perfil')} />
+        <Milton tamanho={44} seguir={false} />
+        <div className="topo-texto"><h1 className="titulo-perfil">O que eu sei de você</h1><p>Tudo fica no seu celular</p></div>
+      </header>
+      {vazio && <div className="dica"><Milton tamanho={32} seguir={false} /><p>Ainda não sei nada de você. O que você me contar aparece aqui, e dá pra apagar quando quiser.</p></div>}
+      {contou.length > 0 && (
+        <section className="saber-grupo">
+          <h2 className="rotulo-secao">Você me contou</h2>
+          {contou.map((s) => <LinhaSaber key={s.titulo} {...s} />)}
+        </section>
+      )}
+      {aprendidos.length > 0 && (
+        <section className="saber-grupo">
+          <h2 className="rotulo-secao">Aprendi pelo uso</h2>
+          {aprendidos.map((s) => <LinhaSaber key={s.titulo} {...s} aprendido apagar={() => setAprendidos(aprendidos.filter((x) => x.titulo !== s.titulo))} />)}
+        </section>
+      )}
+      <div className="espaco-flex" />
+      {!vazio && <button type="button" className="link-acao apagar-tudo" onClick={() => setConfirmar(true)}>Apagar tudo e recomeçar</button>}
+      <Folha aberta={confirmar} aoFechar={() => setConfirmar(false)} rotulo="Apagar tudo">
+        <h2 className="t-h1">Apagar tudo?</h2>
+        <p className="t-pequeno">Curso, perfil do RU, interesses e o que eu aprendi saem deste aparelho{contaDisponivel ? ' e da sua conta' : ''}. Não dá pra desfazer.</p>
+        <Botao bloco onClick={apagarTudo}>Apagar tudo</Botao>
+        <Botao tipo="texto" onClick={() => setConfirmar(false)}>Cancelar</Botao>
+      </Folha>
+    </div>
+  );
+}
+
+function LinhaSaber({titulo, onde, apagar, aprendido}: Saber & {aprendido?: boolean}) {
+  return (
+    <div className="linha-saber">
+      <span className="linha-texto"><strong>{titulo}</strong><small className={aprendido ? 'aprendido' : ''}>{onde}</small></span>
+      <button type="button" className="link-acao link-apagar" onClick={apagar} aria-label={`Apagar: ${titulo}`}>Apagar</button>
+    </div>
+  );
+}
+
+/* ---------- 11 · Suas contribuições ---------- */
+
+const NOME_ALVO: Record<string, string> = {local: 'Lugar', sala: 'Sala', ru: 'RU', evento: 'Evento', disciplina: 'Disciplina'};
+
+function Contribuicoes() {
+  const {usuario} = useConta();
+  const [minhas, setMinhas] = useState<MinhaAvaliacao[] | null>(null);
+  useEffect(() => { if (usuario) void minhasAvaliacoes().then(setMinhas); }, [usuario]);
+  if (usuario) {
+    const lista = minhas || [];
+    return (
+      <div className="pagina pagina--perfil">
+        <header className="topo">
+          <BotaoRedondo icone="acoes/voltar" rotulo="Voltar" tamanho={40} onClick={() => voltar('perfil')} />
+          <Milton tamanho={48} humor="feliz" />
+          <div className="topo-texto"><h1 className="titulo-perfil">Suas contribuições</h1><p>{minhas === null ? 'Carregando…' : `${lista.length} ${lista.length === 1 ? 'avaliação' : 'avaliações'}`}</p></div>
+        </header>
+        {minhas !== null && !lista.length && <div className="dica"><Milton tamanho={32} seguir={false} /><p>Você ainda não avaliou nada. Depois do almoço ou de uma aula eu te pergunto, e aparece aqui.</p></div>}
+        <ul className="lista-simples">
+          {lista.map((m) => (
+            <li key={m.alvo_tipo + m.alvo_id + m.criado_em} className="cartao mudanca">
+              <strong>{NOME_ALVO[m.alvo_tipo] || m.alvo_tipo} · {m.alvo_id.replace(/[-/]/g, ' ')}</strong>
+              <p>Nota {m.nota} de 5 · {new Date(m.criado_em).toLocaleDateString('pt-BR', {day: 'numeric', month: 'short'})}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
+  return (
+    <div className="pagina pagina--perfil">
+      <header className="topo">
+        <Milton tamanho={48} humor="feliz" />
+        <div className="topo-texto"><h1 className="titulo-perfil">Suas contribuições</h1><p>Você ajudou {C.ajudou} pessoas este mês</p></div>
+      </header>
       <div className="numeros">
         <div className="numero"><strong>{C.avaliacoes}</strong><small>avaliações</small></div>
         <div className="numero"><strong>{C.fotos}</strong><small>fotos de salas</small></div>
         <div className="numero"><strong>{C.eventos}</strong><small>eventos</small></div>
       </div>
-      <h3 className="t-h2">O que mudou por sua causa</h3>
+      <h2 className="t-h2">O que mudou por sua causa</h2>
       <ul className="lista-simples">
-        {C.mudancas.map((m) => <li key={m.titulo} className="cartao"><strong className="t-pequeno forte">{m.titulo}</strong><p className="t-legenda">{m.texto}</p></li>)}
+        {C.mudancas.map((m) => <li key={m.titulo} className="cartao mudanca"><strong>{m.titulo}</strong><p>{m.texto}</p></li>)}
       </ul>
-    </section>
+    </div>
   );
 }
 
-export function Perfil() {
-  const [tema, mudarTema] = useTema();
-  const TEMAS = [['auto', 'Automático'], ['claro', 'Claro'], ['escuro', 'Escuro']];
-  return (
-    <div className="pagina">
-      {PROTOTIPO ? <Contribuicoes /> : (
-        <header className="topo"><Milton tamanho={40} /><div className="topo-texto"><h1>Perfil</h1><p>Seus ajustes ficam só neste aparelho</p></div></header>
-      )}
-
-      <h2 className="t-h2">Ajustes</h2>
-      <div className="lista-ajustes">
-        <div className="linha linha--tema">
-          <Icone nome="sistema/tema" tamanho={36} />
-          <span className="linha-texto"><strong>Tema</strong><small>Claro, escuro ou igual ao celular</small></span>
-          <div className="segmentado segmentado--mini" role="radiogroup" aria-label="Tema">
-            {TEMAS.map(([id, rotulo]) => <button key={id} type="button" role="radio" aria-checked={tema === id} className={tema === id ? 'ativo' : ''} onClick={() => mudarTema(id)}>{rotulo}</button>)}
-          </div>
-        </div>
-        <Ajuste icone="badges/ru" titulo="Meu RU" texto="Objetivo, alergias e refeições" onClick={() => irPara('ru/entrevista')} />
-        {PROTOTIPO && <Ajuste icone="sistema/grade" titulo="Minha grade" texto="Aulas, salas e avisos 15 min antes" onClick={() => irPara('grade')} />}
-        {PROTOTIPO && <Ajuste icone="badges/aula" titulo={DISCIPLINA.nome} texto="O que a turma diz, materiais e provas" onClick={() => irPara('disciplina')} />}
-        {PROTOTIPO && <Ajuste icone="sistema/interesses" titulo="Interesses" texto="O que aparece em Eventos" onClick={() => irPara('eventos/interesses')} />}
-        {PROTOTIPO && <Ajuste icone="sistema/avisos" titulo="Avisos" texto="Aula, fila do RU e eventos" onClick={() => irPara('avisos')} />}
-        <Ajuste icone="sistema/voz" titulo="Voz do Milton" texto="Falar em vez de digitar" onClick={() => irPara('milton/ouvindo')} />
-        <Ajuste icone="sistema/privacidade" titulo="Privacidade" texto="Localização fica só no seu celular" onClick={() => document.getElementById('config')?.click()} />
-        <Ajuste icone="acoes/camera" titulo="Coletar fotos e dados" texto="Ajude a mapear o campus" href="/coleta" />
-        <Ajuste icone="acoes/configuracoes" titulo="Mais ajustes do mapa" texto="3D, interiores, unidades" onClick={() => { irPara(''); setTimeout(() => document.getElementById('config')?.click(), 60); }} />
-      </div>
-      {PROTOTIPO && (
-        <p className="t-legenda centro">Modo protótipo: algumas telas usam dados de exemplo. <button type="button" className="link-acao" onClick={desligarPrototipo}>Sair</button></p>
-      )}
-    </div>
-  );
+export function Perfil({tela}: {tela: string}) {
+  if (tela === 'perfil/sabe') return <OQueSei />;
+  if (tela === 'perfil/contribuicoes') return <Contribuicoes />;
+  return <PerfilInicio />;
 }

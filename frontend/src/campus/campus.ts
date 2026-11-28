@@ -24,6 +24,9 @@ import type {Alvo, Linha, ResultadoRota, Rota} from './rotas.ts';
 import {registrarNavegacaoChat} from './navegacao_chat.ts';
 import {criarGpsCampus, type LeituraGps} from './gps.ts';
 import type {Anel, Caixa, Colecao, Feicao, LngLat, Planta, Props} from '../shared/tipos.ts';
+import {alturaFolhaInicio} from '../shared/folha-inicio.ts';
+import {instalarDetalhesDestino} from '../shared/detalhe-destino.ts';
+import {marcarSalaAberta} from '../shared/sala-aberta.ts';
 
 // Expressões e camadas do MapLibre montadas em código: o tipo exato não ajuda aqui.
 type Expr = Json;
@@ -825,13 +828,7 @@ function evitarSobreposicao<M extends MapLibre.Marker>(marcas: M[], peso: (m: M)
 // Recolhido: no início, cabe a busca e o cartão inteiro do Milton (protagonista); o cartão
 // cortado ao meio não se lia. Nas outras vistas, 178 px. Nunca mais que 40% da tela.
 function alturaRecolhida(): number {
-  const heroi = document.querySelector<HTMLElement>('#v-inicio:not([hidden]) .mi-heroi');
-  const painel = $('painel');
-  if (!heroi || !painel) return 178;
-  const fundo = heroi.offsetTop + heroi.offsetHeight + 14;
-  let alvo = fundo;
-  for (let el = heroi.offsetParent as HTMLElement | null; el && el !== painel; el = el.offsetParent as HTMLElement | null) alvo += el.offsetTop;
-  return Math.max(178, Math.min(Math.round(innerHeight * 0.4), alvo));
+  return alturaFolhaInicio();
 }
 const ALTURAS: Record<AlturaFolha, () => number> = {baixo: alturaRecolhida, meio: () => Math.round(innerHeight * 0.5), alto: () => innerHeight - 84};
 
@@ -849,6 +846,16 @@ function altura(nome: AlturaFolha): void {
   document.body.classList.toggle('folha-aberta', nome !== 'baixo');
   painel.style.height = `${px}px`;
   document.documentElement.style.setProperty('--folha', `${px}px`);
+}
+
+// O início ganha conteúdo depois (React: próxima aula, cartões do dia): a folha recolhida acompanha.
+function acompanharInicio() {
+  const inicio = document.getElementById('v-inicio');
+  if (!inicio) return;
+  new ResizeObserver(() => {
+    const painel = $('painel');
+    if (painel.dataset.altura === 'baixo' && !inicio.hidden && !painel.classList.contains('arrastando')) altura('baixo');
+  }).observe(inicio);
 }
 
 // Arrasta pela alça entre baixo, meio e alto; toque simples alterna baixo/meio.
@@ -1055,6 +1062,7 @@ const PREDIO_RU = 'ru';
 
 function detalhe({tipo, nome, fatos, cor, botoes, nota}:
   {tipo: string; nome: string; fatos: HTMLElement[]; cor?: string; botoes: Record<string, {href?: string; texto?: string} | null>; nota?: string}): void {
+  marcarSalaAberta(null);   // a ficha de sala marca de novo logo depois (abrirSala)
   $('d-tipo').textContent = tipo;
   $('d-tipo').style.background = cor || '';
   // Cores de categoria claras (laboratório, sala...) com texto branco não se liam: texto escuro nelas.
@@ -1126,6 +1134,8 @@ function selecionarSala(predioId: string, salaId: string, voar = false): void {
     },
   });
   marcarSalaAtiva();
+  marcarSalaAberta({predio: predioId, codigo: salaId, nome: s.nome, predioNome: p.nome, andar: nomeAndar(p, s.andar),
+    area: Number.isFinite(s.area_m2) ? Math.round(s.area_m2) : null, categoria: info.um});
   history.replaceState(null, '', `#${predioId}/${salaId}`);
   // Travado: no caminho até outro prédio, o centro passa longe e o automático fecharia este.
   if (voar) moverCamera(alvoCamera([[...rotuloDe(f), alturaDe(predioId, s.andar)]], {zoom: Math.max(mapa.getZoom(), 19.3)}), {duracao: 900});
@@ -2161,6 +2171,8 @@ async function iniciar() {
   montarIndice();
   montarBusca();
   arrastavel();
+  acompanharInicio();
+  instalarDetalhesDestino(() => altura('alto'));
 
   mapa.on('load', () => {
     registrarNavegacaoChat({

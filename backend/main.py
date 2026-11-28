@@ -74,6 +74,9 @@ def content_security_policy(settings: Settings) -> str:
     """Permite só o necessário: o próprio servidor e, sem cache próprio, o host de mosaicos."""
     tiles = urlsplit(settings.tiles_url())
     host = f'{tiles.scheme}://{tiles.netloc}' if tiles.scheme in ('http', 'https') and tiles.netloc else ''
+    # Conta opcional (login com Google): o navegador fala com o Auth/REST do próprio projeto Supabase.
+    projeto = urlsplit(settings.supabase_url or '')
+    supabase = f'https://{projeto.hostname}' if projeto.scheme == 'https' and (projeto.hostname or '').endswith('.supabase.co') else ''
     return '; '.join([
         "default-src 'self'",
         "base-uri 'none'",
@@ -86,7 +89,7 @@ def content_security_policy(settings: Settings) -> str:
         f"img-src 'self' data: blob: {host}".strip(),
         "media-src 'self' blob:",
         # Previsão do tempo do mapa do campus (clima.js), direto do Open-Meteo, sem chave.
-        f"connect-src 'self' {host} https://api.open-meteo.com".replace('  ', ' '),
+        f"connect-src 'self' {host} {supabase} https://api.open-meteo.com".replace('  ', ' ').replace('  ', ' '),
         "worker-src 'self'",
         "manifest-src 'self'",
     ])

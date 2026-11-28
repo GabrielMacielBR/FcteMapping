@@ -642,7 +642,8 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
   cena.add(grupoRota);
   // A rota fica por cima de tudo (como no Waze): dá para ver o trecho que passa dentro do prédio.
   const matBorda = new THREE.MeshBasicMaterial({color: '#fbf6ec', side: THREE.DoubleSide, depthTest: false, depthWrite: false, transparent: true, opacity: .95});
-  const matFaixa = new THREE.MeshBasicMaterial({color: '#2f6690', side: THREE.DoubleSide, depthTest: false, depthWrite: false, transparent: true});
+  // Verde-musgo da rota em andamento do Figma (39:1240), com borda creme.
+  const matFaixa = new THREE.MeshBasicMaterial({color: '#4f6b3e', side: THREE.DoubleSide, depthTest: false, depthWrite: false, transparent: true});
   /** Faixa plana de largura `w` ao longo da linha, um pouco acima do piso de cada trecho. */
   function faixa(pts: TrechoRota, w: number, y: number): THREE.BufferGeometry {
     const pos: number[] = [], idx: number[] = [];

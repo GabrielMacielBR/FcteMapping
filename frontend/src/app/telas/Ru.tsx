@@ -9,7 +9,7 @@ import {urlIcone} from '../../ui/Icone.tsx';
 import {EXTRAS, GRUPOS_DESJEJUM, GRUPOS_PRATO, NOME_GRUPO, desenharPrato, grupoDe, type Item} from '../../ru/prato.ts';
 import {abrirNoMapa, irPara, voltar} from '../navegacao.ts';
 import {PROTOTIPO} from '../prototipo.ts';
-import {CHAVES, useGuardado} from '../armazem.ts';
+import {CHAVES, gravar, ler, useGuardado} from '../armazem.ts';
 import {perguntarAoMilton} from './MiltonTela.tsx';
 
 interface Refeicao {id: string; nome: string; inicio: string; fim: string}
@@ -24,7 +24,7 @@ export interface PerfilRu {objetivo: string; dieta: string; porcao: number; aler
 const PERFIL_PADRAO: PerfilRu = {objetivo: 'leve', dieta: 'tudo', porcao: 1, alergias: [], refeicoes: ['almoco', 'jantar'], feito: false};
 const PORCOES = ['Pequena', 'Normal', 'Grande'];
 // Alergias da entrevista -> etiquetas que o backend põe nos itens.
-const ALERGENO: Record<string, string> = {Glúten: 'glúten', Lactose: 'leite', Ovo: 'ovo', Soja: 'soja', Amendoim: 'amendoim', 'Frutos do mar': 'frutos do mar'};
+const ALERGENO: Record<string, string> = {Glúten: 'glúten', Lactose: 'leite', Ovo: 'ovo', Amendoim: 'amendoim', 'Frutos do mar': 'frutos do mar', Soja: 'soja'};
 const ROTULO_REFEICAO: Record<string, string> = {desjejum: 'Café', almoco: 'Almoço', jantar: 'Jantar'};
 const COR_PONTO: Record<string, string> = {salada: 'var(--p-salvia-luz)', proteina: 'var(--p-terracota-sombra)', feijao: '#8a5a3b', arroz: 'var(--p-inativo-luz)',
   legume: 'var(--p-salvia-luz)', guarnicao: 'var(--p-ipe-luz)', pao: 'var(--p-ipe-sombra)', complemento: 'var(--p-rosa-luz)', fruta: 'var(--p-rosa-sombra)'};
@@ -45,9 +45,17 @@ function useCardapio(refeicao: string | null) {
         const d = await r.json().catch(() => ({}));
         if (!vivo) return;
         if (!r.ok) setEstado({dados: null, carregando: false, erro: r.status === 429 ? 'Muitas consultas seguidas. Espere uns segundos.' : 'Não consegui carregar o cardápio.'});
-        else setEstado({dados: d as Cardapio, carregando: false, erro: ''});
+        else {
+          setEstado({dados: d as Cardapio, carregando: false, erro: ''});
+          // Fica salvo no aparelho: sem internet, a tela do RU e o aviso "Salvo no celular" usam este.
+          gravar(CHAVES.ruCache, {...(ler<Record<string, unknown>>(CHAVES.ruCache, {}) || {}), [refeicao || '']: d, salvoEm: Date.now()});
+        }
       })
-      .catch(() => { if (vivo) setEstado({dados: null, carregando: false, erro: 'Sem conexão com o servidor.'}); });
+      .catch(() => {
+        if (!vivo) return;
+        const salvo = ler<Record<string, unknown> | null>(CHAVES.ruCache, null)?.[refeicao || ''] as Cardapio | undefined;
+        setEstado(salvo ? {dados: salvo, carregando: false, erro: ''} : {dados: null, carregando: false, erro: 'Sem conexão com o servidor.'});
+      });
     return () => { vivo = false; };
   }, [refeicao]);
   return estado;
@@ -93,7 +101,7 @@ function Abas({refeicoes, atual, aoEscolher}: {refeicoes: Refeicao[]; atual: str
   );
 }
 
-function resumoPerfil(p: PerfilRu): string {
+export function resumoPerfil(p: PerfilRu): string {
   const partes = [];
   if (p.objetivo === 'leve') partes.push('leve');
   if (p.dieta !== 'tudo') partes.push(p.dieta === 'sem-carne' ? 'sem carne' : p.dieta);
@@ -109,6 +117,12 @@ const diaCurto = (d: Cardapio) => {
 
 function RuHoje() {
   const [perfil] = useGuardado<PerfilRu>(CHAVES.ru, PERFIL_PADRAO);
+  // Fluxos (36:2): a entrevista de comida aparece na 1ª vez no RU, uma vez só (sempre pulável).
+  useEffect(() => {
+    if (perfil.feito || ler(CHAVES.ruPerguntado, false)) return;
+    gravar(CHAVES.ruPerguntado, true);
+    irPara('ru/entrevista');
+  }, [perfil.feito]);
   const [refeicao, setRefeicao] = useState<string | null>(null);
   const {dados, erro, carregando} = useCardapio(refeicao);
   const itens = useMemo(() => (dados?.cardapio.itens || []).filter((i) => i && typeof i.nome === 'string'), [dados]);
@@ -137,7 +151,10 @@ function RuHoje() {
       {erro ? (
         <div className="cartao cartao--grande vazio-pequeno"><p className="t-pequeno">{erro}</p><Botao tipo="secundario" onClick={() => setRefeicao(refeicao === null ? '' : null)}>Tentar de novo</Botao></div>
       ) : (
-        <article className="cartao cartao--grande prato-do-dia" aria-busy={carregando}>
+        // Figma 19:1308: o cartão do prato abre o cardápio completo (52:2490).
+        <article className="cartao cartao--grande prato-do-dia" aria-busy={carregando} role="link" tabIndex={0} aria-label="Ver o cardápio completo"
+                 onClick={() => irPara(`ru/cardapio${refeicao ? `/${refeicao}` : ''}`)}
+                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); irPara(`ru/cardapio${refeicao ? `/${refeicao}` : ''}`); } }}>
           {itens.length > 0
             ? <div className="prato-imagem" aria-hidden="true" dangerouslySetInnerHTML={{__html: desenharPrato({grupos: prato.grupos, escolha: prato.escolha, extras: prato.extras.slice(0, 2)})}} />
             : <div className="prato-imagem prato-imagem--vazio" aria-hidden="true">{carregando ? <span className="prato-carregando" /> : <Milton tamanho={72} humor="pensando" seguir={false} />}</div>}
@@ -170,13 +187,6 @@ function RuHoje() {
             : <button type="button" className="tile-info" onClick={() => abrirNoMapa(dados.links?.rota || '#rota=|ru')}><small>A PÉ</small><strong>Ver rota</strong></button>}
         </div>
       )}
-
-      <div className="links-linha">
-        <button type="button" className="link-acao" onClick={() => irPara(`ru/cardapio${refeicao ? `/${refeicao}` : ''}`)}>Cardápio completo</button>
-        <a className="link-acao" href={dados ? `/ru?data=${dados.data}&refeicao=${dados.refeicao.id}` : '/ru'}>Ver no prato 3D</a>
-        <button type="button" className="link-acao" onClick={() => irPara('ru/entrevista')}>{perfil.feito ? 'Mudar meu perfil' : 'Montar meu perfil'}</button>
-        {PROTOTIPO && <button type="button" className="link-acao" onClick={() => irPara('avaliar/almoco')}>Como foi o almoço?</button>}
-      </div>
 
       <div className="chips chips--rolar">
         {['Algo mais leve', 'Tem opção vegana?', 'Quanto custa o RU?'].map((s) => <Chip key={s} onClick={() => perguntarAoMilton(s)}>{s}</Chip>)}
@@ -222,6 +232,7 @@ function CardapioCompleto({refeicao}: {refeicao: string | null}) {
         </ul>
       )}
       <p className="fonte">Fonte: RUmo (Grupo 04), a partir da DRU/UnB. Pode mudar sem aviso.</p>
+      <a className="link-acao" href={dados ? `/ru?data=${dados.data}&refeicao=${dados.refeicao.id}` : '/ru'}>Ver no prato 3D</a>
     </div>
   );
 }
@@ -232,6 +243,7 @@ function Entrevista() {
   const [salvo, salvar] = useGuardado<PerfilRu>(CHAVES.ru, PERFIL_PADRAO);
   const [p, setP] = useState<PerfilRu>(salvo);
   const [passo, setPasso] = useState(0);
+  const [outra, setOutra] = useState<string | null>(null);
   const mudar = (parte: Partial<PerfilRu>) => setP({...p, ...parte});
   const avancar = () => setPasso(passo + 1);
   const terminar = () => { salvar({...p, feito: true}); setPasso(4); };
@@ -240,16 +252,25 @@ function Entrevista() {
     const resumo = [p.objetivo === 'leve' ? 'Mais leve' : p.objetivo === 'massa' ? 'Mais massa' : p.objetivo === 'bem' ? 'Comer bem' : 'Praticidade',
       ...p.alergias.map((a) => `Sem ${a.toLowerCase()}`), p.refeicoes.map((r) => ROTULO_REFEICAO[r].toLowerCase()).join(' e ').replace(/^./, (c) => c.toUpperCase())].filter(Boolean);
     return (
-      <div className="fluxo centro-vertical">
-        <Milton tamanho={88} humor="feliz" />
-        <h1 className="t-h1 grande">Tudo certo!</h1>
-        <div className="chips centro-flex">{resumo.map((r) => <Chip key={r} className="chip-contorno">{r}</Chip>)}</div>
+      <div className="fluxo fluxo-fim">
+        <div className="fluxo-fim-miolo">
+          <Milton tamanho={96} humor="feliz" />
+          <h1 className="fluxo-fim-titulo">Tudo certo!</h1>
+          <div className="chips centro-flex">{resumo.map((r) => <Chip key={r} className="chip-resumo">{r}</Chip>)}</div>
+        </div>
         <div className="fluxo-rodape"><Botao bloco onClick={() => irPara('ru', {substituir: true})}>Ver meu RU</Botao></div>
       </div>
     );
   }
 
-  const PALPITES = [
+  // No protótipo, os palpites do Figma (como se o Milton já conhecesse a pessoa); no site,
+  // frases que não fingem saber nada dela.
+  const PALPITES = PROTOTIPO ? [
+    'Você pediu prato leve 3 vezes no chat. Já deixei marcado.',
+    'Pelo que você pede no RU, chuto que come de tudo. Confere?',
+    'Você comentou de glúten na conversa. Já marquei.',
+    'Pela sua grade, almoço e jantar batem com seus horários.',
+  ] : [
     'Muita gente pede prato leve no chat. Já deixei marcado.',
     'Pelo que você pede no RU, chuto que come de tudo. Confere?',
     'Se tiver alguma, eu tiro do seu prato e te aviso.',
@@ -265,12 +286,12 @@ function Entrevista() {
   return (
     <div className="fluxo">
       <div className="fluxo-topo">
-        <BotaoRedondo icone="acoes/voltar" rotulo="Voltar" tamanho={36} onClick={() => (passo ? setPasso(passo - 1) : voltar('ru'))} />
+        <BotaoRedondo icone="acoes/voltar" rotulo="Voltar" tamanho={40} onClick={() => (passo ? setPasso(passo - 1) : voltar('ru'))} />
         <Progresso total={4} atual={passo} />
-        <span style={{width: 36}} />
+        <span style={{width: 40}} />
       </div>
       <h1 className="t-h1 fluxo-titulo">{TITULOS[passo]}</h1>
-      <div className="dica dica--legenda"><Milton tamanho={28} seguir={false} /><p>{PALPITES[passo]}</p></div>
+      <div className="fluxo-intro"><div className="dica dica--legenda"><Milton tamanho={28} seguir={false} /><p>{PALPITES[passo]}</p></div></div>
       <div className="fluxo-corpo">
         {passo === 0 && <div className="grade-tiles" role="radiogroup" aria-label="Objetivo">
           {tile('leve', 'Mais leve', 'mais-leve', 'objetivo')}{tile('massa', 'Mais massa', 'mais-massa', 'objetivo')}
@@ -287,9 +308,14 @@ function Entrevista() {
             <button type="button" aria-label="Mais" disabled={p.porcao >= 2} onClick={() => mudar({porcao: p.porcao + 1})}>+</button>
           </div>
         </>}
-        {passo === 2 && <div className="chips">
-          {Object.keys(ALERGENO).map((a) => <Chip key={a} className="chip-contorno" ativo={p.alergias.includes(a)}
+        {passo === 2 && <div className="chips chips-grandes">
+          {[...new Set([...Object.keys(ALERGENO), ...p.alergias])].map((a) => <Chip key={a} className="chip-contorno" ativo={p.alergias.includes(a)}
             onClick={() => mudar({alergias: p.alergias.includes(a) ? p.alergias.filter((x) => x !== a) : [...p.alergias, a]})}>{a}</Chip>)}
+          {outra === null
+            ? <Chip className="chip-contorno" onClick={() => setOutra('')}>+ Outra</Chip>
+            : <form className="chip-campo" onSubmit={(e) => { e.preventDefault(); const t = outra.trim(); if (t && !p.alergias.includes(t)) mudar({alergias: [...p.alergias, t]}); setOutra(null); }}>
+                <input autoFocus value={outra} maxLength={30} placeholder="Qual?" aria-label="Outra alergia" onChange={(e) => setOutra(e.target.value)} onBlur={(e) => e.currentTarget.form?.requestSubmit()} />
+              </form>}
         </div>}
         {passo === 3 && <div className="lista-opcoes">
           {([['desjejum', 'Café', 'cafe'], ['almoco', 'Almoço', 'almoco'], ['jantar', 'Jantar', 'jantar']] as const).map(([id, rotulo, icone]) => (

@@ -32,8 +32,8 @@ html, body { background:var(--cor-fundo-pagina); }
 .cp-search-clear { background:none; border-color:transparent; color:var(--p-terracota-sombra); }
 .cp-quick { margin:0 -12px; padding:0 12px 4px; gap:8px; }
 .cp-quick .u-chip {
-  height:34px; padding:0 12px 0 5px; gap:6px; background:var(--cor-fundo-superficie); border:1px solid var(--cor-borda-suave);
-  box-shadow:0 2px 8px rgb(var(--cor-sombra) / .1); font:600 13px/16px var(--fonte-titulo); color:var(--cor-texto-primario);
+  height:36px; padding:5px 12px 5px 5px; gap:6px; background:var(--cor-fundo-superficie); border:1px solid var(--cor-borda-suave);
+  box-shadow:0 4px 16px rgb(31 23 15 / .16); font:400 14px/20px var(--fonte); color:var(--cor-texto-primario);
 }
 .cp-quick .u-chip .bola { width:24px; height:24px; box-shadow:0 0 0 2px var(--cor-ilustracao-halo); }
 .cp-quick .u-chip[aria-pressed=true] { background:var(--aba-mapa); border-color:var(--aba-mapa); color:var(--cor-acao-texto); }
@@ -107,8 +107,41 @@ body.folha-aberta .cp-quick, body.teclado-aberto .cp-quick { opacity:0; pointer-
 .cp-h { margin:8px 0 4px; font:400 12px/16px var(--fonte); color:var(--cor-texto-secundario); letter-spacing:.02em; }
 .cp-foot { color:var(--cor-texto-secundario); font:400 12px/16px var(--fonte); }
 
-/* listas (busca e prédios) */
-.cp-item { min-height:56px; padding:8px 10px; border-radius:14px !important; }
+/* listas (busca e prédios) — Figma 52:2833: 12/10, raio 16, badge 32, título 18/24 */
+.cp-list { grid-template-columns:minmax(0, 1fr); }
+.cp-item { width:100%; min-width:0; min-height:56px; gap:12px; padding:10px 12px; border-radius:16px !important; }
+#resultados .cp-item strong { font:600 18px/24px var(--fonte-titulo); }
+#resultados .cp-item small { font:400 14px/20px var(--fonte); }
+#resultados .cp-item .ico { width:32px; height:32px; }
+#resultados .cp-item .ico .icone-figma { width:32px; height:32px; }
+#resultados .cp-perguntar .cp-item { background:var(--cor-fundo-sutil); border-color:transparent; min-height:0; }
+#resultados .cp-perguntar .cp-item .ico { box-shadow:none; }
+#resultados .cp-perguntar .cp-item strong { font:400 14px/20px var(--fonte); white-space:normal; }
+#resultados .cp-perguntar .cp-item small, #resultados .cp-perguntar .cp-item .seta { display:none; }
+
+/* Busca como tela (Figma 52:2833): voltar + campo ativo no topo, papel liso, sem barra de abas */
+.cp-busca-voltar {
+  display:grid; place-items:center; width:44px; height:44px; padding:0; border-radius:50%; cursor:pointer;
+  background:var(--cor-fundo-superficie); border:1px solid var(--cor-borda-suave);
+}
+.cp-busca-voltar[hidden] { display:none; }
+.cp-busca-voltar .icone-figma { width:20px; height:20px; }
+@media (max-width:899px) {
+  body.buscando .cp-top { display:grid; grid-template-columns:44px minmax(0, 1fr); align-items:center; gap:10px; padding:calc(20px + env(safe-area-inset-top, 0px)) 16px 12px; background:var(--cor-fundo-pagina); }
+  body.buscando .cp-top > :not(.cp-busca-voltar, .cp-search) { display:none !important; }
+  body.buscando .cp-search { border:2px solid var(--cor-acao-fundo); box-shadow:0 4px 16px rgb(31 23 15 / .14); }
+  body.buscando .cp-search-milton { display:none; }
+  body.buscando .cp-search { padding-left:14px; }
+  body.buscando #painel { border-radius:0; box-shadow:none; background:var(--cor-fundo-pagina); }
+  body.buscando .cp-grip, body.buscando #v-lista .cp-back, body.buscando .barra-abas, body.buscando .cp-fabs, body.buscando .cl-chip { display:none !important; }
+  body.buscando .cp-sheet-body { padding:0 16px 16px; }
+  body.buscando #v-lista .cp-view-head { margin:0 0 8px; }
+}
+#lista-titulo { margin:0; font:700 12px/16px var(--fonte); letter-spacing:.06em; text-transform:uppercase; color:var(--cor-texto-secundario); }
+.cp-filtros { display:flex; gap:8px; overflow-x:auto; scrollbar-width:none; margin:0 0 12px; }
+.cp-filtros[hidden] { display:none; }
+.cp-filtros button { flex:none; padding:9px 14px; border-radius:999px; border:1px solid var(--cor-borda-suave); background:var(--cor-fundo-superficie); color:var(--cor-texto-primario); font:700 13px/normal var(--fonte); cursor:pointer; }
+.cp-filtros button[aria-pressed=true] { background:var(--cor-acao-fundo); border-color:transparent; color:var(--cor-acao-texto); }
 .cp-item + .cp-item, li + li > .cp-item { border-top:0; }
 .cp-list { display:grid; gap:8px; }
 #resultados .cp-item { background:var(--cor-fundo-superficie); border:1px solid var(--cor-borda-suave); }
@@ -118,9 +151,22 @@ body.folha-aberta .cp-quick, body.teclado-aberto .cp-quick { opacity:0; pointer-
 .cp-item small { font:400 12px/16px var(--fonte); color:var(--cor-texto-secundario); }
 .cp-back { background:var(--cor-fundo-sutil); color:var(--cor-texto-primario); border:1px solid var(--cor-borda-suave); }
 
-/* destino (detalhe) */
-.cp-title { font:600 22px/28px var(--fonte-titulo); margin:2px 0 4px; }
-.cp-facts { color:var(--cor-texto-secundario); font:400 14px/20px var(--fonte); margin-bottom:12px; }
+/* destino (Figma 11:454): avatar 56, nome 18/24, uma linha de dados, dica, Me leva lá + Detalhes */
+#v-detalhe { position:relative; display:flex; flex-direction:column; gap:12px; }
+#v-detalhe[hidden] { display:none; }
+#v-detalhe > .cp-view-head { position:absolute; top:0; right:0; margin:0; gap:6px; }
+#v-detalhe > .cp-view-head #detalhe-voltar, #v-detalhe > .cp-view-head #d-tipo { display:none; }
+.cp-destino { display:flex; align-items:center; gap:12px; padding-right:40px; }
+.cp-destino-avatar { flex:none; width:56px; height:56px; }
+.cp-destino-texto { flex:1; min-width:0; display:grid; gap:2px; }
+.cp-title { font:600 18px/24px var(--fonte-titulo); margin:0; }
+.cp-facts { color:var(--cor-texto-secundario); font:400 14px/20px var(--fonte); margin:0; display:block; }
+.cp-destino-acoes { display:flex; gap:10px; }
+.cp-destino-acoes #d-rota { flex:1; min-width:0; }
+.cp-destino-acoes .u-btn { min-height:44px; border-radius:999px; font:600 15px/20px var(--fonte-titulo); }
+.cp-destino-acoes #d-detalhes { flex:none; padding:12px 24px; background:var(--cor-fundo-sutil); color:var(--cor-texto-primario); border:0; }
+#d-mais[hidden] { display:none; }
+#detalhe-extra:empty { display:none; }
 .cp-facts svg { color:var(--cor-texto-secundario); }
 .u-tag { background:var(--cor-fundo-sutil); color:var(--cor-texto-primario); font:400 12px/16px var(--fonte); text-transform:uppercase; letter-spacing:.04em; }
 #detalhe-extra { margin-bottom:12px; }
@@ -165,7 +211,9 @@ body.navegando .cp-fabs { bottom:calc(112px + env(safe-area-inset-bottom, 0px));
   background:var(--cor-fundo-superficie); border:1px solid var(--cor-borda-suave); box-shadow:var(--sombra-flutuante);
 }
 .nav-rodape > span { display:grid; }
-.nav-rodape small { font:400 12px/16px var(--fonte); color:var(--cor-texto-secundario); }
+.nav-rodape small { font:400 14px/20px var(--fonte); color:var(--cor-texto-secundario); }
+/* navegando, o aviso sai de baixo da faixa da instrução */
+body.navegando .cp-toast { top:calc(104px + env(safe-area-inset-top, 0px)) !important; bottom:auto !important; }
 
 /* ---------------------------------------------------------------- sugestão do Milton no mapa */
 .sugestao-mapa {
@@ -199,7 +247,7 @@ body.folha-aberta .sugestao-mapa { display:none; }
   .app-tela { inset:12px auto 12px 12px; width:400px; border-radius:24px; border:1px solid var(--cor-borda-suave); box-shadow:var(--sombra-3); padding-bottom:calc(72px + 40px); padding-top:0; }
   .app-tela.sem-barra { padding-bottom:0; }
   .app-tela .pagina, .app-tela .fluxo { min-height:100% !important; }
-  .app-tela[data-tela="avaliar/aula"] { border:0; box-shadow:none; }
+  .app-tela:is([data-tela="avaliar/aula"], [data-tela^="avaliar/aula/"]) { border:0; box-shadow:none; }
   body.app-tela-aberta .cp-top, body.app-tela-aberta #painel { visibility:hidden; }
   body.app-tela-aberta .cp-fabs { visibility:visible; }
   .sugestao-mapa { left:428px; top:12px; }
@@ -247,3 +295,12 @@ body.app-tela-aberta .cl-chip, body.navegando .cl-chip { visibility:hidden; }
 /* Campo De/Para vazio: só o convite ("Escolha o ponto de partida"), na mesma altura do preenchido. */
 .cp-route-field.vazio { justify-content:center; }
 .cp-route-field.vazio small { display:none; }
+@media (min-width:900px) {
+  .app-tela:is([data-tela="sala"], [data-tela^="sala/"]) { background:var(--cor-fundo-superficie); }
+  .sala-folha { margin-top:0; border-radius:24px; box-shadow:none; min-height:100% !important; }
+}
+/* Celular (Figma 11:454): no mapa ficam bússola, 3D e localização. Tema, interiores e ajustes
+   estão no Perfil (Configurações e "Mais ajustes do mapa"); os botões seguem no DOM. */
+@media (max-width:899px) {
+  .cp-fabs #tema, .cp-fabs #interiores, .cp-fabs .cp-ferramentas:has(#config) { display:none; }
+}

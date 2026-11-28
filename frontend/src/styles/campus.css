@@ -108,7 +108,8 @@ button, input, a { font:inherit; color:inherit; }
 }
 .cp-search-clear svg { width:18px; height:18px; }
 
-.cp-sheet-body { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:0 var(--e-4) var(--e-4); touch-action:pan-y; }
+.cp-sheet-body { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:0 var(--e-4) var(--e-4); touch-action:pan-y; scrollbar-width:none; }
+.cp-sheet-body::-webkit-scrollbar { display:none; }
 .cp-view { animation:entrar var(--medio) var(--curva); }
 @keyframes entrar { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
 

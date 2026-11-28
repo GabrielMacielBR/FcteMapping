@@ -82,6 +82,8 @@ export default defineConfig({
   worker: {format: 'es'},
   server: {
     port: 5173,
-    proxy: Object.fromEntries(['/api', '/health', '/tiles', '/ping', '/perguntar'].map((p) => [p, BACKEND])),
+    // changeOrigin: false mantém o Host do Vite; o backend compara Origin com Host e recusava o
+    // POST do chat (403) quando o proxy trocava o Host pelo do backend.
+    proxy: Object.fromEntries(['/api', '/health', '/tiles', '/ping', '/perguntar'].map((p) => [p, {target: BACKEND, changeOrigin: false}])),
   },
 });
