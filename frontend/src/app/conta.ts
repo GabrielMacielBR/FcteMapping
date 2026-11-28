@@ -137,7 +137,18 @@ async function aoEntrar(): Promise<void> {
     else if ((CHAVES_SINCRONIZADAS as readonly string[]).includes(k)) gravar(k, v);
   }
   await subirPreferencias();
+  await subirPerfil();
   await refazerPendente();
+}
+
+/** Curso e semestre vão para colunas de `perfis` (dá pra consultar, ex.: eventos por curso). */
+async function subirPerfil(): Promise<void> {
+  if (!usuario || !cliente) return;
+  const curso = ler<{nome?: string; semestre?: number} | null>(CHAVES.curso, null);
+  if (!curso?.nome) return;
+  const semestre = Number(curso.semestre);
+  const c = await cliente;
+  await c.from('perfis').upsert({id: usuario.id, curso: curso.nome.slice(0, 80), semestre: semestre >= 1 && semestre <= 20 ? Math.round(semestre) : null});
 }
 
 let espera: ReturnType<typeof setTimeout> | undefined;
@@ -147,10 +158,15 @@ async function subirPreferencias(): Promise<void> {
   await c.from('preferencias').upsert({user_id: usuario.id, dados: preferenciasLocais(), atualizado_em: new Date().toISOString()});
 }
 // Cada mudança de preferência no aparelho (armazem.ts avisa) sobe em seguida, se houver conta.
-addEventListener('fcte-preferencia', () => {
+let esperaPerfil: ReturnType<typeof setTimeout> | undefined;
+addEventListener('fcte-preferencia', (e) => {
   if (!usuario) return;
   clearTimeout(espera);
   espera = setTimeout(() => { void subirPreferencias(); }, 1200);
+  if ((e as CustomEvent<string>).detail === CHAVES.curso) {
+    clearTimeout(esperaPerfil);
+    esperaPerfil = setTimeout(() => { void subirPerfil(); }, 1200);
+  }
 });
 
 /** "Apagar tudo e recomeçar" também apaga as preferências guardadas na conta. */

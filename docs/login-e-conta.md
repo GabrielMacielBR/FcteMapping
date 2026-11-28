@@ -34,7 +34,7 @@ própria biblioteca supabase-js (uma checagem de prefixo), não uma chave.
 
 | Objeto | Acesso pelo navegador | Observação |
 |---|---|---|
-| `perfis` | dono: select/insert/update/delete | ainda não usado pelo app |
+| `perfis` | dono: select/insert/update/delete | criada sozinha no 1º login (gatilho `criar_perfil` em `auth.users`, `20261129_perfis_automaticos.sql`) com o primeiro nome como `apelido`; `conta.ts` grava `curso` e `semestre` ao entrar e quando o curso muda. O e-mail fica só em `auth.users` (Authentication → Users). |
 | `preferencias` (`dados` jsonb) | dono: tudo | sincronizada por `conta.ts` |
 | `avaliacoes` | dono: select/insert/delete | 1 por pessoa + alvo + dia (`avaliacoes_uma_por_dia`; o insert repetido dá erro `23505`). Disciplina entra `pendente` (trigger); o resto, `publicada`. |
 | `avaliacoes_resumo` (view) | anon e logado: select | só `alvo_tipo, alvo_id, total, nota, ultima`. Roda como o dono, de propósito; o aviso "security definer view" do painel é esperado. |
@@ -90,6 +90,6 @@ Verificado com a chave pública e sem login: as tabelas pessoais voltam `[]`, o 
 - Eventos ainda não aparecem como pino no mapa, e o cartaz (imagem) não sobe; a lista usa o cartaz desenhado do Figma.
 - Fotos de sala (`fotos_sala`, com rostos borrados antes de subir): a tela existe, mas não grava nada.
 - Endpoint de moderação no backend (secret key) para fotos, eventos e avaliações de disciplina.
-- Usar a tabela `perfis` (curso e semestre) e decidir se o nome do Google aparece em algum lugar. Hoje aparece só para a própria pessoa.
+- Rodar `20261129_perfis_automaticos.sql` (gatilho do perfil + perfis de quem já entrou). O `apelido` ainda não aparece para outras pessoas.
 - Termos de uso e privacidade: o checkbox da folha "Só falta entrar" ainda não tem link para um texto.
 - O modo protótipo (`?prototipo=1` ou `npm run dev`) mantém telas com dados de exemplo; o site público mostra só dado real.
