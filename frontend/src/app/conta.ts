@@ -164,7 +164,10 @@ export async function apagarPreferenciasDaConta(): Promise<void> {
 
 export type AlvoTipo = 'local' | 'sala' | 'ru' | 'evento' | 'disciplina';
 export interface NovaAvaliacao {alvo_tipo: AlvoTipo; alvo_id: string; nota: number; marcas?: string[]; comentario?: string}
-export interface Pendente {tipo: 'avaliacao'; avaliacao: NovaAvaliacao; depois: string}
+export type Pendente =
+  | {tipo: 'avaliacao'; avaliacao: NovaAvaliacao; depois: string}
+  | {tipo: 'evento'; evento: NovoEvento; depois: string}
+  | {tipo: 'denuncia'; evento_id: string; motivo: string; depois: string};
 const CHAVE_PENDENTE = 'fcte-pendente';
 
 export async function enviarAvaliacao(a: NovaAvaliacao): Promise<'ok' | 'repetida'> {
@@ -178,17 +181,58 @@ export async function enviarAvaliacao(a: NovaAvaliacao): Promise<'ok' | 'repetid
   return 'ok';
 }
 
-/** Ao voltar do Google: envia o que ficou esperando o login e abre a tela de "Valeu!". */
+/** Ao voltar do Google: faz o que ficou esperando o login (avaliar, publicar, denunciar). */
 async function refazerPendente(): Promise<void> {
   let p: Pendente | null = null;
   try { p = JSON.parse(sessionStorage.getItem(CHAVE_PENDENTE) || 'null'); sessionStorage.removeItem(CHAVE_PENDENTE); } catch { /* ok */ }
-  if (p?.tipo !== 'avaliacao') return;
-  try {
-    const r = await enviarAvaliacao(p.avaliacao);
-    gravar('fcte-ultima-avaliacao', r);
-  } catch { gravar('fcte-ultima-avaliacao', 'erro'); }
+  if (!p) return;
+  if (p.tipo === 'avaliacao') {
+    const a = p.avaliacao;
+    let resultado = 'erro';
+    try { resultado = await enviarAvaliacao(a); } catch { /* fica 'erro' */ }
+    gravar('fcte-ultima-avaliacao', {resultado, alvo_tipo: a.alvo_tipo, alvo_id: a.alvo_id});
+  } else if (p.tipo === 'evento') {
+    try { gravar(CHAVE_ULTIMO_EVENTO, {ok: true, ...p.evento, id: await publicarEvento(p.evento)}); }
+    catch { gravar(CHAVE_ULTIMO_EVENTO, {ok: false, ...p.evento}); }
+  } else if (p.tipo === 'denuncia') {
+    try { await denunciarEvento(p.evento_id, p.motivo); } catch { /* ok */ }
+  }
   dispatchEvent(new CustomEvent('fcte-ir', {detail: p.depois}));
 }
+
+/* ---------- eventos ---------- */
+
+export interface NovoEvento {titulo: string; inicio: string; fim: string | null; local: string; inscricao_url: string | null; temas: string[]}
+export interface EventoPublico extends NovoEvento {id: string; cartaz: string | null}
+export const CHAVE_ULTIMO_EVENTO = 'fcte-ultimo-evento';
+
+/** Lista pública (view eventos_publicos, sem autor). Não precisa de conta. */
+export async function listarEventos(): Promise<EventoPublico[]> {
+  const c = await obterCliente();
+  const {data, error} = await c.from('eventos_publicos').select('id, titulo, inicio, fim, local, inscricao_url, temas, cartaz').order('inicio').limit(60);
+  if (error) throw error;
+  return (data || []) as EventoPublico[];
+}
+
+/** Publica com a conta da pessoa (RLS: user_id = auth.uid()). Quem errar some com 3 denúncias. */
+export async function publicarEvento(e: NovoEvento): Promise<string> {
+  const c = await obterCliente();
+  const {data, error} = await c.from('eventos').insert({
+    titulo: e.titulo.trim().slice(0, 120), inicio: e.inicio, fim: e.fim, local: e.local.trim().slice(0, 120),
+    inscricao_url: e.inscricao_url, temas: e.temas.slice(0, 6), moderacao: 'publicada',
+  }).select('id').single();
+  if (error) throw error;
+  return data.id as string;
+}
+
+export async function denunciarEvento(evento_id: string, motivo: string): Promise<void> {
+  const c = await obterCliente();
+  const {error} = await c.from('denuncias').insert({alvo_tipo: 'evento', alvo_id: evento_id, motivo: motivo.slice(0, 280)});
+  if (error && error.code !== '23505') throw error;   // denunciar duas vezes não é erro
+}
+
+/** Guarda a ação e vai para o Google; volta e conclui sozinho (refazerPendente). */
+export async function entrarEFazer(p: Pendente): Promise<void> { await entrarComGoogle(p); }
 
 export interface Resumo {total: number; nota: number | null; ultima: string | null}
 /** Resumo público (view avaliacoes_resumo): contagem, nota e data, sem autor. */

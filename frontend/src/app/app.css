@@ -546,3 +546,15 @@ body.app-tela-aberta .salvo-celular { display:none; }
 body.sem-internet:not(.app-tela-aberta) #painel { visibility:hidden; }
 body.sem-internet .cp-fabs, body.sem-internet .cl-chip { display:none !important; }
 .erro-envio { color:var(--cor-status-alerta-texto); text-align:center; }
+
+/* Publicar evento (dados reais) */
+.cartaz-foto { width:100%; max-height:180px; object-fit:cover; border-radius:16px; }
+.form-evento { display:grid; gap:10px; margin-top:12px; }
+.form-evento label { display:grid; gap:4px; }
+.form-evento label > span, .form-rotulo { font:400 13px/18px var(--fonte); color:var(--cor-texto-secundario); }
+.form-evento .campo { padding:10px 12px; }
+.form-linha { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:10px; }
+.form-evento .campo { box-sizing:border-box; width:100%; min-width:0; }
+.form-evento, .form-evento label { min-width:0; }
+.camera-sem-foto { color:#fbf6ec !important; font:400 14px/20px var(--fonte); }
+.fluxo .nota-sucesso, .fluxo .nota-sutil { margin-top:12px; }

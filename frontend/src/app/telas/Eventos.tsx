@@ -1,7 +1,7 @@
 /* 06 · Eventos (Figma 40:1257): Interesses · Para você · Detalhe · Foto do cartaz · Milton
    confirma · Publicado; e 11 · "Depois do evento" (59:6237).
-   Ainda não há API de eventos: no site público a aba mostra só o aviso; no protótipo, os
-   eventos de exemplo (dados.ts). A câmera do cartaz é real (input de arquivo do celular). */
+   Com o Supabase configurado, as telas reais estão em EventosReais.tsx. Sem ele: no protótipo,
+   os eventos de exemplo (dados.ts); no site, o aviso de que ainda não há eventos. */
 import {useRef, useState} from 'react';
 import {Botao, BotaoRedondo, Chip, DicaMilton, Folha, Milton, Rostos, type Nota3} from '../../ui/componentes.tsx';
 import {Icone} from '../../ui/Icone.tsx';
@@ -11,6 +11,8 @@ import {irPara, voltar} from '../navegacao.ts';
 import {PROTOTIPO} from '../prototipo.ts';
 import {CHAVES, useGuardado} from '../armazem.ts';
 import {NOTA_DO_ROSTO, useEnviarAvaliacao} from '../avaliar.tsx';
+import {contaDisponivel} from '../conta.ts';
+import {ConfereReal, DetalheReal, FotoCartazReal, InteressesReal, ListaReal, PublicadoReal} from './EventosReais.tsx';
 
 /* cartaz desenhado (o do Figma): formas, sem texto */
 export function Cartaz({className = ''}: {className?: string}) {
@@ -197,8 +199,17 @@ function SemEventos() {
 }
 
 export function Eventos({tela}: {tela: string}) {
-  if (!PROTOTIPO) return <SemEventos />;
   const sub = tela.split('/')[1] || '';
+  // Com o Supabase configurado, tudo é real (lista, detalhe, publicar, denunciar).
+  if (contaDisponivel) {
+    if (sub === 'interesses') return <InteressesReal />;
+    if (sub === 'cartaz') return <FotoCartazReal />;
+    if (sub === 'confere') return <ConfereReal />;
+    if (sub === 'publicado') return <PublicadoReal />;
+    if (sub) return <DetalheReal id={sub} />;
+    return <ListaReal />;
+  }
+  if (!PROTOTIPO) return <SemEventos />;
   if (sub === 'interesses') return <Interesses />;
   if (sub === 'cartaz') return <FotoCartaz />;
   if (sub === 'confere') return <Confere />;

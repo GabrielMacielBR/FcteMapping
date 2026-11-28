@@ -35,5 +35,7 @@ export const CHAVES = {
   avisos: 'fcte-avisos',
   voz: 'fcte-voz',
   ruCache: 'fcte-ru-cache',
+  eventosPerguntado: 'fcte-eventos-perguntado',
+  eventosVou: 'fcte-eventos-vou',
   localizacao: 'fcte-localizacao',
 } as const;
