@@ -7,7 +7,7 @@
    - poucas chamadas de desenho: chão, marcas, prédios e contornos são uma malha cada;
      árvores, carros e postes são instâncias;
    - sombra calculada uma vez (o sol não anda), mapa de 2048 no computador e 1024 no celular;
-   - resolução limitada (DPR até 1,75) e o quadro só é redesenhado quando algo muda, com o
+   - antialiasing (MSAA) e resolução até 2x, que baixa sozinha se o quadro ficar lento; o quadro só é redesenhado quando algo muda, com o
      vento a 30 quadros por segundo quando ninguém está mexendo. */
 import * as THREE from 'three';
 import {MapControls} from 'three/examples/jsm/controls/MapControls.js';
@@ -385,8 +385,11 @@ export interface Mapa3D {
 export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
   // Sem MSAA (caro em GPU integrada). Resolução até 1,5x (1,25x no celular); se o quadro
   // ficar lento, desce sozinha até 1x e depois desliga o vento parado (ver medir()).
-  const renderer = new THREE.WebGLRenderer({antialias: false, powerPreference: 'high-performance'});
-  let dpr = Math.min(devicePixelRatio || 1, CELULAR ? 1.25 : 1.5);
+  // MSAA ligado (nas GPUs de celular é quase de graça) e até 2x de resolução: sem isso os
+  // contornos e as bordas dos prédios ficavam serrilhados. Se o aparelho não aguentar, a
+  // medição abaixo baixa a resolução aos poucos (até 1x).
+  const renderer = new THREE.WebGLRenderer({antialias: true, powerPreference: 'high-performance'});
+  let dpr = Math.min(devicePixelRatio || 1, 2);
   renderer.setPixelRatio(dpr);
   renderer.setSize(container.clientWidth, container.clientHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;

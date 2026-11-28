@@ -304,3 +304,12 @@ body.app-tela-aberta .cl-chip, body.navegando .cl-chip { visibility:hidden; }
 @media (max-width:899px) {
   .cp-fabs #tema, .cp-fabs #interiores, .cp-fabs .cp-ferramentas:has(#config) { display:none; }
 }
+/* Alça da folha: área de toque maior (44px de altura útil) e indica que dá para arrastar. */
+@media (max-width:899px) {
+  .cp-grip { height:28px; margin-bottom:-6px; cursor:grab; touch-action:none; }
+  .cp-grip:active { cursor:grabbing; }
+  .cp-grip span { width:44px; height:5px; }
+  .cp-grip:focus-visible { outline:none; }
+  .cp-grip:focus-visible span { box-shadow:var(--foco); }
+  body.folha-recolhida .cp-sheet-body { visibility:hidden; }
+}

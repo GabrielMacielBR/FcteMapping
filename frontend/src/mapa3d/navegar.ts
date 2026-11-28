@@ -80,14 +80,63 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
   // Recolhida, a folha mostra o início inteiro (Figma 39:1013: próxima aula, dica, botão e os
   // cartões do dia), até 55% da tela; o resto rola.
   const alturaInicio = () => alturaFolhaInicio(220);
-  function altura(nome: 'baixo' | 'meio' | 'alto') {
+  type Altura = 'mini' | 'baixo' | 'meio' | 'alto';
+  // mini: só a alça aparece e o mapa fica livre (arrastando para baixo ou tocando na alça).
+  const ALTURA_PX: Record<Altura, () => number> = {mini: () => 52, baixo: () => alturaInicio(), meio: () => innerHeight * .5, alto: () => innerHeight - 170};
+  function altura(nome: Altura) {
     const painel = $('painel');
     painel.dataset.altura = nome;
     painel.style.removeProperty('height');
     if (LARGO.matches) { document.documentElement.style.removeProperty('--folha'); return; }
-    const px = {baixo: alturaInicio(), meio: innerHeight * .5, alto: innerHeight - 170}[nome];
-    document.documentElement.style.setProperty('--folha', `${Math.round(px)}px`);
-    document.body.classList.toggle('folha-aberta', nome !== 'baixo');
+    document.documentElement.style.setProperty('--folha', `${Math.round(ALTURA_PX[nome]())}px`);
+    document.body.classList.toggle('folha-aberta', nome === 'meio' || nome === 'alto');
+    document.body.classList.toggle('folha-recolhida', nome === 'mini');
+    $('alca').setAttribute('aria-label', nome === 'mini' ? 'Abrir o painel' : 'Recolher o painel');
+    $('alca').setAttribute('aria-expanded', String(nome !== 'mini'));
+  }
+
+  /* Alça da folha: arrasta (acompanha o dedo e encaixa na altura mais perto) ou toca
+     (recolhe para ver o mapa / volta). Teclado: Enter e espaço fazem o mesmo que o toque. */
+  {
+    const alca = $('alca'), painel = $('painel');
+    alca.setAttribute('role', 'button');
+    alca.tabIndex = 0;
+    alca.removeAttribute('aria-hidden');
+    alca.setAttribute('aria-controls', 'painel');
+    let y0 = 0, h0 = 0, ativo = false, moveu = false;
+    const atual = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--folha')) || ALTURA_PX.baixo();
+    const alternar = () => altura(painel.dataset.altura === 'mini' ? 'baixo' : 'mini');
+    alca.addEventListener('pointerdown', (ev) => {
+      if (LARGO.matches) return;
+      ativo = true; moveu = false; y0 = ev.clientY; h0 = atual();
+      painel.classList.add('arrastando');
+      alca.setPointerCapture(ev.pointerId);
+    });
+    alca.addEventListener('pointermove', (ev) => {
+      if (!ativo) return;
+      const dy = y0 - ev.clientY;
+      if (Math.abs(dy) > 6) moveu = true;
+      if (!moveu) return;
+      const h = Math.max(ALTURA_PX.mini(), Math.min(ALTURA_PX.alto(), h0 + dy));
+      document.documentElement.style.setProperty('--folha', `${Math.round(h)}px`);
+    });
+    const soltar = (ev: PointerEvent) => {
+      if (!ativo) return;
+      ativo = false;
+      painel.classList.remove('arrastando');
+      if (alca.hasPointerCapture(ev.pointerId)) alca.releasePointerCapture(ev.pointerId);
+      if (!moveu) { alternar(); return; }
+      // Encaixa na altura mais perto; um puxão rápido para baixo recolhe.
+      const h = atual();
+      const desceu = h < h0 - 40;
+      const nomes = (Object.keys(ALTURA_PX) as Altura[]);
+      let alvo = nomes.reduce((a, b) => (Math.abs(ALTURA_PX[b]() - h) < Math.abs(ALTURA_PX[a]() - h) ? b : a));
+      if (desceu && alvo === 'baixo' && h < ALTURA_PX.baixo() - 40) alvo = 'mini';
+      altura(alvo);
+    };
+    alca.addEventListener('pointerup', soltar);
+    alca.addEventListener('pointercancel', soltar);
+    alca.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); alternar(); } });
   }
   // O início ganha conteúdo depois (React: próxima aula, cartões do dia): a folha acompanha.
   new ResizeObserver(() => {
