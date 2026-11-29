@@ -478,6 +478,48 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
   controles.maxPolarAngle = 1.32;
   controles.zoomToCursor = true;
 
+  /* Zoom da roda suave (29/11): o MapControls pula de degrau em degrau; aqui a roda só
+     acumula quanto falta e o laço de desenho chega lá aos poucos, em direção ao ponto sob o
+     cursor. Pinça (dois dedos) continua com o MapControls. Clique duplo aproxima, animado. */
+  let zoomPendente = 0;                       // log da razão de distância que falta aplicar
+  const zoomPonto = new THREE.Vector3();
+  const raioZoom = new THREE.Raycaster();
+  const chao = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  function pontoNoChao(clientX: number, clientY: number, alvo: THREE.Vector3): boolean {
+    const r = renderer.domElement.getBoundingClientRect();
+    raioZoom.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), camera);
+    return Boolean(raioZoom.ray.intersectPlane(chao, alvo));
+  }
+  renderer.domElement.addEventListener('wheel', (e) => {
+    if (REDUZIDO) return;                     // com movimento reduzido, fica o zoom normal
+    e.preventDefault(); e.stopImmediatePropagation();
+    voo = null;
+    const delta = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+    zoomPendente = THREE.MathUtils.clamp(zoomPendente + delta * .0022, -2.2, 2.2);
+    if (!pontoNoChao(e.clientX, e.clientY, zoomPonto)) zoomPonto.copy(controles.target);
+    acordar();
+  }, {capture: true, passive: false});
+  function aplicarZoom(dt: number) {
+    if (Math.abs(zoomPendente) < .0005) { zoomPendente = 0; return false; }
+    const passo = zoomPendente * (1 - Math.exp(-dt / 70));
+    zoomPendente -= passo;
+    const dist = camera.position.distanceTo(controles.target);
+    const nova = THREE.MathUtils.clamp(dist * Math.exp(passo), controles.minDistance, controles.maxDistance);
+    const f = nova / dist;
+    if (Math.abs(f - 1) < 1e-5) { zoomPendente = 0; return false; }
+    // escala a câmera e o alvo em volta do ponto sob o cursor
+    controles.target.sub(zoomPonto).multiplyScalar(f).add(zoomPonto);
+    controles.target.y = 0;
+    camera.position.sub(zoomPonto).multiplyScalar(f).add(zoomPonto);
+    return true;
+  }
+  renderer.domElement.addEventListener('dblclick', (e) => {
+    const p = new THREE.Vector3();
+    if (!pontoNoChao(e.clientX, e.clientY, p)) return;
+    const dist = camera.position.distanceTo(controles.target);
+    irPara({centro: paraLngLat(p.x, p.z), zoom: zoomDaDistancia(Math.max(controles.minDistance, dist * .5), container.clientHeight), duracao: 650});
+  });
+
   /* Centro óptico na parte livre da tela: no computador, à direita do painel (424 px);
      no celular, acima da folha. O alvo da câmera continua o mesmo; só a projeção desloca. */
   function centroOptico() {
@@ -511,7 +553,7 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
   controles.update();
 
   /* ---- animação de câmera (irPara) ---- */
-  let voo: {de: THREE.Vector3; para: THREE.Vector3; camDe: THREE.Vector3; camPara: THREE.Vector3; t0: number; dur: number} | null = null;
+  let voo: {de: THREE.Vector3; para: THREE.Vector3; camDe: THREE.Vector3; camPara: THREE.Vector3; t0: number; dur: number; arco: number} | null = null;
   const irPara: Mapa3D['irPara'] = ({centro, zoom, rumo, inclinacao, duracao = 900}) => {
     const alvo = centro ? new THREE.Vector3(paraLocal(centro)[0], 0, paraLocal(centro)[1]) : controles.target.clone();
     const dist = zoom !== undefined ? distanciaDoZoom(zoom, container.clientHeight) : camera.position.distanceTo(controles.target);
@@ -522,7 +564,13 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
     const camPara = camera.position.clone();
     if (REDUZIDO || duracao <= 0) { controles.update(); acordar(); return; }
     camera.position.copy(camDe); controles.target.copy(de);
-    voo = {de, para: alvo, camDe, camPara, t0: performance.now(), dur: duracao};
+    // Voo longo (29/11): dura um pouco mais e sobe num arco no meio do caminho, para a pessoa
+    // ver de onde sai e para onde vai, como num app de mapa.
+    const percurso = de.distanceTo(alvo), vista = Math.max(camDe.distanceTo(de), camPara.distanceTo(alvo));
+    const arco = percurso > vista * .6 ? Math.min(600, percurso * .35) : 0;
+    const dur = Math.round(Math.min(1700, duracao * (1 + Math.min(.8, percurso / 1500))));
+    zoomPendente = 0;
+    voo = {de, para: alvo, camDe, camPara, t0: performance.now(), dur, arco};
     acordar();
   };
 
@@ -547,7 +595,7 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
   });
 
   /* ---- laço de desenho sob demanda ---- */
-  let mexendo = 0, ultimo = 0, quadro = 0, sombraPronta = false, comInterior = true;
+  let mexendo = 0, ultimo = 0, quadro = 0, sombraPronta = false, comInterior = true, ultimoQuadro = 0;
   // Medição: média do intervalo entre quadros desenhados enquanto alguém mexe.
   let somaMs = 0, nQuadros = 0, ventoParado = !REDUZIDO && !CELULAR;
   const medir = (dt: number) => {
@@ -627,9 +675,17 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
       const t = Math.min(1, (agora - voo.t0) / voo.dur), k = t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
       controles.target.lerpVectors(voo.de, voo.para, k);
       camera.position.lerpVectors(voo.camDe, voo.camPara, k);
+      if (voo.arco) {
+        // sobe afastando do alvo, no meio do voo (sen(πk)), e desce no destino
+        const sobe = Math.sin(Math.PI * k) * voo.arco;
+        const dir = camera.position.clone().sub(controles.target).normalize();
+        camera.position.addScaledVector(dir, sobe);
+      }
       if (t >= 1) voo = null;
       mexendo = agora;
     }
+    if (aplicarZoom(ultimoQuadro ? Math.min(50, agora - ultimoQuadro) : 16)) mexendo = agora;
+    ultimoQuadro = agora;
     controles.update();
     // mantém o alvo dentro do campus
     controles.target.x = THREE.MathUtils.clamp(controles.target.x, -limite, limite);

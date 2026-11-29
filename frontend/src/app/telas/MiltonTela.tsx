@@ -25,7 +25,7 @@ const SUGESTOES = ['Onde fica o Lab. de Hardware?', 'Banheiro no térreo da UED'
 
 function saudacao(): string {
   const h = Number(new Intl.DateTimeFormat('pt-BR', {hour: 'numeric', hourCycle: 'h23', timeZone: 'America/Sao_Paulo'}).format(new Date()));
-  return h < 12 ? 'Bom dia!' : h < 18 ? 'Boa tarde!' : 'Boa noite!';
+  return h < 5 ? 'Boa noite!' : h < 12 ? 'Bom dia!' : h < 18 ? 'Boa tarde!' : 'Boa noite!';
 }
 
 function CardAgora({rotulo, titulo, texto, icone, acao, onClick}: {rotulo: string; titulo: string; texto: string; icone: string; acao: string; onClick: () => void}) {

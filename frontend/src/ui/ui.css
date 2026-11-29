@@ -183,3 +183,10 @@ button.linha, a.linha { cursor:pointer; }
 .confete { position:fixed; inset:0; z-index:1001; pointer-events:none; }
 .confete i { position:absolute; width:8px; height:12px; border-radius:2px; animation:confete 1.3s cubic-bezier(.2,.7,.4,1) forwards; }
 @keyframes confete { to { translate:var(--dx) calc(var(--dy) + 260px); rotate:var(--r); opacity:0; } }
+/* Milton em Rive (src/milton3d/rive.ts): o canvas ocupa a caixa e o desenho 2D sai. */
+.milton-com-rive { position:relative; }
+.milton-com-rive > :not(.milton-rive) { visibility:hidden; }
+.milton-rive { position:absolute; inset:-12%; width:124%; height:124%; pointer-events:none; }
+/* Milton no Wobnimo: o canvas do motor ocupa a caixa; o desenho 2D sai. */
+.milton.milton-wob > :not(canvas) { display:none; }
+.milton.milton-wob { overflow:visible; }

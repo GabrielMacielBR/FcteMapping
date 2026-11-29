@@ -1,0 +1,108 @@
+/* Movimento do app (29/11): um vocabulário só para tudo que abre, fecha, troca e responde ao
+   toque. Três curvas: --curva (padrão, desacelera), --mola (passa um pouco e volta: o que
+   entra) e --saida (acelera: o que sai). Tudo some com prefers-reduced-motion. */
+:root {
+  --mola:cubic-bezier(.3,1.35,.5,1);
+  --saida:cubic-bezier(.5,0,.75,.2);
+  --entra-dur:.36s;
+  --sai-dur:.22s;
+}
+
+/* ---------------------------------------------------------------- toque
+   Tudo que é tocável afunda um pouco ao apertar e volta com mola. Usa a propriedade `scale`,
+   que soma com o transform que o elemento já tenha (etiquetas do mapa, por exemplo). */
+:where(button, a[href], [role=button], [role=menuitem], [role=option], summary, .chip, .aba):not(:disabled) {
+  transition-property:scale, background-color, color, border-color, box-shadow, opacity;
+  transition-duration:.28s; transition-timing-function:var(--mola);
+}
+:where(button, a[href], [role=button], [role=menuitem], [role=option], summary, .chip):not(:disabled):active { scale:.96; transition-duration:.08s; }
+/* cartões grandes afundam menos (96% num cartão largo parece um tranco) */
+:where(.ru-cartao, .convite-grade, .proxima-aula, .busca-embaixo, .cp-list > li > button, .linha, .cartao-foto, .botao--bloco, .u-btn--bloco):not(:disabled):active { scale:.985; }
+
+/* ---------------------------------------------------------------- telas (View Transitions)
+   navegacao.ts põe o tipo em html[data-vt]. O mapa (raiz) não anima; a tela tem nome próprio. */
+.app-tela { view-transition-name:tela; }
+.barra-abas { view-transition-name:barra; }
+::view-transition-old(root), ::view-transition-new(root) { animation:none; }
+::view-transition-group(barra) { animation-duration:.3s; }
+::view-transition-old(tela), ::view-transition-new(tela) { animation-duration:var(--entra-dur); animation-fill-mode:both; }
+html[data-vt=abrir]::view-transition-new(tela) { animation-name:vt-sobe; animation-timing-function:cubic-bezier(.2,1.1,.35,1); }
+html[data-vt=fechar]::view-transition-old(tela) { animation-name:vt-desce; animation-duration:.28s; animation-timing-function:var(--saida); }
+html[data-vt=aba]::view-transition-old(tela) { animation-name:vt-some; animation-duration:.16s; animation-timing-function:ease-in; }
+html[data-vt=aba]::view-transition-new(tela) { animation-name:vt-aparece; animation-duration:.32s; animation-delay:.06s; animation-timing-function:var(--curva); }
+html[data-vt=avancar]::view-transition-old(tela) { animation-name:vt-vai-esq; animation-timing-function:var(--curva); }
+html[data-vt=avancar]::view-transition-new(tela) { animation-name:vt-vem-dir; animation-timing-function:var(--curva); }
+html[data-vt=voltar]::view-transition-old(tela) { animation-name:vt-vai-dir; animation-timing-function:var(--curva); }
+html[data-vt=voltar]::view-transition-new(tela) { animation-name:vt-vem-esq; animation-timing-function:var(--curva); }
+@keyframes vt-sobe { from { transform:translateY(48px); opacity:0; } }
+@keyframes vt-desce { to { transform:translateY(56px); opacity:0; } }
+@keyframes vt-some { to { opacity:0; transform:scale(.985); } }
+@keyframes vt-aparece { from { opacity:0; transform:translateY(10px); } }
+@keyframes vt-vem-dir { from { transform:translateX(36%); opacity:0; } }
+@keyframes vt-vai-esq { to { transform:translateX(-14%); opacity:0; } }
+@keyframes vt-vem-esq { from { transform:translateX(-14%); opacity:0; } }
+@keyframes vt-vai-dir { to { transform:translateX(36%); opacity:0; } }
+
+/* o conteúdo da tela chega em cascata logo depois da tela (títulos, cartões, listas) */
+.app-tela .pagina > * { animation:conteudo-entra .42s var(--curva) both; }
+.app-tela .pagina > :nth-child(2) { animation-delay:.04s; }
+.app-tela .pagina > :nth-child(3) { animation-delay:.08s; }
+.app-tela .pagina > :nth-child(4) { animation-delay:.12s; }
+.app-tela .pagina > :nth-child(5) { animation-delay:.16s; }
+.app-tela .pagina > :nth-child(n+6) { animation-delay:.2s; }
+@keyframes conteudo-entra { from { opacity:0; transform:translateY(12px); } }
+
+/* ---------------------------------------------------------------- barra de abas
+   Um fundo só que desliza até a aba tocada (BarraAbas.tsx põe --i); o ícone pula ao chegar. */
+.aba-indicador {
+  position:absolute; z-index:0; top:6px; bottom:6px; left:8px; width:calc((100% - 16px - 12px) / 4); border-radius:18px; pointer-events:none;
+  background:color-mix(in srgb, var(--cor-aba, var(--aba-mapa)) 16%, var(--cor-fundo-superficie));
+  transform:translateX(calc(var(--i, 0) * (100% + 4px))); transition:transform .45s var(--mola), background-color .3s var(--curva), opacity .2s;
+}
+.aba-indicador[data-i="-1"] { opacity:0; }
+.barra-abas .aba { z-index:1; }
+.barra-abas .aba.ativa { background:none; }
+.barra-abas .aba.ativa .icone { animation:aba-chega .5s var(--mola); }
+@keyframes aba-chega { 0% { transform:translateY(4px) scale(.8); } 60% { transform:translateY(-3px) scale(1.08); } }
+
+/* ---------------------------------------------------------------- folha do mapa
+   Cada vista (início, lista, lugar, rota) entra deslizando do lado certo: para a frente vem da
+   direita, voltando vem da esquerda (navegar.ts põe data-dir no painel). */
+#painel .cp-view:not([hidden]) { animation:vista-frente .34s var(--curva) both; }
+#painel[data-dir=tras] .cp-view:not([hidden]) { animation-name:vista-tras; }
+@keyframes vista-frente { from { opacity:0; transform:translateX(22px); } }
+@keyframes vista-tras { from { opacity:0; transform:translateX(-22px); } }
+/* resultados e listas chegam em cascata */
+.cp-list > li { animation:item-entra .32s var(--curva) both; }
+.cp-list > li:nth-child(2) { animation-delay:.03s; } .cp-list > li:nth-child(3) { animation-delay:.06s; }
+.cp-list > li:nth-child(4) { animation-delay:.09s; } .cp-list > li:nth-child(5) { animation-delay:.12s; }
+.cp-list > li:nth-child(6) { animation-delay:.15s; } .cp-list > li:nth-child(n+7) { animation-delay:.18s; }
+@keyframes item-entra { from { opacity:0; transform:translateY(8px); } }
+/* a altura da folha anda com mola (menos quando o dedo arrasta) */
+#painel:not(.arrastando) { transition:height .42s cubic-bezier(.25,1.15,.4,1), transform .42s cubic-bezier(.25,1.15,.4,1); }
+/* os botões flutuantes do mapa acompanham a folha */
+.cp-fabs { transition:bottom .42s cubic-bezier(.25,1.15,.4,1), opacity .25s; }
+
+/* ---------------------------------------------------------------- folhas, menus e avisos */
+.folha-fundo.fechando { animation:folha-fundo-sai var(--sai-dur) var(--saida) both; }
+.folha-fundo.fechando .folha { animation:folha-desce var(--sai-dur) var(--saida) both; }
+.folha { animation:folha-sobe-mola .42s cubic-bezier(.2,1.15,.35,1) both; }
+@keyframes folha-sobe-mola { from { transform:translateY(60%); opacity:.3; } }
+@keyframes folha-desce { to { transform:translateY(70%); opacity:0; } }
+@keyframes folha-fundo-sai { to { opacity:0; } }
+.busca-menu { transform-origin:top right; animation:menu-abre .3s var(--mola) both; }
+.busca-menu button { animation:item-entra .3s var(--curva) both; }
+.busca-menu button:nth-child(2) { animation-delay:.04s; }
+@keyframes menu-abre { from { opacity:0; transform:scale(.85) translateY(-6px); } }
+/* cartão do tempo/RU e busca: voltam deslizando quando a folha fecha */
+.hoje-cartao, .cp-top > .cp-search { animation:topo-entra .4s var(--mola) both; }
+@keyframes topo-entra { from { opacity:0; transform:translateY(-10px) scale(.98); } }
+/* etiquetas do mapa: surgem crescendo do ponto */
+.tres-predio:not([hidden]), .tres-sala:not([hidden]), .tres-eu, .tres-ponto-rota { animation:etiqueta-entra .4s var(--mola) both; }
+@keyframes etiqueta-entra { from { opacity:0; scale:.6; } }
+
+/* ---------------------------------------------------------------- menos movimento */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration:.01ms !important; animation-delay:0s !important; transition-duration:.01ms !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation:none !important; }
+}

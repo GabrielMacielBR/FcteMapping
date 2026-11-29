@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f4ebd9">
-  <title>Campus FCTE · UnB Gama</title>
+  <title>Mapa do campus</title>
   <meta name="description" content="Mapa 3D do campus da FCTE (UnB Gama): prédios, salas, banheiros e caminhos.">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/assets/icons/icon-192.png" sizes="192x192">
@@ -14,13 +14,13 @@
   <script type="module" src="/src/campus/main.ts"></script>
 </head>
 <body>
-  <!-- Abertura: a logo aparece na hora (só CSS) e some quando o mapa está pronto. -->
+  <!-- Abertura (sem nome por enquanto, 29/11): o Milton, a barra e uma frase; some quando o mapa está pronto. -->
   <div id="abertura" class="ab" role="status" aria-live="polite">
     <div class="ab-centro">
       <!-- O Milton andando no mini-campus (3D, src/milton3d) enquanto o mapa carrega; até o 3D
            chegar, o desenho do Figma. -->
-      <span id="ab-milton" class="ab-milton" aria-hidden="true"><img src="/src/ui/figma/milton/feliz.svg" width="120" height="120" alt=""></span>
-      <div class="ab-nome"><strong>Campus FCTE</strong><small>UnB · Gama</small></div>
+      <span id="ab-milton" class="ab-milton" aria-hidden="true"><img src="/assets/milton/idle.webp" width="120" height="120" alt=""></span>
+      <span class="ab-chao" aria-hidden="true"></span>
       <div class="ab-barra" aria-hidden="true"><i id="abertura-barra"></i></div>
       <p id="abertura-texto" class="ab-texto">Carregando o campus…</p>
     </div>
@@ -40,10 +40,14 @@
       <svg class="ic-linha" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7"/></svg>
     </button>
     <div class="cp-search">
-      <span id="milton-busca" class="cp-search-milton" aria-hidden="true"></span>
+      <span id="milton-busca" class="cp-search-milton cp-search-lupa" aria-hidden="true"><svg class="ic-linha" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span>
       <input id="busca" type="search" placeholder="Para onde vamos?" autocomplete="off" enterkeyhint="search"
              role="combobox" aria-expanded="false" aria-controls="resultados" aria-autocomplete="list" aria-label="Buscar prédio, sala ou serviço">
-      <!-- Câmera (28/11): cartaz de evento, foto de sala ou do prato; o Milton sugere o que é. -->
+      <!-- (28/11) Um botão só para falar ou tirar foto (cartaz, sala, prato): abre um menu
+           (MapaExtras.tsx). Os dois botões de baixo continuam como alvo das ações, escondidos. -->
+      <button id="busca-mais" class="cp-search-mic cp-search-mais" type="button" aria-label="Falar ou tirar foto" aria-haspopup="menu" aria-expanded="false">
+        <svg class="ic-linha" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg>
+      </button>
       <button id="camera-busca" class="cp-search-mic cp-search-camera" type="button" aria-label="Tirar uma foto: cartaz, sala ou prato">
         <svg class="ic-linha" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 8h3l1.6-2.4h6.8L17 8h3v11H4z"/><circle cx="12" cy="13.2" r="3.4"/></svg>
       </button>
@@ -53,6 +57,20 @@
       <button id="limpar" class="cp-search-clear" type="button" aria-label="Limpar busca" hidden>
         <svg class="ic-linha" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
+    </div>
+    <!-- (28/11) Hoje no campus, logo abaixo da busca: o tempo e o RU num cartão só. -->
+    <div id="hoje-cartao" class="hoje-cartao" role="group" aria-label="Hoje no campus">
+      <button id="inicio-dia" class="inicio-dia" type="button" aria-label="Previsão do tempo"></button>
+      <span class="hoje-cartao-div" aria-hidden="true"></span>
+      <a id="ru-cartao" class="ru-cartao" href="/?tela=ru" aria-label="Cardápio do RU">
+        <span id="ru-cartao-prato" class="ru-cartao-prato" aria-hidden="true"></span>
+        <span class="ru-cartao-txt">
+          <strong id="ru-cartao-quando" class="ru-cartao-cab">RU</strong>
+          <span id="ru-cartao-itens" class="ru-cartao-itens">Veja o cardápio de hoje</span>
+        </span>
+        <span id="ru-cartao-status" class="ru-cartao-status" hidden></span>
+        <svg class="ic-linha ru-cartao-seta" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7"/></svg>
+      </a>
     </div>
     <div id="atalhos" class="cp-quick" role="group" aria-label="Encontrar no campus"></div>
     <nav id="dentro" class="cp-inside" aria-label="Prédio aberto" hidden>
@@ -123,28 +141,13 @@
     <div class="cp-sheet-body">
       <!-- Início: atalhos e prédios -->
       <div id="v-inicio" class="cp-view">
-        <!-- Próxima aula e sugestões do Milton (React, src/app/telas/MapaExtras.tsx). -->
-        <div id="inicio-extra"></div>
-        <!-- Dica do Milton (Figma: "dica"): abre a conversa. A classe mi-heroi marca até onde a
-             folha recolhida vai (campus.ts, alturaRecolhida). -->
-        <div class="mi-heroi">
-          <button id="abrir-assistente-2" class="mi-cartao" type="button" aria-controls="assistente">
-            <span id="milton-cartao" class="mi-avatar" aria-hidden="true"></span>
-            <span class="txt">Pergunte onde fica uma sala ou o que tem no RU hoje. Eu te levo lá.</span>
-          </button>
-          <div id="inicio-acao"></div>
-        </div>
-        <!-- Hoje no campus: RU (real, src/campus/ru_cartao.ts) e o evento do dia (protótipo). -->
-        <div class="hoje-campus">
-          <a id="ru-cartao" class="ru-cartao" href="/?tela=ru" aria-label="Cardápio do RU">
-            <span id="ru-cartao-prato" class="ru-cartao-prato" aria-hidden="true"></span>
-            <span class="ru-cartao-txt">
-              <strong id="ru-cartao-quando" class="ru-cartao-cab">RU</strong>
-              <span id="ru-cartao-itens" class="ru-cartao-itens">Veja o cardápio de hoje</span>
-            </span>
-          </a>
+        <!-- (28/11) Início: o cartão do Milton (ele uma vez, grande, falando a próxima aula ou o
+             convite da grade). Tempo e RU ficam no cartão abaixo da busca (#hoje-cartao). -->
+        <div class="inicio-trilho" role="list" aria-label="Hoje no campus">
+          <div id="inicio-extra"></div>
           <div id="hoje-extra" class="hoje-extra"></div>
         </div>
+        <div class="mi-heroi" hidden><div id="inicio-acao"></div></div>
         <!-- Lista de prédios e "compartilhar onde estou" saíram da folha inicial (28/11): os prédios
              ficam no mapa e na busca; compartilhar fica no destino e na rota. -->
         <button id="compartilhar-local" type="button" hidden></button>
@@ -206,7 +209,7 @@
             <span class="rotulo">Abrir ficha</span>
           </button>
           <button id="d-milton" class="u-btn" type="button" hidden>
-            <span id="d-milton-rosto" class="cp-btn-milton" aria-hidden="true"></span>
+            <svg class="ic-linha" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 5.5h14v10H10l-4 3.5v-3.5H5z"/></svg>
             <span class="rotulo">Perguntar</span>
           </button>
           <a id="d-cardapio" class="u-btn" href="/?tela=ru" hidden>

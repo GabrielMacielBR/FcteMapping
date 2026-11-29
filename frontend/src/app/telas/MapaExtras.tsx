@@ -1,8 +1,8 @@
 /* 03 · Mapa dia a dia (Figma 39:1012) e 12 · Sala / sugestão do Milton (73:7741).
    O mapa é o de sempre (campus.ts, DOM com ids); aqui o React só encaixa as partes novas em
    lugares marcados no index.html:
-   - #milton-busca: o Milton na barra "Para onde vamos?";
-   - #inicio-extra / #hoje-extra: próxima aula, dica e evento do dia (protótipo);
+   - #inicio-extra: o cartão do Milton (próxima aula ou convite da grade);
+   - #hoje-extra: evento do dia (protótipo);
    - #detalhe-extra: nota real da sala (resumo público) e Avaliações · Avaliar · Tirar foto, com a
      sala clicada (shared/sala-aberta.ts);
    - #nav-extra: faixa da instrução no topo e "Chega 9:56 · Encerrar" na rota em andamento (real);
@@ -16,7 +16,7 @@ import {useGuardado} from '../armazem.ts';
 import {CHAVE_GRADE, DIAS_LONGOS, proximaAula, textoFalta, type AulaGrade} from '../grade.ts';
 import {abrirNoMapa, irPara} from '../navegacao.ts';
 import {PROTOTIPO} from '../prototipo.ts';
-import {resumoDe, type Resumo} from '../conta.ts';
+import {listarEventos, resumoDe, type Resumo} from '../conta.ts';
 import {idDaSala, lembrarSala, salaDoDetalhe, type SalaAberta} from '../../shared/sala-aberta.ts';
 import {tipoDoLugar} from './AvaliarLugar.tsx';
 import {MANOBRA} from '../../shared/manobra.ts';
@@ -36,32 +36,193 @@ function useAgora(ms = 30000): Date {
   return agora;
 }
 
-function ProximaAula() {
+/* ---------- recados do Milton (28/11) ----------
+   O Milton aparece uma vez, grande, e fala um recado de cada vez: a próxima aula (fica enquanto
+   for hoje), o convite para contar a grade, o convite para instalar o app. Cada recado entra
+   animado, fica alguns segundos (com a barrinha do tempo; o dedo em cima segura) e sai animado;
+   o próximo entra no lugar. O último é a recomendação do Milton, que fica; fechando, a folha
+   desce até a alça. Visto uma vez, não volta na
+   mesma sessão; "Agora não" na instalação guarda por 7 dias. */
+
+interface PedidoInstalar extends Event { prompt(): Promise<void>; userChoice: Promise<{outcome: string}> }
+let pedidoInstalar: PedidoInstalar | null = null;
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); pedidoInstalar = e as PedidoInstalar; dispatchEvent(new Event('fcte-instalavel')); });
+addEventListener('appinstalled', () => { pedidoInstalar = null; dispatchEvent(new Event('fcte-instalavel')); });
+const instalado = () => matchMedia('(display-mode: standalone)').matches || (navigator as {standalone?: boolean}).standalone === true;
+const ehIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+const CHAVE_INSTALAR = 'fcte-instalar-adiado';
+
+function useInstalavel(): boolean {
+  const [pode, setPode] = useState(() => Boolean(pedidoInstalar));
+  useEffect(() => { const f = () => setPode(Boolean(pedidoInstalar)); addEventListener('fcte-instalavel', f); return () => removeEventListener('fcte-instalavel', f); }, []);
+  if (instalado()) return false;
+  let adiado = 0;
+  try { adiado = Number(localStorage.getItem(CHAVE_INSTALAR)) || 0; } catch { /* ok */ }
+  if (Date.now() - adiado < 7 * 864e5) return false;
+  return pode || ehIos();
+}
+
+const visto = (id: string) => { try { return sessionStorage.getItem(`fcte-recado-${id}`) === '1'; } catch { return false; } };
+const marcarVisto = (id: string) => { try { sessionStorage.setItem(`fcte-recado-${id}`, '1'); } catch { /* ok */ } };
+const folhaMudou = () => requestAnimationFrame(() => dispatchEvent(new Event('folha-inicio-mudou')));
+
+interface Recado {id: string; rotulo: string; titulo: string; texto: string; acoes?: React.ReactNode; fixo?: boolean; fechavel?: boolean; humor?: string}
+
+/* A recomendação do Milton (o último recado, que fica): só com dados reais. Um evento de hoje
+   ou de amanhã (Supabase), senão o RU aberto ou abrindo na próxima hora (/api/ru/cardapio),
+   senão o convite para perguntar. */
+interface Recomendacao {rotulo: string; titulo: string; texto: string; ir?: {rotulo: string; tela: string}}
+const ZONA = 'America/Sao_Paulo';
+const diaLocal = (d: Date) => d.toLocaleDateString('sv-SE', {timeZone: ZONA});
+const horaLocal = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', {timeZone: ZONA, hour: '2-digit', minute: '2-digit'});
+const minDoDia = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); return (h || 0) * 60 + (m || 0); };
+
+function useRecomendacao(): Recomendacao {
+  const [rec, setRec] = useState<Recomendacao | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      const agora = new Date();
+      try {
+        const evs = await listarEventos();
+        const hoje = diaLocal(agora), amanha = diaLocal(new Date(Date.now() + 864e5));
+        const e = evs.find((x) => new Date(x.fim || x.inicio) > agora && [hoje, amanha].includes(diaLocal(new Date(x.inicio))));
+        if (e && vivo) {
+          const qual = diaLocal(new Date(e.inicio)) === hoje ? 'Hoje' : 'Amanhã';
+          setRec({rotulo: 'Recomendação do Milton', titulo: e.titulo, texto: `${qual}, ${horaLocal(e.inicio)}${e.local ? ` · ${e.local}` : ''}`, ir: {rotulo: 'Ver evento', tela: `eventos/${e.id}`}});
+          return;
+        }
+      } catch { /* sem eventos (offline ou sem Supabase): segue */ }
+      try {
+        const r = await fetch('/api/ru/cardapio', {credentials: 'same-origin'});
+        if (r.ok) {
+          const d = await r.json() as {data: string; refeicao: {nome: string; inicio: string; fim: string}; situacao?: {estado: string}; cardapio?: {itens?: {nome: string; categoria?: string}[]}};
+          const m = agora.getHours() * 60 + agora.getMinutes();
+          const prato = d.cardapio?.itens?.find((i) => /prote|principal/i.test(i.categoria || ''))?.nome;
+          const aberto = d.situacao?.estado === 'aberto';
+          const logo = d.data === diaLocal(agora) && minDoDia(d.refeicao.inicio) - m > 0 && minDoDia(d.refeicao.inicio) - m <= 75;
+          if ((aberto || logo) && vivo) {
+            setRec({rotulo: 'Recomendação do Milton', titulo: aberto ? `${d.refeicao.nome} no RU até ${d.refeicao.fim}` : `${d.refeicao.nome} no RU às ${d.refeicao.inicio}`,
+              texto: prato ? `Hoje tem ${prato}.` : 'Quer ver o cardápio?', ir: {rotulo: 'Ver cardápio', tela: 'ru'}});
+            return;
+          }
+        }
+      } catch { /* offline */ }
+      if (vivo) setRec(null);
+    })();
+    return () => { vivo = false; };
+  }, []);
+  const h = new Date().getHours();
+  return rec || {rotulo: h < 5 ? 'Boa noite!' : h < 12 ? 'Bom dia!' : h < 18 ? 'Boa tarde!' : 'Boa noite!', titulo: 'Pode me perguntar qualquer coisa', texto: 'Lugares, cardápio do RU, eventos, disciplinas e ônibus.'};
+}
+
+/* (29/11) Na recomendação do Milton, a busca desce para dentro do cartão: enquanto ela está à
+   vista, a de cima some (o cartão do tempo e RU sobe). Tocar nela abre a busca de sempre. */
+function BuscaEmbaixo() {
+  useEffect(() => {
+    const corpo = document.body;
+    const campo = el('busca') as HTMLInputElement | null;
+    corpo.classList.add('com-busca-embaixo');
+    // Saiu da busca sem nada digitado: volta para baixo.
+    const saiu = () => setTimeout(() => { if (!corpo.classList.contains('buscando') && !campo?.value) corpo.classList.add('com-busca-embaixo'); }, 120);
+    campo?.addEventListener('blur', saiu);
+    return () => { corpo.classList.remove('com-busca-embaixo'); campo?.removeEventListener('blur', saiu); };
+  }, []);
+  const abrir = () => {
+    document.body.classList.remove('com-busca-embaixo');
+    (el('busca') as HTMLInputElement | null)?.focus();
+  };
+  return (
+    <button type="button" className="busca-embaixo" onClick={abrir}>
+      <svg className="ic-linha" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+      <span>Pergunte qualquer coisa</span>
+    </button>
+  );
+}
+
+function MiltonRecados() {
   const agora = useAgora();
   const [grade] = useGuardado<AulaGrade[]>(CHAVE_GRADE, []);
+  const instalavel = useInstalavel();
+  const rec = useRecomendacao();
+  const [saiu, setSaiu] = useState<Set<string>>(() => new Set());
+  const [saindo, setSaindo] = useState(false);
+  const [segurando, setSegurando] = useState(false);
+  const h = agora.getHours();
+  const oi = h < 5 ? 'Boa noite' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+
+  const recados: Recado[] = [];
   const prox = proximaAula(grade, agora);
-  if (!prox) {
-    if (grade.length) return null;
-    // Sem grade: um convite discreto do Milton (Fluxos: "a grade é perguntada no Mapa").
-    return (
-      <button type="button" className="convite-grade" onClick={() => irPara('grade')}>
-        <Milton tamanho={36} humor="apontando" seguir={false} />
-        <span><strong>Me conta sua grade?</strong><small>Eu mostro a próxima aula aqui, com a rota pronta.</small></span>
-        <Icone nome="acoes/avancar" tamanho={18} />
-      </button>
-    );
+  if (prox?.hoje && prox.faltaMin <= 180) {
+    const {aula} = prox;
+    recados.push({
+      id: 'aula', fixo: true, rotulo: prox.faltaMin === 0 ? 'Aula agora' : `Próxima aula · ${aula.inicio}, ${textoFalta(prox.faltaMin)}`,
+      titulo: aula.nome, texto: aula.local || 'Sala não informada',
+      acoes: aula.predio && aula.sala ? <Botao onClick={() => abrirNoMapa(`#rota=|${aula.predio}/${aula.sala}`)}>Me leva pra aula</Botao> : undefined,
+    });
+  } else if (prox) {
+    recados.push({id: 'aula-depois', rotulo: `${oi}!`, titulo: `${prox.aula.nome} ${prox.hoje ? 'mais tarde' : `na ${DIAS_LONGOS[prox.dia]}`}`, texto: `Às ${prox.aula.inicio}${prox.aula.local ? `, ${prox.aula.local}` : ''}. Eu te lembro aqui.`});
   }
-  const {aula} = prox;
-  const quando = prox.hoje ? textoFalta(prox.faltaMin) : DIAS_LONGOS[prox.dia];
+  if (!grade.length) {
+    recados.push({id: 'grade', rotulo: `${oi}! Sou o Milton`, titulo: 'Me conta sua grade?', texto: 'Eu mostro a próxima aula aqui, com a rota pronta.',
+      acoes: <Botao onClick={() => irPara('grade')}>Contar a grade</Botao>});
+  }
+  if (instalavel) {
+    const adiar = () => { try { localStorage.setItem(CHAVE_INSTALAR, String(Date.now())); } catch { /* ok */ } };
+    recados.push({id: 'instalar', rotulo: 'Dica do Milton', titulo: 'Me leva no seu celular?',
+      texto: pedidoInstalar ? 'Instala o app: abre direto no mapa, mais rápido e até sem internet.' : 'No Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início".',
+      acoes: pedidoInstalar ? <Botao onClick={async () => { const p = pedidoInstalar; if (!p) return; await p.prompt(); const r = await p.userChoice; if (r.outcome !== 'accepted') adiar(); pedidoInstalar = null; dispatchEvent(new Event('fcte-instalavel')); }}>Instalar o app</Botao> : undefined,
+      humor: 'feliz'});
+  }
+  // Por último, a recomendação, que fica (o X tira até a próxima visita).
+  recados.push({id: 'recomenda', fixo: true, fechavel: true, rotulo: rec.rotulo, titulo: rec.titulo, texto: rec.texto,
+    acoes: rec.ir ? <Botao onClick={() => irPara(rec.ir!.tela)}>{rec.ir.rotulo}</Botao> : undefined});
+  const fila = recados.filter((r) => !saiu.has(r.id) && ((r.fixo && !r.fechavel) || !visto(r.id)));
+  const atual = fila[0];
+
+  // A folha acompanha: entra um recado, sai um recado.
+  useEffect(() => { folhaMudou(); }, [atual?.id]);
+
+  const tirar = (id: string, adiarInstalar = false) => {
+    if (adiarInstalar) { try { localStorage.setItem(CHAVE_INSTALAR, String(Date.now())); } catch { /* ok */ } }
+    setSaindo(true);
+    setTimeout(() => { marcarVisto(id); setSaiu((s) => new Set(s).add(id)); setSaindo(false); }, 420);
+  };
+
+  // Tempo na tela: o recado fixo (aula de hoje) fica; os outros saem sozinhos.
+  const DURA = 9000;
+  useEffect(() => {
+    if (!atual || atual.fixo || segurando || saindo) return;
+    const t = setTimeout(() => tirar(atual.id), DURA);
+    return () => clearTimeout(t);
+  }, [atual?.id, segurando, saindo]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!atual) return null;
   return (
-    <section className="proxima-aula" aria-label="Sua próxima aula">
-      <div className="proxima-aula-linha">
-        <span className="hora-grande"><strong>{aula.inicio}</strong><small>{quando}</small></span>
-        <span className="linha-texto"><small className="t-rotulo">{prox.faltaMin === 0 ? 'Aula agora' : 'Sua próxima aula'}</small><strong className="t-h2">{aula.nome}</strong><small className="t-pequeno">{aula.local || 'Sala não informada'}</small></span>
+    <section key={atual.id} className={`milton-cartao milton-cartao--${atual.id} ${saindo ? 'saindo' : ''} ${segurando ? 'segurando' : ''}`} aria-label="Recado do Milton" aria-live="polite"
+      onPointerEnter={() => setSegurando(true)} onPointerLeave={() => setSegurando(false)} onFocus={() => setSegurando(true)} onBlur={() => setSegurando(false)}>
+      <button type="button" className="milton-cartao-corpo" aria-label="Conversar com o Milton" onClick={() => irPara('milton')}>
+        <Milton tamanho={96} humor={atual.humor || 'neutro'} gesto="acenar" global />
+      </button>
+      <div className="milton-cartao-balao">
+        <small className="milton-cartao-rotulo">{atual.rotulo}</small>
+        <strong>{atual.titulo}</strong>
+        <small>{atual.texto}</small>
+        {atual.id === 'recomenda' ? (
+          atual.acoes && <div className="milton-cartao-acoes">{atual.acoes}</div>
+        ) : (
+          <div className="milton-cartao-acoes">
+            {atual.acoes}
+            <button type="button" className="link-acao" onClick={() => irPara('milton')}>Perguntar</button>
+          </div>
+        )}
       </div>
-      {aula.predio && aula.sala && prox.hoje && prox.faltaMin <= 90 && (
-        <Botao bloco onClick={() => abrirNoMapa(`#rota=|${aula.predio}/${aula.sala}`)}>Me leva pra aula</Botao>
-      )}
+      {(!atual.fixo || atual.fechavel) && <button type="button" className="milton-cartao-fechar" aria-label="Fechar recado" onClick={() => tirar(atual.id, atual.id === 'instalar')}>
+        <Icone nome="acoes/fechar" tamanho={18} />
+      </button>}
+      {atual.id === 'recomenda' && <BuscaEmbaixo />}
+      {!atual.fixo && <span className="milton-cartao-tempo" style={{animationDuration: `${DURA}ms`}} aria-hidden="true" />}
+      {fila.length > 1 && <span className="milton-cartao-pontos" aria-hidden="true">{fila.map((r, i) => <i key={r.id} className={i === 0 ? 'agora' : ''} />)}</span>}
     </section>
   );
 }
@@ -244,17 +405,74 @@ function CameraBusca() {
   );
 }
 
+/* ---------- linha do dia: "Sábado, 28 · 21° nublado" (o tempo vem do chip do clima.ts) ---------- */
+
+function InicioDia() {
+  const agora = useAgora(60000);
+  const [tempo, setTempo] = useState<{ico: string; temp: string; txt: string} | null>(null);
+  useEffect(() => {
+    const ler = () => {
+      const c = document.querySelector('.cl-chip');
+      if (!c) return;
+      setTempo({ico: c.querySelector('.cl-chip-ico')?.innerHTML || '', temp: c.querySelector('.cl-chip-temp')?.textContent || '', txt: (c.querySelector('.cl-chip-txt')?.textContent || '').toLowerCase()});
+    };
+    ler();
+    const t = setInterval(ler, 20000);
+    addEventListener('clima-pronto', ler);
+    const b = el('inicio-dia');
+    const abrir = () => (document.querySelector('.cl-chip') as HTMLButtonElement | null)?.click();
+    b?.addEventListener('click', abrir);
+    return () => { clearInterval(t); removeEventListener('clima-pronto', ler); b?.removeEventListener('click', abrir); };
+  }, []);
+  const dia = agora.toLocaleDateString('pt-BR', {weekday: 'long', day: 'numeric'}).replace(/^./, (c) => c.toUpperCase());
+  return (
+    <>
+      <span className="inicio-dia-ico" aria-hidden="true" dangerouslySetInnerHTML={{__html: tempo?.ico || ''}} />
+      <span className="inicio-dia-txt">
+        <strong>{tempo?.temp || '—'}</strong>
+        <small>{tempo?.txt ? tempo.txt.replace(/^./, (c) => c.toUpperCase()) : 'Tempo no campus'}</small>
+        <small className="inicio-dia-dia">{dia}</small>
+      </span>
+    </>
+  );
+}
+
+/* ---------- câmera e microfone num botão só (28/11) ---------- */
+
+function BotaoFalarFoto() {
+  const [aberto, setAberto] = useState(false);
+  const [temVoz, setTemVoz] = useState(false);
+  useEffect(() => {
+    const b = el('busca-mais');
+    const alternar = (e: Event) => { e.stopPropagation(); setTemVoz(!el('falar')?.hidden); setAberto((x) => !x); };
+    const fechar = () => setAberto(false);
+    b?.addEventListener('click', alternar);
+    addEventListener('click', fechar);
+    return () => { b?.removeEventListener('click', alternar); removeEventListener('click', fechar); };
+  }, []);
+  useEffect(() => { el('busca-mais')?.setAttribute('aria-expanded', String(aberto)); }, [aberto]);
+  if (!aberto) return null;
+  return createPortal(
+    <div className="busca-menu" role="menu" onClick={(e) => e.stopPropagation()}>
+      {temVoz && <button type="button" role="menuitem" onClick={() => { setAberto(false); el('falar')?.click(); }}><Icone nome="acoes/microfone" tamanho={22} /><span><strong>Falar</strong><small>"Quero ir pra cantina da UED"</small></span></button>}
+      <button type="button" role="menuitem" onClick={() => { setAberto(false); el('camera-busca')?.click(); }}><Icone nome="acoes/camera" tamanho={22} /><span><strong>Tirar foto</strong><small>Cartaz, sala ou prato do RU</small></span></button>
+    </div>,
+    document.querySelector('.cp-top') || document.body,
+  );
+}
+
 export function MapaExtras({ativo}: {ativo: boolean}) {
   const sala = useSalaAberta();
   const navegando = useNavegando();
   return (
     <>
-      <Portal id="milton-busca"><Milton tamanho={36} /></Portal>
-      <Portal id="inicio-extra"><ProximaAula /></Portal>
+      <Portal id="inicio-extra"><MiltonRecados /></Portal>
       {PROTOTIPO && <Portal id="hoje-extra"><EventoDoDia /></Portal>}
       {sala && <Portal id="detalhe-extra"><DetalheExtra key={idDaSala(sala)} sala={sala} /></Portal>}
       {navegando && <Portal id="nav-extra"><NavegacaoAtiva /></Portal>}
       <CameraBusca />
+      <Portal id="inicio-dia"><InicioDia /></Portal>
+      <BotaoFalarFoto />
       {PROTOTIPO && ativo && !navegando && <SugestaoMilton />}
     </>
   );

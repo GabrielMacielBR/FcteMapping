@@ -1,6 +1,6 @@
 {
-  "name": "Campus FCTE — assistente, mapa e coleta",
-  "short_name": "Campus FCTE",
+  "name": "Mapa do campus",
+  "short_name": "Mapa do campus",
   "description": "Mapa 3D do campus com rotas a pé e um assistente que responde onde fica cada sala, sobre o RU e as disciplinas. Inclui a coleta de fotos com fila offline.",
   "lang": "pt-BR",
   "dir": "ltr",

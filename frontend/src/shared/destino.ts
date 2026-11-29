@@ -44,12 +44,11 @@ export function preencherDestino(d: Destino): void {
   const av = $('d-avatar');
   av.innerHTML = d.badge;
   av.style.setProperty('--tipo', d.cor || 'var(--aba-mapa)');
-  const dica = $('d-dica');
-  dica.hidden = !d.dica;
+  // A dica é a fala do Milton (28/11): um balão de gibi com o retrato dele, dentro da folha.
+  $('d-dica').hidden = !d.dica;
   if (d.dica) {
+    $('d-dica-milton').innerHTML = miltonSvg(40, 'apontando');
     $('d-dica-texto').textContent = d.dica;
-    const rosto = $('d-dica-milton');
-    if (!rosto.childElementCount) rosto.innerHTML = miltonSvg(28, 'apontando');
   }
   $('d-nota-chip').hidden = true;
   ligar('d-rota', d.principal);
@@ -57,10 +56,8 @@ export function preencherDestino(d: Destino): void {
   ligar('d-ficha', d.ficha);
   ligar('d-milton', d.milton);
   ligar('d-compartilhar', d.enviar);
-  const rostoBtn = $('d-milton-rosto');
-  if (rostoBtn && !rostoBtn.childElementCount) rostoBtn.innerHTML = miltonSvg(22, 'neutro');
   $('d-cardapio').hidden = !d.cardapio;
-  // O Milton da barra aponta para a folha que abriu e volta ao normal.
+  // O Milton (cartão do início) aponta para a folha que abriu e volta ao normal.
   dispatchEvent(new CustomEvent('milton-humor', {detail: 'apontando'}));
   dispatchEvent(new CustomEvent('milton-gesto', {detail: 'apontar'}));
   clearTimeout(Number(v.dataset.tHumor));

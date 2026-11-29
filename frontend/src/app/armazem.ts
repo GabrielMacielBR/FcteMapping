@@ -1,6 +1,6 @@
 /* Preferências guardadas neste aparelho (localStorage), com try/catch: em aba anônima ou com
    o armazenamento bloqueado, valem só enquanto a página estiver aberta. */
-import {useCallback, useState} from 'react';
+import {useCallback, useEffect, useState} from 'react';
 
 const memoria = new Map<string, unknown>();
 
@@ -23,6 +23,15 @@ export function gravar<T>(chave: string, valor: T): void {
 export function useGuardado<T>(chave: string, padrao: T): [T, (v: T) => void] {
   const [valor, setValor] = useState<T>(() => ler(chave, padrao));
   const mudar = useCallback((v: T) => { gravar(chave, v); setValor(v); }, [chave]);
+  // Outra tela gravou a mesma chave (ex.: a Grade, com o mapa montado por baixo): relê.
+  useEffect(() => {
+    const reler = (e: Event) => { if ((e as CustomEvent<string>).detail === chave) setValor(ler(chave, padrao)); };
+    const outraAba = (e: StorageEvent) => { if (e.key === chave) setValor(ler(chave, padrao)); };
+    addEventListener('fcte-preferencia', reler);
+    addEventListener('storage', outraAba);
+    return () => { removeEventListener('fcte-preferencia', reler); removeEventListener('storage', outraAba); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chave]);
   return [valor, mudar];
 }
 

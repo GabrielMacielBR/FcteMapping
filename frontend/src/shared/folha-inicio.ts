@@ -5,8 +5,10 @@ export function alturaFolhaInicio(minimo = 178): number {
   const painel = document.getElementById('painel');
   const corpo = painel?.querySelector<HTMLElement>('.cp-sheet-body');
   const inicio = document.getElementById('v-inicio');
-  const fim = inicio && !inicio.hidden ? (inicio.querySelector<HTMLElement>('.hoje-campus') || inicio.querySelector<HTMLElement>('.mi-heroi')) : null;
+  const fim = inicio && !inicio.hidden ? inicio.querySelector<HTMLElement>('.inicio-trilho') : null;
   if (!painel || !corpo || !fim) return Math.max(minimo, Math.min(300, innerHeight * .38));
+  // Sem recado do Milton na vez (28/11): a folha desce até ficar só a alça.
+  if (!fim.querySelector('.milton-cartao, .ru-cartao, .proxima-aula')) return 44;
   const topoCorpo = corpo.getBoundingClientRect().top - corpo.scrollTop;
   const ateFim = fim.getBoundingClientRect().bottom - topoCorpo;
   const cabeca = corpo.getBoundingClientRect().top - painel.getBoundingClientRect().top;

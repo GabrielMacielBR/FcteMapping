@@ -177,7 +177,7 @@ function RuHoje() {
 
       {!perfil.feito && (
         <button type="button" className="convite-grade convite-ru" onClick={() => irPara('ru/entrevista')}>
-          <Milton tamanho={36} humor="apontando" seguir={false} />
+          <Icone nome="badges/ru" tamanho={36} />
           <span><strong>Monto o prato pra você?</strong><small>4 perguntas rápidas: objetivo, como você come, alergias e refeições.</small></span>
           <Icone nome="acoes/avancar" tamanho={18} />
         </button>

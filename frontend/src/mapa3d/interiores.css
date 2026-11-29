@@ -41,3 +41,11 @@
 .tres-evento > img { width:26px; height:26px; }
 @keyframes evento-flutua { 50% { translate:0 -4px; } }
 @media (prefers-reduced-motion: reduce) { .tres-evento { animation:none; } }
+/* Milton (Wobnimo) andando na rota */
+/* quem anda na rota: um ponto azul com borda branca e um halo que pulsa (29/11) */
+.tres-ponto-rota { position:relative; width:18px; height:18px; margin:-9px 0 0 -9px; border-radius:50%; pointer-events:none;
+  background:var(--aba-mapa, #2f6690); border:3px solid #fff; box-sizing:border-box; box-shadow:0 2px 6px rgb(0 0 0 / .35); }
+.tres-ponto-rota::after { content:""; position:absolute; inset:-9px; border-radius:50%; background:color-mix(in srgb, var(--aba-mapa, #2f6690) 35%, transparent);
+  animation:ponto-rota 1.6s ease-out infinite; z-index:-1; }
+@keyframes ponto-rota { from { transform:scale(.5); opacity:.9; } to { transform:scale(1.6); opacity:0; } }
+@media (prefers-reduced-motion: reduce) { .tres-ponto-rota::after { animation:none; opacity:.4; } }

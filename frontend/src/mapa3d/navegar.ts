@@ -13,6 +13,7 @@ import {infoDe} from '../shared/ambientes.ts';
 import {iconeHtml} from '../shared/icone-ambiente.ts';
 import {tipoDoPredio} from '../campus/predios_icones.ts';
 import {imgFigma} from '../ui/figma-urls.ts';
+import {miltonSvg} from '../ui/milton.ts';
 import type {Colecao, Feicao, LngLat, Planta} from '../shared/tipos.ts';
 import {alturaDoConteudo, alturaFolhaInicio} from '../shared/folha-inicio.ts';
 import {PROTOTIPO} from '../app/prototipo.ts';
@@ -94,6 +95,23 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
     $('alca').setAttribute('aria-expanded', String(nome !== 'mini'));
   }
 
+  // Os recados do Milton entram e saem do início: a folha recolhida acompanha a altura.
+  // Sem recado nenhum, folha meio aberta no início não mostra nada: desce até a alça. Vale ao
+  // voltar de outra tela (ex.: a Grade) e quando o cartão muda de tamanho.
+  const ajustarInicio = () => {
+    if ($('v-inicio').hidden || document.body.classList.contains('app-tela-aberta') || $('painel').classList.contains('arrastando')) return;
+    const alt = $('painel').dataset.altura;
+    const vazio = !document.querySelector('#v-inicio .milton-cartao, #v-inicio .ru-cartao, #v-inicio .proxima-aula');
+    if (alt === 'baixo' || (vazio && alt === 'meio')) altura('baixo');
+  };
+  addEventListener('folha-inicio-mudou', ajustarInicio);
+  addEventListener('popstate', () => setTimeout(ajustarInicio, 60));
+  new MutationObserver(() => setTimeout(ajustarInicio, 60)).observe(document.body, {attributes: true, attributeFilter: ['class']});
+  {
+    const extra = document.getElementById('inicio-extra');
+    if (extra && 'ResizeObserver' in window) new ResizeObserver(() => ajustarInicio()).observe(extra);
+  }
+
   // Quem abre a ficha de sala (interiores.ts) muda o data-altura direto: a folha só fica
   // "recolhida" (conteúdo escondido) enquanto estiver mesmo em 'mini'.
   new MutationObserver(() => {
@@ -161,6 +179,8 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
   function mostrar(v: Vista, alt?: 'baixo' | 'meio' | 'alto', empilhar = true) {
     const atual = VISTAS.find((x) => !$(x).hidden);
     if (empilhar && atual && atual !== v && atual !== 'v-lista') historico.push(atual);
+    // Direção da entrada (movimento.css): para a frente vem da direita; voltando, da esquerda.
+    $('painel').dataset.dir = empilhar && v !== 'v-inicio' ? 'frente' : 'tras';
     for (const x of VISTAS) $(x).hidden = x !== v;
     $('painel').querySelector('.cp-sheet-body')!.scrollTop = 0;
     // Figma 52:2833 (Busca): os resultados viram uma tela própria, com voltar ao lado do campo.
@@ -393,7 +413,9 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
   }
 
   function mostrarLista(titulo: string, itens: Item[], pergunta = '') {
-    $('lista-titulo').textContent = titulo === 'Resultados' ? `${new Set(itens.map((i) => `${i.rotulo}|${i.extra}`)).size} ${itens.length === 1 ? 'resultado' : 'resultados'}` : titulo;
+    $('lista-titulo').textContent = titulo === 'Resultados'
+      ? (!itens.length && pergunta ? 'Milton responde' : `${new Set(itens.map((i) => `${i.rotulo}|${i.extra}`)).size} ${itens.length === 1 ? 'resultado' : 'resultados'}`)
+      : titulo;
     const lis: HTMLLIElement[] = [];
     // Busca (Figma 52:2833): mais perto primeiro e "2 min a pé" quando há GPS; o mesmo nome no
     // mesmo prédio e andar vira uma linha só ("Sanitário Feminino · UAC · Térreo · 2 aqui").
@@ -411,10 +433,15 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
       lis.push(botaoItem(it.rotulo, extra, it.icone, () => escolher(it)));
     }
     // Como no Figma (Busca): "Perguntar ao Milton" no fim; sozinho quando nada bate.
+    // (29/11) O Milton responde também sobre RU, eventos, disciplinas e transporte: quando a
+    // busca é uma pergunta ou fala disso, perguntar a ele vem primeiro.
     if (pergunta && !escolhendo) {
-      lis.push(botaoItem(`Perguntar pro Milton: “${pergunta.length > 48 ? `${pergunta.slice(0, 46)}…` : pergunta}”`, 'Ele responde e te leva até lá',
-        imgFigma('milton/neutro', 32), () => { sairDaBusca(); inicio(); perguntarMilton(pergunta); }));
-      lis[lis.length - 1].classList.add('cp-perguntar');
+      const assunto = /\?|^(o que|oq|quando|qual|quais|quanto|como|tem |que horas|cad[eê])|\b(ru|card[aá]pio|almo[cç]o|jantar|caf[eé]|comida|evento|palestra|hackathon|disciplina|mat[eé]ria|aula|prova|professor|[oô]nibus|transporte|circular|metr[oô]|carona|hor[aá]rio)\b/i.test(pergunta.trim());
+      const li = botaoItem(`Perguntar pro Milton: “${pergunta.length > 48 ? `${pergunta.slice(0, 46)}…` : pergunta}”`,
+        assunto ? 'Lugares, RU, eventos, disciplinas e transporte' : 'Ele responde e te leva até lá',
+        miltonSvg(32, assunto ? 'pensando' : 'neutro'), () => { sairDaBusca(); inicio(); perguntarMilton(pergunta); });
+      li.classList.add('cp-perguntar');
+      if (assunto) lis.unshift(li); else lis.push(li);
     }
     if (!lis.length) {
       const li = document.createElement('li');
@@ -614,7 +641,7 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
     meuPonto = ponto;
     mapa.marcador('eu', [ponto[0], ponto[1], .3], marcaEu);
     if (navegando && seguirGps) {
-      mapa.miltonNoMapa([ponto[0], ponto[1], .3], (mapa.rumo() * Math.PI) / 180);
+      mapa.marcador('previa', [ponto[0], ponto[1], .3], miltonDaRota());
       seguirPosicao(ponto);
       conferirRota(ponto);
       if (rota?.resultado) acompanharAndar(trechoMaisPerto(ponto, rota.resultado));
@@ -904,11 +931,25 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
     for (let i = 0; i < r.passos.length; i++) { soma += r.passos[i].metros || 0; if (soma >= percorrido) { atual = i; break; } }
     $('r-passos').querySelectorAll('.cp-step').forEach((x, i) => { x.classList.toggle('atual', i === atual); x.toggleAttribute('aria-current', i === atual); });
   }
+  /** O Milton que anda na rota: um Wobnimo pequeno num marcador do mapa (criado uma vez). */
+  let elMiltonRota: HTMLElement | null = null;
+  function miltonDaRota(): HTMLElement {
+    if (elMiltonRota) return elMiltonRota;
+    // (29/11) Quem anda na rota é um ponto (como o "você está aqui"), não o Milton: o boneco
+    // andando por cima das etiquetas ficava estranho.
+    elMiltonRota = document.createElement('div');
+    elMiltonRota.className = 'tres-ponto-rota';
+    return elMiltonRota;
+  }
   /** Chegou: o Milton comemora no mapa, confete e o aviso. */
   function chegou() {
     const fim = rota?.resultado ? trechosDa(rota.resultado).pontos.at(-1) : null;
     pararNavegacao();
-    if (fim) { mapa.miltonNoMapa(fim, 0, 'comemorar'); setTimeout(() => mapa.miltonNoMapa(null), 2600); }
+    if (fim) {
+      const el = miltonDaRota();
+      mapa.marcador('previa', fim, el);
+      setTimeout(() => mapa.marcador('previa', null), 2600);
+    }
     dispatchEvent(new CustomEvent('milton-gesto', {detail: 'comemorar'}));
     dispatchEvent(new CustomEvent('milton-humor', {detail: 'feliz'}));
     void import('../milton3d/palco.ts').then((m) => m.confete(innerWidth / 2, innerHeight * .4));
@@ -920,7 +961,6 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
     cancelAnimationFrame(previa);
     document.body.classList.remove('navegando');
     mapa.marcador('previa', null);
-    mapa.miltonNoMapa(null);
     $('r-iniciar').hidden = false;
     $('r-parar').hidden = true;
   }
@@ -955,9 +995,8 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
       const k = (s - acum[i - 1]) / ((acum[i] - acum[i - 1]) || 1);
       const a = pontos[i - 1], b = pontos[i];
       const p: [number, number, number] = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k + .4];
-      // O Milton anda na rota (de frente para o próximo ponto); a câmera acompanha.
-      const [ax, az] = paraLocal([a[0], a[1]]), [bx, bz] = paraLocal([b[0], b[1]]);
-      mapa.miltonNoMapa(p, Math.atan2(bx - ax, bz - az));
+      // O Milton (Wobnimo) vai andando pela rota; a câmera acompanha.
+      mapa.marcador('previa', p, miltonDaRota());
       marcarPasso(s);
       acompanharAndar(onde[k < .5 ? i - 1 : i]);
       if (agora - ultimaCamera > 650) { ultimaCamera = agora; seguirPosicao([p[0], p[1]]); }

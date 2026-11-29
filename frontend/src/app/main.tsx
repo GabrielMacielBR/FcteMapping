@@ -6,6 +6,7 @@ import {createRoot} from 'react-dom/client';
 import '../ui/ui.css';
 import './app.css';
 import './mapa.css';
+import './movimento.css';
 import {motorMapa} from '../shared/motor-mapa.ts';
 import './conversa.css';
 import {BarraAbas} from './BarraAbas.tsx';

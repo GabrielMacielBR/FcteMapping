@@ -3,12 +3,38 @@
    novas: /?tela=ru, /?tela=eventos/detalhe, /?tela=milton/ouvindo...
    Sem ?tela= é o mapa. Voltar do navegador volta de tela. */
 import {useSyncExternalStore} from 'react';
+import {flushSync} from 'react-dom';
 
 export type Aba = 'mapa' | 'ru' | 'milton' | 'eventos' | 'perfil';
 
 const ouvintes = new Set<() => void>();
-const avisar = () => { for (const f of ouvintes) f(); };
-addEventListener('popstate', avisar);
+const avisarJa = () => { for (const f of ouvintes) f(); };
+
+/* Transição entre telas (29/11): View Transitions do navegador. A tela (.app-tela) tem nome
+   próprio e anda sozinha por cima do mapa, que fica parado. O tipo vai em html[data-vt]:
+   abrir (sobe do mapa), fechar (desce para o mapa), aba (troca suave), avancar e voltar
+   (desliza para o lado). Sem suporte ou com movimento reduzido, troca direto. */
+type Passo = 'abrir' | 'fechar' | 'aba' | 'avancar' | 'voltar';
+let anterior = telaAtual();
+function passoEntre(de: string, para: string, voltando: boolean): Passo {
+  if (!de) return 'abrir';
+  if (!para) return 'fechar';
+  if (voltando) return 'voltar';
+  if (para.startsWith(`${de}/`)) return 'avancar';
+  if (de.startsWith(`${para}/`)) return 'voltar';
+  return !de.includes('/') && !para.includes('/') ? 'aba' : 'avancar';
+}
+function avisar(voltando = false) {
+  const para = telaAtual(), de = anterior;
+  anterior = para;
+  const doc = document as Document & {startViewTransition?: (f: () => void) => {finished: Promise<void>}};
+  if (de === para || !doc.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) { avisarJa(); return; }
+  document.documentElement.dataset.vt = passoEntre(de, para, voltando);
+  try {
+    doc.startViewTransition(() => flushSync(avisarJa)).finished.finally(() => { delete document.documentElement.dataset.vt; });
+  } catch { delete document.documentElement.dataset.vt; avisarJa(); }
+}
+addEventListener('popstate', () => avisar(true));
 
 export function telaAtual(): string {
   return new URLSearchParams(location.search).get('tela') || '';
