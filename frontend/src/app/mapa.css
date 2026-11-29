@@ -638,3 +638,6 @@ body.app-tela-aberta .hoje-cartao, .cp-top:has(#dentro:not([hidden])) .hoje-cart
   .cp-floors .laje { width:40px; height:24px; }
   .cp-floors .laje i { width:20px; height:20px; }
 }
+/* o respiro embaixo do cartão vem da folha (folha-inicio.ts), igual ao da tela do RU */
+.inicio-trilho { padding-bottom:0; }
+.milton-cartao--recomenda { padding-bottom:0; }

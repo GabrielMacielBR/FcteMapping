@@ -647,3 +647,7 @@ body.sem-internet .cp-fabs, body.sem-internet .cl-chip { display:none !important
 }
 .cp-search-lupa { display:grid; place-items:center; color:var(--cor-texto-secundario); }
 
+
+/* (29/11) Tela que termina na caixa do Milton (RU, Milton): 16 px da caixa até a barra de abas,
+   o mesmo do cartão do mapa (12 aqui + 4 entre o fim da tela e o topo da barra). */
+.app-tela:not(.sem-barra) .pagina:has(> .caixa-milton:last-child) { padding-bottom:12px; }

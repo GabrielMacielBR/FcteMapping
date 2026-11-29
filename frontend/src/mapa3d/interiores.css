@@ -52,3 +52,18 @@
 
 /* o lugar aberto na folha (29/11): o único nome no mapa, um pouco maior e com anel */
 .tres-predio.foco, .tres-sala.foco { z-index:2; scale:1.12; box-shadow:0 0 0 3px color-mix(in srgb, var(--tipo, #2f6690) 55%, transparent), 0 6px 16px rgb(0 0 0 / .3); transition:scale .3s cubic-bezier(.3,1.4,.5,1); }
+
+/* (29/11) Nomes discretos no mapa: sem o fundo branco. Fica o ícone colorido e o nome em
+   texto claro com contorno escuro (lê no chão claro de dia e no escuro de noite). O lugar
+   aberto na folha (.foco) volta a ter a pílula, para se destacar dos outros. */
+.tres-predio:not(.foco), .tres-sala:not(.foco) {
+  background:none; border:0; box-shadow:none; padding:0 2px; gap:4px; color:#fff;
+  text-shadow:0 0 2px rgb(20 14 8 / .95), 0 0 4px rgb(20 14 8 / .8), 0 1px 6px rgb(20 14 8 / .6);
+}
+.tres-predio:not(.foco) { font:700 12px/16px var(--fonte-titulo); }
+.tres-sala:not(.foco) { font:600 11px/14px var(--fonte-titulo); }
+.tres-predio:not(.foco) > .icone-figma { width:22px; height:22px; filter:drop-shadow(0 1px 3px rgb(0 0 0 / .45)); }
+.tres-sala:not(.foco) > .icone-figma { width:18px; height:18px; filter:drop-shadow(0 1px 3px rgb(0 0 0 / .45)); }
+.tres-predio:not(.foco) > svg, .tres-sala:not(.foco) > svg { width:18px; height:18px; padding:3px; box-shadow:0 1px 3px rgb(0 0 0 / .45); }
+.tres-sala.discreto:not(.foco) { color:rgb(255 255 255 / .8); font-weight:500; }
+.tres-predio.foco, .tres-sala.foco { padding:2px 10px 2px 2px; }

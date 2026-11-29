@@ -12,7 +12,9 @@ export function alturaFolhaInicio(minimo = 178): number {
   const topoCorpo = corpo.getBoundingClientRect().top - corpo.scrollTop;
   const ateFim = fim.getBoundingClientRect().bottom - topoCorpo;
   const cabeca = corpo.getBoundingClientRect().top - painel.getBoundingClientRect().top;
-  return Math.round(Math.max(minimo, Math.min(innerHeight * .55, cabeca + ateFim + 14)));
+  // (29/11) Embaixo do último cartão, um respiro curto até a barra de abas
+  // (16 px da caixa até a barra = 12 aqui + 4 entre o fim da folha e o topo da barra).
+  return Math.round(Math.max(minimo, Math.min(innerHeight * .55, cabeca + ateFim + 12)));
 }
 
 /** Altura que mostra o conteúdo inteiro da vista aberta (destino: Figma 11:454), até `teto` da tela. */
