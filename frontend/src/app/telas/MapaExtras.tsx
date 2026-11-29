@@ -9,14 +9,14 @@
    - cartão de sugestão do Milton sob a busca (protótipo). */
 import {useEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
-import {Botao, Folha, Milton} from '../../ui/componentes.tsx';
+import {Botao, CaixaMilton, Folha, Milton} from '../../ui/componentes.tsx';
 import {Icone} from '../../ui/Icone.tsx';
 import {EVENTOS} from '../dados.ts';
 import {useGuardado} from '../armazem.ts';
 import {CHAVE_GRADE, DIAS_LONGOS, proximaAula, textoFalta, type AulaGrade} from '../grade.ts';
 import {abrirNoMapa, irPara} from '../navegacao.ts';
 import {PROTOTIPO} from '../prototipo.ts';
-import {listarEventos, resumoDe, type Resumo} from '../conta.ts';
+import {detalhesDe, listarEventos, resumoDe, type Resumo} from '../conta.ts';
 import {idDaSala, lembrarSala, salaDoDetalhe, type SalaAberta} from '../../shared/sala-aberta.ts';
 import {tipoDoLugar} from './AvaliarLugar.tsx';
 import {MANOBRA} from '../../shared/manobra.ts';
@@ -116,28 +116,16 @@ function useRecomendacao(): Recomendacao {
   return rec || {rotulo: h < 5 ? 'Boa noite!' : h < 12 ? 'Bom dia!' : h < 18 ? 'Boa tarde!' : 'Boa noite!', titulo: 'Pode me perguntar qualquer coisa', texto: 'Lugares, cardápio do RU, eventos, disciplinas e ônibus.'};
 }
 
-/* (29/11) Na recomendação do Milton, a busca desce para dentro do cartão: enquanto ela está à
-   vista, a de cima some (o cartão do tempo e RU sobe). Tocar nela abre a busca de sempre. */
+/* (29/11) Na recomendação do Milton, a mesma caixa da tela do RU ("Peça qualquer coisa ao
+   Milton…", com o microfone): a pergunta vai direto para a conversa. Enquanto ela está à vista,
+   a busca de cima some (o cartão do tempo e RU sobe). */
+const perguntar = (t: string) => { void import('../../campus/chat.tsx').then(() => window.milton?.perguntar(t)); };
 function BuscaEmbaixo() {
   useEffect(() => {
-    const corpo = document.body;
-    const campo = el('busca') as HTMLInputElement | null;
-    corpo.classList.add('com-busca-embaixo');
-    // Saiu da busca sem nada digitado: volta para baixo.
-    const saiu = () => setTimeout(() => { if (!corpo.classList.contains('buscando') && !campo?.value) corpo.classList.add('com-busca-embaixo'); }, 120);
-    campo?.addEventListener('blur', saiu);
-    return () => { corpo.classList.remove('com-busca-embaixo'); campo?.removeEventListener('blur', saiu); };
+    document.body.classList.add('com-busca-embaixo');
+    return () => document.body.classList.remove('com-busca-embaixo');
   }, []);
-  const abrir = () => {
-    document.body.classList.remove('com-busca-embaixo');
-    (el('busca') as HTMLInputElement | null)?.focus();
-  };
-  return (
-    <button type="button" className="busca-embaixo" onClick={abrir}>
-      <svg className="ic-linha" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
-      <span>Pergunte qualquer coisa</span>
-    </button>
-  );
+  return <CaixaMilton aoEnviar={perguntar} aoFalar={() => irPara('milton/ouvindo')} />;
 }
 
 function MiltonRecados() {
@@ -253,23 +241,65 @@ function useSalaAberta(): SalaAberta | null {
   return sala;
 }
 
+/* Sala (29/11): as avaliações gerais e as fotos aparecem logo abaixo do nome, sem precisar
+   tocar em nada. Nota, quantas avaliações, as marcas mais citadas e o comentário mais recente
+   (views públicas do Supabase, sem autor) e as fotos da coleta (/api/records/gallery). Sem
+   nada ainda, um convite curto para avaliar ou fotografar. Tocar no bloco abre todas. */
+interface FotoSala {url: string}
+async function fotosDaSala(sala: SalaAberta): Promise<FotoSala[]> {
+  try {
+    const r = await fetch(`/api/records/gallery?building=${encodeURIComponent(sala.predioNome)}`, {credentials: 'same-origin', signal: AbortSignal.timeout(6000)});
+    if (!r.ok) return [];
+    const lista = await r.json() as {id: string; code: string | null; photo_count: number | null; updated_at?: string; created_at?: string}[];
+    const daSala = lista.filter((x) => (x.code || '').toLowerCase() === sala.codigo.toLowerCase() && (x.photo_count || 0) > 0);
+    return daSala.flatMap((x) => Array.from({length: Math.min(6, x.photo_count || 0)}, (_, i) => ({url: `/api/records/${x.id}/photo?index=${i}&v=${encodeURIComponent(x.updated_at || x.created_at || '')}`}))).slice(0, 8);
+  } catch { return []; }
+}
+
 function DetalheExtra({sala}: {sala: SalaAberta}) {
   const id = idDaSala(sala);
   const tipo = tipoDoLugar(sala);
   const [resumo, setResumo] = useState<Resumo | null>(null);
-  useEffect(() => { setResumo(null); void resumoDe(tipo.alvo, id).then(setResumo); }, [tipo.alvo, id]);
+  const [marcas, setMarcas] = useState<{marca: string; vezes: number}[]>([]);
+  const [comentario, setComentario] = useState('');
+  const [fotos, setFotos] = useState<FotoSala[]>([]);
+  const [pronto, setPronto] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    setResumo(null); setMarcas([]); setComentario(''); setFotos([]); setPronto(false);
+    void Promise.all([resumoDe(tipo.alvo, id), detalhesDe(tipo.alvo, id).catch(() => ({marcas: [], recentes: []})), fotosDaSala(sala)]).then(([r, d, f]) => {
+      if (!vivo) return;
+      setResumo(r); setMarcas(d.marcas.slice(0, 3)); setComentario(d.recentes.find((x) => x.comentario?.trim())?.comentario.trim() || ''); setFotos(f); setPronto(true);
+    });
+    return () => { vivo = false; };
+  }, [tipo.alvo, id]);   // eslint-disable-line react-hooks/exhaustive-deps
   const ir = (tela: string) => { lembrarSala(sala); irPara(tela); };
+  const todas = () => ir(tipo.alvo === 'sala' ? `sala/${id}` : `local/${id}`);
+  const tem = Boolean(resumo && resumo.total > 0 && resumo.nota !== null);
+  if (!pronto) return <div className="sala-resumo sala-resumo--carregando" aria-busy="true"><i /><i /></div>;
   return (
-    <div className="detalhe-extra">
-      {resumo && resumo.total > 0 && resumo.nota !== null && (
-        <span className="nota-chip"><Icone nome="acoes/estrela" tamanho={14} />{resumo.nota.toLocaleString('pt-BR')} <small>({resumo.total})</small></span>
+    <section className="sala-resumo" aria-label="Avaliações e fotos">
+      {tem ? (
+        <button type="button" className="sala-resumo-topo" onClick={todas}>
+          <span className="sala-resumo-nota"><Icone nome="acoes/estrela" tamanho={18} /><strong>{resumo!.nota!.toLocaleString('pt-BR', {maximumFractionDigits: 1})}</strong></span>
+          <span className="sala-resumo-total">{resumo!.total} {resumo!.total === 1 ? 'avaliação' : 'avaliações'}{fotos.length ? ` · ${fotos.length} ${fotos.length === 1 ? 'foto' : 'fotos'}` : ''}</span>
+          <span className="sala-resumo-ver">Ver todas<Icone nome="acoes/avancar" tamanho={16} /></span>
+        </button>
+      ) : (
+        <p className="sala-resumo-vazio"><Icone nome="acoes/estrela" tamanho={18} />Ninguém avaliou {tipo.alvo === 'sala' ? 'esta sala' : 'este lugar'} ainda.{fotos.length ? ` ${fotos.length} ${fotos.length === 1 ? 'foto' : 'fotos'}.` : ''}</p>
       )}
-      <div className="botoes-tres">
-        <Botao tipo="secundario" onClick={() => ir(tipo.alvo === 'sala' ? `sala/${id}` : `local/${id}`)}>Avaliações</Botao>
-        <Botao tipo="secundario" onClick={() => ir(`avaliar/lugar/${id}`)}>Avaliar</Botao>
-        <Botao tipo="secundario" onClick={() => ir(`avaliar/foto-sala/${id}`)}>Tirar foto</Botao>
+      {marcas.length > 0 && <div className="sala-resumo-marcas">{marcas.map((m) => <span key={m.marca} className="etiqueta etiqueta--sutil">{m.marca}</span>)}</div>}
+      {comentario && <q className="sala-resumo-comentario">{comentario.length > 120 ? `${comentario.slice(0, 118)}…` : comentario}</q>}
+      {fotos.length > 0 && (
+        <div className="sala-resumo-fotos">
+          {fotos.map((f, i) => <button key={f.url} type="button" className="sala-resumo-foto" style={{animationDelay: `${i * 40}ms`}} onClick={todas} aria-label={`Foto ${i + 1}`}><img src={f.url} alt="" loading="lazy" /></button>)}
+        </div>
+      )}
+      <div className="sala-resumo-acoes">
+        <Botao tipo="secundario" onClick={() => ir(`avaliar/lugar/${id}`)}><Icone nome="acoes/estrela" tamanho={18} />{tem ? 'Avaliar também' : 'Avaliar primeiro'}</Botao>
+        <Botao tipo="secundario" onClick={() => ir(`avaliar/foto-sala/${id}`)}><Icone nome="acoes/camera" tamanho={18} />Tirar foto</Botao>
       </div>
-    </div>
+    </section>
   );
 }
 

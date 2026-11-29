@@ -4,8 +4,8 @@
 :root {
   --mola:cubic-bezier(.3,1.35,.5,1);
   --saida:cubic-bezier(.5,0,.75,.2);
-  --entra-dur:.36s;
-  --sai-dur:.22s;
+  --entra-dur:.22s;
+  --sai-dur:.16s;
 }
 
 /* ---------------------------------------------------------------- toque
@@ -24,33 +24,36 @@
 .app-tela { view-transition-name:tela; }
 .barra-abas { view-transition-name:barra; }
 ::view-transition-old(root), ::view-transition-new(root) { animation:none; }
-::view-transition-group(barra) { animation-duration:.3s; }
+/* a barra fica parada e por cima da tela que entra (antes a tela nova a cobria na transição) */
+::view-transition-group(barra) { z-index:100; animation:none; }
+::view-transition-old(barra) { display:none; }
+::view-transition-new(barra) { animation:none; }
 ::view-transition-old(tela), ::view-transition-new(tela) { animation-duration:var(--entra-dur); animation-fill-mode:both; }
 html[data-vt=abrir]::view-transition-new(tela) { animation-name:vt-sobe; animation-timing-function:cubic-bezier(.2,1.1,.35,1); }
-html[data-vt=fechar]::view-transition-old(tela) { animation-name:vt-desce; animation-duration:.28s; animation-timing-function:var(--saida); }
-html[data-vt=aba]::view-transition-old(tela) { animation-name:vt-some; animation-duration:.16s; animation-timing-function:ease-in; }
-html[data-vt=aba]::view-transition-new(tela) { animation-name:vt-aparece; animation-duration:.32s; animation-delay:.06s; animation-timing-function:var(--curva); }
+html[data-vt=fechar]::view-transition-old(tela) { animation-name:vt-desce; animation-duration:.18s; animation-timing-function:var(--saida); }
+html[data-vt=aba]::view-transition-old(tela) { animation-name:vt-some; animation-duration:.1s; animation-timing-function:ease-in; }
+html[data-vt=aba]::view-transition-new(tela) { animation-name:vt-aparece; animation-duration:.2s; animation-delay:.03s; animation-timing-function:var(--curva); }
 html[data-vt=avancar]::view-transition-old(tela) { animation-name:vt-vai-esq; animation-timing-function:var(--curva); }
 html[data-vt=avancar]::view-transition-new(tela) { animation-name:vt-vem-dir; animation-timing-function:var(--curva); }
 html[data-vt=voltar]::view-transition-old(tela) { animation-name:vt-vai-dir; animation-timing-function:var(--curva); }
 html[data-vt=voltar]::view-transition-new(tela) { animation-name:vt-vem-esq; animation-timing-function:var(--curva); }
-@keyframes vt-sobe { from { transform:translateY(48px); opacity:0; } }
+@keyframes vt-sobe { from { transform:translateY(32px); opacity:0; } }
 @keyframes vt-desce { to { transform:translateY(56px); opacity:0; } }
 @keyframes vt-some { to { opacity:0; transform:scale(.985); } }
 @keyframes vt-aparece { from { opacity:0; transform:translateY(10px); } }
-@keyframes vt-vem-dir { from { transform:translateX(36%); opacity:0; } }
+@keyframes vt-vem-dir { from { transform:translateX(24%); opacity:0; } }
 @keyframes vt-vai-esq { to { transform:translateX(-14%); opacity:0; } }
 @keyframes vt-vem-esq { from { transform:translateX(-14%); opacity:0; } }
-@keyframes vt-vai-dir { to { transform:translateX(36%); opacity:0; } }
+@keyframes vt-vai-dir { to { transform:translateX(24%); opacity:0; } }
 
 /* o conteúdo da tela chega em cascata logo depois da tela (títulos, cartões, listas) */
-.app-tela .pagina > * { animation:conteudo-entra .42s var(--curva) both; }
-.app-tela .pagina > :nth-child(2) { animation-delay:.04s; }
-.app-tela .pagina > :nth-child(3) { animation-delay:.08s; }
-.app-tela .pagina > :nth-child(4) { animation-delay:.12s; }
-.app-tela .pagina > :nth-child(5) { animation-delay:.16s; }
-.app-tela .pagina > :nth-child(n+6) { animation-delay:.2s; }
-@keyframes conteudo-entra { from { opacity:0; transform:translateY(12px); } }
+.app-tela .pagina > * { animation:conteudo-entra .26s var(--curva) both; }
+.app-tela .pagina > :nth-child(2) { animation-delay:.02s; }
+.app-tela .pagina > :nth-child(3) { animation-delay:.04s; }
+.app-tela .pagina > :nth-child(4) { animation-delay:.06s; }
+.app-tela .pagina > :nth-child(5) { animation-delay:.08s; }
+.app-tela .pagina > :nth-child(n+6) { animation-delay:.1s; }
+@keyframes conteudo-entra { from { opacity:0; transform:translateY(8px); } }
 
 /* ---------------------------------------------------------------- barra de abas
    Um fundo só que desliza até a aba tocada (BarraAbas.tsx põe --i); o ícone pula ao chegar. */
@@ -68,7 +71,7 @@ html[data-vt=voltar]::view-transition-new(tela) { animation-name:vt-vem-esq; ani
 /* ---------------------------------------------------------------- folha do mapa
    Cada vista (início, lista, lugar, rota) entra deslizando do lado certo: para a frente vem da
    direita, voltando vem da esquerda (navegar.ts põe data-dir no painel). */
-#painel .cp-view:not([hidden]) { animation:vista-frente .34s var(--curva) both; }
+#painel .cp-view:not([hidden]) { animation:vista-frente .24s var(--curva) both; }
 #painel[data-dir=tras] .cp-view:not([hidden]) { animation-name:vista-tras; }
 @keyframes vista-frente { from { opacity:0; transform:translateX(22px); } }
 @keyframes vista-tras { from { opacity:0; transform:translateX(-22px); } }

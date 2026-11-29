@@ -49,3 +49,6 @@
   animation:ponto-rota 1.6s ease-out infinite; z-index:-1; }
 @keyframes ponto-rota { from { transform:scale(.5); opacity:.9; } to { transform:scale(1.6); opacity:0; } }
 @media (prefers-reduced-motion: reduce) { .tres-ponto-rota::after { animation:none; opacity:.4; } }
+
+/* o lugar aberto na folha (29/11): o único nome no mapa, um pouco maior e com anel */
+.tres-predio.foco, .tres-sala.foco { z-index:2; scale:1.12; box-shadow:0 0 0 3px color-mix(in srgb, var(--tipo, #2f6690) 55%, transparent), 0 6px 16px rgb(0 0 0 / .3); transition:scale .3s cubic-bezier(.3,1.4,.5,1); }

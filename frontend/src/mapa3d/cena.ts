@@ -471,7 +471,7 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
   const camera = new THREE.PerspectiveCamera(CAMPO_DE_VISAO, container.clientWidth / container.clientHeight, 2, 12000);
   const controles = new MapControls(camera, renderer.domElement);
   controles.enableDamping = true;
-  controles.dampingFactor = .09;
+  controles.dampingFactor = .13;
   controles.screenSpacePanning = false;
   controles.minDistance = 25;
   controles.maxDistance = 1800;
@@ -497,6 +497,10 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
     const delta = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
     zoomPendente = THREE.MathUtils.clamp(zoomPendente + delta * .0022, -2.2, 2.2);
     if (!pontoNoChao(e.clientX, e.clientY, zoomPonto)) zoomPonto.copy(controles.target);
+    // cursor perto do horizonte: o ponto fica longe demais e o zoom dá um tranco; puxa para perto do alvo
+    const alcance = camera.position.distanceTo(controles.target) * 1.1;
+    const desvio = zoomPonto.clone().sub(controles.target);
+    if (desvio.length() > alcance) zoomPonto.copy(controles.target).add(desvio.setLength(alcance));
     acordar();
   }, {capture: true, passive: false});
   function aplicarZoom(dt: number) {
@@ -522,13 +526,39 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
 
   /* Centro óptico na parte livre da tela: no computador, à direita do painel (424 px);
      no celular, acima da folha. O alvo da câmera continua o mesmo; só a projeção desloca. */
+  /* (29/11) No celular, o centro é o meio da parte do mapa que está à vista: entre a busca
+     (ou o cartão do prédio) em cima e a folha embaixo, que muda de altura. Quando a folha sobe
+     ou desce, o centro desliza junto (laço de desenho), e o lugar escolhido fica no meio. */
+  let dyAlvo = 0, dyAtual = Number.NaN;
+  function areaLivre(): {topo: number; base: number} {
+    const h = container.clientHeight;
+    if (container.clientWidth >= 900) return {topo: 0, base: h};
+    const topoEl = document.querySelector('.cp-top');
+    let topo = 0;
+    if (topoEl && !document.body.classList.contains('app-tela-aberta')) {
+      for (const filho of topoEl.children) {
+        const r = (filho as HTMLElement).getBoundingClientRect();
+        if (r.height && r.bottom > topo && r.bottom < h * .5) topo = r.bottom;
+      }
+    }
+    const folha = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--folha')) || h * .25;
+    const barra = document.querySelector('.barra-abas')?.getBoundingClientRect().top ?? h - 76;
+    const base = Math.max(topo + 120, Math.min(h, barra - 4 - folha));
+    return {topo: topo + 8, base};
+  }
+  const alturaLivre = () => { const a = areaLivre(); return Math.max(160, a.base - a.topo); };
   function centroOptico() {
     const w = container.clientWidth, h = container.clientHeight;
-    const dx = w >= 900 ? -212 : 0, dy = w >= 900 ? 0 : Math.round(h * .17);
-    camera.setViewOffset(w, h, dx, dy, w, h);
+    const a = areaLivre();
+    dyAlvo = w >= 900 ? 0 : Math.round(h / 2 - (a.topo + a.base) / 2);
+    if (Number.isNaN(dyAtual) || REDUZIDO) dyAtual = dyAlvo;
+    camera.setViewOffset(w, h, w >= 900 ? -212 : 0, dyAtual, w, h);
     camera.updateProjectionMatrix();
   }
   centroOptico();
+  // a folha mudou de altura (--folha no <html>) ou o topo mudou: recalcula e desliza
+  new MutationObserver(() => { centroOptico(); acordar(); }).observe(document.documentElement, {attributes: true, attributeFilter: ['style']});
+  new MutationObserver(() => { centroOptico(); acordar(); }).observe(document.body, {attributes: true, attributeFilter: ['class']});
 
   const limite = 900;
   const posicionar = (alvo: THREE.Vector3, dist: number, rumoGraus: number, inclGraus: number) => {
@@ -567,7 +597,7 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
     // Voo longo (29/11): dura um pouco mais e sobe num arco no meio do caminho, para a pessoa
     // ver de onde sai e para onde vai, como num app de mapa.
     const percurso = de.distanceTo(alvo), vista = Math.max(camDe.distanceTo(de), camPara.distanceTo(alvo));
-    const arco = percurso > vista * .6 ? Math.min(600, percurso * .35) : 0;
+    const arco = percurso > vista * 1.8 ? Math.min(400, percurso * .22) : 0;
     const dur = Math.round(Math.min(1700, duracao * (1 + Math.min(.8, percurso / 1500))));
     zoomPendente = 0;
     voo = {de, para: alvo, camDe, camPara, t0: performance.now(), dur, arco};
@@ -685,6 +715,13 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
       mexendo = agora;
     }
     if (aplicarZoom(ultimoQuadro ? Math.min(50, agora - ultimoQuadro) : 16)) mexendo = agora;
+    if (Math.abs(dyAlvo - dyAtual) > .5) {
+      dyAtual += (dyAlvo - dyAtual) * (1 - Math.exp(-(ultimoQuadro ? Math.min(50, agora - ultimoQuadro) : 16) / 90));
+      const w = container.clientWidth, h = container.clientHeight;
+      camera.setViewOffset(w, h, w >= 900 ? -212 : 0, dyAtual, w, h);
+      camera.updateProjectionMatrix();
+      mexendo = agora;
+    }
     ultimoQuadro = agora;
     controles.update();
     // mantém o alvo dentro do campus
@@ -754,6 +791,11 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
   vidaGrupo.add(cometa);
   let caminho: THREE.Vector3[] = [], acum: number[] = [], cometaT0 = 0;
   // Passeio da câmera na primeira abertura (o topo da tela mostra o mapa girando devagar).
+  // tocou numa sala (interiores.ts): a câmera centraliza nela, sem afastar
+  addEventListener('mapa-centrar', (e) => {
+    const c = (e as CustomEvent<LngLat>).detail;
+    if (c) irPara({centro: c, zoom: Math.max(19, zoomDaDistancia(camera.position.distanceTo(controles.target), container.clientHeight)), duracao: 650});
+  });
   addEventListener('mapa-passeio', (e) => {
     const sim = Boolean((e as CustomEvent<boolean>).detail);
     controles.autoRotate = sim && !REDUZIDO;
@@ -893,7 +935,8 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
     const meia = Math.max(30, Math.max(x1 - x0, z1 - z0) / 2 * 1.25);
     const aspecto = container.clientWidth / container.clientHeight;
     const dist = Math.min(1700, meia / Math.tan(THREE.MathUtils.degToRad(CAMPO_DE_VISAO / 2)) / Math.min(1, aspecto * 1.1));
-    irPara({centro: paraLngLat((x0 + x1) / 2, (z0 + z1) / 2), zoom: zoomDaDistancia(dist, container.clientHeight), rumo, inclinacao, duracao});
+    // cabe na parte do mapa que está à vista (acima da folha), não na tela inteira
+    irPara({centro: paraLngLat((x0 + x1) / 2, (z0 + z1) / 2), zoom: zoomDaDistancia(dist, alturaLivre()), rumo, inclinacao, duracao});
   };
   const CORES_TEMA = {
     claro: {cima: '#7fb8e0', meio: '#bfe0ef', horizonte: '#f8e6c6', nevoa: '#dfe6c9', ceuLuz: '#dcecf5', chaoLuz: '#b89a6c', hemi: 1.05, sol: 2.1, corSol: '#ffe9c7'},

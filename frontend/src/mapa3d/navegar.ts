@@ -569,6 +569,10 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
       // A ficha da sala é aberta pelo interior, sem passar por mostrar(): sai do modo busca aqui.
       document.body.classList.remove('buscando');
       $('busca-voltar').hidden = true;
+      // A lista sai da frente na hora (a folha desce): a pessoa vê a câmera indo até a sala, e a
+      // ficha abre sozinha quando o prédio carrega (interiores.ts).
+      for (const x of VISTAS) $(x).hidden = x !== 'v-inicio';
+      altura('mini');
       // Sala: a câmera entra no prédio e o interior (interiores.ts) abre a ficha da sala.
       mapa.irPara({centro: it.centro, zoom: 19.4, duracao: 900});
       focarSala(it.predio, it.sala);
@@ -576,6 +580,8 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
     }
     const f = it.alvo.tipo === 'predio' ? it.alvo.feicao : null;
     const pl = plantas.get(it.predio);
+    // só o nome deste prédio fica no mapa enquanto a folha dele está aberta (interiores.ts)
+    dispatchEvent(new CustomEvent('mapa-foco', {detail: it.predio}));
     marcarSalaAberta(null);   // prédio: o detalhe não é de sala
     mapa.abrirInterior(null);
     const tipo = tipoDoPredio({...(f?.properties || {}), nome: it.rotulo});

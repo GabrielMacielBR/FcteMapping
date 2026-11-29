@@ -28,6 +28,15 @@ export function interiores(container: HTMLElement, edificios: Edificio[], voar: 
   const controlador = new AbortController(), eventos = {signal: controlador.signal};
   container.append(camada);
   elId('sair').addEventListener('click', sair, eventos);
+  /* Foco (29/11): com um lugar aberto na folha, só o nome dele fica no mapa (destacado); os
+     outros ao redor somem para não encher a tela. Sala: guardada em abrirSala; prédio: o
+     navegar.ts avisa com o evento "mapa-foco". Fechou a folha, os nomes voltam. */
+  let focoSala: Sala | null = null, focoPredio = '';
+  const detalhe = elId('v-detalhe');
+  const semFoco = () => detalhe.hidden;
+  new MutationObserver(() => { if (detalhe.hidden) { focoSala = null; focoPredio = ''; } reposicionar = true; redesenhar(); })
+    .observe(detalhe, {attributes: true, attributeFilter: ['hidden']});
+  addEventListener('mapa-foco', (e) => { focoPredio = String((e as CustomEvent<string>).detail || ''); focoSala = null; reposicionar = true; redesenhar(); }, eventos);
   // Só fecha a ficha de SALA (a do prédio, aberta pelo navegar.ts, continua).
   function fecharFicha() {
     if (elId('v-detalhe').hidden || !elId('v-detalhe').dataset.sala) return;
@@ -42,6 +51,9 @@ export function interiores(container: HTMLElement, edificios: Edificio[], voar: 
     const sala = atual?.salas[indice - 1];
     if (!sala) { fecharFicha(); return; }
     destacar(indice);
+    focoSala = sala; focoPredio = ''; reposicionar = true;
+    // a câmera centraliza a sala na parte livre da tela (cena.ts)
+    dispatchEvent(new CustomEvent('mapa-centrar', {detail: sala.centro}));
     const nomePredio = elId('dentro-nome').textContent || ativo;
     const aberta = {predio: ativo, codigo: sala.codigo, nome: sala.nome, predioNome: nomePredio, andar: atual?.nome || '',
       area: Number.isFinite(sala.area) ? Math.round(sala.area) : null, categoria: sala.categoria};
@@ -84,7 +96,7 @@ export function interiores(container: HTMLElement, edificios: Edificio[], voar: 
     el.append(document.createTextNode(edificio ? r.nome.split(' - ')[0] : r.nome));
     camada.append(el);
     const [x, z] = paraLocal(r.centro);
-    return {el, pos: new THREE.Vector3(x, r.altura + .5, z), id: edificio?.id};
+    return {el, pos: new THREE.Vector3(x, r.altura + .5, z), id: edificio?.id, ref: r};
   }
   const predios = edificios.map(e => marca(e, e));
   let salas: ReturnType<typeof marca>[] = [], ativo = '', worker: Worker | undefined;
@@ -154,13 +166,13 @@ export function interiores(container: HTMLElement, edificios: Edificio[], voar: 
       if (piso) { if (piso !== atual) trocar(piso); abrirSala(piso.salas.findIndex((s) => s.codigo === codigo) + 1); return; }
     }
     pendente = {predio, codigo};
-    pedido = predio;
+    pedido = predio; pedidoEm = performance.now();
     reposicionar = true;
   }
   let andarPendente: {predio: string; nivel: number} | null = null;
   /** Prédio cujo interior foi pedido (Ver por dentro, sala da busca, rota). Sem pedido, aproximar mostra só o prédio por fora. */
-  let pedido = '';
-  function abrirInterior(id: string | null) { pedido = id || ''; reposicionar = true; }
+  let pedido = '', pedidoEm = 0;
+  function abrirInterior(id: string | null) { pedido = id || ''; pedidoEm = performance.now(); reposicionar = true; }
   /** Troca para o andar `nivel` do prédio (na hora, ou assim que o prédio abrir). */
   function andar(predio: string, nivel: number) {
     if (ativo === predio && pisos.length) {
@@ -180,8 +192,9 @@ export function interiores(container: HTMLElement, edificios: Edificio[], voar: 
     if (!reposicionar && vista.equals(anterior)) return;
     reposicionar = false;
     anterior.copy(vista);
-    // Afastou (zoom < 17.4): o pedido acaba e o prédio fecha.
-    if (pedido && zoom < 17.4) pedido = '';
+    // Afastou (zoom < 17.4): o pedido acaba e o prédio fecha. Logo depois do pedido a câmera
+    // ainda está voando até lá (começa longe): sem essa folga, o 1º toque na busca se perdia.
+    if (pedido && zoom < 17.4 && performance.now() - pedidoEm > 2400) pedido = '';
     const id = permitirInterior && pedido && zoom >= 17.4 ? pedido : '';
     if (id !== ativo) selecionar(id);
     const w = container.clientWidth, h = container.clientHeight;
@@ -194,9 +207,13 @@ export function interiores(container: HTMLElement, edificios: Edificio[], voar: 
       // Afastado, só os prédios grandes (UED, UAC, LDTEA, RU); os outros a partir do zoom 18,
       // a mesma regra do mapa MapLibre (campus.ts, atualizarRotulosPredio).
       const pequeno = Boolean(r.id) && !PRINCIPAIS.has(r.id!) && zoom < 18;
-      const oculto = pequeno || (r.id === ativo && pisos.length > 0) || Math.abs(v.z) > 1 || x < 0 || x > w || y < 0 || y > h ||
-        caixas.some(c => caixa[0] < c[2] && caixa[2] > c[0] && caixa[1] < c[3] && caixa[3] > c[1]);
+      const comFoco = !semFoco() && (focoSala || focoPredio);
+      const eFoco = Boolean(comFoco) && (focoSala ? r.ref === focoSala : r.id === focoPredio);
+      const foraDoFoco = Boolean(comFoco) && !eFoco;
+      const oculto = foraDoFoco || (!eFoco && pequeno) || (r.id === ativo && pisos.length > 0) || Math.abs(v.z) > 1 || x < 0 || x > w || y < 0 || y > h ||
+        (!eFoco && caixas.some(c => caixa[0] < c[2] && caixa[2] > c[0] && caixa[1] < c[3] && caixa[3] > c[1]));
       r.el.hidden = oculto;
+      r.el.classList.toggle('foco', eFoco);
       if (!oculto) {
         caixas.push(caixa);
         r.el.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px) translate(-50%,-50%)`;
