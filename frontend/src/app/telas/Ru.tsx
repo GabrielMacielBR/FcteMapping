@@ -5,10 +5,9 @@
    protótipo. */
 import {useEffect, useMemo, useState} from 'react';
 import {Botao, BotaoRedondo, CaixaMilton, Chip, Etiqueta, Milton, Progresso} from '../../ui/componentes.tsx';
-import {urlIcone} from '../../ui/Icone.tsx';
+import {Icone, urlIcone} from '../../ui/Icone.tsx';
 import {EXTRAS, GRUPOS_DESJEJUM, GRUPOS_PRATO, NOME_GRUPO, desenharPrato, grupoDe, type Item} from '../../ru/prato.ts';
 import {abrirNoMapa, irPara, voltar} from '../navegacao.ts';
-import {PROTOTIPO} from '../prototipo.ts';
 import {CHAVES, gravar, ler, useGuardado} from '../armazem.ts';
 import {perguntarAoMilton} from './MiltonTela.tsx';
 
@@ -112,17 +111,15 @@ export function resumoPerfil(p: PerfilRu): string {
 const diaCurto = (d: Cardapio) => {
   const [a, m, dia] = d.data.split('-').map(Number);
   const nome = new Date(Date.UTC(a, m - 1, dia, 12)).toLocaleDateString('pt-BR', {weekday: 'short', timeZone: 'UTC'}).replace('.', '');
-  return `${nome[0].toUpperCase()}${nome.slice(1)}, ${dia}`;
+  const hoje = new Date().toLocaleDateString('sv-SE', {timeZone: 'America/Sao_Paulo'});
+  // O cardápio de outro dia (o RU fechado hoje) aparece como "Próximo: seg, 30", sem parecer o de hoje.
+  return `${d.data === hoje ? 'Hoje' : 'Próximo'}: ${nome}, ${dia}`;
 };
 
 function RuHoje() {
   const [perfil] = useGuardado<PerfilRu>(CHAVES.ru, PERFIL_PADRAO);
-  // Fluxos (36:2): a entrevista de comida aparece na 1ª vez no RU, uma vez só (sempre pulável).
-  useEffect(() => {
-    if (perfil.feito || ler(CHAVES.ruPerguntado, false)) return;
-    gravar(CHAVES.ruPerguntado, true);
-    irPara('ru/entrevista');
-  }, [perfil.feito]);
+  // Cardápio primeiro (28/11): a entrevista de comida vira um convite do Milton, nunca uma
+  // tela cheia ao tocar na aba.
   const [refeicao, setRefeicao] = useState<string | null>(null);
   const {dados, erro, carregando} = useCardapio(refeicao);
   const itens = useMemo(() => (dados?.cardapio.itens || []).filter((i) => i && typeof i.nome === 'string'), [dados]);
@@ -178,13 +175,19 @@ function RuHoje() {
         </article>
       )}
 
+      {!perfil.feito && (
+        <button type="button" className="convite-grade convite-ru" onClick={() => irPara('ru/entrevista')}>
+          <Milton tamanho={36} humor="apontando" seguir={false} />
+          <span><strong>Monto o prato pra você?</strong><small>4 perguntas rápidas: objetivo, como você come, alergias e refeições.</small></span>
+          <Icone nome="acoes/avancar" tamanho={18} />
+        </button>
+      )}
+
       {dados && (
         <div className="tiles-info">
           <div className="tile-info"><small>ABRE</small><strong>{dados.refeicao.inicio}–{dados.refeicao.fim}</strong></div>
           <div className="tile-info"><small>AGORA</small><strong>{dados.situacao.estado === 'aberto' ? 'Aberto' : dados.situacao.estado === 'fechado' ? 'Fechado' : dados.situacao.texto.split(/[.,·(]/)[0].trim()}</strong></div>
-          {PROTOTIPO
-            ? <div className="tile-info"><small>FILA</small><strong>Curta</strong></div>
-            : <button type="button" className="tile-info" onClick={() => abrirNoMapa(dados.links?.rota || '#rota=|ru')}><small>A PÉ</small><strong>Ver rota</strong></button>}
+          <button type="button" className="tile-info" onClick={() => abrirNoMapa(dados.links?.rota || '#rota=|ru')}><small>A PÉ</small><strong>Ver rota</strong></button>
         </div>
       )}
 
@@ -265,14 +268,11 @@ function Entrevista() {
 
   // No protótipo, os palpites do Figma (como se o Milton já conhecesse a pessoa); no site,
   // frases que não fingem saber nada dela.
-  const PALPITES = PROTOTIPO ? [
-    'Você pediu prato leve 3 vezes no chat. Já deixei marcado.',
-    'Pelo que você pede no RU, chuto que come de tudo. Confere?',
-    'Você comentou de glúten na conversa. Já marquei.',
-    'Pela sua grade, almoço e jantar batem com seus horários.',
-  ] : [
-    'Muita gente pede prato leve no chat. Já deixei marcado.',
-    'Pelo que você pede no RU, chuto que come de tudo. Confere?',
+  // Frases que não fingem saber nada da pessoa (antes, no protótipo, "você comentou de glúten,
+  // já marquei" aparecia com nada marcado).
+  const PALPITES = [
+    'Deixei "mais leve" marcado. Troca se quiser.',
+    'Marquei "de tudo". Confere?',
     'Se tiver alguma, eu tiro do seu prato e te aviso.',
     'Almoço e jantar costumam bater com os horários de aula.',
   ];

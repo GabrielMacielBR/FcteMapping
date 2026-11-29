@@ -12,7 +12,7 @@ import {PROTOTIPO} from '../prototipo.ts';
 import {CHAVES, useGuardado} from '../armazem.ts';
 import {NOTA_DO_ROSTO, useEnviarAvaliacao} from '../avaliar.tsx';
 import {contaDisponivel} from '../conta.ts';
-import {ConfereReal, DetalheReal, FotoCartazReal, InteressesReal, ListaReal, PublicadoReal} from './EventosReais.tsx';
+import {CapaTema, ConfereReal, DetalheReal, FotoCartazReal, InteressesReal, ListaReal, PublicadoReal} from './EventosReais.tsx';
 
 /* cartaz desenhado (o do Figma): formas, sem texto */
 export function Cartaz({className = ''}: {className?: string}) {
@@ -112,7 +112,7 @@ function Detalhe({e}: {e: Evento}) {
   const [vou, setVou] = useState(false);
   return (
     <div className="pagina pagina--sem-margem">
-      <div className="evento-capa"><Cartaz /><BotaoRedondo icone="acoes/voltar" rotulo="Voltar" tamanho={36} className="sobre-capa" onClick={() => voltar('eventos')} /></div>
+      <div className="evento-capa"><CapaTema temas={e.interesses.length ? e.interesses : [e.tema]} /><BotaoRedondo icone="acoes/voltar" rotulo="Voltar" tamanho={36} className="sobre-capa" onClick={() => voltar('eventos')} /></div>
       <div className="pagina-miolo">
         <h1 className="t-h1">{e.titulo.replace(' · hoje 18h', '')}</h1>
         <dl className="tabela-info">
@@ -156,7 +156,7 @@ function Confere() {
   const linhas = [['Título', 'Hackathon FCTE'], ['Data', 'Hoje, 27/11'], ['Hora', '18h às 23h'], ['Local', 'UED · auditório']];
   return (
     <div className="fluxo">
-      <header className="topo topo--confere"><Milton tamanho={48} humor="feliz" /><div className="topo-texto"><h1 className="t-h1">Li o cartaz!</h1><p>Confere antes de publicar</p></div></header>
+      <header className="topo topo--confere"><BotaoRedondo icone="acoes/voltar" rotulo="Voltar" tamanho={40} onClick={() => voltar('eventos')} /><Milton tamanho={48} humor="feliz" /><div className="topo-texto"><h1 className="t-h1">Li o cartaz!</h1><p>Confere antes de publicar</p></div></header>
       <div className="cartaz-mini"><Cartaz /></div>
       <dl className="tabela-info tabela-info--check">
         {linhas.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd><span aria-label="conferido">✓</span></div>)}

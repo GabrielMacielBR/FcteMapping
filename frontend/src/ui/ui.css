@@ -175,3 +175,11 @@ button.linha, a.linha { cursor:pointer; }
 @media (prefers-reduced-motion: reduce) {
   .folha, .folha-fundo { animation:none; }
 }
+
+/* Milton 3D (src/milton3d/palco.ts): o canvas único fica por cima de tudo e não recebe toques;
+   o elemento só reserva o espaço (o desenho 2D sai). */
+.milton-palco { position:fixed; inset:0; width:100vw; height:100vh; z-index:1000; pointer-events:none; }
+.milton.milton-3d > * { visibility:hidden; }
+.confete { position:fixed; inset:0; z-index:1001; pointer-events:none; }
+.confete i { position:absolute; width:8px; height:12px; border-radius:2px; animation:confete 1.3s cubic-bezier(.2,.7,.4,1) forwards; }
+@keyframes confete { to { translate:var(--dx) calc(var(--dy) + 260px); rotate:var(--r); opacity:0; } }

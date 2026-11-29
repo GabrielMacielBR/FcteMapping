@@ -7,9 +7,11 @@ import {useEffect, useRef, useState} from 'react';
 import {Botao, BotaoRedondo, CaixaMilton, Chip, Milton} from '../../ui/componentes.tsx';
 import {Icone} from '../../ui/Icone.tsx';
 import {GRUPOS_PRATO, grupoDe, type Item} from '../../ru/prato.ts';
-import {EVENTOS, ONIBUS, PROXIMA_AULA} from '../dados.ts';
+import {EVENTOS, ONIBUS} from '../dados.ts';
 import {abrirNoMapa, irPara, voltar} from '../navegacao.ts';
 import {PROTOTIPO} from '../prototipo.ts';
+import {DIAS_LONGOS, proximaAula, textoFalta} from '../grade.ts';
+import {ler} from '../armazem.ts';
 
 /** Manda a pergunta ao chat do Milton (carrega o painel se ainda não carregou). */
 export function perguntarAoMilton(texto: string): void {
@@ -82,6 +84,10 @@ function Inicio() {
   const ia = useIaNoAr();
   const [sugestao, setSugestao] = useState(true);
   const evento = EVENTOS[0];
+  const aula = proximaAula();
+  const m = new Date().getHours() * 60 + new Date().getMinutes();
+  const almocoAgora = m >= 760 && m <= 900 && ler<string>('fcte-ultimo-pedido', '') !== new Date().toDateString();
+  const vou = ler<{id: string; fim: string; titulo: string}[]>('fcte-eventos-vou-lista', []).filter((e) => new Date(e.fim).getTime() > Date.now()).slice(0, 2);
   return (
     <div className="pagina">
       <header className="topo">
@@ -91,7 +97,11 @@ function Inicio() {
       </header>
       {ia === false && <SemIa />}
       <div className="lista-agora">
-        {PROTOTIPO && <CardAgora rotulo={`Em ${PROXIMA_AULA.falta.replace('em ', '')}`} titulo={PROXIMA_AULA.nome} texto={`${PROXIMA_AULA.local} · saia às 9h50`} icone="badges/aula" acao="Rota" onClick={() => abrirNoMapa('#rota=|b:uac')} />}
+        {aula ? <CardAgora rotulo={aula.hoje ? (aula.faltaMin === 0 ? 'Agora' : `Hoje ${textoFalta(aula.faltaMin)}`) : DIAS_LONGOS[aula.dia]} titulo={aula.aula.nome} texto={`${aula.aula.local || 'Sala não informada'} · ${aula.aula.inicio}`} icone="badges/aula"
+            acao={aula.aula.predio && aula.aula.sala ? 'Rota' : 'Ver'} onClick={() => (aula.aula.predio && aula.aula.sala ? abrirNoMapa(`#rota=|${aula.aula.predio}/${aula.aula.sala}`) : irPara('grade/semana'))} />
+          : <CardAgora rotulo="Grade" titulo="Me conta suas aulas" texto="Eu aviso da próxima e deixo a rota pronta" icone="sistema/grade" acao="Contar" onClick={() => irPara('grade')} />}
+        {almocoAgora && <CardAgora rotulo="RU · hoje" titulo="Como tava o almoço?" texto="Um toque e entra no resumo de todo mundo" icone="badges/ru" acao="Contar" onClick={() => irPara('avaliar/almoco')} />}
+        {vou.map((e) => <CardAgora key={e.id} rotulo="Você vai" titulo={e.titulo} texto={new Date(e.fim).toLocaleString('pt-BR', {weekday: 'short', hour: '2-digit', minute: '2-digit'})} icone="badges/evento" acao="Ver" onClick={() => irPara(`eventos/${e.id}`)} />)}
         {ru && <CardAgora rotulo={ru.quando} titulo={ru.titulo} texto={ru.texto} icone="badges/ru" acao="Ver" onClick={() => irPara('ru')} />}
         {PROTOTIPO && <CardAgora rotulo="Ônibus" titulo={`${ONIBUS.linha} ${ONIBUS.falta}`} texto={ONIBUS.texto} icone="badges/onibus" acao="Ver" onClick={() => perguntarAoMilton('Qual o próximo ônibus da FCTE?')} />}
         {PROTOTIPO && <CardAgora rotulo="Hoje 18h" titulo="Hackathon FCTE" texto="Tecnologia · 32 vão" icone="badges/evento" acao="Quero ir" onClick={() => irPara(`eventos/${evento.id}`)} />}

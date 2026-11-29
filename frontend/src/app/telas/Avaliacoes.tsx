@@ -135,12 +135,12 @@ function DepoisDaAula({sala}: {sala: SalaAberta | null}) {
   );
 }
 
-function FotoDaSala() {
+function FotoDaSala({prato = false}: {prato?: boolean}) {
   const arquivo = useRef<HTMLInputElement>(null);
   return (
     <div className="camera">
       <BotaoRedondo icone="acoes/fechar" rotulo="Fechar" tamanho={36} className="camera-fechar" onClick={() => voltar('')} />
-      <p className="camera-pilula"><Milton tamanho={22} seguir={false} />Enquadra a frente da sala</p>
+      <p className="camera-pilula"><Milton tamanho={22} seguir={false} />{prato ? 'Enquadra o prato de cima' : 'Enquadra a frente da sala'}</p>
       <div className="camera-quadro camera-quadro--sala" aria-hidden="true">
         <i className="sala-projetor" /><i className="sala-quadro" /><i className="sala-tela" />
         <span className="sala-carteiras"><i /><i /><i /><i /></span>
@@ -154,10 +154,19 @@ function FotoDaSala() {
   );
 }
 
+function Redirecionar({para}: {para: string}) {
+  useEffect(() => { irPara(para, {substituir: true}); }, [para]);
+  return null;
+}
+
 export function Avaliacoes({tela}: {tela: string}) {
   // Sala clicada no mapa: avaliação real (com conta), também fora do protótipo.
   const partes = tela.split('/');
-  // Lugar clicado no mapa (banheiro, sala, cantina…): avaliação com estrelas do Figma 07.
+  // Avaliar agora: sempre na meia-folha das caras do Milton (AvaliarAgora.tsx).
+  if (partes[0] === 'local' && partes.length >= 4 && partes[3] === 'avaliar') return <Redirecionar para={`avaliar/lugar/${partes[1]}/${partes[2]}`} />;
+  if (tela === 'avaliar/foto-sala') return <FotoDaSala />;
+  if (tela === 'avaliar/foto-prato') return <FotoDaSala prato />;
+  // Lugar clicado no mapa (banheiro, sala, cantina…): resumo das avaliações (Figma 07).
   if (partes[0] === 'local' && partes.length >= 3) return <AvaliarLugar key={tela} lugar={salaDaRota(partes[1], partes[2])!} abrirAvaliar={partes[3] === 'avaliar'} />;
   if (tela.startsWith('avaliar/aula/') && partes.length >= 4) return <DepoisDaAula sala={salaDaRota(partes[2], partes.slice(3).join('/'))} />;
   if (tela.startsWith('avaliar/foto-sala/')) return <FotoDaSala />;

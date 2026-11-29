@@ -151,29 +151,46 @@ body.folha-aberta .cp-quick, body.teclado-aberto .cp-quick { opacity:0; pointer-
 .cp-item small { font:400 12px/16px var(--fonte); color:var(--cor-texto-secundario); }
 .cp-back { background:var(--cor-fundo-sutil); color:var(--cor-texto-primario); border:1px solid var(--cor-borda-suave); }
 
-/* destino (Figma 11:454): avatar 56, nome 18/24, uma linha de dados, dica, Me leva lá + Detalhes */
-#v-detalhe { position:relative; display:flex; flex-direction:column; gap:12px; }
+/* destino (Figma 11:454) e sala meia-tela (73:7742): badge do lugar, tipo em caixa alta, nome,
+   uma linha de dados, dica do Milton, ação principal e uma linha de secundárias. */
+#v-detalhe { position:relative; display:flex; flex-direction:column; gap:12px; animation:folha-entra .24s var(--curva); }
 #v-detalhe[hidden] { display:none; }
+@keyframes folha-entra { from { opacity:0; translate:0 10px; } }
 #v-detalhe > .cp-view-head { position:absolute; top:0; right:0; margin:0; gap:6px; }
 #v-detalhe > .cp-view-head #detalhe-voltar, #v-detalhe > .cp-view-head #d-tipo { display:none; }
-.cp-destino { display:flex; align-items:center; gap:12px; padding-right:40px; }
-.cp-destino-avatar { flex:none; width:56px; height:56px; }
-.cp-destino-texto { flex:1; min-width:0; display:grid; gap:2px; }
-.cp-title { font:600 18px/24px var(--fonte-titulo); margin:0; }
-.cp-facts { color:var(--cor-texto-secundario); font:400 14px/20px var(--fonte); margin:0; display:block; }
+.cp-destino { display:flex; align-items:center; gap:12px; padding-right:44px; }
+.cp-destino-avatar {
+  flex:none; display:grid; place-items:center; width:48px; height:48px; border-radius:50%;
+  background:color-mix(in srgb, var(--tipo, var(--aba-mapa)) 18%, var(--cor-fundo-superficie));
+  border:2px solid var(--cor-ilustracao-halo); color:var(--tipo, var(--aba-mapa));
+}
+.cp-destino-avatar :is(img, svg) { width:32px; height:32px; }
+.cp-destino-avatar:has(img.icone-figma) { background:none; border:0; }
+.cp-destino-avatar img.icone-figma { width:44px; height:44px; }
+.cp-destino-texto { flex:1; min-width:0; display:grid; gap:1px; }
+.cp-rotulo { font:600 11px/14px var(--fonte); letter-spacing:.07em; text-transform:uppercase; color:var(--cor-texto-secundario); }
+.cp-rotulo:empty { display:none; }
+.cp-title { font:600 19px/24px var(--fonte-titulo); margin:0; }
+.cp-facts { color:var(--cor-texto-secundario); font:400 14px/20px var(--fonte); margin:0; padding:0; list-style:none; display:block; }
+#d-nota-chip { align-self:flex-start; }
+.cp-dica { display:flex; align-items:center; gap:10px; margin:0; padding:10px 12px; border-radius:14px; background:var(--cor-fundo-sutil); font:400 14px/20px var(--fonte); color:var(--cor-texto-primario); }
+.cp-dica[hidden] { display:none; }
+.cp-dica-milton { flex:none; width:28px; height:28px; }
 .cp-destino-acoes { display:flex; gap:10px; }
 .cp-destino-acoes #d-rota { flex:1; min-width:0; }
-.cp-destino-acoes .u-btn { min-height:44px; border-radius:999px; font:600 15px/20px var(--fonte-titulo); }
-.cp-destino-acoes #d-detalhes { flex:none; padding:12px 24px; background:var(--cor-fundo-sutil); color:var(--cor-texto-primario); border:0; }
-#d-mais[hidden] { display:none; }
+.cp-destino-acoes .u-btn { min-height:46px; border-radius:999px; font:600 15px/20px var(--fonte-titulo); }
+.cp-acoes-sec { display:flex; flex-wrap:wrap; gap:8px; }
+.cp-acoes-sec .u-btn { flex:1 1 0; min-width:max-content; min-height:40px; padding:8px 12px; border-radius:999px; gap:6px;
+  background:var(--cor-fundo-sutil); color:var(--cor-texto-primario); border:1px solid var(--cor-borda-suave); font:600 14px/18px var(--fonte-titulo); }
+.cp-acoes-sec .u-btn[hidden] { display:none; }
+.cp-acoes-sec .u-btn > :is(svg, img) { width:20px; height:20px; }
+.cp-btn-milton { display:inline-grid; width:22px; height:22px; }
+.cp-acoes-sec:not(:has(.u-btn:not([hidden]))) { display:none; }
 #detalhe-extra:empty { display:none; }
 .cp-facts svg { color:var(--cor-texto-secundario); }
 .u-tag { background:var(--cor-fundo-sutil); color:var(--cor-texto-primario); font:400 12px/16px var(--fonte); text-transform:uppercase; letter-spacing:.04em; }
-#detalhe-extra { margin-bottom:12px; }
 .detalhe-extra { display:grid; gap:10px; }
 .detalhe-extra .nota-chip { justify-self:start; }
-.cp-actions { display:grid; gap:8px; }
-.cp-actions .u-btn--milton { background:var(--cor-fundo-sutil) !important; color:var(--cor-texto-primario) !important; border:1px solid var(--cor-borda-suave) !important; box-shadow:none !important; }
 .mi-ia { background:var(--aba-milton) !important; color:var(--cor-acao-texto) !important; }
 
 /* rota */
@@ -243,11 +260,12 @@ body.folha-aberta .sugestao-mapa { display:none; }
   .cp-sheet { top:128px; left:12px; width:400px; bottom:calc(12px + 72px + 34px); border-radius:24px; border-bottom:1px solid var(--cor-borda-suave); padding-top:12px; }
   .cp-sheet-body { padding-bottom:16px; }
   .cp-fabs { top:12px; }
-  .barra-abas { left:24px; right:auto; width:376px; translate:none; bottom:12px; }
+  /* No computador a barra fica sob o painel da esquerda, flutuando como um cartão. */
+  .barra-abas { left:12px; right:auto; width:400px; bottom:12px; height:76px; padding:6px 12px; border:1px solid var(--cor-borda-suave); border-radius:24px; }
   .app-tela { inset:12px auto 12px 12px; width:400px; border-radius:24px; border:1px solid var(--cor-borda-suave); box-shadow:var(--sombra-3); padding-bottom:calc(72px + 40px); padding-top:0; }
   .app-tela.sem-barra { padding-bottom:0; }
   .app-tela .pagina, .app-tela .fluxo { min-height:100% !important; }
-  .app-tela:is([data-tela="avaliar/aula"], [data-tela^="avaliar/aula/"]) { border:0; box-shadow:none; }
+  .app-tela:is([data-tela="avaliar/aula"], [data-tela^="avaliar/aula/"], [data-tela^="avaliar/lugar/"], [data-tela="avaliar/almoco"], [data-tela^="avaliar/evento/"]) { border:0; box-shadow:none; background:transparent; }
   body.app-tela-aberta .cp-top, body.app-tela-aberta #painel { visibility:hidden; }
   body.app-tela-aberta .cp-fabs { visibility:visible; }
   .sugestao-mapa { left:428px; top:12px; }
@@ -313,3 +331,62 @@ body.app-tela-aberta .cl-chip, body.navegando .cl-chip { visibility:hidden; }
   .cp-grip:focus-visible span { box-shadow:var(--foco); }
   body.folha-recolhida .cp-sheet-body { visibility:hidden; }
 }
+
+/* ---------------------------------------------------------------- fora da vista do aluno (28/11)
+   Tema fica no Perfil; interior abre pelo "Ver por dentro"; ajustes e Coleta só no modo dev (?dev=1). */
+#tema, #interiores, .cp-collect { display:none !important; }
+html:not([data-dev]) #config { display:none !important; }
+html:not([data-dev]) .cp-ferramentas:has(> #config:only-child) { display:none !important; }
+
+/* Interior aberto ("Ver por dentro"): os atalhos e o chip do tempo saem para os nomes das salas
+   e o seletor de andar ficarem livres. */
+body.interior-aberto .cp-quick, body.interior-aberto .cl-chip { display:none !important; }
+
+/* ---------------------------------------------------------------- prédio aberto (28/11)
+   Cabeçalho discreto (voltar, nome e andar) e o seletor de andar como uma pilha de lajes em
+   perspectiva, à esquerda, como um mini-prédio: a laje do andar escolhido sobe, ganha a cor
+   do mapa e as outras ficam translúcidas. */
+.cp-inside {
+  display:flex; align-items:center; gap:8px; padding:4px 12px 4px 4px; border-radius:999px;
+  background:var(--cor-fundo-superficie) !important; color:var(--cor-texto-primario) !important;
+  border:1px solid var(--cor-borda-suave); box-shadow:var(--sombra-flutuante); align-self:flex-start;
+  animation:dentro-entra .32s var(--curva);
+}
+.cp-inside[hidden] { display:none; }
+@keyframes dentro-entra { from { opacity:0; translate:-12px 0; } }
+.cp-inside-back { width:36px; height:36px; border-radius:50%; display:grid; place-items:center; background:var(--cor-fundo-sutil); color:var(--cor-texto-primario); border:0; }
+.cp-inside-texto { display:grid; line-height:1.1; min-width:0; }
+.cp-inside-name { padding:0; font:600 15px/18px var(--fonte-titulo); }
+.cp-inside-andar { font:400 12px/15px var(--fonte); color:var(--cor-texto-secundario); }
+.cp-floors {
+  position:fixed; left:max(12px, env(safe-area-inset-left, 0px)); top:calc(128px + env(safe-area-inset-top, 0px)); z-index:6;
+  display:flex; flex-direction:column; gap:6px; padding:8px 4px; border-radius:20px; background:var(--cor-fundo-superficie);
+  border:1px solid var(--cor-borda-suave); box-shadow:var(--sombra-flutuante); animation:andares-entra .4s var(--curva);
+}
+@keyframes andares-entra { from { opacity:0; translate:0 -10px; scale:.92; } }
+.cp-floors button {
+  display:grid; justify-items:center; gap:2px; width:62px; padding:4px 0 4px; border:0; border-radius:12px; background:none; cursor:pointer;
+  color:var(--cor-texto-secundario); font:600 11px/14px var(--fonte-titulo);
+}
+.cp-floors button:focus-visible { outline:2px solid var(--aba-mapa); outline-offset:1px; }
+.laje { display:grid; place-items:center; width:48px; height:30px; perspective:160px; }
+.laje i {
+  display:block; width:26px; height:26px; border-radius:5px;
+  background:color-mix(in srgb, var(--aba-mapa) 14%, var(--cor-fundo-sutil)); border:2px solid color-mix(in srgb, var(--aba-mapa) 30%, var(--cor-borda-suave));
+  transform:rotateX(58deg) rotateZ(45deg); transform-origin:50% 50%; box-shadow:0 6px 0 -1px color-mix(in srgb, var(--aba-mapa) 22%, var(--cor-borda-suave));
+  transition:transform .35s cubic-bezier(.3,1.5,.5,1), background .25s, box-shadow .25s, opacity .25s; opacity:.7;
+}
+.cp-floors button[aria-pressed=true] { color:var(--cor-texto-primario); }
+.cp-floors button[aria-pressed=true] .laje i {
+  opacity:1; background:var(--aba-mapa); border-color:color-mix(in srgb, var(--aba-mapa) 70%, #fff);
+  transform:translateY(-5px) rotateX(58deg) rotateZ(45deg); box-shadow:0 10px 0 -1px color-mix(in srgb, var(--aba-mapa) 55%, #000), 0 16px 14px -6px rgb(0 0 0 / .35);
+}
+.cp-floors button:not([aria-pressed=true]):hover .laje i { transform:translateY(-2px) rotateX(58deg) rotateZ(45deg); opacity:.95; }
+.cp-floors.trocou button[aria-pressed=true] .laje i { animation:laje-pula .5s cubic-bezier(.3,1.6,.5,1); }
+@keyframes laje-pula { 0% { transform:translateY(4px) rotateX(58deg) rotateZ(45deg); } 100% { transform:translateY(-5px) rotateX(58deg) rotateZ(45deg); } }
+.cp-floors button:active .laje i { transform:translateY(1px) rotateX(58deg) rotateZ(45deg); }
+@media (min-width:900px) { .cp-floors { left:428px; top:76px; } }
+@media (prefers-reduced-motion: reduce) { .laje i, .cp-floors, .cp-inside { transition:none; animation:none !important; } }
+.cp-ver-passos { justify-self:start; align-self:flex-start; padding:6px 0; border:0; background:none; color:var(--cor-texto-link, var(--aba-mapa)); font:600 14px/20px var(--fonte-titulo); cursor:pointer; }
+.cp-ver-passos[hidden], #r-passos[hidden] { display:none; }
+#r-milton { display:none !important; }

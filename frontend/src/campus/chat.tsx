@@ -14,6 +14,7 @@ import {miltonSvg, montarMilton, type Milton} from './milton.ts';
 import {EXTRAS as EXTRAS_RU, GRUPOS_DESJEJUM, GRUPOS_PRATO, NOME_GRUPO, desenharPrato, grupoDe, icone, type Item} from '../ru/prato.ts';
 import {Loja, useLoja} from './loja.ts';
 import {$} from '../shared/dom.ts';
+import {MODO_DEV} from '../shared/modo.ts';
 import {ORIGEM_GPS, resolverNavegacao, limparOrigemNavegacaoChat, type PlanoNavegacao, type EscolhasNavegacao, type ResolucaoNavegacao} from './navegacao_chat.ts';
 
 const CHAVE = 'campus-fcte-chat-v1';
@@ -69,6 +70,28 @@ function urlSegura(url: unknown): string | null {
     const u = new URL(url);
     return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : null;
   } catch { return null; }
+}
+
+/** Lista com busca no lugar do <select> nativo: digita parte do nome e toca na opção. */
+function EscolherOpcao({titulo, opcoes, desativado, aoEscolher}: {titulo: string; opcoes: {chave: string; rotulo: string}[]; desativado: boolean; aoEscolher: (chave: string) => void}) {
+  const [q, setQ] = useState('');
+  const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const partes = norm(q).split(/\s+/).filter(Boolean);
+  const achadas = (partes.length ? opcoes.filter((o) => partes.every((x) => norm(o.rotulo).includes(x))) : opcoes).slice(0, partes.length ? 8 : 5);
+  return (
+    <div className="as-escolher">
+      <span className="as-escolher-titulo">{titulo}</span>
+      {opcoes.length > 6 ? <input className="as-escolher-busca" type="search" value={q} placeholder="Digite o prédio ou a sala" onChange={(e) => setQ(e.target.value)} disabled={desativado} aria-label={titulo} /> : null}
+      <ul className="as-escolher-lista">
+        {achadas.map((o) => (
+          <li key={o.chave}><button type="button" disabled={desativado} onClick={() => aoEscolher(o.chave)}>
+            {o.rotulo.split(' · ').map((t, i, a) => (i === a.length - 1 ? <strong key={i}>{t}</strong> : <small key={i}>{t} · </small>))}
+          </button></li>
+        ))}
+        {!achadas.length ? <li className="as-escolher-vazio">Nada com esse nome.</li> : null}
+      </ul>
+    </div>
+  );
 }
 
 function Link({url, className, title, rotuloAria, children}: {url?: string; className?: string; title?: string; rotuloAria?: string; children: ReactNode}) {
@@ -218,10 +241,12 @@ function CartaoParte({p: inicial}: {p: Parte}) {
     p.modelo ? `Modelo: ${p.modelo}` : '', p.backend ? `Modo: ${p.backend}` : ''].filter(Boolean).join(' · ');
   return (
     <article className={classes.filter(Boolean).join(' ')}>
-      <div className="as-cab">
-        <span className="as-selo">{p.rotulo || 'Assistente'}</span>
-        {sub ? <span className="as-sub">{sub}</span> : null}
-      </div>
+      {MODO_DEV ? (
+        <div className="as-cab">
+          <span className="as-selo">{p.rotulo || 'Assistente'}</span>
+          {sub ? <span className="as-sub">{sub}</span> : null}
+        </div>
+      ) : null}
       {p.prato ? <PratoNoChat prato={p.prato} /> : null}
       <div className="as-texto"><Blocos texto={p.resposta} fontes={fontes} /></div>
       {p.navegacao_pendente ? (
@@ -235,20 +260,10 @@ function CartaoParte({p: inicial}: {p: Parte}) {
               {usandoGps ? 'Obtendo sua localização…' : 'Usar minha localização'}
             </button>
           ) : null}
-          <label>
-            {p.navegacao_pendente.tipo === 'andar' ? 'Em qual andar você está?'
-              : p.navegacao_pendente.tipo === 'origem' ? 'De onde você vai sair?' : 'Para qual ambiente você quer ir?'}
-            <select value={escolha} onChange={(e) => {
-              setEscolha(e.target.value);
-              if (p.navegacao_pendente?.tipo === 'andar') void continuar(e.target.value);
-            }} disabled={calculando} required>
-              <option value="">{p.navegacao_pendente.tipo === 'andar' ? 'Selecione o andar' : 'Selecione o prédio, andar e ambiente'}</option>
-              {p.navegacao_pendente.opcoes.map((o) => <option key={o.chave} value={o.chave}>{o.rotulo}</option>)}
-            </select>
-          </label>
-          {p.navegacao_pendente.tipo !== 'andar' ? <button className="u-btn u-btn--principal" type="submit" disabled={calculando}>
-            {calculando ? 'Calculando caminhos…' : 'Continuar e calcular rota'}
-          </button> : null}
+          <EscolherOpcao titulo={p.navegacao_pendente.tipo === 'andar' ? 'Em qual andar você está?'
+              : p.navegacao_pendente.tipo === 'origem' ? 'Ou escolha de onde vai sair' : 'Para qual ambiente você quer ir?'}
+            opcoes={p.navegacao_pendente.opcoes} desativado={calculando} aoEscolher={(chave) => { setEscolha(chave); void continuar(chave); }} />
+          {calculando ? <p className="as-calculando">Calculando caminhos…</p> : null}
           <span role="status" aria-live="polite">{calculando ? usandoGps ? 'Aguardando a localização autorizada no navegador.' : 'Comparando os caminhos nas plantas do campus.' : ''}</span>
         </form>
       ) : null}
@@ -269,7 +284,7 @@ function CartaoParte({p: inicial}: {p: Parte}) {
       ) : null}
       {fontes.length ? (
         <details className="as-fontes">
-          <summary>{`Fontes (${fontes.length})`}</summary>
+          <summary>{`Fonte${fontes.length > 1 ? 's' : ''}: ${[...new Set(fontes.map((f) => String(f.titulo || f.orgao || f.doc_id || 'Fonte')))].slice(0, 2).join(' · ')}${fontes.length > 2 ? ` e mais ${fontes.length - 2}` : ''}`}</summary>
           <ol>
             {fontes.map((f, i) => {
               const extra = [f.orgao, f.pagina ? `p. ${f.pagina}` : '', f.secao, f.versao ? `versão ${f.versao}` : '', f.chunk_id]
@@ -286,7 +301,7 @@ function CartaoParte({p: inicial}: {p: Parte}) {
           </ol>
         </details>
       ) : null}
-      {p.request_id || p.base_version ? (
+      {MODO_DEV && (p.request_id || p.base_version) ? (
         <details className="as-fontes"><summary>Registro da consulta</summary><p>{registro}</p></details>
       ) : null}
     </article>
@@ -392,6 +407,15 @@ function Assistente() {
   const perguntar = useCallback(async (bruto: string) => {
     const pergunta = bruto.trim();
     if (!pergunta || ocupado.current) return;
+    // "Tirei foto de um cartaz", "quero publicar um evento": o Milton abre a câmera do cartaz
+    // (Foto de evento pelo Milton, 28/11) em vez de mandar a pergunta para a IA.
+    if (/(cartaz|panfleto|flyer)|publicar (um |o )?evento|divulgar (um |o )?evento/i.test(pergunta) && /(foto|tirei|fotograf|public|divulg|cartaz)/i.test(pergunta)) {
+      const t: Turno = {pergunta, resposta: {partes: [{rotulo: 'Milton', resposta: 'Bora! Abri a câmera do cartaz: enquadra ele que eu leio o título, a data e o local, e você confere antes de publicar.', grupo: '', encontrou_base: true, fontes: []}]} as unknown as Resposta};
+      setTurnos((x) => { const n = [...x, t]; salvar(n); return n; });
+      fechar();
+      dispatchEvent(new CustomEvent('fcte-ir', {detail: 'eventos/cartaz'}));
+      return;
+    }
     ocupado.current = true;
     setPendente(pergunta);
     setDemorando(false);

@@ -7,6 +7,22 @@ import '../styles/config.css';
 // Barra de abas e telas do app (Figma "Milton · Design System").
 import '../app/main.tsx';
 import {motorMapa} from '../shared/motor-mapa.ts';
+import {MODO_LEVE} from '../shared/modo.ts';
+
+/* Carregamento com o Milton 3D andando no mini-campus (28/11); frases mudando enquanto o mapa monta. */
+{
+  const lugar = document.getElementById('ab-milton');
+  if (lugar && !MODO_LEVE) void import('../milton3d/palco.ts').then(({montarMilton3D}) => {
+    if (document.getElementById('abertura')) montarMilton3D(lugar, {humor: 'feliz', planeta: true});
+  });
+  const frases = ['Arrumando os prédios…', 'Plantando as árvores…', 'Acendendo os postes…', 'Varrendo as calçadas…', 'Conferindo o cardápio do RU…'];
+  let i = 0;
+  const t = setInterval(() => {
+    const el = document.getElementById('abertura-texto');
+    if (!el || !document.getElementById('abertura')) { clearInterval(t); return; }
+    if (!/Não consegui/.test(el.textContent || '')) el.textContent = frases[i++ % frases.length];
+  }, 1400);
+}
 
 const parametros = new URLSearchParams(location.search);
 const perguntaDireta = parametros.has('pergunta');

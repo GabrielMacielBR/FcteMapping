@@ -3,21 +3,28 @@
 import {useEffect, useRef, type ButtonHTMLAttributes, type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import {montarCapivara, type MiltonVivo} from './milton.ts';
+import {montarMilton3D, palcoDisponivel, type Lugar} from '../milton3d/palco.ts';
+import {MODO_LEVE} from '../shared/modo.ts';
 import {Icone} from './Icone.tsx';
 
 /* ---------- Milton ---------- */
 
-export function Milton({tamanho = 40, humor = 'neutro', seguir = true, rotulo = '', className = ''}:
-  {tamanho?: number; humor?: string; seguir?: boolean; rotulo?: string; className?: string}) {
+/* Milton em 3D (src/milton3d) do tamanho 36 px para cima; menor que isso (dicas de 22 a 32 px)
+   ou sem WebGL, o desenho 2D animado do Figma. `corpo`: capivara inteira (comemorações,
+   carregamento); `global`: recebe o humor e os gestos do app inteiro (o da barra de abas). */
+export function Milton({tamanho = 40, humor = 'neutro', seguir = true, rotulo = '', className = '', corpo, global = false, gesto}:
+  {tamanho?: number; humor?: string; seguir?: boolean; rotulo?: string; className?: string; corpo?: boolean; global?: boolean; gesto?: string}) {
   const el = useRef<HTMLSpanElement>(null);
-  const vivo = useRef<MiltonVivo | null>(null);
+  const vivo = useRef<MiltonVivo | Lugar | null>(null);
   useEffect(() => {
     if (!el.current) return;
-    vivo.current = montarCapivara(el.current, {humor, seguir, rotulo});
+    const tres = tamanho >= 36 && !MODO_LEVE && palcoDisponivel() ? montarMilton3D(el.current, {humor, corpo: corpo ?? tamanho >= 96, global}) : null;
+    vivo.current = tres || montarCapivara(el.current, {humor, seguir, rotulo});
     return () => { vivo.current?.destruir(); vivo.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seguir]);
+  }, [seguir, corpo, global]);
   useEffect(() => { vivo.current?.humor(humor); }, [humor]);
+  useEffect(() => { if (gesto && vivo.current && 'gesto' in vivo.current) (vivo.current as Lugar).gesto(gesto as never); }, [gesto]);
   return <span ref={el} className={`milton ${className}`} style={{width: tamanho, height: tamanho}} aria-hidden={rotulo ? undefined : true} />;
 }
 

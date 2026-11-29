@@ -9,9 +9,11 @@
    - sombra calculada uma vez (o sol não anda), mapa de 2048 no computador e 1024 no celular;
    - antialiasing (MSAA) e resolução até 2x, que baixa sozinha se o quadro ficar lento; o quadro só é redesenhado quando algo muda, com o
      vento a 30 quadros por segundo quando ninguém está mexendo. */
+import {MODO_LEVE} from '../shared/modo.ts';
 import * as THREE from 'three';
 import {MapControls} from 'three/examples/jsm/controls/MapControls.js';
 import {interiores} from './interiores.ts';
+import {criarCapivara, type Capivara} from '../milton3d/capivara.ts';
 import type {Edificio, Faixa} from './plantas.ts';
 import {CAMPO_DE_VISAO, distanciaDoZoom, paraLngLat, paraLocal, zoomDaDistancia, type LngLat} from './geo.ts';
 
@@ -25,6 +27,8 @@ export interface Geometria {
 export interface Buffers {pos: Float32Array; nor: Float32Array; cor: Float32Array; idx: Uint16Array | Uint32Array; id: Float32Array; luz?: Float32Array}
 
 const CELULAR = matchMedia('(max-width: 899px), (pointer: coarse)').matches;
+// Modo leve (escolha da pessoa, desligado por padrão): resolução 1x, sem MSAA e sem sombras.
+const LEVE = MODO_LEVE;
 const REDUZIDO = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* ---------------------------------------------------------------- pincel
@@ -358,6 +362,14 @@ export interface Mapa3D {
   /** Enquadra pontos (lng, lat, altura) na parte livre da tela. */
   enquadrar(pontos: [number, number, number][], o?: {rumo?: number; inclinacao?: number; duracao?: number}): void;
   interior(ligado: boolean): void;
+  /** Abre (ou fecha, com null) o interior de um prédio: só sob pedido, nunca sozinho ao aproximar. */
+  abrirInterior(predio: string | null): void;
+  /** Alfinete 3D (cai e flutua) no destino da rota; null tira. */
+  destino3d(ponto: [number, number, number] | null): void;
+  /** Anel pulsando em volta do prédio aberto no destino; null tira. */
+  destacarPredio(id: string | null): void;
+  /** Milton de corpo inteiro no mapa (andando na rota); rumo em radianos; null tira. */
+  miltonNoMapa(ponto: [number, number, number] | null, rumo?: number, gesto?: string): void;
   tema(escuro: boolean): void;
   /** Desenha a rota (faixa azul com borda clara, acompanhando o piso de cada andar); null apaga. */
   rota(trechos: TrechoRota[] | null): void;
@@ -388,13 +400,13 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
   // MSAA ligado (nas GPUs de celular é quase de graça) e até 2x de resolução: sem isso os
   // contornos e as bordas dos prédios ficavam serrilhados. Se o aparelho não aguentar, a
   // medição abaixo baixa a resolução aos poucos (até 1x).
-  const renderer = new THREE.WebGLRenderer({antialias: true, powerPreference: 'high-performance'});
-  let dpr = Math.min(devicePixelRatio || 1, 2);
+  const renderer = new THREE.WebGLRenderer({antialias: !LEVE, powerPreference: 'high-performance'});
+  let dpr = LEVE ? 1 : Math.min(devicePixelRatio || 1, 2);
   renderer.setPixelRatio(dpr);
   renderer.setSize(container.clientWidth, container.clientHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NoToneMapping;   // cor chapada, como pintura
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !LEVE;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
   container.replaceChildren(renderer.domElement);
@@ -571,7 +583,8 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
     }
     if (total > inicio) g.addGroup(inicio, total - inicio, 0);
   }
-  const interno = interiores(container, geo.edificios, e => irPara({centro: e.centro, zoom: 19.2}), (id, buffers) => {
+  let animPiso = 0;
+  const interno = interiores(container, geo.edificios, e => aoClicar?.({id: e.id, nome: e.nome}, e.centro), (id, buffers) => {
     if (piso) { cena.remove(piso); piso.geometry.dispose(); piso = undefined; }
     const ocultas = geo.faixas.filter(f => f.dono === id && id);
     predios.material = id ? [matPredios] : matPredios;
@@ -582,6 +595,8 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
       coresOriginais = buffers.cor;
       posicoesOriginais = buffers.pos;
       piso = malha({...buffers, cor: buffers.cor.slice(), pos: buffers.pos.slice()}, matPiso);
+      // O andar novo sobe até o lugar (animação curta, sem com movimento reduzido).
+      if (!REDUZIDO) { piso.position.y = -3.2; animPiso = performance.now(); }
       cena.add(piso);
     } else { coresOriginais = undefined; posicoesOriginais = undefined; }
     sombraPronta = false;
@@ -603,6 +618,11 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
   });
   function desenhar(agora: number) {
     if (encoberto()) { quadro = 0; return; }
+    if (animPiso && piso) {
+      const k = Math.min(1, (agora - animPiso) / 520), e = 1 - (1 - k) ** 3;
+      piso.position.y = -3.2 * (1 - e) + Math.sin(k * Math.PI) * .25;
+      if (k < 1) mexendo = agora; else { animPiso = 0; piso.position.y = 0; sombraPronta = false; }
+    }
     if (voo) {
       const t = Math.min(1, (agora - voo.t0) / voo.dur), k = t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
       controles.target.lerpVectors(voo.de, voo.para, k);
@@ -616,7 +636,9 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
     controles.target.z = THREE.MathUtils.clamp(controles.target.z, -limite, limite);
     const ativo = agora - mexendo < 600;
     // ocioso: vento e nuvens a ~24 fps (se a GPU aguenta); com movimento reduzido: nada
-    if (ativo || (ventoParado && agora - ultimo > 41)) {
+    const vivo = vidaAtiva();
+    if (vivo) atualizarVida(agora);
+    if (ativo || ((ventoParado || vivo) && agora - ultimo > (vivo ? 30 : 41))) {
       if (ativo && ultimo) medir(agora - ultimo);
       uniformes.uTempo.value = REDUZIDO ? 0 : agora / 1000;
       grupoNuvens.rotation.y = REDUZIDO ? 0 : agora / 900000;
@@ -627,7 +649,7 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
       renderer.render(cena, camera);
       ultimo = agora;
     }
-    quadro = ativo || ventoParado ? requestAnimationFrame(desenhar) : 0;
+    quadro = ativo || ventoParado || vidaAtiva() ? requestAnimationFrame(desenhar) : 0;
   }
   document.addEventListener('visibilitychange', visibilidade);
   addEventListener('mapa-visibilidade', visibilidade);
@@ -641,6 +663,133 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
   const ro = new ResizeObserver(redimensionar);
   ro.observe(container);
   /* ---- rota, marcadores, tema e câmera para a navegação (navegar.ts) ---- */
+  /* ---- vida no mapa (28/11): alfinete 3D que cai e flutua no destino, anel pulsando em volta
+     do prédio escolhido e um brilho que percorre a rota. Leves (poucos triângulos) e parados
+     com movimento reduzido. ---- */
+  const vidaGrupo = new THREE.Group();
+  cena.add(vidaGrupo);
+  const matPinoCabeca = toon({color: '#c0582f'});
+  const matPinoMiolo = new THREE.MeshBasicMaterial({color: '#fbf6ec'});
+  const pino3d = new THREE.Group();
+  {
+    const cabeca = new THREE.Mesh(new THREE.SphereGeometry(2.3, 20, 14), matPinoCabeca);
+    cabeca.position.y = 7.2;
+    const ponta = new THREE.Mesh(new THREE.ConeGeometry(1.55, 4.6, 18).rotateX(Math.PI), matPinoCabeca);
+    ponta.position.y = 3.9;
+    const miolo = new THREE.Mesh(new THREE.SphereGeometry(.95, 14, 10), matPinoMiolo);
+    miolo.position.set(0, 7.4, 1.9);
+    const corpo = new THREE.Group();
+    corpo.add(cabeca, ponta, miolo);
+    corpo.name = 'corpo';
+    const sombra = new THREE.Mesh(new THREE.CircleGeometry(2.2, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color: '#2b2118', transparent: true, opacity: .28, depthWrite: false}));
+    sombra.position.y = .15; sombra.name = 'sombra';
+    for (const m of [cabeca, ponta]) m.castShadow = true;
+    pino3d.add(corpo, sombra);
+    pino3d.visible = false;
+    pino3d.renderOrder = 7;
+    vidaGrupo.add(pino3d);
+  }
+  let pinoT0 = 0;
+  let halo: THREE.Mesh | null = null, haloT0 = 0;
+  const matHalo = new THREE.MeshBasicMaterial({color: '#f3d27a', transparent: true, opacity: .9, side: THREE.DoubleSide, depthWrite: false});
+  const cometa = new THREE.Mesh(new THREE.SphereGeometry(1.05, 14, 10), new THREE.MeshBasicMaterial({color: '#fff8e6', transparent: true, depthTest: false}));
+  cometa.renderOrder = 8;
+  cometa.visible = false;
+  vidaGrupo.add(cometa);
+  let caminho: THREE.Vector3[] = [], acum: number[] = [], cometaT0 = 0;
+  // Passeio da câmera na primeira abertura (o topo da tela mostra o mapa girando devagar).
+  addEventListener('mapa-passeio', (e) => {
+    const sim = Boolean((e as CustomEvent<boolean>).detail);
+    controles.autoRotate = sim && !REDUZIDO;
+    controles.autoRotateSpeed = .35;
+    if (sim) irPara({zoom: 16.4, inclinacao: 55, duracao: 1200});
+    acordar();
+  });
+  // O Milton de corpo inteiro andando na rota (navegação e prévia): criado na primeira vez.
+  let milton: Capivara | null = null, miltonAlvo: THREE.Vector3 | null = null, miltonRumo = 0, tVida = 0;
+  function miltonNoMapa(ponto: [number, number, number] | null, rumo = 0, gesto?: string) {
+    if (!ponto) { if (milton) { milton.grupo.visible = false; milton.gesto('parar'); } miltonAlvo = null; acordar(); return; }
+    if (!milton) {
+      milton = criarCapivara({corpo: true});
+      milton.grupo.scale.setScalar(1.45);
+      vidaGrupo.add(milton.grupo);
+    }
+    const [x, z] = paraLocal([ponto[0], ponto[1]]);
+    const novo = new THREE.Vector3(x, ponto[2] + 2.9, z);
+    if (!milton.grupo.visible || !miltonAlvo) milton.grupo.position.copy(novo);
+    milton.grupo.visible = true;
+    miltonAlvo = novo;
+    miltonRumo = rumo;
+    milton.gesto((gesto as never) || 'andar');
+    acordar();
+  }
+  const vidaAtiva = () => !REDUZIDO && !encoberto() && (pino3d.visible || Boolean(halo) || cometa.visible || controles.autoRotate || Boolean(milton?.grupo.visible));
+  function atualizarVida(agora: number) {
+    if (milton?.grupo.visible) {
+      const t = agora / 1000, dt = Math.min(.1, t - (tVida || t));
+      tVida = t;
+      if (miltonAlvo) milton.grupo.position.lerp(miltonAlvo, .25);
+      const atual = milton.grupo.rotation.y;
+      let d = miltonRumo - atual;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      milton.grupo.rotation.y = atual + d * .2;
+      milton.atualizar(t, dt);
+    }
+    if (pino3d.visible) {
+      const t = (agora - pinoT0) / 1000;
+      const corpo = pino3d.getObjectByName('corpo')!, sombra = pino3d.getObjectByName('sombra')!;
+      // cai do alto com um quique e depois flutua devagar, girando
+      const queda = t < .55 ? 1 - (t / .55) ** 2 : 0;
+      const quique = t >= .55 && t < 1 ? Math.sin(((t - .55) / .45) * Math.PI) * 1.4 : 0;
+      const flutua = t >= 1 ? Math.sin((t - 1) * 2.2) * .6 + .6 : 0;
+      corpo.position.y = queda * 28 + quique + flutua;
+      corpo.rotation.y = t * .9;
+      const s = 1 - Math.min(.45, (corpo.position.y) / 40);
+      sombra.scale.setScalar(s);
+    }
+    if (halo) {
+      const t = (agora - haloT0) / 1000;
+      const k = (t % 1.8) / 1.8;
+      halo.scale.setScalar(1 + k * .14);
+      matHalo.opacity = .85 * (1 - k) + .15;
+    }
+    if (cometa.visible && caminho.length > 1) {
+      const total = acum[acum.length - 1];
+      const vel = Math.max(25, total / 3.2);   // percorre a rota em ~3 s (mínimo 25 m/s)
+      const s = (((agora - cometaT0) / 1000) * vel) % (total + vel * .8);
+      if (s > total) { cometa.scale.setScalar(.001); return; }
+      let i = acum.findIndex((v) => v >= s);
+      if (i <= 0) i = 1;
+      const k = (s - acum[i - 1]) / ((acum[i] - acum[i - 1]) || 1);
+      cometa.position.lerpVectors(caminho[i - 1], caminho[i], k);
+      cometa.position.y += .9;
+      cometa.scale.setScalar(.8 + Math.sin(agora / 120) * .15);
+    }
+  }
+  function destino3d(ponto: [number, number, number] | null) {
+    if (!ponto) { pino3d.visible = false; acordar(); return; }
+    const [x, z] = paraLocal([ponto[0], ponto[1]]);
+    pino3d.position.set(x, ponto[2], z);
+    pino3d.visible = true;
+    pinoT0 = performance.now();
+    acordar();
+  }
+  function destacarPredio(id: string | null) {
+    if (halo) { vidaGrupo.remove(halo); halo.geometry.dispose(); halo = null; }
+    const e = id ? geo.edificios.find((x) => x.id === id) : null;
+    if (e && e.anel.length > 2) {
+      const pts = e.anel.map((p) => { const [x, z] = paraLocal(p); return [x, .35, z] as [number, number, number]; });
+      const [cx, cz] = paraLocal(e.centro);
+      const g = faixa([...pts, pts[0]], 1.4, 0);
+      g.translate(-cx, 0, -cz);
+      halo = new THREE.Mesh(g, matHalo);
+      halo.position.set(cx, 0, cz);
+      halo.renderOrder = 4;
+      vidaGrupo.add(halo);
+      haloT0 = performance.now();
+    }
+    acordar();
+  }
   const grupoRota = new THREE.Group();
   cena.add(grupoRota);
   // A rota fica por cima de tudo (como no Waze): dá para ver o trecho que passa dentro do prédio.
@@ -726,6 +875,10 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
     },
     enquadrar,
     interior(ligado) { comInterior = ligado; acordar(); },
+    abrirInterior(predio) { interno.abrirInterior(predio); acordar(); },
+    destino3d,
+    destacarPredio,
+    miltonNoMapa,
     focarSala(predio, codigo) { interno.focar(predio, codigo); acordar(); },
     andar(predio, nivel) { interno.andar(predio, nivel); acordar(); },
     tinta(cor, forca) {
@@ -765,6 +918,11 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
     tema: aplicarTema,
     rota(trechos) {
       for (const m of [...grupoRota.children] as THREE.Mesh[]) { grupoRota.remove(m); m.geometry.dispose(); }
+      caminho = (trechos || []).flat().map(([x, y, z]) => new THREE.Vector3(x, y, z));
+      acum = [0];
+      for (let i = 1; i < caminho.length; i++) acum.push(acum[i - 1] + caminho[i].distanceTo(caminho[i - 1]));
+      cometa.visible = caminho.length > 1;
+      cometaT0 = performance.now();
       for (const t of trechos || []) {
         if (t.length < 2) continue;
         const borda = new THREE.Mesh(faixa(t, 2.6, .25), matBorda), meio = new THREE.Mesh(faixa(t, 1.6, .3), matFaixa);

@@ -16,8 +16,9 @@ import {imgFigma} from '../ui/figma-urls.ts';
 import type {Colecao, Feicao, LngLat, Planta} from '../shared/tipos.ts';
 import {alturaDoConteudo, alturaFolhaInicio} from '../shared/folha-inicio.ts';
 import {PROTOTIPO} from '../app/prototipo.ts';
-import {instalarDetalhesDestino} from '../shared/detalhe-destino.ts';
 import {marcarSalaAberta} from '../shared/sala-aberta.ts';
+import {dicaDoPredio, preencherDestino} from '../shared/destino.ts';
+import {MANOBRA} from '../shared/manobra.ts';
 
 type Ponta = Alvo & {nome: string};
 interface Item {
@@ -61,12 +62,10 @@ const ATALHOS: {nome: string; cats: string[]; filtro?: RegExp; icone: string}[] 
 
 /* Ícone de cada passo da rota (do Figma; rampa sem ícone no Figma fica com o desenho antigo). */
 function iconePasso(icone: string): string {
-  const figma: Record<string, string> = {inicio: 'acoes/minha-localizacao', chegada: 'destaques/local', entrar: 'acoes/interior', sair: 'acoes/sair',
-    escada: 'acoes/andares', elevador: 'acoes/andares', direita: 'acoes/avancar', esquerda: 'acoes/voltar'};
-  return (figma[icone] && imgFigma(figma[icone], 22)) || iconeHtml(icone, 22) || imgFigma('acoes/avancar', 22);
+  return imgFigma(`acoes/${MANOBRA[icone] || 'seguir-reto'}`, 22);
 }
 
-export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codigo: string) => void): void {
+export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codigo: string) => void): {abrirPredio: (id: string) => boolean} {
   let campus: Colecao | null = null;
   const plantas = new Map<string, Planta>();
   let indice: Item[] = [];
@@ -79,7 +78,7 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
   const VISTAS: Vista[] = ['v-inicio', 'v-lista', 'v-detalhe', 'v-rota', 'v-mira'];
   // Recolhida, a folha mostra o início inteiro (Figma 39:1013: próxima aula, dica, botão e os
   // cartões do dia), até 55% da tela; o resto rola.
-  const alturaInicio = () => alturaFolhaInicio(220);
+  const alturaInicio = () => alturaFolhaInicio(120);
   type Altura = 'mini' | 'baixo' | 'meio' | 'alto';
   // mini: só a alça aparece e o mapa fica livre (arrastando para baixo ou tocando na alça).
   const ALTURA_PX: Record<Altura, () => number> = {mini: () => 52, baixo: () => alturaInicio(), meio: () => innerHeight * .5, alto: () => innerHeight - 170};
@@ -150,6 +149,15 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
   new ResizeObserver(() => {
     if ($('painel').dataset.altura === 'baixo' && !$('v-inicio').hidden && !$('painel').classList.contains('arrastando')) altura('baixo');
   }).observe($('v-inicio'));
+  /* Meia-tela do tamanho do que mostra (28/11: a da rota sobrava espaço vazio): destino, rota e
+     lista ficam na altura do conteúdo, até 62% da tela; o mapa fica com o resto. */
+  const ajustar = () => {
+    const painel = $('painel');
+    if (LARGO.matches || painel.dataset.altura !== 'meio' || painel.classList.contains('arrastando') || document.body.classList.contains('buscando')) return;
+    document.documentElement.style.setProperty('--folha', `${alturaDoConteudo()}px`);
+  };
+  const vigiaAltura = new ResizeObserver(() => requestAnimationFrame(ajustar));
+  for (const v of ['v-detalhe', 'v-rota', 'v-mira']) vigiaAltura.observe($(v));
   function mostrar(v: Vista, alt?: 'baixo' | 'meio' | 'alto', empilhar = true) {
     const atual = VISTAS.find((x) => !$(x).hidden);
     if (empilhar && atual && atual !== v && atual !== 'v-lista') historico.push(atual);
@@ -160,6 +168,7 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
     document.body.classList.toggle('buscando', buscando);
     $('busca-voltar').hidden = !buscando;
     if (alt) altura(alt);
+    if (alt === 'meio') requestAnimationFrame(ajustar);
     if (buscando) {
       const topo = document.querySelector('.cp-top .cp-search')!.getBoundingClientRect().bottom + 12;
       document.documentElement.style.setProperty('--folha', `${Math.round(innerHeight - topo)}px`);
@@ -172,6 +181,7 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
   }
   function inicio() {
     historico = [];
+    mapa.destacarPredio(null);
     escolhendo = null;
     mostrar('v-inicio', 'baixo', false);
     for (const b of $('atalhos').querySelectorAll('button')) b.setAttribute('aria-pressed', 'false');
@@ -272,6 +282,36 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
     } catch (e) { console.warn('rotas sem Worker', e); }
     registrarChat();
     aplicarHash();
+    void marcarEventos();
+  }
+
+  /* Eventos no mapa (28/11, "Publicado + pin no mapa" do Figma 06): os da semana com local num
+     prédio ganham um pino flutuante sobre ele; tocar abre o evento. */
+  async function marcarEventos() {
+    const eventos: {id: string; titulo: string; local: string; inicio?: string}[] = [];
+    try {
+      const conta = await import('../app/conta.ts');
+      if (conta.contaDisponivel) eventos.push(...(await conta.listarEventos()));
+    } catch { /* sem eventos publicados */ }
+    if (PROTOTIPO) {
+      const {EVENTOS} = await import('../app/dados.ts');
+      eventos.push(...EVENTOS.filter((e) => /UED|UAC|Ginásio|RU/i.test(e.onde)).map((e) => ({id: e.id, titulo: e.titulo.split(' · ')[0], local: e.onde})));
+    }
+    const semana = Date.now() + 7 * 864e5;
+    for (const e of eventos) {
+      if (e.inicio && (new Date(e.inicio).getTime() > semana || new Date(e.inicio).getTime() < Date.now() - 864e5)) continue;
+      const lugar = semAcento(e.local.split(/[·,]/)[0]).replace(/ginasio/, 'quadra');
+      const it = indice.find((x) => x.alvo.tipo === 'predio' && (semAcento(x.rotulo).startsWith(lugar) || x.chave.includes(lugar)));
+      if (!it) continue;
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'tres-evento';
+      el.innerHTML = `${imgFigma('badges/evento', 26)}<span></span>`;
+      el.querySelector('span')!.textContent = e.titulo.length > 22 ? `${e.titulo.slice(0, 20)}…` : e.titulo;
+      el.setAttribute('aria-label', `Evento: ${e.titulo}`);
+      el.addEventListener('click', (ev) => { ev.stopPropagation(); dispatchEvent(new CustomEvent('fcte-ir', {detail: `eventos/${e.id}`})); });
+      mapa.marcador(`evento-${e.id}`, [it.centro[0], it.centro[1], 16], el);
+    }
   }
 
   /* O Milton (chat.tsx) pergunta ao mapa e pede para mostrar a rota: mesma ponte do campus.ts. */
@@ -353,9 +393,23 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
   }
 
   function mostrarLista(titulo: string, itens: Item[], pergunta = '') {
-    $('lista-titulo').textContent = titulo === 'Resultados' ? `${itens.length} ${itens.length === 1 ? 'resultado' : 'resultados'}` : titulo;
+    $('lista-titulo').textContent = titulo === 'Resultados' ? `${new Set(itens.map((i) => `${i.rotulo}|${i.extra}`)).size} ${itens.length === 1 ? 'resultado' : 'resultados'}` : titulo;
     const lis: HTMLLIElement[] = [];
-    for (const it of itens) lis.push(botaoItem(it.rotulo, it.extra, it.icone, () => escolher(it)));
+    // Busca (Figma 52:2833): mais perto primeiro e "2 min a pé" quando há GPS; o mesmo nome no
+    // mesmo prédio e andar vira uma linha só ("Sanitário Feminino · UAC · Térreo · 2 aqui").
+    const comDist = itens.map((it) => ({it, m: meuPonto ? Math.round(distanciaM(meuPonto, it.centro) * 1.25) : null}));
+    if (meuPonto && titulo !== 'Resultados') comDist.sort((a, b) => (a.m ?? 0) - (b.m ?? 0));
+    const grupos = new Map<string, {it: Item; m: number | null; n: number}>();
+    for (const x of comDist) {
+      const chave = `${x.it.rotulo}|${x.it.extra}`;
+      const g = grupos.get(chave);
+      if (g) { g.n++; if (x.m !== null && (g.m === null || x.m < g.m)) { g.m = x.m; g.it = x.it; } }
+      else grupos.set(chave, {...x, n: 1});
+    }
+    for (const {it, m, n} of grupos.values()) {
+      const extra = [it.extra, m !== null ? `${Math.max(1, Math.round(m / 75))} min a pé` : '', n > 1 ? `${n} aqui` : ''].filter(Boolean).join(' · ');
+      lis.push(botaoItem(it.rotulo, extra, it.icone, () => escolher(it)));
+    }
     // Como no Figma (Busca): "Perguntar ao Milton" no fim; sozinho quando nada bate.
     if (pergunta && !escolhendo) {
       lis.push(botaoItem(`Perguntar pro Milton: “${pergunta.length > 48 ? `${pergunta.slice(0, 46)}…` : pergunta}”`, 'Ele responde e te leva até lá',
@@ -496,37 +550,50 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
     const f = it.alvo.tipo === 'predio' ? it.alvo.feicao : null;
     const pl = plantas.get(it.predio);
     marcarSalaAberta(null);   // prédio: o detalhe não é de sala
-    $('d-tipo').textContent = tipoDoPredio({...(f?.properties || {}), nome: it.rotulo}).rotulo;
-    $('d-nome').textContent = it.rotulo;
+    mapa.abrirInterior(null);
+    const tipo = tipoDoPredio({...(f?.properties || {}), nome: it.rotulo});
     // Uma linha só, como no Figma: "3 min a pé · 220 m · 2 andares".
     const partes: string[] = [];
     if (meuPonto) {
       const m = Math.round(distanciaM(meuPonto, it.centro) * 1.25);
       partes.push(`${Math.max(1, Math.round(m / 75))} min a pé`, m >= 1000 ? `${(m / 1000).toLocaleString('pt-BR', {maximumFractionDigits: 1})} km` : `${m} m`);
     }
+    const nomeados = pl ? pl.doc.features.filter((x) => x.properties.tipo === 'ambiente' && x.properties.nomeado) : [];
     if (pl) partes.push(`${pl.andares.length} ${pl.andares.length === 1 ? 'andar' : 'andares'}`);
-    if (pl && !meuPonto) partes.push(`${pl.doc.features.filter((x) => x.properties.tipo === 'ambiente' && x.properties.nomeado).length} ambientes`);
-    if (!partes.length) partes.push(tipoDoPredio({...(f?.properties || {}), nome: it.rotulo}).rotulo);
-    const linha = document.createElement('li');
-    linha.textContent = partes.join(' · ');
-    $('d-fatos').replaceChildren(linha);
-    $('d-rota').hidden = false;
-    $('d-rota').onclick = () => abrirRota(it.alvo);
-    $('d-entrar').hidden = !pl;
-    $('d-entrar').onclick = () => mapa.irPara({centro: it.centro, zoom: 19.3, duracao: 900});
-    $('d-milton').hidden = false;
-    $('d-milton').onclick = () => perguntarMilton(`O que tem na ${it.rotulo}?`);
-    $('d-compartilhar').hidden = false;
-    $('d-compartilhar').onclick = () => compartilhar(`${it.rotulo} no mapa do campus`, `#${it.predio}`);
-    $('d-cardapio').hidden = it.predio !== 'ru';
-    for (const id of ['d-fotografar', 'd-coletar', 'd-ficha']) $(id).hidden = true;
-    $('d-nota').hidden = true;
+    if (pl && !meuPonto) partes.push(`${nomeados.length} ${nomeados.length === 1 ? 'ambiente' : 'ambientes'}`);
+    if (!partes.length) partes.push(tipo.rotulo);
+    const nomeCurto = pl?.nome || it.rotulo.split(' · ')[0];
+    preencherDestino({
+      tipo: 'predio', rotuloTipo: tipo.rotulo, nome: it.rotulo, fatos: partes, badge: tipo.icone, cor: tipo.cor,
+      dica: pl ? dicaDoPredio(nomeCurto, new Set(nomeados.map((x) => String(x.properties.categoria))), pl.andares.length) : '',
+      principal: {rotulo: 'Me leva lá', ir: () => abrirRota(it.alvo)},
+      entrar: pl ? {ir: () => verPorDentro(it.predio, it.centro)} : undefined,
+      milton: {ir: () => perguntarMilton(`O que tem na ${nomeCurto}?`)},
+      cardapio: it.predio === 'ru',
+      enviar: {ir: () => compartilhar(`${it.rotulo} no mapa do campus`, `#${it.predio}`)},
+    });
     mostrar('v-detalhe', 'meio');
     if (!LARGO.matches) document.documentElement.style.setProperty('--folha', `${alturaDoConteudo()}px`);
+    mapa.destacarPredio(it.predio);
     const anel = f ? anelDe(f) : [it.centro];
     mapa.enquadrar(anel.map(([x, y]) => [x, y, 0]), {duracao: 900});
   }
-  instalarDetalhesDestino(() => altura('alto'));
+  /** "Ver por dentro": a câmera entra e o interior abre (só sob pedido, decisão de 28/11). */
+  function verPorDentro(predio: string, centro: LngLat) {
+    mapa.abrirInterior(predio);
+    mapa.irPara({centro, zoom: 19.2, inclinacao: 52, duracao: 900});
+    inicio();
+    // A folha desce até a alça: o interior fica livre para tocar nas salas.
+    if (!LARGO.matches) altura('mini');
+  }
+  /** Toque num prédio (no mapa ou no rótulo): abre o destino dele. */
+  function abrirPredio(id: string): boolean {
+    const it = indice.find((x) => x.alvo.tipo === 'predio' && (x.predio === id || String(x.alvo.tipo === 'predio' && x.alvo.feicao.properties.id) === id));
+    if (!it) return false;
+    sairDaBusca();
+    abrirDetalhe(it);
+    return true;
+  }
   $('detalhe-voltar').addEventListener('click', () => voltarVista());
   $('detalhe-fechar').addEventListener('click', () => inicio());
   // Ficha de sala do interior (interiores.ts): "Me leva lá" chega aqui por evento.
@@ -547,6 +614,7 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
     meuPonto = ponto;
     mapa.marcador('eu', [ponto[0], ponto[1], .3], marcaEu);
     if (navegando && seguirGps) {
+      mapa.miltonNoMapa([ponto[0], ponto[1], .3], (mapa.rumo() * Math.PI) / 180);
       seguirPosicao(ponto);
       conferirRota(ponto);
       if (rota?.resultado) acompanharAndar(trechoMaisPerto(ponto, rota.resultado));
@@ -571,7 +639,7 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
   function conferirRota(p: LngLat) {
     const r = rota?.resultado;
     if (!r || !rota) return;
-    if (metros(p, r.destino) < 10) { pararNavegacao(); aviso(`Chegamos! ${rota.destino?.nome || ''}`, 5000); return; }
+    if (metros(p, r.destino) < 10) { chegou(); return; }
     foraDaRota = distanciaAteRota(p, r) > 15 ? foraDaRota + 1 : 0;
     if (foraDaRota < 2 || Date.now() - ultimoRecalculo < 8000) return;
     foraDaRota = 0;
@@ -717,7 +785,7 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
     el.innerHTML = icone;
     return el;
   }
-  const pinoA = pino('origem', ''), pinoB = pino('destino', imgFigma('destaques/local', 36));
+  const pinoA = pino('origem', '');
 
   function limparRota() {
     vez++;
@@ -725,7 +793,8 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
     mapa.rota(null);
     mapa.marcador('origem', null);
     mapa.marcador('destino', null);
-    for (const id of ['r-resumo', 'r-acoes', 'r-calculando', 'r-erro', 'r-milton']) $(id).hidden = true;
+    mapa.destino3d(null);
+    for (const id of ['r-resumo', 'r-acoes', 'r-calculando', 'r-erro', 'r-milton', 'r-ver-passos']) $(id).hidden = true;
     $('r-passos').replaceChildren();
   }
   function calcular() {
@@ -760,6 +829,12 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
     $('r-parar').hidden = !navegando;
     $('r-seguir').hidden = true;
     $('r-milton').hidden = false;
+    // Passo a passo recolhido: a meia-tela fica pequena e o mapa mostra a rota (28/11).
+    const verPassos = $('r-ver-passos');
+    verPassos.hidden = false;
+    $('r-passos').hidden = true;
+    verPassos.setAttribute('aria-expanded', 'false');
+    verPassos.textContent = `Ver os ${r.passos.length} passos`;
     $('r-passos').replaceChildren(...r.passos.map((p, i) => {
       const li = document.createElement('li');
       li.className = `cp-step ${p.icone}${i === r.passos.length - 1 ? ' fim' : ''}`;
@@ -775,10 +850,17 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
     mapa.rota(trechos);
     const a = pontos[0], b = pontos[pontos.length - 1];
     if (a) mapa.marcador('origem', a, pinoA);
-    if (b) mapa.marcador('destino', b, pinoB);
+    mapa.destino3d(b || null);
+    mapa.destacarPredio(null);
     mapa.enquadrar(pontos, {duracao: 900});
   }
 
+  $('r-ver-passos').addEventListener('click', () => {
+    const abrir = $('r-passos').hidden;
+    $('r-passos').hidden = !abrir;
+    $('r-ver-passos').setAttribute('aria-expanded', String(abrir));
+    $('r-ver-passos').textContent = abrir ? 'Esconder os passos' : `Ver os ${$('r-passos').childElementCount} passos`;
+  });
   $('r-de').addEventListener('click', () => {
     const opcoes = $('r-rapidos');
     opcoes.hidden = !opcoes.hidden;
@@ -822,12 +904,23 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
     for (let i = 0; i < r.passos.length; i++) { soma += r.passos[i].metros || 0; if (soma >= percorrido) { atual = i; break; } }
     $('r-passos').querySelectorAll('.cp-step').forEach((x, i) => { x.classList.toggle('atual', i === atual); x.toggleAttribute('aria-current', i === atual); });
   }
+  /** Chegou: o Milton comemora no mapa, confete e o aviso. */
+  function chegou() {
+    const fim = rota?.resultado ? trechosDa(rota.resultado).pontos.at(-1) : null;
+    pararNavegacao();
+    if (fim) { mapa.miltonNoMapa(fim, 0, 'comemorar'); setTimeout(() => mapa.miltonNoMapa(null), 2600); }
+    dispatchEvent(new CustomEvent('milton-gesto', {detail: 'comemorar'}));
+    dispatchEvent(new CustomEvent('milton-humor', {detail: 'feliz'}));
+    void import('../milton3d/palco.ts').then((m) => m.confete(innerWidth / 2, innerHeight * .4));
+    aviso(`Chegamos! ${rota?.destino?.nome || ''}`, 5000);
+  }
   function pararNavegacao() {
     navegando = false;
     seguirGps = false;
     cancelAnimationFrame(previa);
     document.body.classList.remove('navegando');
     mapa.marcador('previa', null);
+    mapa.miltonNoMapa(null);
     $('r-iniciar').hidden = false;
     $('r-parar').hidden = true;
   }
@@ -852,7 +945,6 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
     const acum = [0];
     for (let i = 1; i < pontos.length; i++) acum.push(acum[i - 1] + metros([pontos[i - 1][0], pontos[i - 1][1]], [pontos[i][0], pontos[i][1]]));
     const total = acum[acum.length - 1] || 1;
-    const marca = pino('previa', '');
     const t0 = performance.now();
     let ultimaCamera = 0;
     const passo = (agora: number) => {
@@ -863,11 +955,13 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
       const k = (s - acum[i - 1]) / ((acum[i] - acum[i - 1]) || 1);
       const a = pontos[i - 1], b = pontos[i];
       const p: [number, number, number] = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k + .4];
-      mapa.marcador('previa', p, marca);
+      // O Milton anda na rota (de frente para o próximo ponto); a câmera acompanha.
+      const [ax, az] = paraLocal([a[0], a[1]]), [bx, bz] = paraLocal([b[0], b[1]]);
+      mapa.miltonNoMapa(p, Math.atan2(bx - ax, bz - az));
       marcarPasso(s);
       acompanharAndar(onde[k < .5 ? i - 1 : i]);
       if (agora - ultimaCamera > 650) { ultimaCamera = agora; seguirPosicao([p[0], p[1]]); }
-      if (s >= total) { pararNavegacao(); aviso(`Chegamos! ${rota?.destino?.nome || ''}`, 5000); return; }
+      if (s >= total) { chegou(); return; }
       previa = requestAnimationFrame(passo);
     };
     previa = requestAnimationFrame(passo);
@@ -941,4 +1035,5 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
   addEventListener('hashchange', aplicarHash);
 
   void carregar().catch((e) => { console.error('mapa3d navegação', e); aviso('Não consegui carregar a busca e as rotas. Recarregue a página.'); });
+  return {abrirPredio};
 }

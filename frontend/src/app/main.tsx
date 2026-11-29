@@ -14,6 +14,8 @@ import {MapaExtras} from './telas/MapaExtras.tsx';
 import {AvisoOffline, Notificacoes} from './telas/Estados.tsx';
 import {CHAVES, ler} from './armazem.ts';
 import {iniciarConta} from './conta.ts';
+import {iniciarGatilhos} from './gatilhos.ts';
+import {ehAvaliarAgora} from './telas/AvaliarAgora.tsx';
 
 type Tela = ComponentType<{tela: string}>;
 const carregar = <K extends string>(f: () => Promise<Record<K, Tela>>, nome: K) => lazy(() => f().then((m) => ({default: m[nome]})));
@@ -27,9 +29,11 @@ const Grade = carregar(() => import('./telas/Grade.tsx'), 'Grade');
 const Avaliacoes = carregar(() => import('./telas/Avaliacoes.tsx'), 'Avaliacoes');
 const Disciplina = carregar(() => import('./telas/Disciplina.tsx'), 'Disciplina');
 const Sala = carregar(() => import('./telas/Sala.tsx'), 'Sala');
+const AvaliarAgora = carregar(() => import('./telas/AvaliarAgora.tsx'), 'AvaliarAgora');
 
 function telaDe(tela: string): Tela | null {
   const raiz = tela.split('/')[0];
+  if (ehAvaliarAgora(tela)) return AvaliarAgora;
   switch (raiz) {
     case 'ru': return Ru;
     case 'milton': return MiltonTela;
@@ -64,7 +68,7 @@ function App() {
     const three = motorMapa === 'three';
     const atualizar = () => {
       // Folhas por cima do mapa (Figma 59:5900 Depois da aula, 73:7863 Sala).
-      const sobreOMapa = /^(avaliar\/aula|sala)(\/|$)/.test(tela);
+      const sobreOMapa = /^(avaliar\/(aula|lugar|almoco|evento)|sala|boas-vindas)(\/|$)/.test(tela);
       const cobreMapa = Boolean(Componente) && !sobreOMapa && !(three && painelLateral.matches);
       document.body.toggleAttribute('data-mapa-encoberto', cobreMapa);
       dispatchEvent(new Event('mapa-visibilidade'));
@@ -103,6 +107,7 @@ function App() {
 const raiz = document.getElementById('app-raiz');
 if (raiz) {
   iniciarConta();
+  iniciarGatilhos();
   // conta.ts pede para abrir uma tela depois de voltar do Google (ex.: "Valeu!").
   addEventListener('fcte-ir', (e) => irPara((e as CustomEvent<string>).detail, {substituir: true}));
   const parametros = new URLSearchParams(location.search);

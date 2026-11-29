@@ -1,0 +1,397 @@
+<title>Figma × app do Milton</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=Outfit:wght@500;600;700&display=swap">
+<style>
+/* Layout: coluna de leitura de 72rem; comparações em faixas Figma | app, que viram uma coluna no celular.
+   Paleta e fontes são as do próprio app (src/styles/tokens.css): papel creme, azul profundo, caramelo do Milton. */
+:root {
+  --papel: #f4ebd9; --superficie: #fbf6ec; --sutil: #efe4cf; --borda: #e6dac3;
+  --texto: #3b3a36; --texto-2: #5e584c; --traco: #4a3426;
+  --mapa: #2e6390; --ru: #c0582f; --eventos: #2b7c8a; --milton: #8a5a3a;
+  --ok-fundo: #dcebcf; --ok-texto: #3b5a2c; --alerta-fundo: #f7e3c8; --alerta-texto: #7a4a1c;
+  --ruim-fundo: #f5d9d2; --ruim-texto: #8a2f1e;
+  --titulo: "Outfit", system-ui, sans-serif;
+  --corpo: "DM Sans", system-ui, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --papel: #0f1830; --superficie: #18233f; --sutil: #22305a; --borda: #2a3a60;
+  --texto: #eef2fa; --texto-2: #aebbd6; --traco: #e9c9a6;
+  --mapa: #8fb8e0; --ru: #f2a07b; --eventos: #8fd3dd; --milton: #e0b48e;
+  --ok-fundo: #24402f; --ok-texto: #bfe0a8; --alerta-fundo: #4a3420; --alerta-texto: #f3cf9e;
+  --ruim-fundo: #4a2620; --ruim-texto: #f4b6a6; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --papel: #0f1830; --superficie: #18233f; --sutil: #22305a; --borda: #2a3a60;
+  --texto: #eef2fa; --texto-2: #aebbd6; --traco: #e9c9a6;
+  --mapa: #8fb8e0; --ru: #f2a07b; --eventos: #8fd3dd; --milton: #e0b48e;
+  --ok-fundo: #24402f; --ok-texto: #bfe0a8; --alerta-fundo: #4a3420; --alerta-texto: #f3cf9e;
+  --ruim-fundo: #4a2620; --ruim-texto: #f4b6a6; color-scheme: dark }
+
+body { background: var(--papel); color: var(--texto); font: 400 16px/1.6 var(--corpo);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 4rem; }
+.pagina { max-width: 72rem; margin: 0 auto; display: grid; gap: 3.5rem; }
+h1, h2, h3 { font-family: var(--titulo); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(2rem, 5vw, 3rem); font-weight: 700; }
+h2 { font-size: 1.6rem; font-weight: 600; }
+h3 { font-size: 1.15rem; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+a { color: var(--mapa); }
+.rotulo { font: 600 .75rem/1 var(--corpo); letter-spacing: .08em; text-transform: uppercase; color: var(--texto-2); }
+.secao { display: grid; gap: 1.25rem; }
+.secao > header { display: grid; gap: .5rem; }
+
+/* topo */
+.topo { padding-block: 3rem 0; display: grid; gap: 1rem; }
+.topo p { color: var(--texto-2); }
+.fontes { display: flex; flex-wrap: wrap; gap: .5rem; }
+.pilula { display: inline-flex; align-items: center; gap: .4rem; padding: .3rem .75rem; border-radius: 999px; background: var(--sutil); color: var(--texto); font-size: .85rem; }
+
+/* causas */
+.causas { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 1rem; }
+.causa { background: var(--superficie); border: 1px solid var(--borda); border-radius: 16px; padding: 1.25rem; display: grid; gap: .5rem; align-content: start; min-width: 0; }
+.causa b { font-family: var(--titulo); font-size: 1.1rem; }
+.causa p { color: var(--texto-2); font-size: .95rem; }
+
+/* decisões */
+.decisoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: .75rem; }
+.decisao { display: grid; grid-template-columns: 8.5rem 1fr; gap: .75rem; padding: .9rem 1rem; background: var(--superficie); border-radius: 12px; border: 1px solid var(--borda); min-width: 0; }
+.decisao dt { font-weight: 700; font-size: .9rem; }
+.decisao dd { margin: 0; color: var(--texto-2); font-size: .92rem; min-width: 0; }
+@media (max-width: 30rem) { .decisao { grid-template-columns: 1fr; gap: .25rem; } }
+
+/* comparação Figma × app */
+.comparar { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+@media (max-width: 52rem) { .comparar { grid-template-columns: minmax(0, 1fr); } }
+.lado { display: grid; gap: .6rem; min-width: 0; }
+.lado .rotulo { display: flex; align-items: center; gap: .5rem; }
+.ponto { width: .6rem; height: .6rem; border-radius: 50%; display: inline-block; }
+.figma .ponto { background: var(--milton); }
+.app .ponto { background: var(--mapa); }
+figure { margin: 0; display: grid; gap: .35rem; min-width: 0; }
+figure img { width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--borda); background: var(--sutil); cursor: zoom-in; display: block; }
+figcaption { font-size: .8rem; color: var(--texto-2); }
+.tiras { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: .75rem; }
+.achados { display: grid; gap: .5rem; padding: 0; margin: 0; list-style: none; }
+.achados li { display: grid; grid-template-columns: auto 1fr; gap: .6rem; align-items: baseline; font-size: .95rem; }
+.marca { font: 700 .7rem/1 var(--corpo); letter-spacing: .04em; text-transform: uppercase; padding: .3rem .5rem; border-radius: 6px; white-space: nowrap; }
+.m-falta { background: var(--ruim-fundo); color: var(--ruim-texto); }
+.m-orfa { background: var(--alerta-fundo); color: var(--alerta-texto); }
+.m-ok { background: var(--ok-fundo); color: var(--ok-texto); }
+.m-bug { background: var(--sutil); color: var(--texto); }
+.bloco { background: var(--superficie); border: 1px solid var(--borda); border-radius: 16px; padding: 1.25rem; display: grid; gap: 1rem; min-width: 0; }
+
+/* tabela de gestos */
+.tabela { overflow-x: auto; border: 1px solid var(--borda); border-radius: 12px; background: var(--superficie); }
+table { border-collapse: collapse; width: 100%; min-width: 30rem; font-size: .92rem; }
+th, td { text-align: left; padding: .6rem .9rem; border-bottom: 1px solid var(--borda); vertical-align: top; }
+th { font: 600 .75rem/1.2 var(--corpo); letter-spacing: .06em; text-transform: uppercase; color: var(--texto-2); background: var(--sutil); }
+tr:last-child td { border-bottom: 0; }
+
+/* fases */
+.fases { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; counter-reset: fase; }
+.fase { background: var(--superficie); border: 1px solid var(--borda); border-radius: 16px; padding: 1.25rem; display: grid; gap: .75rem; align-content: start; min-width: 0; }
+.fase h3::before { counter-increment: fase; content: "Fase " counter(fase); display: block; font: 600 .75rem/1.4 var(--corpo); letter-spacing: .08em; text-transform: uppercase; color: var(--texto-2); }
+.fase ul { margin: 0; padding-left: 1.1rem; display: grid; gap: .35rem; font-size: .93rem; }
+
+/* lightbox */
+dialog { border: 0; padding: 0; background: transparent; max-width: 96vw; max-height: 92vh; }
+dialog::backdrop { background: rgb(10 14 26 / .85); }
+dialog img { max-width: 96vw; max-height: 92vh; width: auto; height: auto; border-radius: 12px; display: block; }
+:focus-visible { outline: 3px solid var(--mapa); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) { figure img { transition: transform .15s ease; } figure img:hover { transform: translateY(-2px); } }
+</style>
+
+<main class="pagina">
+
+<header class="topo">
+  <span class="rotulo">Campus FCTE · revisão de usabilidade · 28/11/2026</span>
+  <h1>Figma × app do Milton</h1>
+  <p>O app foi navegado no Chrome numa janela de celular, tela por tela. O arquivo "Milton · Design System" foi lido inteiro: telas, fluxos, ícones e decisões. Abaixo, cada parte do Figma ao lado de como está no app, o que falta e o plano decidido na entrevista. Toque numa imagem para ampliar.</p>
+  <div class="fontes">
+    <span class="pilula">41 prints do app</span>
+    <span class="pilula">12 seções de telas do Figma</span>
+    <span class="pilula">100 fps no PC: a lentidão é do fluxo, não da renderização</span>
+  </div>
+</header>
+
+<section class="secao">
+  <header><span class="rotulo">Por que parece gambiarra</span><h2>Três causas explicam quase todas as queixas</h2></header>
+  <div class="causas">
+    <div class="causa"><b>Dois apps empilhados</b><p>O mapa ainda é o app antigo (campus.ts, 2.427 linhas), com folha, gaveta e chat próprios. As telas do Figma entraram em React por cima. A folha da sala e o chat existem duas vezes, e o toque no mapa abre a versão antiga.</p></div>
+    <div class="causa"><b>Telas estáticas copiadas ao pé da letra</b><p>O Figma desenha o caminho feliz com textos de exemplo, e o app os usa sempre: "Li a foto" depois de digitar a grade, "Já marquei glúten" com nada marcado, "Hoje, 27/11" no dia 28.</p></div>
+    <div class="causa"><b>Telas prontas sem caminho até elas</b><p>Depois do almoço, Depois da aula, Disciplina e Sala com folha aberta estão no código, mas nenhum botão ou momento leva até elas. Por isso a avaliação parece ausente.</p></div>
+  </div>
+</section>
+
+<section class="secao">
+  <header><span class="rotulo">Entrevista</span><h2>O que ficou decidido</h2></header>
+  <dl class="decisoes">
+    <div class="decisao"><dt>Toque em prédio</dt><dd>Folha "Destino" primeiro: nome, tipo, distância, dica, Me leva lá. Interior só em "Ver por dentro".</dd></div>
+    <div class="decisao"><dt>Barra de abas</dt><dd>Colada embaixo, fundo até a borda. O Milton continua saltando para fora.</dd></div>
+    <div class="decisao"><dt>Ícones de ação</dt><dd>Traço simples de 2 px, como as abas. A ilustração fica só em badges, clima e Milton.</dd></div>
+    <div class="decisao"><dt>Avaliação</dt><dd>Caras do Milton em tudo. Pedido na hora certa (almoço, aula, evento), no máximo 1 por dia, com Pular.</dd></div>
+    <div class="decisao"><dt>Foto de evento</dt><dd>Aba Eventos, câmera na busca do mapa, pedido ao Milton e pin do evento no mapa.</dd></div>
+    <div class="decisao"><dt>Sai da vista</dt><dd>Ajustes de desenvolvimento do mapa, Coleta, lista de prédios e "Compartilhar onde estou" da folha inicial.</dd></div>
+    <div class="decisao"><dt>Tema</dt><dd>Padrão do celular, fácil de trocar e perguntado na primeira abertura.</dd></div>
+    <div class="decisao"><dt>RU</dt><dd>Cardápio primeiro. O perfil alimentar vira um cartão do Milton.</dd></div>
+    <div class="decisao"><dt>Primeira abertura</dt><dd>Mapa 3D de verdade no topo; pergunta tema e modo leve (desligado por padrão).</dd></div>
+    <div class="decisao"><dt>Carregamento</dt><dd>Tela nova com o Milton fazendo alguma coisa enquanto o mapa carrega.</dd></div>
+    <div class="decisao"><dt>Milton</dt><dd>Refeito em 3D com Three.js, sempre 3D, com animação para tudo.</dd></div>
+    <div class="decisao"><dt>Dados de exemplo</dt><dd>Só com ?prototipo=1. Ordem do trabalho: navegação → Figma → Milton 3D.</dd></div>
+  </dl>
+</section>
+
+<section class="secao">
+  <header><span class="rotulo">03 · Mapa</span><h2>Tocar num prédio não mostra o prédio</h2>
+    <p>No Figma, o toque abre "Destino": nome, "3 min a pé · 220 m", dica do Milton e a rota pontilhada já desenhada. No app, o toque abre o interior com mais de 30 rótulos de sala, e a folha continua em "Sua próxima aula". Pela lista ainda surge o cartão "Para você" por cima.</p></header>
+  <div class="comparar">
+    <div class="lado figma"><span class="rotulo"><i class="ponto"></i>Figma</span>
+      <figure><img src="prints/figma/03-mapa.png" alt="Figma: mapa inicial, destino, rota em andamento e busca, claro e escuro" loading="lazy"><figcaption>Inicial · Destino · Rota em andamento · Busca</figcaption></figure></div>
+    <div class="lado app"><span class="rotulo"><i class="ponto"></i>App</span>
+      <div class="tiras">
+        <figure><img src="prints/app/06-mapa-inicial.jpg" alt="App: mapa inicial com chips e chip do tempo" loading="lazy"><figcaption>Inicial: chips e tempo sobre os rótulos</figcaption></figure>
+        <figure><img src="prints/app/36-toque-uac-interior.jpg" alt="App: toque na UAC abre o interior e a folha não muda" loading="lazy"><figcaption>Toque na UAC: interior, folha igual</figcaption></figure>
+        <figure><img src="prints/app/09-toque-ued-lista-cartao-por-cima.jpg" alt="App: toque na UED pela lista com cartão Para você por cima" loading="lazy"><figcaption>UED pela lista: cartão por cima</figcaption></figure>
+        <figure><img src="prints/app/41-busca-banheiro.jpg" alt="App: busca por banheiro com resultados repetidos" loading="lazy"><figcaption>Busca: sem distância, nota nem Milton</figcaption></figure>
+        <figure><img src="prints/app/20-navegacao-seta-errada.jpg" alt="App: navegação com seta errada" loading="lazy"><figcaption>"Vire à esquerda" com a seta ›</figcaption></figure>
+        <figure><img src="prints/app/19-rota-ver-tudo-cortado.jpg" alt="App: Ver tudo corta o fim da rota" loading="lazy"><figcaption>"Ver tudo" corta o fim da rota</figcaption></figure>
+      </div></div>
+  </div>
+  <ul class="achados">
+    <li><span class="marca m-falta">Falta</span>Folha Destino para prédio, com rota pontilhada e dica. É a queixa principal.</li>
+    <li><span class="marca m-falta">Falta</span>Busca com distância, nota, ordem por proximidade e "Perguntar ao Milton".</li>
+    <li><span class="marca m-bug">Bug</span>Seta da manobra fixa, "Ver tudo" sem enquadrar o fim, texto digitado sem entrar na busca de partida.</li>
+    <li><span class="marca m-bug">Sobra</span>"Prédios com mapa por dentro", "Compartilhar onde estou" e nomes repetidos na folha inicial vêm do app antigo.</li>
+  </ul>
+</section>
+
+<section class="secao">
+  <header><span class="rotulo">12 · Sala e disciplina</span><h2>A folha nova da sala existe, mas o mapa abre a antiga</h2>
+    <p>No Figma, a sala tem tipo, nota 4,3 (38), dica ligada à sua aula, fotos e abas Resumo, Fotos, Avaliações e Aulas. O app tem essa folha em React, mas tocar numa sala abre a folha antiga: rosto do Milton no lugar do ícone, "Detalhes" que estica a folha vazia, e "Tirar foto" e "Fotografar" lado a lado.</p></header>
+  <div class="comparar">
+    <div class="lado figma"><span class="rotulo"><i class="ponto"></i>Figma</span>
+      <figure><img src="prints/figma/12-sala-disciplina.png" alt="Figma: sala meia-tela, folha aberta, disciplina e sugestão do Milton" loading="lazy"><figcaption>Sala meia-tela · Folha aberta · Disciplina (RAG) · Sugestão ao abrir</figcaption></figure></div>
+    <div class="lado app"><span class="rotulo"><i class="ponto"></i>App</span>
+      <div class="tiras">
+        <figure><img src="prints/app/11-sala-cantina-folha.jpg" alt="App: folha antiga da sala Cantina" loading="lazy"><figcaption>O que abre hoje (folha antiga)</figcaption></figure>
+        <figure><img src="prints/app/12-sala-detalhes-vazio.jpg" alt="App: Detalhes estica a folha vazia" loading="lazy"><figcaption>"Detalhes": folha cheia e vazia</figcaption></figure>
+        <figure><img src="prints/app/40-orfa-sala-folha-figma.jpg" alt="App: folha nova da sala, só por endereço" loading="lazy"><figcaption>Folha nova: só por endereço</figcaption></figure>
+        <figure><img src="prints/app/39-orfa-disciplina.jpg" alt="App: página da disciplina, só por endereço" loading="lazy"><figcaption>Disciplina: só por endereço</figcaption></figure>
+      </div></div>
+  </div>
+  <ul class="achados">
+    <li><span class="marca m-orfa">Órfã</span>Sala · folha aberta (73:7863) e Disciplina com RAG (73:8067) estão feitas, mas nada leva até elas.</li>
+    <li><span class="marca m-bug">Sobra</span>A folha antiga do campus.ts precisa sair para a nova assumir o toque.</li>
+  </ul>
+</section>
+
+<section class="secao">
+  <header><span class="rotulo">07 e 11 · Avaliação em tudo</span><h2>A avaliação está pronta, mas nunca aparece sozinha</h2>
+    <p>As regras do Figma: o Milton só pede quando sabe que você esteve lá, logo depois do momento, com um toque nas caras dele, no máximo 1 por dia e sempre com "Pular". No app, só a avaliação do lugar é alcançável, e com estrelas. As telas de depois do almoço e da aula estão prontas, mas sem gatilho.</p></header>
+  <div class="comparar">
+    <div class="lado figma"><span class="rotulo"><i class="ponto"></i>Figma</span>
+      <figure><img src="prints/figma/11-avaliacao-em-tudo.png" alt="Figma: avaliar depois do almoço, da aula, foto da sala, disciplina, evento e contribuições" loading="lazy"><figcaption>Almoço · Aula · Foto da sala · Disciplina · Evento · Contribuições</figcaption></figure>
+      <figure><img src="prints/figma/07-avaliacoes.png" alt="Figma: resumo do local, avaliar, entrar com Google, obrigado" loading="lazy"><figcaption>Resumo · Avaliar · Entrar com Google · Valeu</figcaption></figure></div>
+    <div class="lado app"><span class="rotulo"><i class="ponto"></i>App</span>
+      <div class="tiras">
+        <figure><img src="prints/app/37-orfa-depois-do-almoco.jpg" alt="App: depois do almoço, sem gatilho" loading="lazy"><figcaption>Depois do almoço: sem gatilho</figcaption></figure>
+        <figure><img src="prints/app/38-orfa-depois-da-aula.jpg" alt="App: depois da aula, sem gatilho" loading="lazy"><figcaption>Depois da aula: sem gatilho</figcaption></figure>
+        <figure><img src="prints/app/14-avaliar-estrelas.jpg" alt="App: avaliar lugar com estrelas" loading="lazy"><figcaption>Lugar: estrelas</figcaption></figure>
+        <figure><img src="prints/app/13-avaliacoes-local.jpg" alt="App: avaliações não ligadas neste site" loading="lazy"><figcaption>"Avaliações não ligadas"…</figcaption></figure>
+        <figure><img src="prints/app/15-valeu.jpg" alt="App: Valeu com +1 no resumo" loading="lazy"><figcaption>…e depois "+1 no resumo"</figcaption></figure>
+        <figure><img src="prints/app/33-contribuicoes.jpg" alt="App: suas contribuições com números de exemplo" loading="lazy"><figcaption>Contribuições: números de exemplo</figcaption></figure>
+      </div></div>
+  </div>
+  <ul class="achados">
+    <li><span class="marca m-orfa">Órfã</span>Depois do almoço (59:5719) e Depois da aula com foto da sala (59:5900, 59:6107).</li>
+    <li><span class="marca m-falta">Falta</span>Depois do evento (59:6237), os gatilhos por grade e horário, e o limite de 1 por dia.</li>
+    <li><span class="marca m-bug">Decidir</span>O Figma mistura estrelas e caras. Decidido: caras do Milton em tudo.</li>
+  </ul>
+</section>
+
+<section class="secao">
+  <header><span class="rotulo">08 · Milton</span><h2>A conversa ainda é o chat antigo</h2>
+    <p>"Para você agora" e "Ouvindo" estão fiéis. A conversa, que no Figma tem balões caramelo, resposta em cartão com ação e fontes numa linha, abre no app com cabeçalho próprio, botões amarelos, um select nativo e o selo "Grupo 09". É a maior quebra visual do app.</p></header>
+  <div class="comparar">
+    <div class="lado figma"><span class="rotulo"><i class="ponto"></i>Figma</span>
+      <figure><img src="prints/figma/08-milton.png" alt="Figma: para você agora, conversa e ouvindo" loading="lazy"><figcaption>Para você agora · Conversa · Ouvindo</figcaption></figure></div>
+    <div class="lado app"><span class="rotulo"><i class="ponto"></i>App</span>
+      <div class="tiras">
+        <figure><img src="prints/app/25-milton-para-voce.jpg" alt="App: Milton para você" loading="lazy"><figcaption>Para você: fiel; ônibus 12:40 às 21h</figcaption></figure>
+        <figure><img src="prints/app/26-chat-visual-antigo.jpg" alt="App: chat no visual antigo" loading="lazy"><figcaption>Conversa: visual antigo</figcaption></figure>
+        <figure><img src="prints/app/21-ouvindo.jpg" alt="App: ouvindo" loading="lazy"><figcaption>Ouvindo: fiel, mas tira da rota</figcaption></figure>
+      </div></div>
+  </div>
+</section>
+
+<section class="secao">
+  <header><span class="rotulo">04–05 · RU</span><h2>A aba RU abre um questionário antes do cardápio</h2>
+    <p>O Figma pede a entrevista na 1ª vez, e o app faz isso a cada entrada até ser respondida, em 4 telas cheias sem barra. Os textos "Você pediu prato leve 3 vezes" e "Já marquei glúten" aparecem com nada marcado. No Seu RU hoje: "Fila: Curta" com o RU fechado, e "Seg, 30" num turno e "Sáb, 28" no outro.</p></header>
+  <div class="comparar">
+    <div class="lado figma"><span class="rotulo"><i class="ponto"></i>Figma</span>
+      <figure><img src="prints/figma/05-ru.png" alt="Figma: seu RU hoje e cardápio completo" loading="lazy"><figcaption>Seu RU hoje · Cardápio completo</figcaption></figure></div>
+    <div class="lado app"><span class="rotulo"><i class="ponto"></i>App</span>
+      <div class="tiras">
+        <figure><img src="prints/app/22-aba-ru-vira-entrevista.jpg" alt="App: aba RU abre entrevista" loading="lazy"><figcaption>Tocar em RU: entrevista</figcaption></figure>
+        <figure><img src="prints/app/23-ru-alergia-ja-marquei.jpg" alt="App: já marquei glúten sem nada marcado" loading="lazy"><figcaption>"Já marquei" sem nada marcado</figcaption></figure>
+        <figure><img src="prints/app/24-seu-ru-hoje.jpg" alt="App: seu RU hoje sem cardápio" loading="lazy"><figcaption>Fila "Curta" com o RU fechado</figcaption></figure>
+      </div></div>
+  </div>
+</section>
+
+<section class="secao">
+  <header><span class="rotulo">06 · Eventos</span><h2>O mais fiel, com a foto do cartaz escondida</h2>
+    <p>A capa com faixas amarelas e brancas é o desenho do próprio Figma, que lá só marca onde entra a foto do cartaz. "Publicar cartaz" existe, mas é um botão flutuante só nesta aba. O obturador abre o seletor de arquivos, e "Li o cartaz!" não tem voltar. Na mesma tela aparecem "Hackathon hoje" e "Você foi no Hackathon ontem?".</p></header>
+  <div class="comparar">
+    <div class="lado figma"><span class="rotulo"><i class="ponto"></i>Figma</span>
+      <figure><img src="prints/figma/06-eventos.png" alt="Figma: interesses, para você, detalhe, foto do cartaz, confirma, publicado" loading="lazy"><figcaption>Interesses · Para você · Detalhe · Cartaz · Confere · Publicado</figcaption></figure></div>
+    <div class="lado app"><span class="rotulo"><i class="ponto"></i>App</span>
+      <div class="tiras">
+        <figure><img src="prints/app/27-eventos.jpg" alt="App: lista de eventos" loading="lazy"><figcaption>"Hoje" e "ontem" juntos</figcaption></figure>
+        <figure><img src="prints/app/28-evento-detalhe.jpg" alt="App: detalhe do evento com capa de exemplo" loading="lazy"><figcaption>Capa de exemplo e voltar pesado</figcaption></figure>
+        <figure><img src="prints/app/29-cartaz-camera.jpg" alt="App: câmera do cartaz ilustrada" loading="lazy"><figcaption>Câmera desenhada</figcaption></figure>
+        <figure><img src="prints/app/30-li-o-cartaz.jpg" alt="App: li o cartaz sem voltar" loading="lazy"><figcaption>"Li o cartaz!" sem voltar</figcaption></figure>
+      </div></div>
+  </div>
+</section>
+
+<section class="secao">
+  <header><span class="rotulo">09 · Perfil e configurações</span><h2>Ferramentas de desenvolvimento na mão do aluno</h2>
+    <p>O Perfil segue o Figma e ganhou uma seção "Mapa". "Mais ajustes" abre a gaveta antiga sobre o mapa, com motor MapLibre/Three.js, simulador de hora e clima, liga/desliga de botões, Aparência repetindo o Tema e "Coletar" de novo. A Coleta é outro app, em tema claro.</p></header>
+  <div class="comparar">
+    <div class="lado figma"><span class="rotulo"><i class="ponto"></i>Figma</span>
+      <figure><img src="prints/figma/09-perfil.png" alt="Figma: o que o Milton sabe e perfil" loading="lazy"><figcaption>O que eu sei de você · Seu perfil</figcaption></figure></div>
+    <div class="lado app"><span class="rotulo"><i class="ponto"></i>App</span>
+      <div class="tiras">
+        <figure><img src="prints/app/32-perfil-mapa.jpg" alt="App: perfil com seção Mapa" loading="lazy"><figcaption>Seção "Mapa" a mais</figcaption></figure>
+        <figure><img src="prints/app/34-configuracoes-gaveta.jpg" alt="App: gaveta de configurações antiga" loading="lazy"><figcaption>Gaveta antiga</figcaption></figure>
+        <figure><img src="prints/app/35-coleta.jpg" alt="App: coleta em tema claro" loading="lazy"><figcaption>Coleta: outro visual</figcaption></figure>
+      </div></div>
+  </div>
+</section>
+
+<section class="secao">
+  <header><span class="rotulo">01–02 · Primeira abertura e grade</span><h2>Fiel ao desenho, mas o texto não acompanha a escolha</h2>
+    <p>A pessoa escolhe "Digitar disciplinas" e a próxima tela diz "Li a foto". "Editar" não faz nada. A foto parada do mapa vai dar lugar ao mapa 3D de verdade, e a abertura passa a perguntar o tema e o modo leve.</p></header>
+  <div class="comparar">
+    <div class="lado figma"><span class="rotulo"><i class="ponto"></i>Figma</span>
+      <figure><img src="prints/figma/01-abertura.png" alt="Figma: baixe o app, boas-vindas, localização" loading="lazy"><figcaption>Baixe o app · Boas-vindas · Localização</figcaption></figure>
+      <figure><img src="prints/figma/02-grade.png" alt="Figma: curso, como trago sua grade, confere" loading="lazy"><figcaption>Curso · Como trazer · Confere</figcaption></figure></div>
+    <div class="lado app"><span class="rotulo"><i class="ponto"></i>App</span>
+      <div class="tiras">
+        <figure><img src="prints/app/01-boas-vindas.jpg" alt="App: boas-vindas" loading="lazy"><figcaption>Boas-vindas</figcaption></figure>
+        <figure><img src="prints/app/02-localizacao.jpg" alt="App: pedido de localização" loading="lazy"><figcaption>Localização</figcaption></figure>
+        <figure><img src="prints/app/04-grade-como.jpg" alt="App: como trago sua grade" loading="lazy"><figcaption>Escolhi "Digitar"…</figcaption></figure>
+        <figure><img src="prints/app/05-grade-confere-li-a-foto.jpg" alt="App: Li a foto" loading="lazy"><figcaption>…e ele "leu a foto"</figcaption></figure>
+      </div></div>
+  </div>
+</section>
+
+<section class="secao">
+  <header><span class="rotulo">Ícones e barra</span><h2>As ações ilustradas pesam, e a barra deixa o conteúdo vazar</h2>
+    <p>O Figma tem três famílias de ícones: badges com pastilha, ações ilustradas sem pastilha e abas em traço de 2 px. O app usa as três como pede o desenho. O peso vem das ações ilustradas: o voltar vira um "‹" de contorno duplo, o GPS é uma mira de quatro hastes, e o microfone fica numa pastilha dentro de outra. A própria decisão "Ícones da barra" do Figma escolheu o traço de 2 px, e as ações seguem o mesmo caminho. A barra flutua no Figma e no app, mas no app o conteúdo passa por baixo dela.</p></header>
+  <div class="comparar">
+    <div class="lado figma"><span class="rotulo"><i class="ponto"></i>Figma</span>
+      <figure><img src="prints/figma/icones-acoes.png" alt="Figma: ícones de ação ilustrados" loading="lazy"><figcaption>7 · Ações (base 24 px): passam para traço simples</figcaption></figure></div>
+    <div class="lado app"><span class="rotulo"><i class="ponto"></i>App</span>
+      <div class="tiras">
+        <figure><img src="prints/app/16-rota-escolher-partida.jpg" alt="App: GPS e lupa ilustrados" loading="lazy"><figcaption>GPS e lupa ilustrados</figcaption></figure>
+        <figure><img src="prints/app/07-folha-alta-compartilhar.jpg" alt="App: compartilhar verde grande e barra flutuante" loading="lazy"><figcaption>"Compartilhar" verde; barra flutuante</figcaption></figure>
+      </div></div>
+  </div>
+</section>
+
+<section class="secao">
+  <header><span class="rotulo">Milton vivo</span><h2>O Milton refeito em 3D, com animação para tudo</h2>
+    <p>Hoje ele é só a cabeça em SVG, com 6 expressões, piscando, mexendo as orelhas e seguindo o dedo com os olhos. A proposta é um modelo 3D em Three.js no estilo do desenho: volumes arredondados, contorno marrom e borda creme (toon). A cabeça fica na barra e nos cartões. O corpo inteiro aparece quando o contexto pede: andando na rota, apontando um botão, comemorando, no carregamento. Sempre 3D, inclusive no celular.</p></header>
+  <div class="tabela"><table>
+    <thead><tr><th>Momento</th><th>Gesto</th><th>Corte</th></tr></thead>
+    <tbody>
+      <tr><td>Ocioso</td><td>Respira, pisca, mexe as orelhas, olha em volta. À noite boceja e cochila.</td><td>Cabeça</td></tr>
+      <tr><td>Toque numa aba</td><td>Vira para a aba escolhida e pula de leve.</td><td>Cabeça</td></tr>
+      <tr><td>Buscando ou pensando</td><td>Coça o queixo, bolhas sobem.</td><td>Cabeça</td></tr>
+      <tr><td>Resposta pronta</td><td>Sorri, levanta a pata e aponta o cartão.</td><td>Corpo</td></tr>
+      <tr><td>Ouvindo e falando</td><td>Põe o fone e inclina a cabeça; a boca acompanha o volume da voz.</td><td>Cabeça</td></tr>
+      <tr><td>Rota</td><td>Anda sobre o trajeto no mapa 3D e aponta a próxima curva.</td><td>Corpo</td></tr>
+      <tr><td>Chegou</td><td>Comemora com um pulo e confete curto.</td><td>Corpo</td></tr>
+      <tr><td>Avaliou</td><td>Faz a cara escolhida e agradece.</td><td>Corpo</td></tr>
+      <tr><td>Erro ou sem internet</td><td>Gota de suor, orelhas baixas.</td><td>Cabeça</td></tr>
+      <tr><td>Carregando o app</td><td>Cena curta: arruma o mapa, rega uma planta, lê a grade.</td><td>Corpo</td></tr>
+    </tbody>
+  </table></div>
+  <div class="bloco">
+    <h3>Como fazer</h3>
+    <ul class="achados">
+      <li><span class="marca m-ok">Modelo</span>Capivara modelada a partir do desenho do Figma, com esqueleto (cabeça, orelhas, mandíbula, pálpebras, patas) e expressões, em glTF comprimido.</li>
+      <li><span class="marca m-ok">Visual</span>Material toon com 2 a 3 tons da paleta, contorno marrom por casca invertida e borda creme para separar do fundo escuro.</li>
+      <li><span class="marca m-ok">Gestos</span>Clipes (andar, pular, apontar, comemorar, cochilar, ouvir) misturados em tempo real; olhar e cabeça seguem o dedo e o alvo da tela.</li>
+      <li><span class="marca m-ok">Cena</span>Um canvas transparente único sobre a interface para barra e folhas; na rota, o Milton entra na cena do mapa. Os humores que o app já emite viram gestos.</li>
+      <li><span class="marca m-alerta m-orfa">Risco</span>Ainda não há modelo 3D. A primeira versão pode ser montada no código, com formas suavizadas e o mesmo material, para validar gestos e desempenho no celular enquanto o modelo final é feito.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="secao">
+  <header><span class="rotulo">Implementado em 28/11</span><h2>O que já está no app</h2>
+    <p>As quatro fases entraram na mesma sessão. O detalhe está em docs/usabilidade/relatorio.md.</p></header>
+  <ul class="achados">
+    <li><span class="marca m-ok">Navegação</span>Barra colada embaixo. Folha Destino ao tocar no prédio, com o interior só em "Ver por dentro". Meia-tela da sala do Figma ligada à folha aberta. Meias-telas do tamanho do conteúdo. Seletor de andar em lajes animadas. Busca agrupada. Conversa no visual novo. RU com o cardápio primeiro. Abertura sobre o mapa 3D, com tema e modo leve.</li>
+    <li><span class="marca m-ok">Ícones</span>Ações em traço de 2 px e setas de manobra corretas na rota.</li>
+    <li><span class="marca m-ok">Avaliação</span>Meia-folha com as caras do Milton sobre o mapa. Pedidos na hora certa (aula, evento, almoço perto do RU), no máximo 1 por dia, com Pular. Guardada no celular quando o site não tem contas.</li>
+    <li><span class="marca m-ok">Fotos</span>Câmera na busca (cartaz, sala ou prato), "tirei foto de um cartaz" pelo Milton e pinos de evento no mapa.</li>
+    <li><span class="marca m-ok">Grade</span>Digitada e guardada no celular. Alimenta a próxima aula e a rota.</li>
+    <li><span class="marca m-ok">Milton 3D</span>Capivara de pelúcia com pelo, 7 humores e 9 gestos. Na barra, no carregamento (andando num mini-campus), na rota do mapa e nas comemorações.</li>
+    <li><span class="marca m-bug">Antes</span>Duas falhas de teste já existiam no último commit: rotas acessíveis até a quadra em obras e o teste do RU fechado no sábado.</li>
+  </ul>
+</section>
+
+<section class="secao">
+  <header><span class="rotulo">Plano</span><h2>Navegação, depois o que falta do Figma, depois o Milton 3D</h2></header>
+  <div class="fases">
+    <div class="fase"><h3>Limpar a casa</h3><ul>
+      <li>Barra colada embaixo; conteúdo para antes dela; "Milton" em negrito só quando ativo.</li>
+      <li>Ícones de ação em traço de 2 px.</li>
+      <li>Tirar da vista: ajustes de desenvolvimento, Coleta, lista de prédios, "Compartilhar onde estou", "Fotografar", "Aparência".</li>
+      <li>Modo leve desligado; exemplos só com ?prototipo=1.</li>
+      <li>Textos fixos do Figma viram condicionais.</li>
+      <li>Bugs: seta da manobra, "Ver tudo", busca de partida, "Editar" da grade, "Li o cartaz!" sem voltar.</li>
+    </ul></div>
+    <div class="fase"><h3>Um só jeito de navegar</h3><ul>
+      <li>Toque em prédio abre o Destino; o interior fica em "Ver por dentro", com rótulos limitados.</li>
+      <li>Toque em sala abre a folha nova; a antiga sai.</li>
+      <li>Lugar em folha, seção em tela com barra, fluxo curto em meia-folha; voltar e fechar sempre no mesmo lugar.</li>
+      <li>Conversa do Milton no visual do Figma.</li>
+      <li>RU com cardápio primeiro.</li>
+      <li>Busca com distância, nota e Milton.</li>
+    </ul></div>
+    <div class="fase"><h3>O que falta do Figma</h3><ul>
+      <li>Avaliação na hora certa com as caras do Milton.</li>
+      <li>Foto da sala, foto do prato, câmera na busca, cartaz pelo Milton, pin de evento no mapa, capa com o cartaz.</li>
+      <li>Disciplina ligada à próxima aula.</li>
+      <li>Primeira abertura com mapa 3D, tema e modo leve.</li>
+    </ul></div>
+    <div class="fase"><h3>Milton 3D</h3><ul>
+      <li>Prova montada no código, medida no celular.</li>
+      <li>Tela de carregamento com o Milton.</li>
+      <li>Modelo final com esqueleto e expressões.</li>
+      <li>Cabeça na barra, corpo no mapa, nas folhas, na conversa e na voz.</li>
+    </ul></div>
+  </div>
+</section>
+
+</main>
+
+<dialog id="ampliar" aria-label="Imagem ampliada"><img id="ampliar-img" alt=""></dialog>
+<script>
+(function () {
+  var d = document.getElementById('ampliar'), im = document.getElementById('ampliar-img');
+  if (!d || typeof d.showModal !== 'function') return;
+  document.querySelectorAll('figure img').forEach(function (img) {
+    img.tabIndex = 0;
+    var abrir = function () { im.src = img.src; im.alt = img.alt; d.showModal(); };
+    img.addEventListener('click', abrir);
+    img.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); } });
+  });
+  d.addEventListener('click', function () { d.close(); });
+})();
+</script>

@@ -1,10 +1,16 @@
-/* 02 · Grade (Figma 38:998): Qual seu curso? · Como trago sua grade? · Confere sua quinta?
-   Protótipo: a leitura do comprovante ainda não existe no coleta; a grade lida é de exemplo. */
-import {useState} from 'react';
-import {Botao, BotaoRedondo, Contador, DicaMilton, Milton, Opcao, Progresso} from '../../ui/componentes.tsx';
-import {CURSOS, GRADE_QUINTA} from '../dados.ts';
+/* 02 · Grade (Figma 38:998): Qual seu curso? · Como trago sua grade? · Sua semana.
+   A grade é digitada e fica no aparelho (app/grade.ts). Ler foto ou PDF do SIGAA ainda não
+   existe: essas opções só aparecem no modo protótipo, para não prometer o que não acontece.
+   Cada texto acompanha a escolha feita (antes, "Li a foto" aparecia mesmo ao digitar). */
+import {useEffect, useState} from 'react';
+import {Botao, BotaoRedondo, Chip, Contador, Folha, Milton, Opcao, Progresso} from '../../ui/componentes.tsx';
+import {Icone} from '../../ui/Icone.tsx';
+import {CURSOS} from '../dados.ts';
 import {irPara, voltar} from '../navegacao.ts';
 import {CHAVES, useGuardado} from '../armazem.ts';
+import {PROTOTIPO} from '../prototipo.ts';
+import {CHAVE_GRADE, DIAS, type AulaGrade} from '../grade.ts';
+import {procurarSalas, type SalaIndice} from '../../shared/salas.ts';
 
 function Passo({passo, titulo, subtitulo, children, rodape}: {passo: number; titulo: string; subtitulo?: React.ReactNode; children: React.ReactNode; rodape: React.ReactNode}) {
   return (
@@ -23,61 +29,121 @@ function Passo({passo, titulo, subtitulo, children, rodape}: {passo: number; tit
 }
 
 function Curso() {
-  const [curso, setCurso] = useGuardado(CHAVES.curso, {nome: CURSOS[0], semestre: 5});
+  const [curso, setCurso] = useGuardado<{nome: string; semestre: number} | null>(CHAVES.curso, null);
+  const atual = curso || {nome: '', semestre: 1};
   return (
-    <Passo passo={0} titulo="Qual seu curso?" rodape={<Botao bloco onClick={() => irPara('grade/como')}>Continuar</Botao>}
-           subtitulo={<>
-             <DicaMilton className="dica--legenda" tamanho={28}>Pelo seu e-mail da UnB, parece Eng. de Software. Já marquei.</DicaMilton>
-             <p className="t-pequeno">Pra eu achar suas salas e os eventos do seu curso.</p>
-           </>}>
+    <Passo passo={0} titulo="Qual seu curso?" subtitulo="Pra eu achar suas salas e os eventos do seu curso."
+      rodape={<><Botao bloco disabled={!atual.nome} onClick={() => irPara('grade/como')}>Continuar</Botao><Botao tipo="texto" onClick={() => irPara('grade/como')}>Pular</Botao></>}>
       <div className="lista-opcoes" role="radiogroup" aria-label="Curso">
         {CURSOS.map((c) => (
-          <button key={c} type="button" role="radio" aria-checked={curso.nome === c} className={`opcao opcao--simples ${curso.nome === c ? 'opcao--ativa' : ''}`}
-                  onClick={() => setCurso({...curso, nome: c})}>
+          <button key={c} type="button" role="radio" aria-checked={atual.nome === c} className={`opcao opcao--simples ${atual.nome === c ? 'opcao--ativa' : ''}`}
+                  onClick={() => setCurso({...atual, nome: c})}>
             <span className="opcao-texto"><strong>{c}</strong></span>
           </button>
         ))}
       </div>
-      <Contador rotulo="Semestre" valor={curso.semestre} min={1} max={12} sufixo="º" aoMudar={(v) => setCurso({...curso, semestre: v})} />
+      <Contador rotulo="Semestre" valor={atual.semestre} min={1} max={12} sufixo="º" aoMudar={(v) => setCurso({...atual, semestre: v})} />
     </Passo>
   );
 }
 
 function ComoTrazer() {
-  const [modo, setModo] = useState('foto');
+  const [modo, setModo] = useState('digitar');
   return (
     <Passo passo={1} titulo="Como trago sua grade?" subtitulo="Com ela eu aviso da próxima aula e já deixo a rota pronta."
-           rodape={<><Botao bloco onClick={() => irPara('grade/confere')}>Continuar</Botao><Botao tipo="texto" onClick={() => irPara('', {substituir: true})}>Agora não</Botao></>}>
+           rodape={<><Botao bloco onClick={() => irPara('grade/semana')}>Continuar</Botao><Botao tipo="texto" onClick={() => irPara('', {substituir: true})}>Agora não</Botao></>}>
       <div className="lista-opcoes">
-        <Opcao figura="grade/foto" titulo="Foto ou print" texto="Print ou foto da tela do SIGAA." ativo={modo === 'foto'} onClick={() => setModo('foto')} />
-        <Opcao figura="grade/documento" titulo="Enviar documento" texto="Histórico, comprovante de matrícula ou qualquer PDF com a grade." ativo={modo === 'doc'} onClick={() => setModo('doc')} />
-        <Opcao figura="grade/digitar" titulo="Digitar disciplinas" texto="Eu completo salas e horários." ativo={modo === 'digitar'} onClick={() => setModo('digitar')} />
+        <Opcao figura="grade/digitar" titulo="Digitar disciplinas" texto="Nome, dias, horário e sala. Eu acho a sala no mapa." ativo={modo === 'digitar'} onClick={() => setModo('digitar')} />
+        {PROTOTIPO && <Opcao figura="grade/foto" titulo="Foto ou print" texto="Print ou foto da tela do SIGAA. (protótipo)" ativo={modo === 'foto'} onClick={() => setModo('foto')} />}
+        {PROTOTIPO && <Opcao figura="grade/documento" titulo="Enviar documento" texto="Comprovante de matrícula em PDF. (protótipo)" ativo={modo === 'doc'} onClick={() => setModo('doc')} />}
       </div>
-      <p className="nota-sutil">Eu só pego disciplinas, turmas e horários. Notas e dados pessoais do documento são descartados e o arquivo não fica salvo.</p>
+      <p className="nota-sutil">A grade fica só neste celular. Dá pra ver e apagar no Perfil, em "O que o Milton sabe de você".</p>
     </Passo>
   );
 }
 
-function Confere() {
+const novaAula = (): AulaGrade => ({id: Math.random().toString(36).slice(2, 9), nome: '', dias: [], inicio: '08:00', fim: '09:50', predio: '', sala: '', local: ''});
+
+/** Folha de editar uma aula: nome, dias, horário e a sala (procurada nas plantas). */
+function EditarAula({aula, aoSalvar, aoApagar, aoFechar}: {aula: AulaGrade; aoSalvar: (a: AulaGrade) => void; aoApagar?: () => void; aoFechar: () => void}) {
+  const [a, setA] = useState(aula);
+  const [busca, setBusca] = useState(aula.local);
+  const [achadas, setAchadas] = useState<SalaIndice[]>([]);
+  useEffect(() => {
+    let vivo = true;
+    if (!busca.trim() || busca === a.local) { setAchadas([]); return; }
+    void procurarSalas(busca, 6).then((r) => { if (vivo) setAchadas(r); });
+    return () => { vivo = false; };
+  }, [busca, a.local]);
+  const pronta = a.nome.trim() && a.dias.length && a.inicio;
   return (
-    <Passo passo={2} titulo="Confere sua quinta?" subtitulo="Li a foto. Toque para corrigir o que estiver errado."
-           rodape={<Botao bloco onClick={() => irPara('', {substituir: true})}>Tá certo</Botao>}>
-      <ul className="lista-aulas">
-        {GRADE_QUINTA.map((a) => (
-          <li key={a.hora} className="aula-linha">
-            <span className="hora-badge">{a.hora}</span>
-            <span className="linha-texto"><strong>{a.nome}</strong><small>{a.local}</small></span>
-            <button type="button" className="link-acao">Editar</button>
-          </li>
-        ))}
-      </ul>
-      <div className="nota-milton"><Milton tamanho={36} seguir={false} /><p>Vou te avisar 15 min antes, com a rota pronta.</p></div>
+    <Folha aberta aoFechar={aoFechar} rotulo="Aula">
+      <h2 className="t-h1">{aula.nome ? 'Editar aula' : 'Nova aula'}</h2>
+      <label className="campo-rotulo">Disciplina
+        <input className="campo" value={a.nome} placeholder="Ex.: Estruturas de Dados" maxLength={80} autoFocus onChange={(e) => setA({...a, nome: e.target.value})} />
+      </label>
+      <div className="campo-rotulo" role="group" aria-label="Dias">Dias
+        <div className="chips">{[1, 2, 3, 4, 5, 6].map((d) => (
+          <Chip key={d} className="chip-contorno" ativo={a.dias.includes(d)} onClick={() => setA({...a, dias: a.dias.includes(d) ? a.dias.filter((x) => x !== d) : [...a.dias, d].sort()})}>{DIAS[d]}</Chip>
+        ))}</div>
+      </div>
+      <div className="campos-dupla">
+        <label className="campo-rotulo">Começa<input className="campo" type="time" value={a.inicio} onChange={(e) => setA({...a, inicio: e.target.value})} /></label>
+        <label className="campo-rotulo">Termina<input className="campo" type="time" value={a.fim} onChange={(e) => setA({...a, fim: e.target.value})} /></label>
+      </div>
+      <label className="campo-rotulo">Sala
+        <input className="campo" value={busca} placeholder="Ex.: I1, sala 12, LAB 3" onChange={(e) => { setBusca(e.target.value); setA({...a, local: e.target.value, predio: '', sala: ''}); }} />
+      </label>
+      {achadas.length > 0 && (
+        <ul className="sugestoes-sala" role="listbox" aria-label="Salas encontradas">
+          {achadas.map((s) => (
+            <li key={s.predio + s.codigo}><button type="button" role="option" aria-selected={a.sala === s.codigo && a.predio === s.predio}
+              onClick={() => { const local = `${s.predioNome} · ${s.nome}`; setA({...a, predio: s.predio, sala: s.codigo, local}); setBusca(local); setAchadas([]); }}>
+              <strong>{s.nome}</strong><small>{s.predioNome} · {s.andar}</small></button></li>
+          ))}
+        </ul>
+      )}
+      {a.local && !a.sala && <p className="t-legenda">Não achei no mapa ainda. Fica com o nome que você escreveu.</p>}
+      <Botao bloco disabled={!pronta} onClick={() => aoSalvar(a)}>Salvar</Botao>
+      {aoApagar && <Botao tipo="texto" onClick={aoApagar}>Apagar esta aula</Botao>}
+    </Folha>
+  );
+}
+
+function Semana() {
+  const [grade, setGrade] = useGuardado<AulaGrade[]>(CHAVE_GRADE, []);
+  const [editando, setEditando] = useState<AulaGrade | null>(null);
+  const salvar = (a: AulaGrade) => { setGrade(grade.some((x) => x.id === a.id) ? grade.map((x) => (x.id === a.id ? a : x)) : [...grade, a]); setEditando(null); };
+  const porDia = [1, 2, 3, 4, 5, 6].map((d) => ({d, aulas: grade.filter((a) => a.dias.includes(d)).sort((x, y) => x.inicio.localeCompare(y.inicio))})).filter((x) => x.aulas.length);
+  return (
+    <Passo passo={2} titulo="Sua semana" subtitulo={grade.length ? 'Toque numa aula para corrigir.' : 'Adicione as disciplinas do semestre. Leva um minuto.'}
+      rodape={<Botao bloco onClick={() => irPara('', {substituir: true})}>{grade.length ? 'Pronto' : 'Fazer depois'}</Botao>}>
+      {porDia.map(({d, aulas}) => (
+        <section key={d} className="dia-grade">
+          <h2 className="rotulo-secao">{DIAS[d]}</h2>
+          <ul className="lista-aulas">
+            {aulas.map((a) => (
+              <li key={a.id + d}>
+                <button type="button" className="aula-linha aula-linha--botao" onClick={() => setEditando(a)}>
+                  <span className="hora-badge">{a.inicio}</span>
+                  <span className="linha-texto"><strong>{a.nome}</strong><small>{a.local || 'Sala não informada'}</small></span>
+                  <Icone nome="acoes/editar" tamanho={18} className="item-seta" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      <Botao tipo="secundario" bloco icone="acoes/aproximar" onClick={() => setEditando(novaAula())}>Adicionar aula</Botao>
+      {grade.length > 0 && <div className="nota-milton"><Milton tamanho={36} seguir={false} /><p>Mostro a próxima aula no mapa, com a rota pronta.</p></div>}
+      {editando && <EditarAula aula={editando} aoFechar={() => setEditando(null)} aoSalvar={salvar}
+        aoApagar={grade.some((x) => x.id === editando.id) ? () => { setGrade(grade.filter((x) => x.id !== editando.id)); setEditando(null); } : undefined} />}
     </Passo>
   );
 }
 
 export function Grade({tela}: {tela: string}) {
   if (tela === 'grade/como') return <ComoTrazer />;
-  if (tela === 'grade/confere') return <Confere />;
+  if (tela === 'grade/semana' || tela === 'grade/confere') return <Semana />;
   return <Curso />;
 }

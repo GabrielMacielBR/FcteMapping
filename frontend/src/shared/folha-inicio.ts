@@ -21,5 +21,5 @@ export function alturaDoConteudo(teto = .62): number {
   const vista = [...corpo.children].find((c) => c instanceof HTMLElement && !c.hidden && c.classList.contains('cp-view')) as HTMLElement | undefined;
   const cabeca = corpo.getBoundingClientRect().top - painel.getBoundingClientRect().top;
   const alto = (vista?.scrollHeight ?? corpo.scrollHeight) + cabeca + 16;
-  return Math.round(Math.max(220, Math.min(innerHeight * teto, alto)));
+  return Math.round(Math.max(160, Math.min(innerHeight * teto, alto)));
 }

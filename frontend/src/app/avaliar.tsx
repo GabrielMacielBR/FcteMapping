@@ -4,13 +4,19 @@
 import {useState} from 'react';
 import {Botao, Folha, Milton} from '../ui/componentes.tsx';
 import {contaDisponivel, enviarAvaliacao, entrarComGoogle, useConta, type NovaAvaliacao} from './conta.ts';
-import {gravar} from './armazem.ts';
+import {gravar, ler} from './armazem.ts';
 import {irPara} from './navegacao.ts';
 
 export const NOTA_DO_ROSTO = {ruim: 1, ok: 3, bom: 5} as const;
 export const CHAVE_ULTIMA = 'fcte-ultima-avaliacao';
 
-export function useEnviarAvaliacao(depois = 'local/obrigado') {
+/** Avaliações guardadas no aparelho quando o site não tem as contas ligadas (Supabase). */
+export const CHAVE_LOCAIS = 'fcte-avaliacoes-locais';
+export interface AvaliacaoLocal extends NovaAvaliacao {criado_em: string}
+export const avaliacoesLocais = () => ler<AvaliacaoLocal[]>(CHAVE_LOCAIS, []);
+
+/** `depois`: tela que abre ao terminar (null: fica onde está e chama `aoConcluir`). */
+export function useEnviarAvaliacao(depois: string | null = 'local/obrigado', aoConcluir?: (resultado: string) => void) {
   const {usuario} = useConta();
   const [pedirLogin, setPedirLogin] = useState<NovaAvaliacao | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -18,11 +24,22 @@ export function useEnviarAvaliacao(depois = 'local/obrigado') {
 
   const concluir = (resultado: string, a: NovaAvaliacao) => {
     gravar(CHAVE_ULTIMA, {resultado, alvo_tipo: a.alvo_tipo, alvo_id: a.alvo_id});
-    irPara(depois, {substituir: true});
+    gravar('fcte-ultimo-pedido', new Date().toDateString());
+    dispatchEvent(new CustomEvent('milton-humor', {detail: 'feliz'}));
+    aoConcluir?.(resultado);
+    if (depois) irPara(depois, {substituir: true});
   };
   const enviar = async (a: NovaAvaliacao) => {
     setErro('');
-    if (!contaDisponivel) { concluir('prototipo', a); return; }
+    if (!contaDisponivel) {
+      // Sem contas neste site: guarda no aparelho (aparece em Suas contribuições).
+      const locais = avaliacoesLocais();
+      const hoje = new Date().toDateString();
+      if (locais.some((x) => x.alvo_tipo === a.alvo_tipo && x.alvo_id === a.alvo_id && new Date(x.criado_em).toDateString() === hoje)) { concluir('repetida', a); return; }
+      gravar(CHAVE_LOCAIS, [{...a, criado_em: new Date().toISOString()}, ...locais].slice(0, 200));
+      concluir('local', a);
+      return;
+    }
     if (!usuario) { setPedirLogin(a); return; }
     setEnviando(true);
     try { concluir(await enviarAvaliacao(a), a); }
@@ -31,7 +48,7 @@ export function useEnviarAvaliacao(depois = 'local/obrigado') {
   };
   const folhaLogin = (
     <EntrarGoogle aberta={pedirLogin !== null} aoFechar={() => setPedirLogin(null)}
-      aoEntrar={() => { if (pedirLogin) void entrarComGoogle({tipo: 'avaliacao', avaliacao: pedirLogin, depois}).catch(() => setErro('Não consegui abrir o login do Google.')); }} />
+      aoEntrar={() => { if (pedirLogin) void entrarComGoogle({tipo: 'avaliacao', avaliacao: pedirLogin, depois: depois || 'local/obrigado'}).catch(() => setErro('Não consegui abrir o login do Google.')); }} />
   );
   return {enviar, enviando, erro, folhaLogin};
 }

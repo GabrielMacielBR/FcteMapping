@@ -17,7 +17,9 @@
   <!-- Abertura: a logo aparece na hora (só CSS) e some quando o mapa está pronto. -->
   <div id="abertura" class="ab" role="status" aria-live="polite">
     <div class="ab-centro">
-      <svg class="ab-marca" viewBox="0 0 32 32" aria-hidden="true"><rect class="fundo" width="32" height="32" rx="9"/><rect class="borda" x=".6" y=".6" width="30.8" height="30.8" rx="8.4"/><path class="predio" d="M9 21.5V12l7-3.8 7 3.8v9.5"/><path class="porta" d="M13.2 21.5v-5h5.6v5"/></svg>
+      <!-- O Milton andando no mini-campus (3D, src/milton3d) enquanto o mapa carrega; até o 3D
+           chegar, o desenho do Figma. -->
+      <span id="ab-milton" class="ab-milton" aria-hidden="true"><img src="/src/ui/figma/milton/feliz.svg" width="120" height="120" alt=""></span>
       <div class="ab-nome"><strong>Campus FCTE</strong><small>UnB · Gama</small></div>
       <div class="ab-barra" aria-hidden="true"><i id="abertura-barra"></i></div>
       <p id="abertura-texto" class="ab-texto">Carregando o campus…</p>
@@ -35,25 +37,29 @@
   <!-- Topo: busca com o Milton, atalhos e, dentro de um prédio, os andares. -->
   <header class="cp-top">
     <button id="busca-voltar" class="cp-busca-voltar" type="button" aria-label="Voltar" hidden>
-      <img class="icone-figma" src="/src/ui/figma/acoes/voltar.svg" alt="" aria-hidden="true">
+      <svg class="ic-linha" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7"/></svg>
     </button>
     <div class="cp-search">
       <span id="milton-busca" class="cp-search-milton" aria-hidden="true"></span>
       <input id="busca" type="search" placeholder="Para onde vamos?" autocomplete="off" enterkeyhint="search"
              role="combobox" aria-expanded="false" aria-controls="resultados" aria-autocomplete="list" aria-label="Buscar prédio, sala ou serviço">
+      <!-- Câmera (28/11): cartaz de evento, foto de sala ou do prato; o Milton sugere o que é. -->
+      <button id="camera-busca" class="cp-search-mic cp-search-camera" type="button" aria-label="Tirar uma foto: cartaz, sala ou prato">
+        <svg class="ic-linha" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 8h3l1.6-2.4h6.8L17 8h3v11H4z"/><circle cx="12" cy="13.2" r="3.4"/></svg>
+      </button>
       <button id="falar" class="cp-search-mic" type="button" aria-label="Falar para onde quer ir" aria-pressed="false" hidden>
-        <img class="icone-figma" src="/src/ui/figma/acoes/microfone.svg" alt="" aria-hidden="true">
+        <svg class="ic-linha" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg>
       </button>
       <button id="limpar" class="cp-search-clear" type="button" aria-label="Limpar busca" hidden>
-        <img class="icone-figma" src="/src/ui/figma/acoes/fechar.svg" alt="" aria-hidden="true">
+        <svg class="ic-linha" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
     <div id="atalhos" class="cp-quick" role="group" aria-label="Encontrar no campus"></div>
     <nav id="dentro" class="cp-inside" aria-label="Prédio aberto" hidden>
       <button id="sair" class="cp-inside-back" type="button" aria-label="Sair do prédio e voltar ao campus">
-        <img class="icone-figma" src="/src/ui/figma/acoes/voltar.svg" alt="" aria-hidden="true">
+        <svg class="ic-linha" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7"/></svg>
       </button>
-      <strong id="dentro-nome" class="cp-inside-name"></strong>
+      <span class="cp-inside-texto"><strong id="dentro-nome" class="cp-inside-name"></strong><small id="dentro-andar" class="cp-inside-andar"></small></span>
       <div id="andares" class="cp-floors" role="group" aria-label="Andar"></div>
     </nav>
   </header>
@@ -62,33 +68,33 @@
   <div class="cp-fabs" aria-label="Controles do mapa">
     <div class="cp-ferramentas cp-zoom" role="group" aria-label="Zoom">
       <button id="zoom-mais" class="cp-ferr" type="button" aria-label="Aproximar" title="Aproximar">
-        <img class="icone-figma" src="/src/ui/figma/acoes/aproximar.svg" alt="" aria-hidden="true">
+        <svg class="ic-linha" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>
       </button>
       <button id="zoom-menos" class="cp-ferr" type="button" aria-label="Afastar" title="Afastar">
-        <img class="icone-figma" src="/src/ui/figma/acoes/afastar.svg" alt="" aria-hidden="true">
+        <svg class="ic-linha" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/></svg>
       </button>
     </div>
     <div class="cp-ferramentas" role="group" aria-label="Vista">
       <button id="bussola" class="cp-ferr" type="button" aria-label="Norte e vista do campus inteiro" title="Ver o campus inteiro">
-        <img class="icone-figma" src="/src/ui/figma/acoes/bussola.svg" alt="" aria-hidden="true">
+        <svg class="ic-linha" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 5.5l2.4 6.5H9.6z" fill="currentColor"/><path d="M9.6 12h4.8L12 18.5z"/></svg>
       </button>
       <button id="perspectiva" class="cp-ferr cp-ferr-txt" type="button" aria-pressed="true" aria-label="Alternar 3D e vista de cima" title="3D ou vista de cima">3D</button>
       <button id="interiores" class="cp-ferr" type="button" aria-pressed="true" aria-label="Mostrar o interior dos prédios ao aproximar" title="Interior dos prédios ao aproximar">
-        <img class="icone-figma" src="/src/ui/figma/acoes/interior.svg" alt="" aria-hidden="true">
+        <svg class="ic-linha" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 20.5V4.5h11v16M3 20.5h18"/><path d="M13 12.5h.01"/></svg>
       </button>
       <button id="tema" class="cp-ferr" type="button" aria-pressed="false" aria-label="Modo escuro" title="Modo escuro">
-        <img class="icone-figma lua" src="/src/ui/figma/acoes/modo-escuro.svg" alt="" aria-hidden="true">
+        <svg class="ic-linha lua" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19.5 14.5A8 8 0 019.5 4.5a8 8 0 1010 10z"/></svg>
         <img class="icone-figma sol" src="/src/ui/figma/clima/sol.svg" alt="" aria-hidden="true">
       </button>
     </div>
     <div class="cp-ferramentas" role="group" aria-label="Configurações">
       <button id="config" class="cp-ferr" type="button" aria-haspopup="dialog" aria-controls="config-painel" aria-label="Configurações" title="Configurações">
-        <img class="icone-figma" src="/src/ui/figma/acoes/configuracoes.svg" alt="" aria-hidden="true">
+        <svg class="ic-linha" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.3M12 18.2v2.3M3.5 12h2.3M18.2 12h2.3M6 6l1.6 1.6M16.4 16.4L18 18M6 18l1.6-1.6M16.4 7.6L18 6"/></svg>
       </button>
     </div>
     <div class="cp-ferramentas" role="group" aria-label="Localização">
       <button id="localizar" class="cp-ferr" type="button" aria-pressed="false" aria-label="Mostrar onde estou" title="Onde estou">
-        <img class="icone-figma" src="/src/ui/figma/acoes/minha-localizacao.svg" alt="" aria-hidden="true">
+        <svg class="ic-linha" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 4L4 11l7 2 2 7z"/></svg>
       </button>
     </div>
   </div>
@@ -139,13 +145,10 @@
           </a>
           <div id="hoje-extra" class="hoje-extra"></div>
         </div>
-        <button id="compartilhar-local" class="cp-share-me" type="button">
-          <span class="ico" aria-hidden="true"><img class="icone-figma" src="/src/ui/figma/acoes/compartilhar.svg" alt="" aria-hidden="true"></span>
-          <span class="txt"><strong>Compartilhar onde estou</strong><small>Manda um link com seu ponto no campus</small></span>
-        </button>
-        <h3 class="cp-h">Prédios com mapa por dentro</h3>
-        <ul id="lista-predios" class="cp-list"></ul>
-        <p class="cp-foot">Outros prédios aparecem no mapa. Toque num deles para ver os dados.</p>
+        <!-- Lista de prédios e "compartilhar onde estou" saíram da folha inicial (28/11): os prédios
+             ficam no mapa e na busca; compartilhar fica no destino e na rota. -->
+        <button id="compartilhar-local" type="button" hidden></button>
+        <ul id="lista-predios" hidden></ul>
       </div>
 
       <!-- Resultados da busca ou de um atalho -->
@@ -153,7 +156,7 @@
         <div id="busca-filtros" class="cp-filtros" role="group" aria-label="Filtrar resultados" hidden></div>
         <div class="cp-view-head">
           <button id="lista-voltar" class="cp-back" type="button" aria-label="Voltar">
-            <img class="icone-figma" src="/src/ui/figma/acoes/voltar.svg" alt="" aria-hidden="true">
+            <svg class="ic-linha" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7"/></svg>
           </button>
           <h3 id="lista-titulo" class="cp-h"></h3>
         </div>
@@ -164,61 +167,57 @@
       <article id="v-detalhe" class="cp-view" hidden aria-labelledby="d-nome">
         <div class="cp-view-head">
           <button id="detalhe-voltar" class="cp-back" type="button" aria-label="Voltar">
-            <img class="icone-figma" src="/src/ui/figma/acoes/voltar.svg" alt="" aria-hidden="true">
+            <svg class="ic-linha" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7"/></svg>
           </button>
           <span id="d-tipo" class="u-tag"></span>
           <button id="detalhe-fechar" class="cp-back cp-close" type="button" aria-label="Fechar">
-            <img class="icone-figma" src="/src/ui/figma/acoes/fechar.svg" alt="" aria-hidden="true">
+            <svg class="ic-linha" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>
           </button>
         </div>
-        <!-- Figma 11:454 (Destino): Milton apontando, nome, uma linha de dados, dica e
-             "Me leva lá" + "Detalhes"; o resto das ações abre em Detalhes. -->
+        <!-- Figma 11:454 (Destino) e 73:7742 (Sala · meia-tela): badge do lugar, nome, uma linha de
+             dados, a dica do Milton, a ação principal e uma linha de ações secundárias.
+             Prédio: "Me leva lá" + Ver por dentro, Perguntar, Enviar. Sala: "Rota até aqui" +
+             Avaliações · Avaliar · Tirar foto (React, #detalhe-extra) e "Abrir ficha". -->
         <div class="cp-destino">
-          <span id="d-avatar" class="cp-destino-avatar" aria-hidden="true"><img class="icone-figma" src="/src/ui/figma/milton/apontando.svg" alt=""></span>
+          <span id="d-avatar" class="cp-destino-avatar" aria-hidden="true"></span>
           <div class="cp-destino-texto">
+            <small id="d-rotulo" class="cp-rotulo"></small>
             <h2 id="d-nome" class="cp-title"></h2>
             <ul id="d-fatos" class="cp-facts"></ul>
           </div>
+          <span id="d-nota-chip" class="nota-chip" hidden></span>
         </div>
-        <div id="detalhe-extra"></div>
+        <p id="d-dica" class="cp-dica" hidden><span id="d-dica-milton" class="cp-dica-milton" aria-hidden="true"></span><span id="d-dica-texto"></span></p>
         <div class="cp-destino-acoes">
           <button id="d-rota" class="u-btn u-btn--principal u-btn--bloco" type="button" hidden>
             <span class="rotulo">Me leva lá</span>
           </button>
-          <button id="d-detalhes" class="u-btn" type="button" aria-expanded="false" aria-controls="d-mais">
-            <span class="rotulo">Detalhes</span>
-          </button>
         </div>
-        <div id="d-mais" class="cp-actions">
-          <button id="d-milton" class="u-btn u-btn--milton u-btn--bloco" type="button">
-            <span class="mi-ia" aria-hidden="true">IA</span>
-            <span class="rotulo">Perguntar ao Milton</span>
+        <div id="detalhe-extra"></div>
+        <!-- O motor MapLibre (alternativo, só no modo dev) ainda procura estes. -->
+        <div hidden><a id="d-fotografar" href="/coleta"></a><a id="d-coletar" href="/coleta"></a><p id="d-nota"></p><button id="d-detalhes" type="button"></button></div>
+        <div id="d-mais" class="cp-acoes-sec">
+          <button id="d-entrar" class="u-btn" type="button" hidden>
+            <svg class="ic-linha" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 20.5V4.5h11v16M3 20.5h18"/><path d="M13 12.5h.01"/></svg>
+            <span class="rotulo">Ver por dentro</span>
           </button>
-          <div class="cp-actions-row">
-            <button id="d-entrar" class="u-btn" type="button" hidden>
-              <img class="icone-figma" src="/src/ui/figma/acoes/interior.svg" alt="" aria-hidden="true">
-              <span class="rotulo">Ver por dentro</span>
-            </button>
-            <a id="d-fotografar" class="u-btn" href="/coleta" hidden>
-              <img class="icone-figma" src="/src/ui/figma/acoes/camera.svg" alt="" aria-hidden="true">
-              <span class="rotulo">Fotografar</span>
-            </a>
-            <a id="d-coletar" class="u-btn" href="/coleta" hidden>
-              <img class="icone-figma" src="/src/ui/figma/acoes/camera.svg" alt="" aria-hidden="true">
-              <span class="rotulo">Coletar aqui</span>
-            </a>
-            <button id="d-compartilhar" class="u-btn" type="button" hidden aria-label="Compartilhar">
-              <img class="icone-figma" src="/src/ui/figma/acoes/compartilhar.svg" alt="" aria-hidden="true">
-              <span class="rotulo">Enviar</span>
-            </button>
-          </div>
-          <a id="d-ficha" class="u-btn u-btn--fantasma u-btn--bloco" href="/planta" hidden><span class="rotulo"></span></a>
-          <a id="d-cardapio" class="u-btn u-btn--bloco" href="/ru" hidden>
-            <img class="icone-figma" src="/src/ui/figma/badges/ru.svg" alt="" aria-hidden="true">
-            <span class="rotulo">Ver o cardápio no prato</span>
+          <button id="d-ficha" class="u-btn" type="button" hidden>
+            <svg class="ic-linha" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
+            <span class="rotulo">Abrir ficha</span>
+          </button>
+          <button id="d-milton" class="u-btn" type="button" hidden>
+            <span id="d-milton-rosto" class="cp-btn-milton" aria-hidden="true"></span>
+            <span class="rotulo">Perguntar</span>
+          </button>
+          <a id="d-cardapio" class="u-btn" href="/?tela=ru" hidden>
+            <img class="icone-figma" src="/src/ui/figma/badges/ru.svg" width="20" height="20" alt="" aria-hidden="true">
+            <span class="rotulo">Cardápio</span>
           </a>
+          <button id="d-compartilhar" class="u-btn" type="button" hidden aria-label="Enviar o link deste lugar">
+            <svg class="ic-linha" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 15V4M8 7.5L12 3.5l4 4"/><path d="M6 11v8.5h12V11"/></svg>
+            <span class="rotulo">Enviar</span>
+          </button>
         </div>
-        <p id="d-nota" class="cp-foot" hidden></p>
       </article>
 
       <!-- Rota a pé -->
@@ -227,7 +226,7 @@
         <div class="cp-mira-acoes">
           <button id="mira-cancelar" class="u-btn u-btn--fantasma" type="button">Cancelar</button>
           <button id="mira-gps" class="u-btn" type="button" aria-label="Usar minha localização">
-            <img class="icone-figma" src="/src/ui/figma/acoes/minha-localizacao.svg" alt="" aria-hidden="true">
+            <svg class="ic-linha" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 4L4 11l7 2 2 7z"/></svg>
           </button>
           <button id="mira-confirmar" class="u-btn u-btn--principal" type="button">Confirmar partida</button>
         </div>
@@ -236,7 +235,7 @@
         <div class="cp-view-head">
           <h3 class="cp-h">Rota a pé</h3>
           <button id="rota-fechar" class="cp-back cp-close" type="button" aria-label="Fechar a rota">
-            <img class="icone-figma" src="/src/ui/figma/acoes/fechar.svg" alt="" aria-hidden="true">
+            <svg class="ic-linha" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>
           </button>
         </div>
         <div class="cp-route-ends">
@@ -245,18 +244,18 @@
             <button id="r-de" class="cp-route-field" type="button" aria-haspopup="menu" aria-controls="r-rapidos"><small>De</small><span class="rotulo"></span></button>
             <div id="r-rapidos" class="cp-partida cp-partida--menu" role="menu" aria-label="De onde você vai sair" hidden>
               <button id="r-aqui" class="cp-opcao" type="button" role="menuitem">
-                <span class="ico azul"><img class="icone-figma" src="/src/ui/figma/acoes/minha-localizacao.svg" alt="" aria-hidden="true"></span>
+                <span class="ico azul"><svg class="ic-linha" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 4L4 11l7 2 2 7z"/></svg></span>
                 <span class="txt"><strong>Usar minha localização</strong><small>Pelo GPS do celular</small></span>
               </button>
               <button id="r-no-mapa" class="cp-opcao" type="button" role="menuitem">
-                <span class="ico cinza"><img class="icone-figma" src="/src/ui/figma/acoes/buscar.svg" alt="" aria-hidden="true"></span>
+                <span class="ico cinza"><svg class="ic-linha" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span>
                 <span class="txt"><strong>Escolher de onde vai sair</strong><small>Busque um prédio ou uma sala</small></span>
               </button>
             </div>
             <button id="r-para" class="cp-route-field" type="button"><small>Para</small><span class="rotulo"></span></button>
           </div>
           <button id="r-trocar" class="cp-back" type="button" aria-label="Inverter origem e destino">
-            <img class="icone-figma" src="/src/ui/figma/acoes/inverter.svg" alt="" aria-hidden="true">
+            <svg class="ic-linha" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 4v15M4.5 7.5L8 4l3.5 3.5M16 20V5M12.5 16.5L16 20l3.5-3.5"/></svg>
           </button>
         </div>
         <label class="cp-interruptor">
@@ -276,24 +275,25 @@
         </div>
         <div id="r-acoes" class="cp-actions-row" hidden>
           <button id="r-iniciar" class="u-btn u-btn--principal" type="button">
-            <img class="icone-figma" src="/src/ui/figma/acoes/avancar.svg" alt="" aria-hidden="true">
+            <svg class="ic-linha" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7"/></svg>
             Iniciar
           </button>
           <button id="r-parar" class="u-btn" type="button" hidden>Parar</button>
           <button id="r-seguir" class="u-btn" type="button" hidden aria-label="Voltar a acompanhar minha posição">
-            <img class="icone-figma" src="/src/ui/figma/acoes/minha-localizacao.svg" alt="" aria-hidden="true">
+            <svg class="ic-linha" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 4L4 11l7 2 2 7z"/></svg>
             Centralizar
           </button>
           <button id="r-ver" class="u-btn" type="button" aria-label="Ver a rota inteira no mapa">
-            <img class="icone-figma" src="/src/ui/figma/acoes/ver-rota-inteira.svg" alt="" aria-hidden="true">
+            <svg class="ic-linha" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
             Ver tudo
           </button>
           <button id="r-compartilhar" class="u-btn" type="button">
-            <img class="icone-figma" src="/src/ui/figma/acoes/compartilhar.svg" alt="" aria-hidden="true">
+            <svg class="ic-linha" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 15V4M8 7.5L12 3.5l4 4"/><path d="M6 11v8.5h12V11"/></svg>
             Enviar rota
           </button>
         </div>
-        <ol id="r-passos" class="cp-steps" aria-label="Passo a passo"></ol>
+        <button id="r-ver-passos" class="cp-ver-passos" type="button" aria-expanded="false" aria-controls="r-passos" hidden>Ver o passo a passo</button>
+        <ol id="r-passos" class="cp-steps" aria-label="Passo a passo" hidden></ol>
         <button id="r-milton" class="mi-linha" type="button" hidden>
           <span class="mi-ia" aria-hidden="true">IA</span>
           <span class="txt"><strong>Dúvida no caminho?</strong><small>Pergunte ao Milton sobre esta rota</small></span>

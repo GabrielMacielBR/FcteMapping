@@ -6,6 +6,7 @@
      até uma sala, atravessando prédios e andares (rotas.js). Localização e rota podem
      ser compartilhadas por link. */
 
+import {MODO_LEVE as MODO_LEVE_PADRAO} from '../shared/modo.ts';
 import {CATEGORIAS, DISCRETOS, infoDe, elevacaoSelecao, alturaDoRotulo} from '../shared/ambientes.ts';
 import {iconeHtml} from '../shared/icone-ambiente.ts';
 import {instalarRotulosElevados} from './rotulos3d.ts';
@@ -48,22 +49,12 @@ type MarcaSala = MapLibre.Marker & {feicao: Feicao; meta: Props; sala: string; c
 type MarcaRota = MapLibre.Marker & {altura: number};
 interface Previa {percurso: ReturnType<typeof percursoDaRota>; s: number; ultimo: number | null; quadro: number; marca: MapLibre.Marker; esperandoGps: boolean}
 
-// APIs que nem todo navegador tem (Chrome no Android sim).
-const nav = navigator as Navigator & {deviceMemory?: number; connection?: {saveData?: boolean}};
-
 const semAcento = (t: string | null | undefined) => (t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const reduzMovimento = matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* Modo leve (celular fraco): resolução 1x, sem antialias, árvores e carros só de perto e sem
    chuva/neblina animadas. "auto" também cobre celulares que não expõem a memória ao navegador.
    A pessoa pode escolher nas configurações (localStorage "mapa-leve" = sim/nao/auto). */
-const MODO_LEVE = (() => {
-  let v = 'auto';
-  try { v = localStorage.getItem('mapa-leve') || 'auto'; } catch { /* sem armazenamento */ }
-  if (v === 'sim') return true;
-  if (v === 'nao') return false;
-  const mem = nav.deviceMemory, nucleos = nav.hardwareConcurrency;
-  return matchMedia('(pointer: coarse)').matches || Boolean((mem && mem <= 4) || (nucleos && nucleos <= 4) || nav.connection?.saveData);
-})();
+const MODO_LEVE = MODO_LEVE_PADRAO;
 window.modoLeveFcte = MODO_LEVE;
 const largo = () => innerWidth >= 900;
 

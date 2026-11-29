@@ -2,11 +2,10 @@
    Resumo (41:1609: estrelas, resumo, marcas +/−, recentes) · Avaliar (41:1697: "Como estava
    agora?", estrelas, marcas, comentário) · Entrar com Google (41:1777) · Obrigado (41:1876).
    Rota: local/<predio>/<sala>[/avaliar]. Tudo público sai das views sem autor. */
-import {useEffect, useRef, useState} from 'react';
-import {Botao, BotaoRedondo, Chip, Estrelas, Folha, Milton} from '../../ui/componentes.tsx';
+import {useEffect, useState} from 'react';
+import {Botao, BotaoRedondo, Milton} from '../../ui/componentes.tsx';
 import {Icone} from '../../ui/Icone.tsx';
-import {voltar} from '../navegacao.ts';
-import {useEnviarAvaliacao} from '../avaliar.tsx';
+import {irPara, voltar} from '../navegacao.ts';
 import {contaDisponivel, detalhesDe, resumoDe, type AlvoTipo, type Recente, type Resumo} from '../conta.ts';
 import {idDaSala, type SalaAberta} from '../../shared/sala-aberta.ts';
 
@@ -36,11 +35,7 @@ export function AvaliarLugar({lugar, abrirAvaliar}: {lugar: SalaAberta; abrirAva
     void detalhesDe(tipo.alvo, id).then((d) => { setMarcasPub(d.marcas); setRecentes(d.recentes); }).catch(() => {});
   }, [tipo.alvo, id]);
 
-  const [aberta, setAberta] = useState(abrirAvaliar);
-  const [estrelas, setEstrelas] = useState(0);
-  const [marcas, setMarcas] = useState<string[]>([]);
-  const comentario = useRef<HTMLInputElement>(null);
-  const {enviar, enviando, erro, folhaLogin} = useEnviarAvaliacao();
+  useEffect(() => { if (abrirAvaliar) irPara(`avaliar/lugar/${id}`, {substituir: true}); }, [abrirAvaliar, id]);
   const tem = resumo && resumo.total > 0 && resumo.nota !== null;
   const linha = [lugar.predioNome, lugar.andar].filter(Boolean).join(' · ');
   const positiva = (m: string) => tipo.positivas.includes(m);
@@ -60,8 +55,8 @@ export function AvaliarLugar({lugar, abrirAvaliar}: {lugar: SalaAberta; abrirAva
             <p className="t-legenda">{tem && resumo!.ultima ? `última ${quandoFoi(resumo!.ultima)}` : 'últimos 30 dias'}</p>
           </div>
         </header>
-        {tem && <div className="nota-linha"><Estrelas valor={resumo!.nota!} /><strong>{resumo!.nota!.toLocaleString('pt-BR')}</strong></div>}
-        <p className="t-corpo">{!contaDisponivel ? 'As avaliações ainda não estão ligadas neste site.'
+        {tem && <div className="nota-linha"><Milton tamanho={36} seguir={false} humor={resumo!.nota! >= 4 ? 'feliz' : resumo!.nota! >= 2.5 ? 'neutro' : 'erro'} /><strong>{resumo!.nota! >= 4 ? 'Bom' : resumo!.nota! >= 2.5 ? 'Ok' : 'Ruim'}</strong><small>{resumo!.nota!.toLocaleString('pt-BR')} de 5</small></div>}
+        <p className="t-corpo">{!contaDisponivel ? 'O resumo de todo mundo ainda não está ligado neste site. Sua avaliação fica guardada no seu celular.'
           : tem ? `Quem passou por aqui deu ${resumo!.nota!.toLocaleString('pt-BR')} de 5.${marcasPub[0] ? ` O mais citado: “${marcasPub[0].marca.toLowerCase()}”.` : ''}`
           : 'Seja a primeira pessoa a contar como está. Leva 5 segundos.'}</p>
         {marcasPub.length > 0 && (
@@ -76,28 +71,12 @@ export function AvaliarLugar({lugar, abrirAvaliar}: {lugar: SalaAberta; abrirAva
         <h2 className="t-h2">Recentes</h2>
         <ul className="lista-simples">
           {recentes.map((r) => (
-            <li key={r.id} className="cartao"><p className="t-legenda">{'★'.repeat(r.nota)}{'☆'.repeat(5 - r.nota)} &nbsp;{quandoFoi(r.criado_em)}</p><p className="t-pequeno forte">{r.comentario}</p></li>
+            <li key={r.id} className="cartao"><p className="t-legenda">{r.nota >= 4 ? 'Bom' : r.nota >= 2.5 ? 'Ok' : 'Ruim'} · {quandoFoi(r.criado_em)}</p><p className="t-pequeno forte">{r.comentario}</p></li>
           ))}
         </ul>
       </>}
 
-      <div className="rodape-fixo"><Botao bloco onClick={() => setAberta(true)}>Avaliar</Botao></div>
-
-      <Folha aberta={aberta} aoFechar={() => setAberta(false)} rotulo="Como estava agora?">
-        <h2 className="t-h1 centro">Como estava agora?</h2>
-        <div className="centro-flex"><Estrelas valor={estrelas} aoMudar={setEstrelas} tamanho={40} /></div>
-        <div className="chips">
-          {[...tipo.positivas, ...tipo.negativas].map((m) => (
-            <Chip key={m} className="chip-contorno" ativo={marcas.includes(m)} onClick={() => setMarcas(marcas.includes(m) ? marcas.filter((x) => x !== m) : [...marcas, m])}>{m}</Chip>
-          ))}
-        </div>
-        <input ref={comentario} className="campo" placeholder="Comentário (opcional)" maxLength={280} />
-        {erro && <p className="t-legenda erro-envio" role="alert">{erro}</p>}
-        <Botao bloco disabled={!estrelas || enviando}
-          onClick={() => { setAberta(false); void enviar({alvo_tipo: tipo.alvo, alvo_id: id, nota: estrelas, marcas, comentario: comentario.current?.value}); }}>
-          {enviando ? 'Enviando…' : estrelas ? 'Enviar' : 'Toque nas estrelas'}</Botao>
-      </Folha>
-      {folhaLogin}
+      <div className="rodape-fixo"><Botao bloco onClick={() => irPara(`avaliar/lugar/${id}`)}>Avaliar</Botao></div>
     </div>
   );
 }
