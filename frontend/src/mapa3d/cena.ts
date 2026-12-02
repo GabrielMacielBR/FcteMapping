@@ -13,8 +13,7 @@ import {MODO_LEVE} from '../shared/modo.ts';
 import * as THREE from 'three';
 import {MapControls} from 'three/examples/jsm/controls/MapControls.js';
 import {interiores} from './interiores.ts';
-import {criarCapivara, type Capivara} from '../milton3d/capivara.ts';
-import {montarPet, petAtual, type PetMontado} from '../pets/mascote.ts';
+import {montarPet, type PetMontado} from '../pets/mascote.ts';
 import type {Edificio, Faixa} from './plantas.ts';
 import {CAMPO_DE_VISAO, distanciaDoZoom, paraLngLat, paraLocal, zoomDaDistancia, type LngLat} from './geo.ts';
 
@@ -804,20 +803,18 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
     if (sim) irPara({zoom: 16.4, inclinacao: 55, duracao: 1200});
     acordar();
   });
-  // O Milton de corpo inteiro andando na rota (navegação e prévia): criado na primeira vez.
-  let milton: Capivara | null = null, miltonAlvo: THREE.Vector3 | null = null, miltonRumo = 0, tVida = 0;
-  // Com pet escolhido (pacotinho), quem anda na rota é ele: o desenho 2.5D (OpenMascot) numa
-  // camada por cima do mapa, presa ao ponto 3D da rota a cada quadro.
+  // Quem anda na rota (navegação e prévia) é o pet: o desenho 2.5D (OpenMascot) numa camada por
+  // cima do mapa, presa ao ponto 3D da rota a cada quadro. Antes da escolha, a Capi.
+  let miltonAlvo: THREE.Vector3 | null = null;
   let petRota: {el: HTMLDivElement; pet: PetMontado; pos: THREE.Vector3} | null = null;
   const naTela = new THREE.Vector3();
-  function petNoMapa(ponto: [number, number, number] | null, gesto?: string): boolean {
-    if (!ponto) { if (petRota) { petRota.el.hidden = true; petRota.pet.gesto('parar'); } miltonAlvo = null; acordar(); return true; }
+  function miltonNoMapa(ponto: [number, number, number] | null, _rumo = 0, gesto?: string) {
+    if (!ponto) { if (petRota) { petRota.el.hidden = true; petRota.pet.gesto('parar'); } miltonAlvo = null; acordar(); return; }
     if (!petRota) {
       const el = document.createElement('div');
       el.className = 'pet-na-rota'; el.setAttribute('aria-hidden', 'true'); el.hidden = true;
       container.append(el);
       const pet = montarPet(el, {interativo: false});
-      if (!pet) { el.remove(); return false; }
       petRota = {el, pet, pos: new THREE.Vector3()};
     }
     const [x, z] = paraLocal([ponto[0], ponto[1]]);
@@ -827,42 +824,14 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
     miltonAlvo = novo;
     petRota.pet.gesto(gesto || 'andar');
     acordar();
-    return true;
   }
-  function miltonNoMapa(ponto: [number, number, number] | null, rumo = 0, gesto?: string) {
-    if (petAtual() && petNoMapa(ponto, gesto)) return;
-    if (!ponto) { if (milton) { milton.grupo.visible = false; milton.gesto('parar'); } miltonAlvo = null; acordar(); return; }
-    if (!milton) {
-      milton = criarCapivara({corpo: true});
-      milton.grupo.scale.setScalar(1.45);
-      vidaGrupo.add(milton.grupo);
-    }
-    const [x, z] = paraLocal([ponto[0], ponto[1]]);
-    const novo = new THREE.Vector3(x, ponto[2] + 2.9, z);
-    if (!milton.grupo.visible || !miltonAlvo) milton.grupo.position.copy(novo);
-    milton.grupo.visible = true;
-    miltonAlvo = novo;
-    miltonRumo = rumo;
-    milton.gesto((gesto as never) || 'andar');
-    acordar();
-  }
-  const vidaAtiva = () => !REDUZIDO && !encoberto() && (pino3d.visible || Boolean(halo) || cometa.visible || controles.autoRotate || Boolean(milton?.grupo.visible) || Boolean(petRota && !petRota.el.hidden));
+  const vidaAtiva = () => !REDUZIDO && !encoberto() && (pino3d.visible || Boolean(halo) || cometa.visible || controles.autoRotate || Boolean(petRota && !petRota.el.hidden));
   function atualizarVida(agora: number) {
     if (petRota && !petRota.el.hidden) {
       if (miltonAlvo) petRota.pos.lerp(miltonAlvo, .25);
       naTela.copy(petRota.pos).project(camera);
       petRota.el.style.visibility = naTela.z > 1 ? 'hidden' : '';
       petRota.el.style.transform = `translate(${((naTela.x + 1) / 2 * container.clientWidth).toFixed(1)}px, ${((1 - naTela.y) / 2 * container.clientHeight).toFixed(1)}px)`;
-    }
-    if (milton?.grupo.visible) {
-      const t = agora / 1000, dt = Math.min(.1, t - (tVida || t));
-      tVida = t;
-      if (miltonAlvo) milton.grupo.position.lerp(miltonAlvo, .25);
-      const atual = milton.grupo.rotation.y;
-      let d = miltonRumo - atual;
-      d = Math.atan2(Math.sin(d), Math.cos(d));
-      milton.grupo.rotation.y = atual + d * .2;
-      milton.atualizar(t, dt);
     }
     if (pino3d.visible) {
       const t = (agora - pinoT0) / 1000;

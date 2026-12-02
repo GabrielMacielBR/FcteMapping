@@ -35,7 +35,6 @@
 /* Milton 3D andando no mini-campus (28/11) */
 .ab-milton { display:block; width:200px; height:200px; }
 .ab-milton > img { width:120px; height:120px; margin:40px; animation:ab-pula 1.1s ease-in-out infinite; }
-:root[data-pet] .ab-milton > img { visibility:hidden; }
 .ab-milton.pet-mascote { padding:16px; }
 @keyframes ab-pula { 50% { translate:0 -8px; } }
 .ab-texto { transition:opacity .2s; }

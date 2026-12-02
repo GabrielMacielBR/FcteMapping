@@ -31,7 +31,7 @@ function BaixeOApp() {
     <div className="abertura">
       <CabecaMapa />
       <div className="abertura-corpo">
-        <Milton tamanho={84} humor="feliz" />
+        <Milton tamanho={84} humor="feliz" petAntes="capi" />
         <h1 className="t-h1 abertura-titulo">O Milton é melhor no app</h1>
         <ul className="vantagens">
           {vantagens.map((v) => (
@@ -60,7 +60,7 @@ function BoasVindas() {
     <div className="abertura">
       <CabecaMapa />
       <div className="abertura-corpo">
-        <Milton tamanho={110} humor="feliz" />
+        <Milton tamanho={110} humor="feliz" petAntes="capi" />
         <h1 className="t-h1 abertura-titulo">Oi, eu sou o Milton</h1>
         <p className="t-pequeno centro">Te ajudo a achar salas, comer bem no RU e não perder nada do campus.</p>
         <ul className="tiles">
@@ -91,7 +91,7 @@ function Localizacao() {
     <div className="abertura">
       <CabecaMapa />
       <div className="abertura-corpo">
-        <Milton tamanho={72} humor="apontando" />
+        <Milton tamanho={72} humor="apontando" petAntes="guara" />
         <h1 className="t-h1 abertura-titulo">Posso usar sua localização?</h1>
         <p className="t-pequeno centro">Pra te guiar no campus e avisar quando sua aula estiver perto.</p>
         <div className="aviso-privacidade"><Icone nome="sistema/privacidade" tamanho={26} /><p>Fica só no seu celular. Dá pra desligar no Perfil.</p></div>
@@ -113,7 +113,7 @@ function Tema() {
     <div className="abertura">
       <CabecaMapa />
       <div className="abertura-corpo">
-        <Milton tamanho={64} humor="feliz" />
+        <Milton tamanho={64} humor="feliz" petAntes="tami" />
         <h1 className="t-h1 abertura-titulo">Claro ou escuro?</h1>
         <div className="lista-opcoes abertura-opcoes" role="radiogroup" aria-label="Tema">
           {OPCOES.map(([id, titulo, texto]) => (
@@ -143,7 +143,7 @@ function Leve() {
     <div className="abertura">
       <CabecaMapa />
       <div className="abertura-corpo">
-        <Milton tamanho={64} humor="pensando" />
+        <Milton tamanho={64} humor="pensando" petAntes="bolinha" />
         <h1 className="t-h1 abertura-titulo">O mapa tá rodando liso?</h1>
         <p className="t-pequeno centro">Se o celular estiver travando, o modo leve tira sombras e detalhes do 3D.</p>
         <div className="lista-opcoes abertura-opcoes" role="radiogroup" aria-label="Modo do mapa">

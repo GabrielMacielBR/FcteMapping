@@ -198,7 +198,7 @@ function Semana() {
         </section>
       ))}
       <Botao tipo="secundario" bloco icone="acoes/aproximar" onClick={() => setEditando(novaAula())}>Adicionar aula</Botao>
-      {grade.length > 0 && <div className="nota-milton"><Milton tamanho={36} seguir={false} /><p>Mostro a próxima aula no mapa, com a rota pronta.</p></div>}
+      {grade.length > 0 && <div className="nota-milton"><Milton tamanho={36} seguir={false} petAntes="bia" /><p>Mostro a próxima aula no mapa, com a rota pronta.</p></div>}
       {editando && <EditarAula aula={editando} aoFechar={() => setEditando(null)} aoSalvar={salvar}
         aoApagar={grade.some((x) => x.id === editando.id) ? () => { setGrade(grade.filter((x) => x.id !== editando.id)); setEditando(null); } : undefined} />}
     </Passo>

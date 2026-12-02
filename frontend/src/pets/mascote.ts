@@ -1,13 +1,16 @@
 /* O pet escolhido no pacotinho assume o lugar do Milton em todo o app: o componente <Milton>,
    os retratos pequenos (busca, dicas, conversa), o carregamento e o boneco que anda na rota.
    Os humores e gestos que o app já emite (milton-humor, milton-gesto) viram animações da
-   biblioteca do OpenMascot. Sem pet escolhido, nada muda (fica o Milton). */
+   biblioteca do OpenMascot. O robô antigo saiu de vez: antes da escolha (introdução, carregamento
+   da primeira visita), quem aparece é a Capi, ou o bicho que a tela pedir (prévia do pacotinho). */
 import {CHAVES, ler} from '../app/armazem.ts';
 import {carregarPet, carregarPlayer, petPorId, type PetId} from './index.ts';
 import type {MascotPlayer} from './openmascot.js';
 
 /** O pet desta pessoa, ou null se ainda não escolheu. */
 export const petAtual = (): PetId | null => petPorId(ler<string | null>(CHAVES.pet, null))?.id ?? null;
+/** Quem aparece agora: o pet escolhido ou, antes do pacotinho, a Capi. */
+export const petDoGuia = (): PetId => petAtual() ?? 'capi';
 
 const reduzido = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -40,10 +43,8 @@ addEventListener('milton-gesto', (e) => { for (const g of globais) g.gesto(Strin
 const carregar = (id: PetId) => Promise.all([carregarPlayer(), carregarPet(id)]);
 
 /** Põe o pet animado dentro de `el`. `parado`: um quadro só (lugares pequenos e listas). */
-export function montarPet(el: HTMLElement, {humor = 'neutro', global = false, interativo = true, parado = false}:
-  {humor?: string; global?: boolean; interativo?: boolean; parado?: boolean} = {}): PetMontado | null {
-  const id = petAtual();
-  if (!id) return null;
+export function montarPet(el: HTMLElement, {humor = 'neutro', global = false, interativo = true, parado = false, id = petDoGuia()}:
+  {humor?: string; global?: boolean; interativo?: boolean; parado?: boolean; id?: PetId} = {}): PetMontado {
   let player: MascotPlayer | null = null, vivo = true, atual = humor;
   const quieto = parado || reduzido();
   const tocar = (a: Anima | undefined) => { if (a && player && !quieto) player.play(a.clip, a.loop ? {loop: true} : undefined); };
@@ -66,36 +67,38 @@ export function montarPet(el: HTMLElement, {humor = 'neutro', global = false, in
 /* ---------- retrato parado, como texto HTML (busca, dicas e listas montadas fora do React) ---------- */
 
 const retratos = new Map<PetId, string>();
-let preparando: Promise<void> | null = null;
+const preparando = new Map<PetId, Promise<void>>();
 
 function prepararRetrato(id: PetId): Promise<void> {
-  preparando ??= carregar(id).then(([Player, personagem]) => {
+  let p = preparando.get(id);
+  if (p) return p;
+  p = carregar(id).then(([Player, personagem]) => {
     const caixa = document.createElement('div');
     caixa.style.cssText = 'position:fixed;left:-10000px;top:0;width:160px;height:160px;pointer-events:none';
     document.body.append(caixa);
-    const p = new Player(caixa, personagem, {autoplay: false, padding: 4});
+    const player = new Player(caixa, personagem, {autoplay: false, padding: 4});
     retratos.set(id, caixa.querySelector('svg')?.outerHTML || '');
-    p.destroy(); caixa.remove();
+    player.destroy(); caixa.remove();
     // Os retratos que já estavam na tela, ainda vazios, ganham o desenho.
-    for (const el of document.querySelectorAll<HTMLElement>('.pet-retrato:empty')) el.innerHTML = retratos.get(id) || '';
-  }).finally(() => { preparando = null; });
-  return preparando;
+    for (const el of document.querySelectorAll<HTMLElement>(`.pet-retrato[data-pet="${id}"]:empty`)) el.innerHTML = retratos.get(id) || '';
+  }).finally(() => preparando.delete(id));
+  preparando.set(id, p);
+  return p;
 }
 
-/** Retrato do pet para `innerHTML`, ou null se não há pet (aí vale o retrato do Milton). */
-export function retratoPet(tamanho: number): string | null {
-  const id = petAtual();
-  if (!id) return null;
+/** Retrato parado do pet (ou da Capi, antes da escolha) para `innerHTML`. */
+export function retratoPet(tamanho: number): string {
+  const id = petDoGuia();
   const svg = retratos.get(id);
   if (svg === undefined) void prepararRetrato(id);
-  return `<span class="pet-retrato" style="width:${tamanho}px;height:${tamanho}px" aria-hidden="true">${svg ?? ''}</span>`;
+  return `<span class="pet-retrato" data-pet="${id}" style="width:${tamanho}px;height:${tamanho}px" aria-hidden="true">${svg ?? ''}</span>`;
 }
 
-// Escolheu o pet agora (pacotinho): os retratos do Milton que já estavam na tela viram o pet.
+// Escolheu o pet agora (pacotinho): os retratos que já estavam na tela viram ele.
 addEventListener('fcte-preferencia', (e) => {
-  if ((e as CustomEvent<string>).detail !== CHAVES.pet || !petAtual()) return;
-  for (const img of document.querySelectorAll<HTMLImageElement>('img.milton-retrato')) {
-    const novo = retratoPet(Number(img.getAttribute('width')) || img.clientWidth || 40);
-    if (novo) img.outerHTML = novo;
+  if ((e as CustomEvent<string>).detail !== CHAVES.pet) return;
+  const id = petDoGuia();
+  for (const el of document.querySelectorAll<HTMLElement>(`.pet-retrato:not([data-pet="${id}"]), img.milton-retrato`)) {
+    el.outerHTML = retratoPet(Number(el.getAttribute('width')) || el.clientWidth || 40);
   }
 });

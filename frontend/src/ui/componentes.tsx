@@ -2,55 +2,33 @@
    Estilos em src/ui/ui.css; cores pelos tokens (src/styles/tokens.css). */
 import {useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
-import {montarCapivara, type MiltonVivo} from './milton.ts';
-import type {Lugar} from '../milton3d/palco.ts';
-import {montarMiltonWobnimo} from '../milton3d/wobnimo.ts';
-import {temMiltonRive} from '../shared/milton-rive.ts';
-import {montarPet} from '../pets/mascote.ts';
+import {montarPet, type PetMontado} from '../pets/mascote.ts';
+import {petPorId, type PetId} from '../pets/index.ts';
 import {CHAVES, useGuardado} from '../app/armazem.ts';
 import {Icone} from './Icone.tsx';
 
-/* ---------- Milton ---------- */
+/* ---------- Milton (o guia) ---------- */
 
-/* Milton em 3D (src/milton3d) do tamanho 36 px para cima; menor que isso (dicas de 22 a 32 px)
-   ou sem WebGL, o desenho 2D animado do Figma. `corpo`: capivara inteira (comemorações,
-   carregamento); `global`: recebe o humor e os gestos do app inteiro (o da barra de abas). */
-export function Milton({tamanho = 40, humor = 'neutro', seguir = true, rotulo = '', className = '', corpo, global = false, gesto}:
-  {tamanho?: number; humor?: string; seguir?: boolean; rotulo?: string; className?: string; corpo?: boolean; global?: boolean; gesto?: string}) {
+/* O guia do app: o pet escolhido no pacotinho (pets/mascote.ts), animado, olhando para o dedo.
+   O robô antigo saiu (02/12). Antes da escolha aparece a Capi, ou `petAntes` (a introdução mostra
+   um bicho por passo, como prévia do pacotinho). Menor que 36 px, fica parado. `global`: recebe o
+   humor e os gestos do app inteiro (milton-humor, milton-gesto). O nome Milton ficou no código. */
+export function Milton({tamanho = 40, humor = 'neutro', seguir = true, rotulo = '', className = '', global = false, gesto, petAntes}:
+  {tamanho?: number; humor?: string; seguir?: boolean; rotulo?: string; className?: string; corpo?: boolean; global?: boolean; gesto?: string; petAntes?: PetId}) {
   const el = useRef<HTMLSpanElement>(null);
-  const vivo = useRef<MiltonVivo | Lugar | null>(null);
-  const humorAtual = useRef(humor);
-  humorAtual.current = humor;
-  // O pet escolhido no pacotinho toma o lugar do Milton (pets/mascote.ts).
+  const vivo = useRef<PetMontado | null>(null);
   const [pet] = useGuardado<string | null>(CHAVES.pet, null);
+  const id = petPorId(pet)?.id ?? petAntes;
   useEffect(() => {
     if (!el.current) return;
     const alvo = el.current;
-    const meuPet = pet ? montarPet(alvo, {humor, global, interativo: seguir, parado: tamanho < 36}) : null;
-    if (meuPet) {
-      const lugar: Lugar = {humor: (h: string) => meuPet.humor(h), gesto: (g: string) => meuPet.gesto(g), destruir: () => meuPet.destruir()};
-      vivo.current = lugar;
-      return () => { vivo.current?.destruir(); vivo.current = null; alvo.replaceChildren(); };
-    }
-    // Milton no Wobnimo (capivara 3D de pelúcia, src/milton3d/wobnimo.ts); sem WebGL2, o desenho 2D.
-    const tres = tamanho >= 28 ? montarMiltonWobnimo(alvo, {humor, global, interativo: seguir}) : null;
-    vivo.current = tres || montarCapivara(alvo, {humor, seguir, rotulo});
-    // Milton em Rive (2.5D): se /assets/milton/milton.riv existir, ele assume o lugar.
-    let ativo = true;
-    if (tamanho >= 28) {
-      void temMiltonRive().then((sim) => (sim ? import('../milton3d/rive.ts') : null)).then((m) => m && m.montarMiltonRive(alvo, {humor: humorAtual.current, corpo: corpo ?? tamanho >= 96, global})).then((r) => {
-        if (!r) return;
-        if (!ativo) { r.destruir(); return; }
-        vivo.current?.destruir();
-        vivo.current = r;
-      }).catch(() => {});
-    }
-    return () => { ativo = false; vivo.current?.destruir(); vivo.current = null; };
+    vivo.current = montarPet(alvo, {humor, global, interativo: seguir, parado: tamanho < 36, ...(id ? {id} : {})});
+    return () => { vivo.current?.destruir(); vivo.current = null; alvo.replaceChildren(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seguir, corpo, global, pet]);
+  }, [seguir, global, id]);
   useEffect(() => { vivo.current?.humor(humor); }, [humor]);
-  useEffect(() => { if (gesto && vivo.current && 'gesto' in vivo.current) (vivo.current as Lugar).gesto(gesto as never); }, [gesto]);
-  return <span ref={el} className={`milton ${className}`} style={{width: tamanho, height: tamanho}} aria-hidden={rotulo ? undefined : true} />;
+  useEffect(() => { if (gesto) vivo.current?.gesto(gesto); }, [gesto]);
+  return <span ref={el} className={`milton ${className}`} style={{width: tamanho, height: tamanho}} role={rotulo ? 'img' : undefined} aria-label={rotulo || undefined} aria-hidden={rotulo ? undefined : true} />;
 }
 
 /* ---------- Botão ---------- */
