@@ -3,7 +3,7 @@
    Fluxos (36:2): tudo o que o Milton aprende fica no aparelho e aparece aqui, onde dá para
    editar e apagar. Real: curso, RU, interesses, tema, voz. Grade, mobilidade, rotina aprendida
    e contribuições são de exemplo (modo protótipo). */
-import {useEffect, useState, type ReactNode} from 'react';
+import {useEffect, useState, type CSSProperties, type ReactNode} from 'react';
 import {Botao, BotaoRedondo, Folha, Milton} from '../../ui/componentes.tsx';
 import {Icone} from '../../ui/Icone.tsx';
 import {CONTRIBUICOES as C} from '../dados.ts';
@@ -14,6 +14,8 @@ import {resumoPerfil, type PerfilRu} from './Ru.tsx';
 import {MODO_DEV, MODO_LEVE, definirModoLeve} from '../../shared/modo.ts';
 import {avaliacoesLocais} from '../avaliar.tsx';
 import {CHAVE_GRADE, lerGrade} from '../grade.ts';
+import {petPorId, type PetId} from '../../pets/index.ts';
+import {PetVivo} from '../../pets/PetVivo.tsx';
 import {apagarPreferenciasDaConta, contaDisponivel, entrarComGoogle, minhasAvaliacoes, sair, useConta, type MinhaAvaliacao} from '../conta.ts';
 
 declare global {
@@ -69,6 +71,27 @@ function Item({icone, titulo, texto, onClick, href, valor, chave}: {icone: strin
   return href ? <a className="item-perfil" href={href}>{miolo}</a> : <button type="button" className="item-perfil" onClick={onClick}>{miolo}</button>;
 }
 
+/* ---------- o pet do pacotinho (Pacotinho.tsx): escolhido uma vez, sem troca ---------- */
+
+function SeuPet() {
+  const [id] = useGuardado<PetId | null>(CHAVES.pet, null);
+  const pet = petPorId(id);
+  if (!pet) {
+    return (
+      <button type="button" className="perfil-pet perfil-pet--vazio" onClick={() => irPara('pacotinho/perfil')}>
+        <span className="linha-texto"><strong>Abrir o pacotinho</strong><small>Escolha um pet do Cerrado pra te acompanhar</small></span>
+        <Icone nome="acoes/avancar" tamanho={18} className="item-seta" />
+      </button>
+    );
+  }
+  return (
+    <section className="perfil-pet" style={{'--fundo': pet.carta.fundo, '--fundo2': pet.carta.fundo2, '--tinta': pet.carta.tinta} as CSSProperties} aria-label="Seu pet">
+      <PetVivo key={pet.id} id={pet.id} className="perfil-pet-vivo" />
+      <span className="linha-texto"><small>Seu pet</small><strong>{pet.nome}</strong><small>{pet.especie}</small></span>
+    </section>
+  );
+}
+
 /* ---------- Perfil 1 ---------- */
 
 function PerfilInicio() {
@@ -92,6 +115,8 @@ function PerfilInicio() {
         <BotaoRedondo icone="acoes/editar" rotulo="Editar curso e semestre" tamanho={40} className="redondo--limpo" onClick={() => irPara('grade')} />
       </header>
       {PROTOTIPO && <div className="dica dica--legenda"><Milton tamanho={28} seguir={false} /><p>Essa semana aprendi: você prefere a UED e almoça às 12h. Certo?</p></div>}
+
+      <SeuPet />
 
       <Grupo titulo="Sobre você">
         <Item icone="sistema/grade" titulo="Aulas e grade" texto={lerGrade().length ? `${lerGrade().length} ${lerGrade().length === 1 ? 'disciplina' : 'disciplinas'} na semana` : 'Me conta suas aulas'} onClick={() => irPara('grade/semana')} />
@@ -161,8 +186,9 @@ function OQueSei() {
   if (interesses?.length) contou.push({titulo: interesses.join(', '), onde: 'Em Eventos', apagar: apagarChave(CHAVES.interesses)});
   const [confirmar, setConfirmar] = useState(false);
   const apagarTudo = () => {
-    try { for (const k of Object.keys(localStorage)) if (k.startsWith('fcte-') && k !== 'fcte-prototipo') localStorage.removeItem(k); } catch { /* ok */ }
-    for (const k of Object.values(CHAVES)) gravar(k, null);
+    try { for (const k of Object.keys(localStorage)) if (k.startsWith('fcte-') && k !== 'fcte-prototipo' && k !== CHAVES.pet) localStorage.removeItem(k); } catch { /* ok */ }
+    // O pet fica: escolheu, é dele (não vira um jeito de trocar).
+    for (const k of Object.values(CHAVES)) if (k !== CHAVES.pet) gravar(k, null);
     void apagarPreferenciasDaConta();
     setAprendidos([]);
     setConfirmar(false);
@@ -193,7 +219,7 @@ function OQueSei() {
       {!vazio && <button type="button" className="link-acao apagar-tudo" onClick={() => setConfirmar(true)}>Apagar tudo e recomeçar</button>}
       <Folha aberta={confirmar} aoFechar={() => setConfirmar(false)} rotulo="Apagar tudo">
         <h2 className="t-h1">Apagar tudo?</h2>
-        <p className="t-pequeno">Curso, perfil do RU, interesses e o que eu aprendi saem deste aparelho{contaDisponivel ? ' e da sua conta' : ''}. Não dá pra desfazer.</p>
+        <p className="t-pequeno">Curso, perfil do RU, interesses e o que eu aprendi (menos o seu pet) saem deste aparelho{contaDisponivel ? ' e da sua conta' : ''}. Não dá pra desfazer.</p>
         <Botao bloco onClick={apagarTudo}>Apagar tudo</Botao>
         <Botao tipo="texto" onClick={() => setConfirmar(false)}>Cancelar</Botao>
       </Folha>

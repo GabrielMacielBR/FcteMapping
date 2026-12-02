@@ -13,7 +13,7 @@ import {BarraAbas} from './BarraAbas.tsx';
 import {abaDe, irPara, useTela} from './navegacao.ts';
 import {MapaExtras} from './telas/MapaExtras.tsx';
 import {AvisoOffline, Notificacoes} from './telas/Estados.tsx';
-import {CHAVES, ler} from './armazem.ts';
+import {CHAVES, CHAVE_PACOTINHO_DEPOIS, ler} from './armazem.ts';
 import {iniciarConta} from './conta.ts';
 import {iniciarGatilhos} from './gatilhos.ts';
 import {ehAvaliarAgora} from './telas/AvaliarAgora.tsx';
@@ -31,6 +31,7 @@ const Avaliacoes = carregar(() => import('./telas/Avaliacoes.tsx'), 'Avaliacoes'
 const Disciplina = carregar(() => import('./telas/Disciplina.tsx'), 'Disciplina');
 const Sala = carregar(() => import('./telas/Sala.tsx'), 'Sala');
 const AvaliarAgora = carregar(() => import('./telas/AvaliarAgora.tsx'), 'AvaliarAgora');
+const Pacotinho = carregar(() => import('./telas/Pacotinho.tsx'), 'Pacotinho');
 
 function telaDe(tela: string): Tela | null {
   const raiz = tela.split('/')[0];
@@ -46,14 +47,17 @@ function telaDe(tela: string): Tela | null {
     case 'disciplina': return Disciplina;
     case 'sala': return Sala;
     case 'avisos': return Notificacoes;
+    case 'pacotinho': return Pacotinho;
     default: return null;
   }
 }
 
 // Telas de fluxo (entrevista, câmera, ouvindo, abertura) ocupam a tela toda, sem a barra.
-const SEM_BARRA = /^(boas-vindas|grade|ru\/entrevista|milton\/ouvindo|eventos\/(interesses|cartaz|confere)|local|avaliar|avisos|disciplina)/;
+const SEM_BARRA = /^(pacotinho|boas-vindas|grade|ru\/entrevista|milton\/ouvindo|eventos\/(interesses|cartaz|confere)|local|avaliar|avisos|disciplina)/;
 
 const primeiraVisita = () => !ler(CHAVES.boasVindas, false);
+// Sem pet ainda: o app abre no pacotinho (a menos que a pessoa tenha dito "agora não" nesta sessão).
+const semPet = () => !ler(CHAVES.pet, null) && !(() => { try { return sessionStorage.getItem(CHAVE_PACOTINHO_DEPOIS); } catch { return null; } })();
 
 function App() {
   const tela = useTela();
@@ -112,8 +116,9 @@ if (raiz) {
   // conta.ts pede para abrir uma tela depois de voltar do Google (ex.: "Valeu!").
   addEventListener('fcte-ir', (e) => irPara((e as CustomEvent<string>).detail, {substituir: true}));
   const parametros = new URLSearchParams(location.search);
-  if (!parametros.get('tela') && !location.hash && !parametros.has('pergunta') && !parametros.has('code') && primeiraVisita()) {
-    irPara('boas-vindas', {substituir: true});
+  if (!parametros.get('tela') && !location.hash && !parametros.has('pergunta') && !parametros.has('code')) {
+    if (semPet()) irPara('pacotinho', {substituir: true});
+    else if (primeiraVisita()) irPara('boas-vindas', {substituir: true});
   }
   createRoot(raiz).render(<App />);
 }

@@ -47,4 +47,8 @@ export const CHAVES = {
   eventosPerguntado: 'fcte-eventos-perguntado',
   eventosVou: 'fcte-eventos-vou',
   localizacao: 'fcte-localizacao',
+  pet: 'fcte-pet',
 } as const;
+
+/** "Agora não" no pacotinho: não abre de novo nesta sessão (sessionStorage; volta na próxima, até escolher). */
+export const CHAVE_PACOTINHO_DEPOIS = 'fcte-pacotinho-depois';

@@ -113,7 +113,8 @@ export async function sair(): Promise<void> {
 
 /* ---------- preferências: aparelho <-> conta ---------- */
 
-const CHAVES_SINCRONIZADAS = [CHAVES.curso, CHAVES.ru, CHAVES.interesses, CHAVES.avisos, CHAVES.voz, 'tema'] as const;
+// O pet do pacotinho (Pacotinho.tsx) vai junto: entrar em outro aparelho traz o mesmo pet.
+const CHAVES_SINCRONIZADAS = [CHAVES.curso, CHAVES.ru, CHAVES.interesses, CHAVES.avisos, CHAVES.voz, CHAVES.pet, 'tema'] as const;
 
 function preferenciasLocais(): Record<string, unknown> {
   const dados: Record<string, unknown> = {};
@@ -133,6 +134,8 @@ async function aoEntrar(): Promise<void> {
   const remotas = (data?.dados || {}) as Record<string, unknown>;
   const locais = preferenciasLocais();
   for (const [k, v] of Object.entries(remotas)) {
+    // O pet é um só por pessoa: o que já está na conta vence o escolhido neste aparelho.
+    if (k === CHAVES.pet && v && v !== locais[k]) { gravar(k, v); continue; }
     if (k in locais) continue;
     if (k === 'tema') { try { localStorage.setItem('tema', String(v)); } catch { /* ok */ } window.temaFcte?.aplicar(String(v)); }
     else if ((CHAVES_SINCRONIZADAS as readonly string[]).includes(k)) gravar(k, v);
@@ -214,7 +217,12 @@ addEventListener('fcte-preferencia', (e) => {
 export async function apagarPreferenciasDaConta(): Promise<void> {
   if (!usuario || !cliente) return;
   const c = await cliente;
-  await Promise.all([c.from('preferencias').delete().eq('user_id', usuario.id), c.from('grades').delete().eq('user_id', usuario.id)]);
+  // O pet não é apagado (escolha sem troca): a linha fica só com ele.
+  const pet = ler<string | null>(CHAVES.pet, null);
+  const prefs = pet
+    ? c.from('preferencias').upsert({user_id: usuario.id, dados: {[CHAVES.pet]: pet}, atualizado_em: new Date().toISOString()})
+    : c.from('preferencias').delete().eq('user_id', usuario.id);
+  await Promise.all([prefs, c.from('grades').delete().eq('user_id', usuario.id)]);
 }
 
 /* ---------- avaliações ---------- */

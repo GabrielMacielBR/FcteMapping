@@ -1,0 +1,203 @@
+/* Pacotinho do Cerrado (telas/Pacotinho.tsx): papel creme do app, pacote azul do mapa com o
+   ipê-amarelo, cartas com as cores de cada pet. Curvas do app (movimento.css: --mola, --saida). */
+.pacotinho {
+  position:relative; min-height:100dvh; display:flex; flex-direction:column; align-items:center; overflow:hidden;
+  padding:calc(28px + env(safe-area-inset-top, 0px)) 0 calc(22px + env(safe-area-inset-bottom, 0px));
+  background:radial-gradient(120% 70% at 50% 42%, color-mix(in srgb, #f6c33b 22%, var(--cor-fundo-pagina)) 0%, var(--cor-fundo-pagina) 62%);
+}
+.pacotinho-cab { text-align:center; padding:0 var(--margem, 20px); max-width:460px; position:relative; z-index:2; }
+.pacotinho-cab h1 { margin:0 0 6px; font:600 28px/34px var(--fonte-titulo); }
+.pacotinho-cab p { margin:0; color:var(--cor-texto-secundario); font:400 15px/22px var(--fonte); }
+.pacotinho--cartas .pacotinho-cab { animation:pac-sobe .45s var(--mola) both; }
+
+.pacotinho-palco { flex:1; width:100%; display:grid; place-items:center; position:relative; z-index:1; }
+.pacotinho-palco > * { grid-area:1 / 1; }
+
+/* ------------------------------------------------------------ o pacote (2.5D)
+   Camadas chapadas com contorno, como os selos do app. --px/--py (de -1 a 1, Pacotinho.tsx)
+   viram o pacote na direção do mouse; o rótulo (--d:1) e os selinhos (--d:2) andam mais que o
+   corpo, e a sombra no chão encolhe quando ele sobe. */
+.pacote-lugar { display:grid; justify-items:center; gap:0; perspective:900px; }
+.pacote {
+  --px:0; --py:0;
+  width:min(60vw, 244px); aspect-ratio:220 / 304; padding:0; border:0; background:none; cursor:grab; touch-action:none;
+  transform:rotateX(calc(var(--py) * -12deg)) rotateY(calc(var(--px) * 14deg)); transform-style:preserve-3d;
+  transition:transform .5s var(--mola);
+  animation:pac-flutua 3.2s ease-in-out infinite;
+  -webkit-tap-highlight-color:transparent;
+}
+.pacote:focus-visible { outline:none; box-shadow:var(--foco); border-radius:18px; }
+.pacote:active { scale:1; cursor:grabbing; }
+.pacote-arte { display:block; width:100%; height:100%; overflow:visible; }
+.pacote-camada { transform:translate(calc(var(--px) * var(--d) * 3.5px), calc(var(--py) * var(--d) * 3px)); transition:transform .5s var(--mola); }
+.pacote-titulo { font:700 23px var(--fonte-titulo); fill:#3b3a36; }
+.pacote-sub { font:500 12px var(--fonte-titulo); fill:#6b655c; }
+.pacote-misterio { font:800 12px var(--fonte-titulo); fill:#3b2a1c; }
+.pacote-puxe text { font:700 10.5px var(--fonte-titulo); fill:#3b2a1c; }
+.pacote-puxe { animation:pac-chama 1.6s ease-in-out infinite; }
+.pacote-reflexo { animation:pac-reflexo 4.2s ease-in-out infinite; }
+.pacote-chao {
+  width:min(42vw, 170px); height:16px; margin-top:-6px; border-radius:50%;
+  background:rgb(59 42 28 / .16); animation:pac-chao 3.2s ease-in-out infinite;
+}
+
+.pacotinho--abrindo .pacote { animation:pac-treme .55s ease-in-out both; cursor:default; }
+.pacotinho--abrindo .pacote-fita-voa, .pacotinho--cartas .pacote-fita-voa { animation:pac-fita-voa .6s var(--saida) forwards; }
+.pacotinho--cartas .pacote { animation:pac-pacote-cai .5s var(--saida) forwards; pointer-events:none; }
+.pacotinho--cartas .pacote-chao { animation:pac-some .4s var(--saida) forwards; }
+
+.pacotinho-confete { position:fixed; inset:0; width:100vw; height:100dvh; pointer-events:none; z-index:6; }
+
+/* ------------------------------------------------------------ as cartas
+   Mesma linguagem do pacote: chapado, contorno marrom-escuro (--contorno), rótulo de papel creme e
+   sombra deslocada dura (2.5D). Saem do pacote viradas (verso azul com a patinha) e viram uma a
+   uma; ao virar, o brilho holográfico passa uma vez pela frente. */
+.cartas {
+  --contorno:#3b2a1c;
+  list-style:none; margin:0; padding:26px max(20px, calc(50% - 520px)) 30px; width:100%;
+  display:flex; gap:16px; justify-content:safe center; overflow-x:auto; overscroll-behavior-x:contain;
+  scroll-snap-type:x mandatory; scrollbar-width:none; perspective:1000px;
+}
+.cartas::-webkit-scrollbar { display:none; }
+.cartas--voando { overflow:visible; }
+.cartas > li {
+  flex:none; scroll-snap-align:center;
+  animation:pac-carta-sai .8s var(--mola) both; animation-delay:calc(var(--i) * 70ms);
+}
+.carta {
+  --rx:0deg; --ry:0deg; --mx:50%; --my:30%; --ergue:0px;
+  position:relative; display:block; width:clamp(170px, 58vw, 196px); aspect-ratio:5 / 7.9; padding:0;
+  border:0; border-radius:20px; background:none; text-align:left; color:var(--tinta); cursor:pointer;
+  transform-style:preserve-3d; transform:perspective(900px) translateY(var(--ergue)) rotateX(var(--rx)) rotateY(var(--ry));
+  transition:transform .35s var(--mola), scale .28s var(--mola), opacity .3s ease, filter .3s ease;
+}
+.carta:hover { --ergue:-4px; transition-duration:.14s, .28s, .3s, .3s; }
+.carta:focus-visible { outline:none; }
+.carta:focus-visible .carta-frente { box-shadow:var(--foco); }
+.carta[aria-pressed=true] { --ergue:-14px; }
+.cartas:has([aria-pressed=true]) .carta[aria-pressed=false] { filter:saturate(.5); opacity:.7; scale:.95; }
+
+/* o giro: começa de costas e vira (pac-vira) depois de sair do pacote */
+.carta-giro {
+  position:absolute; inset:0; transform-style:preserve-3d;
+  animation:pac-vira .7s var(--mola) both; animation-delay:calc(.72s + var(--i) * 130ms);
+}
+.carta-face {
+  position:absolute; inset:0; border:2.5px solid var(--contorno); border-radius:20px; overflow:hidden;
+  backface-visibility:hidden; -webkit-backface-visibility:hidden;
+  box-shadow:5px 6px 0 rgb(59 42 28 / .22);
+  transition:box-shadow .3s var(--mola);
+}
+.carta[aria-pressed=true] .carta-face { box-shadow:7px 12px 0 rgb(59 42 28 / .2); }
+
+.carta-frente {
+  display:flex; flex-direction:column; padding:10px 10px 10px; isolation:isolate;
+  background:var(--fundo);
+}
+/* raios chapados atrás do bicho (sem degradê) */
+.carta-frente::before {
+  content:""; position:absolute; inset:0 0 40%; z-index:-1;
+  background:repeating-conic-gradient(from 0deg at 50% 62%, var(--fundo2) 0 10deg, transparent 10deg 20deg);
+  opacity:.45;
+}
+.carta-topo { display:flex; justify-content:space-between; align-items:center; }
+.carta-num, .carta-de {
+  padding:3px 8px 2px; border:2px solid var(--contorno); border-radius:999px; background:#fbf6ec;
+  font:700 10px/1.2 var(--fonte-titulo); letter-spacing:.08em; text-transform:uppercase; color:var(--contorno);
+}
+.carta-de { background:var(--fundo2); }
+.carta-arte { flex:1; min-height:0; margin:0 -8px; display:grid; overflow:hidden; }
+.carta-arte .pet-vivo { width:100%; height:100%; min-height:0; }
+.carta-arte svg { display:block; width:100%; height:100%; }
+/* o rótulo de papel creme, com a sombra dele (como o do pacote) */
+.carta-rotulo {
+  position:relative; display:grid; gap:1px; padding:8px 10px 9px; border:2.5px solid var(--contorno); border-radius:14px;
+  background:#fbf6ec; color:#3b3a36; box-shadow:3px 4px 0 rgb(59 42 28 / .2);
+}
+.carta-nome { font:700 21px/24px var(--fonte-titulo); }
+.carta-especie {
+  justify-self:start; margin:2px 0 5px; padding:1px 8px; border:2px solid var(--contorno); border-radius:999px;
+  background:var(--fundo2); font:700 10.5px/16px var(--fonte-titulo); color:var(--contorno);
+}
+.carta-frase { font:400 11.5px/15px var(--fonte); color:#6b655c; }
+/* selinho de escolhido no canto */
+.carta-check {
+  position:absolute; top:-12px; right:-10px; z-index:4; width:34px; height:34px; display:grid; place-items:center;
+  border:2.5px solid var(--contorno); border-radius:50%; background:#f6c33b; color:var(--contorno);
+  box-shadow:2px 3px 0 rgb(59 42 28 / .25); transform:translateZ(1px);
+  animation:pac-check .45s var(--mola) both;
+}
+.carta-check svg { width:16px; height:16px; }
+
+/* o verso: o mesmo azul do pacote, com sulcos e a patinha */
+.carta-verso {
+  transform:rotateY(180deg); display:grid; place-items:center;
+  background:
+    linear-gradient(90deg, transparent 0 78%, #356c9a 78% 100%),
+    repeating-linear-gradient(135deg, transparent 0 14px, rgb(255 255 255 / .07) 14px 28px),
+    #4a86b8;
+}
+.carta-verso svg { width:56%; height:auto; }
+
+/* brilho holográfico que segue o mouse (e passa uma vez quando a carta vira) */
+.carta-holo {
+  position:absolute; inset:0; z-index:3; pointer-events:none; border-radius:inherit; mix-blend-mode:soft-light; opacity:0;
+  background:
+    radial-gradient(60% 45% at var(--mx) var(--my), rgb(255 255 255 / .9), transparent 70%),
+    linear-gradient(115deg, transparent 25%, #f6c33b 38%, #ec9a62 46%, #c3a8dd 54%, #8fd0df 62%, transparent 75%);
+  background-size:100% 100%, 240% 240%; background-position:0 0, var(--mx) var(--my);
+  transition:opacity .3s ease;
+  animation:pac-revela 1.1s ease-out; animation-delay:calc(1.05s + var(--i) * 130ms);
+}
+.carta:hover .carta-holo { opacity:.85; }
+.carta[aria-pressed=true] .carta-holo { opacity:.55; }
+.carta[aria-pressed=true]:hover .carta-holo { opacity:.8; }
+
+/* ------------------------------------------------------------ escolhido */
+.pacotinho-final { display:flex; flex-direction:column; align-items:center; text-align:center; gap:6px; padding:0 24px; max-width:420px; animation:pac-sobe .5s var(--mola) both; }
+.pacotinho-final-pet {
+  width:min(70vw, 300px); aspect-ratio:1; border-radius:50%; margin-bottom:10px;
+  background:repeating-conic-gradient(from 0deg, rgb(255 255 255 / .28) 0 10deg, transparent 10deg 20deg), radial-gradient(circle, var(--fundo) 30%, var(--fundo2) 100%);
+  animation:pac-gira-raios 24s linear infinite;
+}
+.pacotinho-final-pet .pet-vivo { width:100%; height:100%; animation:pac-gira-raios 24s linear infinite reverse; }
+.pacotinho-final h1 { margin:0; font:600 28px/34px var(--fonte-titulo); }
+.pacotinho-final p { margin:0; color:var(--cor-texto-secundario); font:400 15px/22px var(--fonte); }
+
+.pacotinho-rodape { width:100%; max-width:420px; display:grid; gap:8px; justify-items:center; padding:12px 20px 0; position:relative; z-index:2; }
+.pacotinho-aviso { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+
+/* ------------------------------------------------------------ quadros-chave */
+@keyframes pac-flutua { 0%, 100% { translate:0 0; rotate:-1.5deg; } 50% { translate:0 -12px; rotate:1.5deg; } }
+@keyframes pac-chao { 0%, 100% { scale:1; opacity:1; } 50% { scale:.82; opacity:.7; } }
+@keyframes pac-some { to { opacity:0; scale:.6; } }
+@keyframes pac-reflexo { 0%, 60% { transform:translateX(0); } 100% { transform:translateX(300px); } }
+@keyframes pac-chama { 0%, 100% { transform:translateX(0); } 50% { transform:translateX(4px); } }
+@keyframes pac-treme { 0% { rotate:0deg; scale:1; } 25% { rotate:-4deg; scale:1.04; } 50% { rotate:3deg; } 75% { rotate:-2deg; } 100% { rotate:0deg; scale:1.06; } }
+@keyframes pac-fita-voa { to { transform:translate(70px, -170px) rotate(-24deg); opacity:0; } }
+@keyframes pac-pacote-cai { to { translate:0 120px; scale:.82; opacity:0; } }
+@keyframes pac-carta-sai {
+  0% { transform:translate(var(--dx, 0), var(--dy, 0)) scale(.32) rotate(calc((var(--i) - 2) * 12deg)); opacity:0; }
+  20% { opacity:1; }
+  55% { transform:translate(calc(var(--dx, 0) * .4), calc(var(--dy, 0) * .4 - 90px)) scale(.85) rotate(calc((var(--i) - 2) * -6deg)); }
+  100% { transform:none; opacity:1; }
+}
+@keyframes pac-sobe { from { translate:0 14px; opacity:0; } }
+@keyframes pac-vira { 0% { transform:rotateY(180deg); } 70% { transform:rotateY(-12deg) scale(1.04); } 100% { transform:none; } }
+@keyframes pac-revela { 0% { opacity:0; background-position:0 0, 0% 0%; } 35% { opacity:.95; } 100% { opacity:0; background-position:0 0, 100% 100%; } }
+@keyframes pac-check { from { scale:0; rotate:-30deg; } }
+@keyframes pac-gira-raios { to { rotate:360deg; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pacote, .pacote-chao, .pacote-reflexo, .pacote-puxe, .cartas > li, .pacotinho-final, .pacotinho-final-pet, .pacotinho-final-pet .pet-vivo, .pacotinho--cartas .pacotinho-cab { animation:none !important; }
+  .pacotinho--cartas .pacote { display:none; }
+  .carta { transition:none; }
+  .carta-giro, .carta-holo, .carta-check { animation:none !important; }
+}
+
+/* No computador as telas abrem num painel ao lado do mapa (mapa.css); o pacotinho ocupa a tela toda. */
+@media (min-width:900px) {
+  .app-tela[data-tela^="pacotinho"] { inset:0; width:auto; border-radius:0; border:0; box-shadow:none; padding:0; }
+  .pacotinho .pacote { width:min(30vh, 280px); }
+  .carta { width:clamp(196px, 15vw, 228px); }
+}
