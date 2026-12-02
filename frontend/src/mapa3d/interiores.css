@@ -30,3 +30,40 @@
 .tres-veu { position:absolute; inset:0; pointer-events:none; mix-blend-mode:multiply; opacity:0; transition:opacity 1.2s ease, background-color 1.2s ease; }
 .tres-veu { z-index:0; }
 .tres-rotulos, .tres-marcas { z-index:1; }
+/* Pino de evento (28/11): badge do Figma + título, flutuando devagar sobre o prédio. */
+.tres-evento {
+  display:flex; align-items:center; gap:4px; padding:3px 10px 3px 3px; margin:-36px 0 0 -14px; border-radius:999px; cursor:pointer;
+  background:var(--cor-fundo-superficie, #fbf6ec); color:var(--cor-texto-primario, #3b3a36); border:2px solid #e2706f;
+  font:600 12px/16px var(--fonte-titulo, system-ui); white-space:nowrap; box-shadow:0 4px 12px rgb(0 0 0 / .25); pointer-events:auto;
+  animation:evento-flutua 3.2s ease-in-out infinite;
+}
+.tres-evento::after { content:""; position:absolute; left:16px; bottom:-8px; width:2px; height:8px; background:#e2706f; }
+.tres-evento > img { width:26px; height:26px; }
+@keyframes evento-flutua { 50% { translate:0 -4px; } }
+@media (prefers-reduced-motion: reduce) { .tres-evento { animation:none; } }
+/* Milton (Wobnimo) andando na rota */
+/* quem anda na rota: um ponto azul com borda branca e um halo que pulsa (29/11) */
+.tres-ponto-rota { position:relative; width:18px; height:18px; margin:-9px 0 0 -9px; border-radius:50%; pointer-events:none;
+  background:var(--aba-mapa, #2f6690); border:3px solid #fff; box-sizing:border-box; box-shadow:0 2px 6px rgb(0 0 0 / .35); }
+.tres-ponto-rota::after { content:""; position:absolute; inset:-9px; border-radius:50%; background:color-mix(in srgb, var(--aba-mapa, #2f6690) 35%, transparent);
+  animation:ponto-rota 1.6s ease-out infinite; z-index:-1; }
+@keyframes ponto-rota { from { transform:scale(.5); opacity:.9; } to { transform:scale(1.6); opacity:0; } }
+@media (prefers-reduced-motion: reduce) { .tres-ponto-rota::after { animation:none; opacity:.4; } }
+
+/* o lugar aberto na folha (29/11): o único nome no mapa, um pouco maior e com anel */
+.tres-predio.foco, .tres-sala.foco { z-index:2; scale:1.12; box-shadow:0 0 0 3px color-mix(in srgb, var(--tipo, #2f6690) 55%, transparent), 0 6px 16px rgb(0 0 0 / .3); transition:scale .3s cubic-bezier(.3,1.4,.5,1); }
+
+/* (29/11) Nomes discretos no mapa: sem o fundo branco. Fica o ícone colorido e o nome em
+   texto claro com contorno escuro (lê no chão claro de dia e no escuro de noite). O lugar
+   aberto na folha (.foco) volta a ter a pílula, para se destacar dos outros. */
+.tres-predio:not(.foco), .tres-sala:not(.foco) {
+  background:none; border:0; box-shadow:none; padding:0 2px; gap:4px; color:#fff;
+  text-shadow:0 0 2px rgb(20 14 8 / .95), 0 0 4px rgb(20 14 8 / .8), 0 1px 6px rgb(20 14 8 / .6);
+}
+.tres-predio:not(.foco) { font:700 12px/16px var(--fonte-titulo); }
+.tres-sala:not(.foco) { font:600 11px/14px var(--fonte-titulo); }
+.tres-predio:not(.foco) > .icone-figma { width:22px; height:22px; filter:drop-shadow(0 1px 3px rgb(0 0 0 / .45)); }
+.tres-sala:not(.foco) > .icone-figma { width:18px; height:18px; filter:drop-shadow(0 1px 3px rgb(0 0 0 / .45)); }
+.tres-predio:not(.foco) > svg, .tres-sala:not(.foco) > svg { width:18px; height:18px; padding:3px; box-shadow:0 1px 3px rgb(0 0 0 / .45); }
+.tres-sala.discreto:not(.foco) { color:rgb(255 255 255 / .8); font-weight:500; }
+.tres-predio.foco, .tres-sala.foco { padding:2px 10px 2px 2px; }

@@ -147,6 +147,21 @@ export function ListaReal() {
 
 /* ---------- Detalhe (40:1514) ---------- */
 
+/** "Quero ir": guarda quando o evento termina, para o Milton perguntar como foi (app/gatilhos.ts). */
+function lembrarIda(e: EventoPublico, vou: boolean) {
+  const lista = ler<{id: string; fim: string; titulo: string}[]>('fcte-eventos-vou-lista', []).filter((x) => x.id !== e.id);
+  if (vou) lista.push({id: e.id, fim: e.fim || new Date(new Date(e.inicio).getTime() + 3 * 3600e3).toISOString(), titulo: e.titulo});
+  gravar('fcte-eventos-vou-lista', lista);
+  gravar('fcte-eventos-nomes', {...ler<Record<string, string>>('fcte-eventos-nomes', {}), [e.id]: e.titulo});
+}
+
+/** Capa quando o evento não tem foto do cartaz: o tema do evento, com o badge do Figma (no lugar do esqueleto de cartaz). */
+export function CapaTema({temas}: {temas: string[]}) {
+  const t = (temas[0] || '').toLowerCase();
+  const icone = /esport/.test(t) ? 'predios/esporte' : /bolsa|edital/.test(t) ? 'sistema/grade' : /cultur|festa/.test(t) ? 'badges/evento' : /tecno|rob/.test(t) ? 'predios/inovacao' : 'badges/evento';
+  return <div className="capa-tema"><Icone nome={icone} tamanho={72} /><span>{temas[0] || 'Evento'}</span></div>;
+}
+
 export function DetalheReal({id}: {id: string}) {
   const {eventos, erro} = useEventos();
   const e = eventos?.find((x) => x.id === id);
@@ -170,7 +185,7 @@ export function DetalheReal({id}: {id: string}) {
   };
   return (
     <div className="pagina pagina--sem-margem">
-      <div className="evento-capa"><Cartaz /><BotaoRedondo icone="acoes/voltar" rotulo="Voltar" tamanho={36} className="sobre-capa" onClick={() => voltar('eventos')} /></div>
+      <div className="evento-capa">{e.cartaz ? <img className="evento-capa-foto" src={e.cartaz} alt={`Cartaz: ${e.titulo}`} /> : <CapaTema temas={e.temas} />}<BotaoRedondo icone="acoes/voltar" rotulo="Voltar" tamanho={36} className="sobre-capa" onClick={() => voltar('eventos')} /></div>
       <div className="pagina-miolo">
         <h1 className="t-h1">{e.titulo}</h1>
         <dl className="tabela-info">
@@ -180,7 +195,7 @@ export function DetalheReal({id}: {id: string}) {
           {e.inscricao_url && <div><dt>Inscrição</dt><dd><a className="link-acao" href={e.inscricao_url} target="_blank" rel="noopener noreferrer nofollow">Abrir link</a></dd></div>}
         </dl>
         <div className="botoes-dupla">
-          <Botao onClick={() => setVou(indo ? vou.filter((x) => x !== e.id) : [...vou, e.id])} aria-pressed={indo}>{indo ? 'Vou ✓' : 'Quero ir'}</Botao>
+          <Botao onClick={() => { setVou(indo ? vou.filter((x) => x !== e.id) : [...vou, e.id]); lembrarIda(e, !indo); }} aria-pressed={indo}>{indo ? 'Vou ✓' : 'Quero ir'}</Botao>
           <Botao tipo="secundario" onClick={() => { irPara(''); setTimeout(() => { const b = document.getElementById('busca') as HTMLInputElement | null; if (b) { b.value = e.local.split(/[·,]/)[0].trim(); b.dispatchEvent(new Event('input', {bubbles: true})); } }, 120); }}>Ver no mapa</Botao>
         </div>
         <p className="t-legenda rodape-evento"><span>Publicado por um aluno · conferido por quem publicou</span>
@@ -207,6 +222,8 @@ export function DetalheReal({id}: {id: string}) {
 
 // A foto só ajuda quem publica a conferir os dados; fica no aparelho e não sobe.
 let fotoDoCartaz = '';
+/** Foto tirada fora da tela do cartaz (câmera da busca do mapa). */
+export function definirFotoDoCartaz(url: string) { if (fotoDoCartaz && fotoDoCartaz !== url) URL.revokeObjectURL(fotoDoCartaz); fotoDoCartaz = url; }
 
 export function FotoCartazReal() {
   const arquivo = useRef<HTMLInputElement>(null);
@@ -264,7 +281,7 @@ export function ConfereReal() {
 
   return (
     <div className="fluxo">
-      <header className="topo topo--confere"><Milton tamanho={48} humor="feliz" /><div className="topo-texto"><h1 className="t-h1">Confere o cartaz</h1><p>Preenche o que está escrito nele</p></div>
+      <header className="topo topo--confere"><BotaoRedondo icone="acoes/voltar" rotulo="Voltar" tamanho={40} onClick={() => voltar('eventos')} /><Milton tamanho={48} humor="feliz" /><div className="topo-texto"><h1 className="t-h1">Confere o cartaz</h1><p>Preenche o que está escrito nele</p></div>
         <BotaoRedondo icone="acoes/fechar" rotulo="Cancelar" tamanho={36} onClick={() => voltar('eventos')} /></header>
       {fotoDoCartaz ? <img className="cartaz-foto" src={fotoDoCartaz} alt="Foto do cartaz que você tirou" /> : <div className="cartaz-mini"><Cartaz /></div>}
       <div className="form-evento">

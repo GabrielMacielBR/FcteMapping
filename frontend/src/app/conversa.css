@@ -66,3 +66,18 @@
 .as-ainda span { font:400 13px/18px var(--fonte); }
 .as-sem-ia-acoes { display:flex; flex-wrap:wrap; gap:8px; }
 .as-sem-ia-acoes > * { padding:8px 14px; border-radius:999px; border:0; background:var(--cor-fundo-sutil); color:var(--cor-texto-primario); font:400 14px/20px var(--fonte); text-decoration:none; cursor:pointer; }
+
+/* escolher a partida/andar (no lugar do <select> nativo) */
+.as-escolher { display:grid; gap:8px; }
+.as-escolher-titulo { font:600 13px/18px var(--fonte-titulo); color:var(--cor-texto-secundario); }
+.as-escolher-busca { width:100%; padding:10px 12px; border-radius:12px; border:1px solid var(--cor-borda-suave); background:var(--cor-fundo-pagina); color:var(--cor-texto-primario); font:400 15px/20px var(--fonte); }
+.as-escolher-lista { list-style:none; margin:0; padding:0; display:grid; gap:6px; }
+.as-escolher-lista button { width:100%; text-align:left; padding:8px 12px; border-radius:12px; border:1px solid var(--cor-borda-suave); background:var(--cor-fundo-sutil); color:var(--cor-texto-primario); font:400 14px/19px var(--fonte); cursor:pointer; }
+.as-escolher-lista button small { color:var(--cor-texto-secundario); font-size:12px; }
+.as-escolher-lista button:hover { border-color:var(--aba-milton); }
+.as-escolher-vazio { font:400 13px/18px var(--fonte); color:var(--cor-texto-secundario); padding:4px 2px; }
+.as-calculando { margin:0; font:400 13px/18px var(--fonte); color:var(--cor-texto-secundario); }
+.as-fontes summary { cursor:pointer; list-style:none; }
+.as-fontes summary::-webkit-details-marker { display:none; }
+.as-parte { padding:12px 14px; display:grid; gap:8px; }
+.as-localizacao { display:grid; gap:10px; }

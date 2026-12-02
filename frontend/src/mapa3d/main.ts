@@ -3,6 +3,8 @@
    Por enquanto: visual, câmera e clique em prédio. Busca, rotas, andares e GPS continuam no
    motor MapLibre até serem portados (fase 2). */
 import {criarMapa, type Geometria} from './cena.ts';
+import {MODO_LEVE} from '../shared/modo.ts';
+window.modoLeveFcte = MODO_LEVE;
 import ConstruirWorker from './construir.worker.ts?worker';
 import {contem} from './plantas.ts';
 import {instalarNavegacao} from './navegar.ts';
@@ -78,13 +80,16 @@ async function iniciar() {
   for (const [id, passo] of [['zoom-mais', 1], ['zoom-menos', -1]] as const) {
     document.getElementById(id)?.addEventListener('click', () => mapa.irPara({zoom: mapa.zoom() + passo, duracao: 300}));
   }
-  instalarNavegacao(mapa, (predio, codigo) => mapa.focarSala(predio, codigo));
+  const nav = instalarNavegacao(mapa, (predio, codigo) => mapa.focarSala(predio, codigo));
   instalarClima3D(mapa);
+  // Toque num prédio (no mapa ou no rótulo): abre o destino (Figma 11:454). O interior só
+  // abre pelo "Ver por dentro".
   mapa.aoClicarPredio((p, ponto) => {
     if (!p) return;
     const edificio = geo.edificios.find(e => e.id === p.id) ??
       (ponto && geo.edificios.find(e => contem(e.anel, ponto)));
-    if (edificio) mapa.irPara({centro: edificio.centro, zoom: 19.2});
+    if (nav.abrirPredio(edificio?.id || p.id)) return;
+    if (edificio) mapa.irPara({centro: edificio.centro, zoom: 18.6});
     else aviso(p.nome);
   });
   requestAnimationFrame(() => requestAnimationFrame(() => {

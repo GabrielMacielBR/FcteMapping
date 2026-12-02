@@ -125,7 +125,7 @@ class LLM:
                 r = await cliente.post(
                     f"{s.chat_llm_url.rstrip('/')}/chat/completions",
                     headers={'Authorization': f'Bearer {s.chat_llm_key.get_secret_value()}',
-                             'X-Title': 'Assistente Campus FCTE'},
+                             'X-Title': 'Assistente Mapa do campus'},
                     json={'model': s.chat_llm_model, 'messages': mensagens, 'temperature': 0, 'max_tokens': max_tokens})
         except httpx.HTTPError as exc:
             raise LLMError(f'LLM inacessível: {type(exc).__name__}') from None

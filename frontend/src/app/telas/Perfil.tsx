@@ -11,6 +11,9 @@ import {irPara, voltar} from '../navegacao.ts';
 import {PROTOTIPO, desligarPrototipo} from '../prototipo.ts';
 import {CHAVES, gravar, ler, useGuardado} from '../armazem.ts';
 import {resumoPerfil, type PerfilRu} from './Ru.tsx';
+import {MODO_DEV, MODO_LEVE, definirModoLeve} from '../../shared/modo.ts';
+import {avaliacoesLocais} from '../avaliar.tsx';
+import {CHAVE_GRADE, lerGrade} from '../grade.ts';
 import {apagarPreferenciasDaConta, contaDisponivel, entrarComGoogle, minhasAvaliacoes, sair, useConta, type MinhaAvaliacao} from '../conta.ts';
 
 declare global {
@@ -76,6 +79,8 @@ function PerfilInicio() {
   const [interesses] = useGuardado<string[] | null>(CHAVES.interesses, null);
   const [avisos, setAvisos] = useGuardado(CHAVES.avisos, true);
   const [voz, setVoz] = useGuardado(CHAVES.voz, true);
+  const [leve, setLeve] = useState(MODO_LEVE);
+  const locais = avaliacoesLocais();
   const cursoCurto = curso ? `${curso.nome.replace('Engenharia', 'Eng.')} · ${curso.semestre}º semestre` : 'Conta seu curso pro Milton';
   const {usuario, carregando} = useConta();
   const [erroLogin, setErroLogin] = useState('');
@@ -89,11 +94,11 @@ function PerfilInicio() {
       {PROTOTIPO && <div className="dica dica--legenda"><Milton tamanho={28} seguir={false} /><p>Essa semana aprendi: você prefere a UED e almoça às 12h. Certo?</p></div>}
 
       <Grupo titulo="Sobre você">
-        {PROTOTIPO && <Item icone="sistema/grade" titulo="Aulas e grade" texto="3 aulas hoje · UED e UAC" onClick={() => irPara('grade')} />}
+        <Item icone="sistema/grade" titulo="Aulas e grade" texto={lerGrade().length ? `${lerGrade().length} ${lerGrade().length === 1 ? 'disciplina' : 'disciplinas'} na semana` : 'Me conta suas aulas'} onClick={() => irPara('grade/semana')} />
         <Item icone="badges/ru" titulo="Comida no RU" texto={ru?.feito ? (resumoPerfil(ru) || 'Perfil montado') : 'Me conta como você come'} onClick={() => irPara('ru/entrevista')} />
         {PROTOTIPO && <Item icone="sistema/interesses" titulo="Interesses" texto={(interesses || ['Tecnologia', 'Bolsas e editais', 'Esporte']).map((i) => i.toLowerCase()).join(' · ').replace(/^./, (c) => c.toUpperCase())} onClick={() => irPara('eventos/interesses')} />}
         {PROTOTIPO && <Item icone="badges/onibus" titulo="Como você chega" texto="Ônibus 0.110 · rampas" />}
-        {(usuario || (PROTOTIPO && !contaDisponivel)) && <Item icone="acoes/estrela" titulo="Suas contribuições" texto={usuario ? 'O que você avaliou e o que mudou' : `${C.avaliacoes} avaliações · ${C.fotos} fotos · ${C.eventos} eventos`} onClick={() => irPara('perfil/contribuicoes')} />}
+        {(usuario || locais.length > 0 || (PROTOTIPO && !contaDisponivel)) && <Item icone="acoes/estrela" titulo="Suas contribuições" texto={usuario ? 'O que você avaliou e o que mudou' : locais.length ? `${locais.length} ${locais.length === 1 ? 'avaliação guardada' : 'avaliações guardadas'} neste celular` : `${C.avaliacoes} avaliações · ${C.fotos} fotos · ${C.eventos} eventos`} onClick={() => irPara('perfil/contribuicoes')} />}
       </Grupo>
 
       <Grupo titulo="Configurações">
@@ -104,13 +109,16 @@ function PerfilInicio() {
         {PROTOTIPO && <Item icone="sistema/avisos" titulo="Avisos" texto="Aula 15 min antes · fila do RU" chave={{ligado: avisos, aoMudar: setAvisos}} />}
         <Item icone="sistema/tema" titulo="Tema" valor={NOME_TEMA[tema] || 'Automático'} onClick={() => setEscolherTema(true)} />
         <Item icone="sistema/voz" titulo="Respostas por voz" chave={{ligado: voz, aoMudar: setVoz}} />
+        <Item icone="sistema/leve" titulo="Modo leve" texto="Menos detalhe no mapa, para celular mais fraco" chave={{ligado: leve, aoMudar: (v) => { definirModoLeve(v); setLeve(v); setTimeout(() => location.reload(), 250); }}} />
         <Item icone="sistema/privacidade" titulo="O que o Milton sabe de você" texto="Ver, editar ou apagar" onClick={() => irPara('perfil/sabe')} />
       </Grupo>
 
-      <Grupo titulo="Mapa">
-        <Item icone="acoes/camera" titulo="Coletar fotos e dados" texto="Ajude a mapear o campus" href="/coleta" />
-        <Item icone="acoes/configuracoes" titulo="Mais ajustes do mapa" texto="3D, interiores, motor do mapa" onClick={() => { irPara(''); setTimeout(() => document.getElementById('config')?.click(), 60); }} />
-      </Grupo>
+      {MODO_DEV && (
+        <Grupo titulo="Desenvolvimento">
+          <Item icone="acoes/camera" titulo="Coleta" texto="Fotos e dados do levantamento" href="/coleta" />
+          <Item icone="acoes/configuracoes" titulo="Ajustes do mapa" texto="Motor, hora, tempo e botões" onClick={() => { irPara(''); setTimeout(() => document.getElementById('config')?.click(), 60); }} />
+        </Grupo>
+      )}
 
       {erroLogin && <p className="t-legenda erro-envio" role="alert">{erroLogin}</p>}
       {PROTOTIPO && <p className="t-legenda centro">Modo protótipo: algumas telas usam dados de exemplo. <button type="button" className="link-acao" onClick={desligarPrototipo}>Sair</button></p>}
@@ -148,6 +156,8 @@ function OQueSei() {
   const contou: Saber[] = [];
   if (curso) contou.push({titulo: `${curso.nome.replace('Engenharia', 'Eng.')}, ${curso.semestre}º semestre`, onde: 'No Mapa', apagar: apagarChave(CHAVES.curso)});
   if (ru?.feito) contou.push({titulo: (resumoPerfil(ru) || 'Perfil do RU').replace(/^./, (c) => c.toUpperCase()), onde: 'No RU', apagar: apagarChave(CHAVES.ru)});
+  const grade = lerGrade();
+  if (grade.length) contou.push({titulo: `Grade: ${grade.length} ${grade.length === 1 ? 'disciplina' : 'disciplinas'}`, onde: 'No Mapa', apagar: apagarChave(CHAVE_GRADE)});
   if (interesses?.length) contou.push({titulo: interesses.join(', '), onde: 'Em Eventos', apagar: apagarChave(CHAVES.interesses)});
   const [confirmar, setConfirmar] = useState(false);
   const apagarTudo = () => {
@@ -229,9 +239,31 @@ function Contribuicoes() {
       </div>
     );
   }
+  const locais = avaliacoesLocais();
+  if (locais.length || !PROTOTIPO) {
+    return (
+      <div className="pagina pagina--perfil">
+        <header className="topo">
+          <BotaoRedondo icone="acoes/voltar" rotulo="Voltar" tamanho={40} onClick={() => voltar('perfil')} />
+          <Milton tamanho={48} humor="feliz" />
+          <div className="topo-texto"><h1 className="titulo-perfil">Suas contribuições</h1><p>{locais.length} {locais.length === 1 ? 'avaliação' : 'avaliações'} neste celular</p></div>
+        </header>
+        {!locais.length && <div className="dica"><Milton tamanho={32} seguir={false} /><p>Você ainda não avaliou nada. Depois do almoço ou de uma aula eu te pergunto, e aparece aqui.</p></div>}
+        <ul className="lista-simples">
+          {locais.map((m) => (
+            <li key={m.alvo_tipo + m.alvo_id + m.criado_em} className="cartao mudanca">
+              <strong>{NOME_ALVO[m.alvo_tipo] || m.alvo_tipo} · {m.alvo_id.replace(/^almoco-/, 'almoço ').replace(/[-/]/g, ' ')}</strong>
+              <p>{m.nota >= 4 ? 'Bom' : m.nota >= 2.5 ? 'Ok' : 'Ruim'}{m.marcas?.length ? ` · ${m.marcas.join(', ').toLowerCase()}` : ''} · {new Date(m.criado_em).toLocaleDateString('pt-BR', {day: 'numeric', month: 'short'})}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
   return (
     <div className="pagina pagina--perfil">
       <header className="topo">
+        <BotaoRedondo icone="acoes/voltar" rotulo="Voltar" tamanho={40} onClick={() => voltar('perfil')} />
         <Milton tamanho={48} humor="feliz" />
         <div className="topo-texto"><h1 className="titulo-perfil">Suas contribuições</h1><p>Você ajudou {C.ajudou} pessoas este mês</p></div>
       </header>

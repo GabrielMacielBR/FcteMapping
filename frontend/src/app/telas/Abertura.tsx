@@ -1,23 +1,21 @@
 /* 01 · Primeira abertura (Figma 38:878): Baixe o app (só protótipo: ainda não há app nas
    lojas), Boas-vindas e Localização. A permissão de localização é real (o mapa usa o GPS). */
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
+import {MODO_LEVE, definirModoLeve} from '../../shared/modo.ts';
 import {Botao, Milton} from '../../ui/componentes.tsx';
 import {Icone} from '../../ui/Icone.tsx';
-import fotoMapa from '../../ui/figma/fotos/mapa.jpg';
 import {irPara} from '../navegacao.ts';
 import {PROTOTIPO} from '../prototipo.ts';
 import {CHAVES, gravar} from '../armazem.ts';
 
+/* O topo mostra o mapa 3D de verdade (a tela é transparente em cima, main.tsx: sobreOMapa) e a
+   câmera passeia devagar em volta do campus enquanto a pessoa lê (cena.ts: "mapa-passeio"). */
 function CabecaMapa() {
-  return (
-    <div className="abertura-mapa" aria-hidden="true">
-      <img src={fotoMapa} alt="" />
-      <span className="pilula-ao-vivo">FCTE · Gama · ao vivo</span>
-      <Icone nome="badges/aula" tamanho={38} className="abertura-pino p1" />
-      <Icone nome="badges/ru" tamanho={34} className="abertura-pino p2" />
-      <Icone nome="badges/banheiro" tamanho={30} className="abertura-pino p3" />
-    </div>
-  );
+  useEffect(() => {
+    dispatchEvent(new CustomEvent('mapa-passeio', {detail: true}));
+    return () => { dispatchEvent(new CustomEvent('mapa-passeio', {detail: false})); };
+  }, []);
+  return <div className="abertura-mapa abertura-mapa--vivo" aria-hidden="true"><span className="pilula-ao-vivo">FCTE · Gama · ao vivo</span></div>;
 }
 
 const terminar = (destino = '') => { gravar(CHAVES.boasVindas, true); irPara(destino, {substituir: true}); };
@@ -78,7 +76,7 @@ function BoasVindas() {
 
 function Localizacao() {
   const [pedindo, setPedindo] = useState(false);
-  const depois = () => terminar(PROTOTIPO ? 'grade' : '');
+  const depois = () => irPara('boas-vindas/tema', {substituir: true});
   const permitir = () => {
     if (!('geolocation' in navigator)) { depois(); return; }
     setPedindo(true);
@@ -89,9 +87,10 @@ function Localizacao() {
     );
   };
   return (
-    <div className="abertura abertura--local">
+    <div className="abertura">
+      <CabecaMapa />
       <div className="abertura-corpo">
-        <div className="mapa-local" aria-hidden="true"><img src={fotoMapa} alt="" /><span className="ponto-voce" /></div>
+        <Milton tamanho={72} humor="apontando" />
         <h1 className="t-h1 abertura-titulo">Posso usar sua localização?</h1>
         <p className="t-pequeno centro">Pra te guiar no campus e avisar quando sua aula estiver perto.</p>
         <div className="aviso-privacidade"><Icone nome="sistema/privacidade" tamanho={26} /><p>Fica só no seu celular. Dá pra desligar no Perfil.</p></div>
@@ -104,8 +103,66 @@ function Localizacao() {
   );
 }
 
+/* Tema na primeira abertura (28/11): segue o celular por padrão, troca na hora. */
+function Tema() {
+  const [pref, setPref] = useState(() => window.temaFcte?.preferencia() || 'auto');
+  const escolher = (p: string) => { try { localStorage.setItem('tema', p); } catch { /* ok */ } window.temaFcte?.aplicar(p); setPref(p); };
+  const OPCOES = [['auto', 'Igual ao celular', 'Muda sozinho com o sistema'], ['claro', 'Claro', 'Papel creme, bom no sol'], ['escuro', 'Escuro', 'Azul profundo, bom à noite']];
+  return (
+    <div className="abertura">
+      <CabecaMapa />
+      <div className="abertura-corpo">
+        <Milton tamanho={64} humor="feliz" />
+        <h1 className="t-h1 abertura-titulo">Claro ou escuro?</h1>
+        <div className="lista-opcoes abertura-opcoes" role="radiogroup" aria-label="Tema">
+          {OPCOES.map(([id, titulo, texto]) => (
+            <button key={id} type="button" role="radio" aria-checked={pref === id} className={`opcao ${pref === id ? 'opcao--ativa' : ''}`} onClick={() => escolher(id)}>
+              <span className={`amostra-tema amostra-tema--${id}`} aria-hidden="true" />
+              <span className="opcao-texto"><strong>{titulo}</strong><small>{texto}</small></span>
+            </button>
+          ))}
+        </div>
+        <p className="t-legenda centro">Dá pra trocar depois no Perfil.</p>
+        <div className="abertura-rodape"><Botao bloco onClick={() => irPara('boas-vindas/leve', {substituir: true})}>Continuar</Botao></div>
+      </div>
+    </div>
+  );
+}
+
+/* Modo leve na primeira abertura (desligado por padrão). Ligar recarrega o mapa no fim. */
+function Leve() {
+  const [leve, setLeve] = useState(MODO_LEVE);
+  const fim = () => {
+    definirModoLeve(leve);
+    gravar(CHAVES.boasVindas, true);
+    if (leve !== MODO_LEVE) { location.replace(PROTOTIPO ? '/?tela=grade' : '/?tela=grade'); return; }
+    irPara('grade', {substituir: true});
+  };
+  return (
+    <div className="abertura">
+      <CabecaMapa />
+      <div className="abertura-corpo">
+        <Milton tamanho={64} humor="pensando" />
+        <h1 className="t-h1 abertura-titulo">O mapa tá rodando liso?</h1>
+        <p className="t-pequeno centro">Se o celular estiver travando, o modo leve tira sombras e detalhes do 3D.</p>
+        <div className="lista-opcoes abertura-opcoes" role="radiogroup" aria-label="Modo do mapa">
+          <button type="button" role="radio" aria-checked={!leve} className={`opcao ${!leve ? 'opcao--ativa' : ''}`} onClick={() => setLeve(false)}>
+            <span className="opcao-texto"><strong>Tá liso, deixa completo</strong><small>Sombras, luzes e o Milton em 3D</small></span>
+          </button>
+          <button type="button" role="radio" aria-checked={leve} className={`opcao ${leve ? 'opcao--ativa' : ''}`} onClick={() => setLeve(true)}>
+            <span className="opcao-texto"><strong>Tá travando, usa o leve</strong><small>Menos detalhe, mais rápido</small></span>
+          </button>
+        </div>
+        <div className="abertura-rodape"><Botao bloco onClick={fim}>Continuar</Botao><Botao tipo="texto" onClick={() => { gravar(CHAVES.boasVindas, true); irPara('', {substituir: true}); }}>Pular e ir pro mapa</Botao></div>
+      </div>
+    </div>
+  );
+}
+
 export function Abertura({tela}: {tela: string}) {
   if (tela === 'boas-vindas/local') return <Localizacao />;
+  if (tela === 'boas-vindas/tema') return <Tema />;
+  if (tela === 'boas-vindas/leve') return <Leve />;
   if (tela === 'boas-vindas/app' && PROTOTIPO) return <BaixeOApp />;
   return <BoasVindas />;
 }

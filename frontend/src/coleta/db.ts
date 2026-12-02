@@ -210,7 +210,7 @@ export async function exportQueue() {
 /* Junta um arquivo exportado à fila. Coleta que já existe aqui não é duplicada. */
 export async function importQueue(file: File): Promise<{added: number; skipped: number}> {
   const data = JSON.parse(await file.text());
-  if (data?.format !== 'coleta-fcte-fila' || !Array.isArray(data.items)) throw new Error('Arquivo não é uma cópia da fila da Coleta FCTE.');
+  if (data?.format !== 'coleta-fcte-fila' || !Array.isArray(data.items)) throw new Error('Arquivo não é uma cópia da fila da coleta.');
   let added = 0, skipped = 0;
   for (const item of data.items) {
     if (!item?.client_id || !item.record || typeof item.photo !== 'string' || !item.photo.startsWith('data:image/')) { skipped++; continue; }

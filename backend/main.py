@@ -83,7 +83,9 @@ def content_security_policy(settings: Settings) -> str:
         "object-src 'none'",
         "frame-ancestors 'none'",
         "form-action 'self'",
-        "script-src 'self'",
+        # 'wasm-unsafe-eval' só libera WebAssembly (o Milton em Rive roda num .wasm servido daqui);
+        # continua sem eval de JavaScript.
+        "script-src 'self' 'wasm-unsafe-eval'",
         # O Leaflet escreve estilos diretamente nos elementos do mapa.
         "style-src 'self' 'unsafe-inline'",
         f"img-src 'self' data: blob: {host}".strip(),
@@ -135,7 +137,7 @@ def create_app(settings: Settings | None = None, *, tile_transport=None, chat_tr
         await run_in_threadpool(purge_old, True)
         yield
 
-    app = FastAPI(title='Coleta FCTE', version='0.4.0', lifespan=lifespan)
+    app = FastAPI(title='Mapa do campus', version='0.4.0', lifespan=lifespan)
     provider = get_provider(settings)
     buildings = BuildingCatalog(settings.building_catalog_path)
     tiles = TileCache(settings, tile_transport)

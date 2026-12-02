@@ -24,12 +24,7 @@ button, input, a { font:inherit; color:inherit; }
 }
 .cp-inside-back svg { width:20px; height:20px; }
 .cp-inside-name { padding:0 var(--e-3) 0 var(--e-2); font-size:var(--t-sm); font-weight:var(--peso-forte); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
-.cp-floors { display:flex; gap:2px; padding:2px; border-radius:var(--r-pill); background:rgba(255,255,255,.12); flex:none; }
-.cp-floors button {
-  height:32px; padding:0 var(--e-3); border-radius:var(--r-pill); border:0; background:none; color:#d6e4f2;
-  font-size:var(--t-sm); font-weight:var(--peso-forte); cursor:pointer;
-}
-.cp-floors button[aria-pressed=true] { background:#fff; color:var(--azul-700); }
+/* .cp-floors: ver src/app/mapa.css (pilha de lajes, 28/11) */
 /* No celular a marca dá lugar ao prédio aberto. */
 
 /* ---------------------------------------------------------------- controles flutuantes
@@ -227,7 +222,6 @@ button, input, a { font:inherit; color:inherit; }
 :root[data-theme=dark] .cp-room { text-shadow:0 0 3px #0b1420, 0 0 3px #0b1420, 0 0 5px #0b1420; }
 :root[data-theme=dark] .cp-room .ico, :root[data-theme=dark] .cp-eu, :root[data-theme=dark] .cp-rota-a, :root[data-theme=dark] .cp-rota-b { border-color:#e7eef6; }
 :root[data-theme=dark] .cp-pin { box-shadow:0 2px 10px rgb(0 0 0 / .55); }
-:root[data-theme=dark] .cp-inside { background:#1b3150; }
 
 .maplibregl-ctrl-bottom-right { bottom:var(--folha, 172px); transition:bottom var(--medio) var(--curva); }
 

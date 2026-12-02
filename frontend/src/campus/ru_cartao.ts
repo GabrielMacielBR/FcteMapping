@@ -6,7 +6,7 @@ import {grupoDe, type Item} from '../ru/prato.ts';
 import {urlIcone} from '../ui/Icone.tsx';
 import {irPara} from '../app/navegacao.ts';
 
-interface Cardapio {data: string; dia_semana: string; refeicao: {id: string; nome: string; inicio: string; fim: string}; cardapio: {itens: Item[]}}
+interface Cardapio {data: string; dia_semana: string; refeicao: {id: string; nome: string; inicio: string; fim: string}; situacao?: {estado: string; texto: string}; cardapio: {itens: Item[]}}
 
 const hoje = () => new Intl.DateTimeFormat('en-CA', {timeZone: 'America/Sao_Paulo'}).format(new Date());
 
@@ -20,9 +20,15 @@ async function preencher(): Promise<void> {
     if (!r.ok) return;
     const d = await r.json() as Cardapio;
     const itens = (d.cardapio?.itens || []).filter((i) => i && typeof i.nome === 'string');
-    const quando = d.data === hoje() ? '' : ` ${d.dia_semana.split('-')[0]}`;
-    $('ru-cartao-quando').textContent = `RU · ${d.refeicao.inicio}${quando}`;
-    if (!itens.length) { $('ru-cartao-itens').textContent = `${d.refeicao.nome}: ainda sem cardápio`; return; }
+    const ehHoje = d.data === hoje();
+    // Cabeçalho: a refeição; à direita, um selo com a situação (aberto até / abre às).
+    $('ru-cartao-quando').textContent = `RU · ${d.refeicao.nome}`;
+    const status = $('ru-cartao-status');
+    const aberto = d.situacao?.estado === 'aberto';
+    status.textContent = aberto ? `Aberto até ${d.refeicao.fim}` : `${ehHoje ? 'Abre' : d.dia_semana.split('-')[0].replace(/^./, (c) => c.toUpperCase())} ${d.refeicao.inicio}`;
+    status.classList.toggle('aberto', aberto);
+    status.hidden = false;
+    if (!itens.length) { $('ru-cartao-itens').textContent = 'O cardápio ainda não saiu'; return; }
     // Prato principal primeiro: é o que a pessoa quer saber.
     const ordem = ['proteina', 'feijao', 'guarnicao', 'salada', 'pao', 'complemento', 'fruta'];
     const nomes = ordem.map((g) => itens.find((i) => grupoDe(i.categoria) === g && i.categoria !== 'vegetariano')?.nome).filter(Boolean).slice(0, 2);

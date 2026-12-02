@@ -1,23 +1,45 @@
 /* Componentes do design system (Figma, página Componentes) em React.
    Estilos em src/ui/ui.css; cores pelos tokens (src/styles/tokens.css). */
-import {useEffect, useRef, type ButtonHTMLAttributes, type ReactNode} from 'react';
+import {useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import {montarCapivara, type MiltonVivo} from './milton.ts';
+import type {Lugar} from '../milton3d/palco.ts';
+import {montarMiltonWobnimo} from '../milton3d/wobnimo.ts';
+import {temMiltonRive} from '../shared/milton-rive.ts';
 import {Icone} from './Icone.tsx';
 
 /* ---------- Milton ---------- */
 
-export function Milton({tamanho = 40, humor = 'neutro', seguir = true, rotulo = '', className = ''}:
-  {tamanho?: number; humor?: string; seguir?: boolean; rotulo?: string; className?: string}) {
+/* Milton em 3D (src/milton3d) do tamanho 36 px para cima; menor que isso (dicas de 22 a 32 px)
+   ou sem WebGL, o desenho 2D animado do Figma. `corpo`: capivara inteira (comemorações,
+   carregamento); `global`: recebe o humor e os gestos do app inteiro (o da barra de abas). */
+export function Milton({tamanho = 40, humor = 'neutro', seguir = true, rotulo = '', className = '', corpo, global = false, gesto}:
+  {tamanho?: number; humor?: string; seguir?: boolean; rotulo?: string; className?: string; corpo?: boolean; global?: boolean; gesto?: string}) {
   const el = useRef<HTMLSpanElement>(null);
-  const vivo = useRef<MiltonVivo | null>(null);
+  const vivo = useRef<MiltonVivo | Lugar | null>(null);
+  const humorAtual = useRef(humor);
+  humorAtual.current = humor;
   useEffect(() => {
     if (!el.current) return;
-    vivo.current = montarCapivara(el.current, {humor, seguir, rotulo});
-    return () => { vivo.current?.destruir(); vivo.current = null; };
+    const alvo = el.current;
+    // Milton no Wobnimo (capivara 3D de pelúcia, src/milton3d/wobnimo.ts); sem WebGL2, o desenho 2D.
+    const tres = tamanho >= 28 ? montarMiltonWobnimo(alvo, {humor, global, interativo: seguir}) : null;
+    vivo.current = tres || montarCapivara(alvo, {humor, seguir, rotulo});
+    // Milton em Rive (2.5D): se /assets/milton/milton.riv existir, ele assume o lugar.
+    let ativo = true;
+    if (tamanho >= 28) {
+      void temMiltonRive().then((sim) => (sim ? import('../milton3d/rive.ts') : null)).then((m) => m && m.montarMiltonRive(alvo, {humor: humorAtual.current, corpo: corpo ?? tamanho >= 96, global})).then((r) => {
+        if (!r) return;
+        if (!ativo) { r.destruir(); return; }
+        vivo.current?.destruir();
+        vivo.current = r;
+      }).catch(() => {});
+    }
+    return () => { ativo = false; vivo.current?.destruir(); vivo.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seguir]);
+  }, [seguir, corpo, global]);
   useEffect(() => { vivo.current?.humor(humor); }, [humor]);
+  useEffect(() => { if (gesto && vivo.current && 'gesto' in vivo.current) (vivo.current as Lugar).gesto(gesto as never); }, [gesto]);
   return <span ref={el} className={`milton ${className}`} style={{width: tamanho, height: tamanho}} aria-hidden={rotulo ? undefined : true} />;
 }
 
@@ -190,9 +212,19 @@ export function Folha({aberta, aoFechar, children, rotulo}: {aberta: boolean; ao
     addEventListener('keydown', tecla);
     return () => { removeEventListener('keydown', tecla); anterior?.focus?.({preventScroll: true}); };
   }, [aberta, aoFechar]);
-  if (!aberta) return null;
+  // Fechar anima (movimento.css: .fechando): a folha fica montada mais um instante, descendo.
+  const [montada, setMontada] = useState(aberta);
+  const [fechando, setFechando] = useState(false);
+  useEffect(() => {
+    if (aberta) { setMontada(true); setFechando(false); return; }
+    if (!montada) return;
+    setFechando(true);
+    const t = setTimeout(() => { setMontada(false); setFechando(false); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220);
+    return () => clearTimeout(t);
+  }, [aberta]);   // eslint-disable-line react-hooks/exhaustive-deps
+  if (!montada) return null;
   return createPortal(
-    <div className="folha-fundo" onClick={(e) => { if (e.target === e.currentTarget) aoFechar(); }}>
+    <div className={`folha-fundo ${fechando ? 'fechando' : ''}`} onClick={(e) => { if (e.target === e.currentTarget) aoFechar(); }}>
       <div ref={painel} className="folha" role="dialog" aria-modal="true" aria-label={rotulo} tabIndex={-1}>
         <span className="folha-alca" aria-hidden="true" />
         {children}

@@ -2,6 +2,8 @@
    sem React (mapa, listas, clima). Os ícones já vêm coloridos, com contorno e borda creme:
    não precisam de fundo colorido atrás (ver .icone-figma em ui.css). */
 // Fora do Vite (testes no Node importando clima.ts), import.meta.glob não existe: fica sem ícones.
+import {svgLinha, temIconeLinha} from './icones-linha.ts';
+
 let URLS: Record<string, string> = {};
 try { URLS = import.meta.glob('./figma/**/*.svg', {query: '?url', import: 'default', eager: true}) as Record<string, string>; } catch { /* Node */ }
 const MAPA: Record<string, string> = {};
@@ -11,6 +13,14 @@ export const urlFigma = (nome: string): string => MAPA[nome] || '';
 
 /** <img> do ícone do Figma como texto HTML (decorativo), ou '' se não existir. */
 export function imgFigma(nome: string, px = 24, classe = ''): string {
+  // Ações de interface: traço de 2 px na cor do texto (icones-linha.ts).
+  if (nome.startsWith('acoes/') && temIconeLinha(nome.slice(6))) return svgLinha(nome.slice(6), px, classe);
+  const url = MAPA[nome];
+  return url ? `<img class="icone-figma ${classe}" src="${url}" width="${px}" height="${px}" alt="" aria-hidden="true" draggable="false">` : '';
+}
+
+/** Sempre a ilustração do Figma (badges de lugar no mapa), mesmo para nomes de ação. */
+export function imgIlustracao(nome: string, px = 24, classe = ''): string {
   const url = MAPA[nome];
   return url ? `<img class="icone-figma ${classe}" src="${url}" width="${px}" height="${px}" alt="" aria-hidden="true" draggable="false">` : '';
 }
