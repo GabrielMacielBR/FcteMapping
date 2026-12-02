@@ -4,6 +4,7 @@
    Onde há espaço, o componente <Milton> usa o Milton vivo do Wobnimo (src/milton3d/wobnimo.ts).
    A troca de expressão dá um "pulinho" curto (milton.css); com movimento reduzido, só troca. */
 import './milton.css';
+import {montarPet, petAtual, retratoPet} from '../pets/mascote.ts';
 
 export type Expressao = 'neutro' | 'feliz' | 'pensando' | 'apontando' | 'erro' | 'ouvindo' | 'dormindo' | 'triste' | 'surpreso';
 
@@ -24,6 +25,9 @@ export const urlRetrato = (humor?: string) => `/assets/milton/${RETRATO[expressa
 
 /** O retrato como texto HTML (decorativo). O nome antigo continua para quem já usava. */
 export function miltonSvg(tamanho = 40, humor: string = 'neutro'): string {
+  // Com pet escolhido (pacotinho), o retrato é o dele.
+  const pet = retratoPet(tamanho);
+  if (pet) return pet;
   return `<img class="milton-retrato" src="${urlRetrato(humor)}" width="${tamanho}" height="${tamanho}" alt="" aria-hidden="true" draggable="false" data-expressao="${expressaoDe(humor)}">`;
 }
 
@@ -36,9 +40,15 @@ export interface MiltonVivo {
 }
 
 /** Retrato que troca de expressão dentro de `el`. */
-export function montarCapivara(el: HTMLElement, {humor = 'neutro', rotulo = ''}: {humor?: string; seguir?: boolean; rotulo?: string} = {}): MiltonVivo {
+export function montarCapivara(el: HTMLElement, {humor = 'neutro', rotulo = '', seguir = false}: {humor?: string; seguir?: boolean; rotulo?: string} = {}): MiltonVivo {
   el.classList.add('milton');
   if (rotulo) { el.setAttribute('role', 'img'); el.setAttribute('aria-label', rotulo); }
+  // Com pet escolhido (pacotinho), ele no lugar do retrato; pequeno, fica parado.
+  if (petAtual()) {
+    const pequeno = Math.max(el.clientWidth, el.clientHeight) < 36;
+    const pet = montarPet(el, {humor, interativo: seguir && !pequeno, parado: pequeno});
+    if (pet) return {humor: (h: string) => pet.humor(h), destruir: () => { pet.destruir(); el.replaceChildren(); }};
+  }
   let atual: Expressao | null = null;
   let volta: ReturnType<typeof setTimeout> | undefined;
   const pintar = (h: string) => {

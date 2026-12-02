@@ -6,7 +6,7 @@ import {useEffect, useRef, useState} from 'react';
 import {Botao, BotaoRedondo, Chip, Contador, Folha, Milton, Opcao, Progresso} from '../../ui/componentes.tsx';
 import {Icone} from '../../ui/Icone.tsx';
 import {CURSOS} from '../dados.ts';
-import {irPara, voltar} from '../navegacao.ts';
+import {irDepoisDaIntro, irPara, voltar} from '../navegacao.ts';
 import {CHAVES, gravar, useGuardado} from '../armazem.ts';
 import {CHAVE_GRADE, CHAVE_SEMESTRE_GRADE, DIAS, aulasDoComprovante, juntarGrade, lerComprovante, lerGrade, gravarGrade, turmasSemHorario, type AulaGrade} from '../grade.ts';
 import {procurarSalas, type SalaIndice} from '../../shared/salas.ts';
@@ -107,7 +107,7 @@ function ComoTrazer() {
   return (
     <Passo passo={1} titulo="Como trago sua grade?" subtitulo="Com ela eu aviso da próxima aula e já deixo a rota pronta."
            rodape={<><Botao bloco disabled={lendo} onClick={continuar}>{lendo ? 'Lendo o comprovante…' : modo === 'digitar' ? 'Continuar' : modo === 'foto' ? 'Escolher imagem' : 'Escolher PDF'}</Botao>
-             <Botao tipo="texto" onClick={() => { cancelar.current?.abort(); irPara('', {substituir: true}); }}>Agora não</Botao></>}>
+             <Botao tipo="texto" onClick={() => { cancelar.current?.abort(); irDepoisDaIntro(); }}>Agora não</Botao></>}>
       <div className="lista-opcoes">
         <Opcao figura="grade/digitar" titulo="Digitar disciplinas" texto="Nome, dias, horário e sala. Eu acho a sala no mapa." ativo={modo === 'digitar'} onClick={() => setModo('digitar')} />
         <Opcao figura="grade/foto" titulo="Foto ou print" texto="Print do comprovante de matrícula do SIGAA." ativo={modo === 'foto'} onClick={() => setModo('foto')} />
@@ -179,7 +179,7 @@ function Semana() {
   const porDia = [1, 2, 3, 4, 5, 6].map((d) => ({d, aulas: grade.filter((a) => a.dias.includes(d)).sort((x, y) => x.inicio.localeCompare(y.inicio))})).filter((x) => x.aulas.length);
   return (
     <Passo passo={2} titulo="Sua semana" subtitulo={grade.length ? 'Toque numa aula para corrigir.' : 'Adicione as disciplinas do semestre. Leva um minuto.'}
-      rodape={<Botao bloco onClick={() => irPara('', {substituir: true})}>{grade.length ? 'Pronto' : 'Fazer depois'}</Botao>}>
+      rodape={<Botao bloco onClick={irDepoisDaIntro}>{grade.length ? 'Pronto' : 'Fazer depois'}</Botao>}>
       {avisosDaLeitura.map((t) => <p key={t} className="nota-sutil">{t}</p>)}
       {porDia.map(({d, aulas}) => (
         <section key={d} className="dia-grade">

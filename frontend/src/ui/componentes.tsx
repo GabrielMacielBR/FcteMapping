@@ -6,6 +6,8 @@ import {montarCapivara, type MiltonVivo} from './milton.ts';
 import type {Lugar} from '../milton3d/palco.ts';
 import {montarMiltonWobnimo} from '../milton3d/wobnimo.ts';
 import {temMiltonRive} from '../shared/milton-rive.ts';
+import {montarPet} from '../pets/mascote.ts';
+import {CHAVES, useGuardado} from '../app/armazem.ts';
 import {Icone} from './Icone.tsx';
 
 /* ---------- Milton ---------- */
@@ -19,9 +21,17 @@ export function Milton({tamanho = 40, humor = 'neutro', seguir = true, rotulo = 
   const vivo = useRef<MiltonVivo | Lugar | null>(null);
   const humorAtual = useRef(humor);
   humorAtual.current = humor;
+  // O pet escolhido no pacotinho toma o lugar do Milton (pets/mascote.ts).
+  const [pet] = useGuardado<string | null>(CHAVES.pet, null);
   useEffect(() => {
     if (!el.current) return;
     const alvo = el.current;
+    const meuPet = pet ? montarPet(alvo, {humor, global, interativo: seguir, parado: tamanho < 36}) : null;
+    if (meuPet) {
+      const lugar: Lugar = {humor: (h: string) => meuPet.humor(h), gesto: (g: string) => meuPet.gesto(g), destruir: () => meuPet.destruir()};
+      vivo.current = lugar;
+      return () => { vivo.current?.destruir(); vivo.current = null; alvo.replaceChildren(); };
+    }
     // Milton no Wobnimo (capivara 3D de pelúcia, src/milton3d/wobnimo.ts); sem WebGL2, o desenho 2D.
     const tres = tamanho >= 28 ? montarMiltonWobnimo(alvo, {humor, global, interativo: seguir}) : null;
     vivo.current = tres || montarCapivara(alvo, {humor, seguir, rotulo});
@@ -37,7 +47,7 @@ export function Milton({tamanho = 40, humor = 'neutro', seguir = true, rotulo = 
     }
     return () => { ativo = false; vivo.current?.destruir(); vivo.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seguir, corpo, global]);
+  }, [seguir, corpo, global, pet]);
   useEffect(() => { vivo.current?.humor(humor); }, [humor]);
   useEffect(() => { if (gesto && vivo.current && 'gesto' in vivo.current) (vivo.current as Lugar).gesto(gesto as never); }, [gesto]);
   return <span ref={el} className={`milton ${className}`} style={{width: tamanho, height: tamanho}} aria-hidden={rotulo ? undefined : true} />;

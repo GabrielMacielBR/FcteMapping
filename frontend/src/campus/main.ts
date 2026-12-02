@@ -7,11 +7,16 @@ import '../styles/config.css';
 // Barra de abas e telas do app (Figma "Milton · Design System").
 import '../app/main.tsx';
 import {motorMapa} from '../shared/motor-mapa.ts';
+import {montarPet, petAtual} from '../pets/mascote.ts';
 
 /* Carregamento com o Milton 3D andando no mini-campus (28/11); frases mudando enquanto o mapa monta. */
 {
   const lugar = document.getElementById('ab-milton');
-  if (lugar) {
+  // Com pet escolhido (pacotinho), é ele que dança enquanto o mapa monta.
+  if (lugar && petAtual()) {
+    lugar.querySelector('img')?.remove();
+    montarPet(lugar, {humor: 'trabalhando', interativo: false});
+  } else if (lugar) {
     // Rive (2.5D) se o arquivo existir; senão o 3D andando no mini-campus.
     void import('../shared/milton-rive.ts').then((x) => x.temMiltonRive())
       .then((sim) => (sim ? import('../milton3d/rive.ts').then((m) => m.montarMiltonRive(lugar, {humor: 'feliz', corpo: true})) : null))

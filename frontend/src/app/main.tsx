@@ -10,10 +10,10 @@ import './movimento.css';
 import {motorMapa} from '../shared/motor-mapa.ts';
 import './conversa.css';
 import {BarraAbas} from './BarraAbas.tsx';
-import {abaDe, irPara, useTela} from './navegacao.ts';
+import {abaDe, irPara, pacotinhoPendente, useTela} from './navegacao.ts';
 import {MapaExtras} from './telas/MapaExtras.tsx';
 import {AvisoOffline, Notificacoes} from './telas/Estados.tsx';
-import {CHAVES, CHAVE_PACOTINHO_DEPOIS, ler} from './armazem.ts';
+import {CHAVES, ler} from './armazem.ts';
 import {iniciarConta} from './conta.ts';
 import {iniciarGatilhos} from './gatilhos.ts';
 import {ehAvaliarAgora} from './telas/AvaliarAgora.tsx';
@@ -56,8 +56,6 @@ function telaDe(tela: string): Tela | null {
 const SEM_BARRA = /^(pacotinho|boas-vindas|grade|ru\/entrevista|milton\/ouvindo|eventos\/(interesses|cartaz|confere)|local|avaliar|avisos|disciplina)/;
 
 const primeiraVisita = () => !ler(CHAVES.boasVindas, false);
-// Sem pet ainda: o app abre no pacotinho (a menos que a pessoa tenha dito "agora não" nesta sessão).
-const semPet = () => !ler(CHAVES.pet, null) && !(() => { try { return sessionStorage.getItem(CHAVE_PACOTINHO_DEPOIS); } catch { return null; } })();
 
 function App() {
   const tela = useTela();
@@ -117,8 +115,10 @@ if (raiz) {
   addEventListener('fcte-ir', (e) => irPara((e as CustomEvent<string>).detail, {substituir: true}));
   const parametros = new URLSearchParams(location.search);
   if (!parametros.get('tela') && !location.hash && !parametros.has('pergunta') && !parametros.has('code')) {
-    if (semPet()) irPara('pacotinho', {substituir: true});
-    else if (primeiraVisita()) irPara('boas-vindas', {substituir: true});
+    // Primeira vez: a introdução inteira (boas-vindas, preferências, grade) e o pacotinho no fim.
+    // Quem já fez a introdução mas ainda não tem pet abre direto no pacotinho.
+    if (primeiraVisita()) irPara('boas-vindas', {substituir: true});
+    else if (pacotinhoPendente()) irPara('pacotinho', {substituir: true});
   }
   createRoot(raiz).render(<App />);
 }

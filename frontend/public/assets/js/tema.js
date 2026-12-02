@@ -3,6 +3,8 @@
    o tema do aparelho. window.temaFcte.trocar() alterna e avisa com o evento 'tema'. */
 (() => {
   const raiz = document.documentElement;
+  // Com pet escolhido (pacotinho), o carregamento não mostra o Milton nem por um instante.
+  try { if (localStorage.getItem('fcte-pet')) raiz.dataset.pet = ''; } catch { /* ok */ }
   const escuroDoAparelho = matchMedia('(prefers-color-scheme: dark)');
   const ler = () => { try { return localStorage.getItem('tema') || 'auto'; } catch { return 'auto'; } };
   const efetivo = (pref) => (pref === 'auto' ? (escuroDoAparelho.matches ? 'escuro' : 'claro') : pref);

@@ -4,7 +4,7 @@ import {useEffect, useState} from 'react';
 import {MODO_LEVE, definirModoLeve} from '../../shared/modo.ts';
 import {Botao, Milton} from '../../ui/componentes.tsx';
 import {Icone} from '../../ui/Icone.tsx';
-import {irPara} from '../navegacao.ts';
+import {irDepoisDaIntro, irPara} from '../navegacao.ts';
 import {PROTOTIPO} from '../prototipo.ts';
 import {CHAVES, gravar} from '../armazem.ts';
 
@@ -18,7 +18,8 @@ function CabecaMapa() {
   return <div className="abertura-mapa abertura-mapa--vivo" aria-hidden="true"><span className="pilula-ao-vivo">FCTE · Gama · ao vivo</span></div>;
 }
 
-const terminar = (destino = '') => { gravar(CHAVES.boasVindas, true); irPara(destino, {substituir: true}); };
+// Sair da introdução direto pro mapa ainda passa pelo pacotinho (o fim do cadastro).
+const terminar = () => { gravar(CHAVES.boasVindas, true); irDepoisDaIntro(); };
 
 function BaixeOApp() {
   const vantagens = [
@@ -153,7 +154,7 @@ function Leve() {
             <span className="opcao-texto"><strong>Tá travando, usa o leve</strong><small>Menos detalhe, mais rápido</small></span>
           </button>
         </div>
-        <div className="abertura-rodape"><Botao bloco onClick={fim}>Continuar</Botao><Botao tipo="texto" onClick={() => { gravar(CHAVES.boasVindas, true); irPara('', {substituir: true}); }}>Pular e ir pro mapa</Botao></div>
+        <div className="abertura-rodape"><Botao bloco onClick={fim}>Continuar</Botao><Botao tipo="texto" onClick={() => { gravar(CHAVES.boasVindas, true); irDepoisDaIntro(); }}>Pular e ir pro mapa</Botao></div>
       </div>
     </div>
   );

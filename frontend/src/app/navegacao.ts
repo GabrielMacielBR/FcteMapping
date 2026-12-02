@@ -4,6 +4,7 @@
    Sem ?tela= é o mapa. Voltar do navegador volta de tela. */
 import {useSyncExternalStore} from 'react';
 import {flushSync} from 'react-dom';
+import {CHAVES, CHAVE_PACOTINHO_DEPOIS, ler} from './armazem.ts';
 
 export type Aba = 'mapa' | 'ru' | 'milton' | 'eventos' | 'perfil';
 
@@ -86,4 +87,15 @@ export function abrirNoMapa(hash: string): void {
   const alvo = hash.replace(/^\/?#/, '');
   if (location.hash.slice(1) === alvo) history.replaceState(history.state, '', `${location.pathname}${location.search}`);
   location.hash = alvo;
+}
+
+/** Ainda sem pet e sem "agora não" nesta sessão: o pacotinho (telas/Pacotinho.tsx) está esperando. */
+export function pacotinhoPendente(): boolean {
+  if (ler(CHAVES.pet, null)) return false;
+  try { return !sessionStorage.getItem(CHAVE_PACOTINHO_DEPOIS); } catch { return true; }
+}
+
+/** Fim da introdução (boas-vindas, preferências e grade): o pacotinho fecha o cadastro antes do mapa. */
+export function irDepoisDaIntro(): void {
+  irPara(pacotinhoPendente() ? 'pacotinho' : '', {substituir: true});
 }
