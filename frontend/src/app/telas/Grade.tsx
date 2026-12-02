@@ -1,15 +1,14 @@
 /* 02 · Grade (Figma 38:998): Qual seu curso? · Como trago sua grade? · Sua semana.
-   A grade é digitada e fica no aparelho (app/grade.ts). Ler foto ou PDF do SIGAA ainda não
-   existe: essas opções só aparecem no modo protótipo, para não prometer o que não acontece.
-   Cada texto acompanha a escolha feita (antes, "Li a foto" aparecia mesmo ao digitar). */
-import {useEffect, useState} from 'react';
+   A grade é digitada ou lida do comprovante do SIGAA (print ou PDF): o backend do Coleta repassa
+   o arquivo ao RAG do Grupo 09, que devolve as turmas em JSON (app/grade.ts). O arquivo não fica
+   guardado; a grade fica no aparelho e, com conta, na tabela `grades`. */
+import {useEffect, useRef, useState} from 'react';
 import {Botao, BotaoRedondo, Chip, Contador, Folha, Milton, Opcao, Progresso} from '../../ui/componentes.tsx';
 import {Icone} from '../../ui/Icone.tsx';
 import {CURSOS} from '../dados.ts';
 import {irPara, voltar} from '../navegacao.ts';
-import {CHAVES, useGuardado} from '../armazem.ts';
-import {PROTOTIPO} from '../prototipo.ts';
-import {CHAVE_GRADE, DIAS, type AulaGrade} from '../grade.ts';
+import {CHAVES, gravar, useGuardado} from '../armazem.ts';
+import {CHAVE_GRADE, CHAVE_SEMESTRE_GRADE, DIAS, aulasDoComprovante, juntarGrade, lerComprovante, lerGrade, gravarGrade, turmasSemHorario, type AulaGrade} from '../grade.ts';
 import {procurarSalas, type SalaIndice} from '../../shared/salas.ts';
 
 function Passo({passo, titulo, subtitulo, children, rodape}: {passo: number; titulo: string; subtitulo?: React.ReactNode; children: React.ReactNode; rodape: React.ReactNode}) {
@@ -47,17 +46,80 @@ function Curso() {
   );
 }
 
+// Avisos da última leitura do comprovante, mostrados em "Sua semana".
+let avisosDaLeitura: string[] = [];
+
+/** Fotos que não são PNG/JPEG (HEIC do iPhone, WebP) viram JPEG no próprio navegador. */
+async function emJpegSePreciso(f: File): Promise<File> {
+  if (f.type === 'application/pdf' || f.type === 'image/png' || f.type === 'image/jpeg') return f;
+  if (!f.type.startsWith('image/')) return f;
+  try {
+    const img = await createImageBitmap(f);
+    const escala = Math.min(1, 3000 / Math.max(img.width, img.height));
+    const tela = document.createElement('canvas');
+    tela.width = Math.round(img.width * escala); tela.height = Math.round(img.height * escala);
+    tela.getContext('2d')!.drawImage(img, 0, 0, tela.width, tela.height);
+    const blob = await new Promise<Blob | null>((ok) => tela.toBlob(ok, 'image/jpeg', .92));
+    return blob ? new File([blob], 'grade.jpg', {type: 'image/jpeg'}) : f;
+  } catch { return f; }
+}
+
 function ComoTrazer() {
-  const [modo, setModo] = useState('digitar');
+  const [modo, setModo] = useState<'digitar' | 'foto' | 'doc'>('digitar');
+  const [lendo, setLendo] = useState(false);
+  const [erro, setErro] = useState('');
+  const entrada = useRef<HTMLInputElement>(null);
+  const cancelar = useRef<AbortController | null>(null);
+  useEffect(() => () => cancelar.current?.abort(), []);
+
+  async function enviar(arquivo: File | undefined) {
+    if (!arquivo) return;
+    setErro('');
+    if (arquivo.size > 8 * 1024 * 1024) { setErro('O arquivo passa de 8 MB. Mande um print ou o PDF do SIGAA.'); return; }
+    setLendo(true);
+    cancelar.current = new AbortController();
+    try {
+      const grade = await lerComprovante(await emJpegSePreciso(arquivo), cancelar.current.signal);
+      const aulas = await aulasDoComprovante(grade);
+      if (!aulas.length) { setErro('Não achei nenhuma aula com horário nesse arquivo. Confira se é o comprovante de matrícula ou digite a grade.'); return; }
+      if (grade.semestre) gravar(CHAVE_SEMESTRE_GRADE, grade.semestre);
+      gravarGrade(juntarGrade(lerGrade(), aulas));
+      const semHora = turmasSemHorario(grade);
+      const semSala = aulas.filter((a) => !a.sala).map((a) => a.nome);
+      avisosDaLeitura = [
+        `Li ${aulas.length === 1 ? '1 aula' : `${aulas.length} aulas`} do comprovante${grade.semestre ? ` de ${grade.semestre}` : ''}. Confira os horários e as salas.`,
+        ...(semHora.length ? [`Sem horário no comprovante: ${semHora.join(', ')}.`] : []),
+        ...(semSala.length ? [`Não achei no mapa a sala de ${[...new Set(semSala)].join(', ')}. Toque na aula para escolher.`] : []),
+      ];
+      irPara('grade/semana');
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') setErro((e as Error).message);
+    } finally {
+      setLendo(false);
+      if (entrada.current) entrada.current.value = '';
+    }
+  }
+
+  const continuar = () => {
+    if (modo === 'digitar') { avisosDaLeitura = []; irPara('grade/semana'); return; }
+    entrada.current?.click();
+  };
   return (
     <Passo passo={1} titulo="Como trago sua grade?" subtitulo="Com ela eu aviso da próxima aula e já deixo a rota pronta."
-           rodape={<><Botao bloco onClick={() => irPara('grade/semana')}>Continuar</Botao><Botao tipo="texto" onClick={() => irPara('', {substituir: true})}>Agora não</Botao></>}>
+           rodape={<><Botao bloco disabled={lendo} onClick={continuar}>{lendo ? 'Lendo o comprovante…' : modo === 'digitar' ? 'Continuar' : modo === 'foto' ? 'Escolher imagem' : 'Escolher PDF'}</Botao>
+             <Botao tipo="texto" onClick={() => { cancelar.current?.abort(); irPara('', {substituir: true}); }}>Agora não</Botao></>}>
       <div className="lista-opcoes">
         <Opcao figura="grade/digitar" titulo="Digitar disciplinas" texto="Nome, dias, horário e sala. Eu acho a sala no mapa." ativo={modo === 'digitar'} onClick={() => setModo('digitar')} />
-        {PROTOTIPO && <Opcao figura="grade/foto" titulo="Foto ou print" texto="Print ou foto da tela do SIGAA. (protótipo)" ativo={modo === 'foto'} onClick={() => setModo('foto')} />}
-        {PROTOTIPO && <Opcao figura="grade/documento" titulo="Enviar documento" texto="Comprovante de matrícula em PDF. (protótipo)" ativo={modo === 'doc'} onClick={() => setModo('doc')} />}
+        <Opcao figura="grade/foto" titulo="Foto ou print" texto="Print do comprovante de matrícula do SIGAA." ativo={modo === 'foto'} onClick={() => setModo('foto')} />
+        <Opcao figura="grade/documento" titulo="Enviar documento" texto="Comprovante de matrícula em PDF, baixado do SIGAA." ativo={modo === 'doc'} onClick={() => setModo('doc')} />
       </div>
-      <p className="nota-sutil">A grade fica só neste celular. Dá pra ver e apagar no Perfil, em "O que o Milton sabe de você".</p>
+      <input ref={entrada} type="file" hidden accept={modo === 'doc' ? 'application/pdf,.pdf' : 'image/*'}
+             onChange={(e) => { void enviar(e.target.files?.[0]); }} />
+      {lendo && <p className="nota-sutil" role="status">Lendo as tabelas do comprovante. Pode levar até um minuto.</p>}
+      {erro && <p className="t-legenda erro-envio" role="alert">{erro}</p>}
+      <p className="nota-sutil">{modo === 'digitar'
+        ? 'A grade fica neste celular e, se você entrar com a conta, na sua conta. Dá pra ver e apagar no Perfil.'
+        : 'O arquivo só é lido e descartado: guardo as disciplinas, horários e salas, nunca nome ou matrícula.'}</p>
     </Passo>
   );
 }
@@ -118,6 +180,7 @@ function Semana() {
   return (
     <Passo passo={2} titulo="Sua semana" subtitulo={grade.length ? 'Toque numa aula para corrigir.' : 'Adicione as disciplinas do semestre. Leva um minuto.'}
       rodape={<Botao bloco onClick={() => irPara('', {substituir: true})}>{grade.length ? 'Pronto' : 'Fazer depois'}</Botao>}>
+      {avisosDaLeitura.map((t) => <p key={t} className="nota-sutil">{t}</p>)}
       {porDia.map(({d, aulas}) => (
         <section key={d} className="dia-grade">
           <h2 className="rotulo-secao">{DIAS[d]}</h2>

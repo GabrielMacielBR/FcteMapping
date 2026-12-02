@@ -8,6 +8,7 @@
 import {useSyncExternalStore} from 'react';
 import type {Session, SupabaseClient} from '@supabase/supabase-js';
 import {CHAVES, gravar, ler} from './armazem.ts';
+import {CHAVE_GRADE, CHAVE_SEMESTRE_GRADE, lerGrade, type AulaGrade} from './grade.ts';
 
 const URL_BRUTA = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() || '';
 const CHAVE_PUBLICA = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined)?.trim() || '';
@@ -138,6 +139,7 @@ async function aoEntrar(): Promise<void> {
   }
   await subirPreferencias();
   await subirPerfil();
+  await trazerOuSubirGrade(c, id);
   await refazerPendente();
 }
 
@@ -169,11 +171,50 @@ addEventListener('fcte-preferencia', (e) => {
   }
 });
 
-/** "Apagar tudo e recomeçar" também apaga as preferências guardadas na conta. */
+/* ---------- grade: aparelho <-> tabela `grades` ---------- */
+
+// Só o que a grade do app usa: nada de nome, matrícula ou o arquivo do comprovante.
+const aulaLimpa = (a: AulaGrade): AulaGrade => ({
+  id: String(a.id).slice(0, 40), nome: String(a.nome).slice(0, 80), dias: (a.dias || []).filter((d) => d >= 1 && d <= 6).slice(0, 6),
+  inicio: String(a.inicio).slice(0, 5), fim: String(a.fim || '').slice(0, 5), predio: String(a.predio || '').slice(0, 60),
+  sala: String(a.sala || '').slice(0, 40), local: String(a.local || '').slice(0, 80),
+  ...(a.codigo ? {codigo: String(a.codigo).slice(0, 12)} : {}), ...(a.turma ? {turma: String(a.turma).slice(0, 20)} : {}),
+});
+
+async function subirGrade(): Promise<void> {
+  if (!usuario || !cliente) return;
+  const c = await cliente;
+  const aulas = (lerGrade() || []).slice(0, 60).map(aulaLimpa);
+  if (!aulas.length) { await c.from('grades').delete().eq('user_id', usuario.id); return; }
+  const semestre = ler<string | null>(CHAVE_SEMESTRE_GRADE, null);
+  await c.from('grades').upsert({
+    user_id: usuario.id, aulas, origem: aulas.some((a) => a.codigo) ? 'comprovante' : 'digitada',
+    semestre: semestre && /^\d{4}\.[1-3]$/.test(semestre) ? semestre : null, atualizado_em: new Date().toISOString(),
+  });
+}
+
+/** Ao entrar: aparelho sem grade recebe a da conta; aparelho com grade manda a sua. */
+async function trazerOuSubirGrade(c: SupabaseClient, id: string): Promise<void> {
+  if (lerGrade()?.length) { await subirGrade(); return; }
+  const {data} = await c.from('grades').select('aulas, semestre').eq('user_id', id).maybeSingle();
+  const aulas = Array.isArray(data?.aulas) ? (data.aulas as AulaGrade[]).map(aulaLimpa) : [];
+  if (!aulas.length) return;
+  if (data?.semestre) gravar(CHAVE_SEMESTRE_GRADE, data.semestre);
+  gravar(CHAVE_GRADE, aulas);
+}
+
+let esperaGrade: ReturnType<typeof setTimeout> | undefined;
+addEventListener('fcte-preferencia', (e) => {
+  if (!usuario || (e as CustomEvent<string>).detail !== CHAVE_GRADE) return;
+  clearTimeout(esperaGrade);
+  esperaGrade = setTimeout(() => { void subirGrade(); }, 1200);
+});
+
+/** "Apagar tudo e recomeçar" também apaga as preferências e a grade guardadas na conta. */
 export async function apagarPreferenciasDaConta(): Promise<void> {
   if (!usuario || !cliente) return;
   const c = await cliente;
-  await c.from('preferencias').delete().eq('user_id', usuario.id);
+  await Promise.all([c.from('preferencias').delete().eq('user_id', usuario.id), c.from('grades').delete().eq('user_id', usuario.id)]);
 }
 
 /* ---------- avaliações ---------- */

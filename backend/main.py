@@ -30,6 +30,7 @@ from .tiles import SatelliteCache, TileCache, TileError
 from .plantas import carregar_iniciais, get_planta_store, registrar as registrar_plantas
 from .assistente import registrar as registrar_assistente
 from .ru import registrar as registrar_ru
+from .grade_sigaa import registrar as registrar_grade
 from .transporte import registrar as registrar_transporte
 from .propostas import get_proposta_store, registrar as registrar_propostas
 from .web import cache_control, mount_frontend
@@ -151,7 +152,9 @@ def create_app(settings: Settings | None = None, *, tile_transport=None, chat_tr
               'photos': RateLimiter(max(240, settings.rate_limit_records * 4)),
               'errors': RateLimiter(30),
               'chat': RateLimiter(settings.rate_limit_chat),
-              'ru': RateLimiter(settings.rate_limit_ru)}
+              'ru': RateLimiter(settings.rate_limit_ru),
+              # Ler um comprovante leva até minutos no RAG; poucas leituras por minuto bastam.
+              'grade': RateLimiter(6)}
     client_errors: deque = deque(maxlen=200)
     try:
         consent = json.loads(settings.consent_path.read_text(encoding='utf-8-sig'))
@@ -315,6 +318,8 @@ def create_app(settings: Settings | None = None, *, tile_transport=None, chat_tr
     registrar_assistente(app, settings, todas_plantas, throttle, chat_transport)
     # Cardápio do RU para a tela /ru (prato), também pelo RUmo.
     registrar_ru(app, settings, throttle, chat_transport)
+    # Grade do SIGAA por print/PDF, lida pelo RAG do Grupo 09 (túnel) e devolvida em JSON.
+    registrar_grade(app, settings, throttle, chat_transport)
     registrar_transporte(app, throttle)
     registrar_propostas(app, get_proposta_store(settings, store), autor=author, throttle=throttle)
 
