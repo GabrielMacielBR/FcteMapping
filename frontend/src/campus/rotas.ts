@@ -1072,7 +1072,17 @@ export function criarMotor(campus: Colecao, plantas: Map<string, Planta>, chao: 
     let semAcesso: string | null = null;   // sala que a planta não liga ao andar: a rota chega o mais perto possível
 
     // 1) Andar da origem até cada conector (custo de cada um).
-    interface Lado {par: Par; r: Caminho; grade: Grade; celulasTerreo: number[]; semAcesso?: string}
+    // nivel: 0 = o conector alcança a sala; 1 = sala sem porta na planta, chega a até 4 m dela;
+    // 2 = o pedaço do andar onde o conector chega não tem a sala (vai só até o ponto mais perto).
+    interface Lado {par: Par; r: Caminho; grade: Grade; celulasTerreo: number[]; semAcesso?: string; nivel: number}
+    /* Só os conectores do melhor nível. Antes, uma rampa que sobe para um pedaço do andar sem
+       ligação com a sala (UAC: rampa -> Hall do Auditório) entrava como "aproximada" e, por ser
+       mais barata no térreo, ganhava das escadas e da plataforma que chegam de verdade: a rota
+       travava no topo da rampa, a 20-50 m da sala. */
+    const melhores = (lados: Lado[]) => {
+      const n = Math.min(...lados.map((s) => s.nivel));
+      return lados.filter((s) => s.nivel === n);
+    };
     let saidas: Lado[] | null = null;
     if (a.andar > 0) {
       const pA = a.predio!;
@@ -1089,9 +1099,10 @@ export function criarMotor(campus: Colecao, plantas: Map<string, Planta>, chao: 
         if (!c) continue;
         const r = astar(g, [{celulas: c.de, g0: 0}], [{celulas: c.para, termo: 0}]);
         if (r) saidas.push({par, r, grade: g, celulasTerreo: bocaDe(terreo, pA, par, false),
-          semAcesso: aproximada || c.semOrigem ? a.nome : undefined});
+          semAcesso: aproximada || c.semOrigem ? a.nome : undefined, nivel: aproximada ? 2 : c.semOrigem ? 1 : 0});
       }
       saidas = saidas.filter((s) => s.celulasTerreo.length);
+      if (saidas.length) saidas = melhores(saidas);
       if (!saidas.length) return {erro: `Não há caminho até a ${acessivel ? 'rampa ou elevador' : 'escada'} a partir de ${a.nome}.`};
     }
     // 2) De cada conector até o destino, no andar do destino.
@@ -1111,9 +1122,10 @@ export function criarMotor(campus: Colecao, plantas: Map<string, Planta>, chao: 
         if (!c) continue;
         const r = astar(g, [{celulas: c.de, g0: 0}], [{celulas: c.para, termo: 0}]);
         if (r) chegadas.push({par, r, grade: g, celulasTerreo: bocaDe(terreo, pB, par, false),
-          semAcesso: aproximada || c.semDestino ? b.nome : undefined});
+          semAcesso: aproximada || c.semDestino ? b.nome : undefined, nivel: aproximada ? 2 : c.semDestino ? 1 : 0});
       }
       chegadas = chegadas.filter((s) => s.celulasTerreo.length);
+      if (chegadas.length) chegadas = melhores(chegadas);
       if (!chegadas.length) return {erro: `Não há caminho da ${acessivel ? 'rampa ou elevador' : 'escada'} até ${b.nome}.`};
     }
     // 3) No térreo: de qualquer saída (com o custo já gasto) a qualquer chegada (com o que falta).

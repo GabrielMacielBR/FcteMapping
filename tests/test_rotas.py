@@ -23,6 +23,13 @@ CASOS = [
     # Prédio como ponta: sai e chega pelas entradas cadastradas (LDTEA: só a da torre).
     {'de': {'predio': 'ldtea'}, 'para': {'predio': 'lab-soldagem'}},
     {'de': {'tipo': 'sala', 'predio': 'uac', 'id': 'T-005'}, 'para': {'tipo': 'sala', 'predio': 'ldtea', 'id': '104'}},
+    # S3 no superior da UAC: a rampa sobe para o Hall do Auditório, que não liga às salas S1-S9.
+    {'de': {'tipo': 'ponto', 'lngLat': [-48.04402, -15.99035], 'nome': 'Perto do LDTEA'}, 'para': {'tipo': 'sala', 'predio': 'uac', 'id': 'S-005'}},
+    {'de': {'tipo': 'ponto', 'lngLat': [-48.04402, -15.99035], 'nome': 'Perto do LDTEA'}, 'para': {'tipo': 'sala', 'predio': 'uac', 'id': 'S-005'}, 'acessivel': True},
+    # Auditório da UAC (portas_manuais): superior pela rampa -> Hall Auditório -> Antecâmara ->
+    # Platéia; térreo pelo Pátio Descoberto -> Platéia.
+    {'de': {'tipo': 'ponto', 'lngLat': [-48.04402, -15.99035], 'nome': 'Perto do LDTEA'}, 'para': {'tipo': 'sala', 'predio': 'uac', 'id': 'S-033'}},
+    {'de': {'tipo': 'ponto', 'lngLat': [-48.04402, -15.99035], 'nome': 'Perto do LDTEA'}, 'para': {'tipo': 'sala', 'predio': 'uac', 'id': 'T-048'}},
 ]
 
 
@@ -117,3 +124,39 @@ def test_entradas_somente_deixa_so_os_acessos_de_verdade(predio, entradas):
     abertas = [p for p in portas if p.get('entrada')]
     assert len(abertas) == entradas and all(p.get('entrada_unica') for p in abertas)
     assert not any(p.get('entrada') and p.get('externa') for p in portas)
+
+
+def test_superior_da_uac_nao_trava_na_rampa(rotas):
+    """A rampa da UAC chega a um pedaço do superior sem ligação com S1-S9. A rota tem de subir por
+    um conector que alcança a sala (escada; sem escadas, a plataforma) e não parar no topo da rampa."""
+    normal, acessivel = rotas[9], rotas[10]
+    for r in (normal, acessivel):
+        assert not r['erro'], r
+        assert not any('não mostra um acesso completo' in p for p in r['passos']), r['passos']
+        assert r['passos'][-1].startswith('Chegue em S3'), r['passos']
+    assert any(p.startswith('Suba pela Escada') for p in normal['passos']), normal['passos']
+    assert any(p.startswith('Pegue a Plataforma') for p in acessivel['passos']), acessivel['passos']
+
+
+def test_auditorio_da_uac_tem_as_duas_entradas(rotas):
+    """Palco do superior pela rampa e pela Antecâmara; palco do térreo pela porta do pátio."""
+    for r in (rotas[11], rotas[12]):
+        assert not r['erro'], r
+        assert not any('não mostra um acesso completo' in p for p in r['passos']), r['passos']
+        assert r['passos'][-1].startswith('Chegue em Palco'), r['passos']
+    assert any(p.startswith('Suba pela Rampa') for p in rotas[11]['passos']), rotas[11]['passos']
+    assert not any(p.startswith(('Suba', 'Pegue')) for p in rotas[12]['passos']), rotas[12]['passos']
+
+
+def test_portas_manuais_ligam_os_dois_lados():
+    """As passagens de config/plantas/uac.json existem no GeoJSON e tocam os dois ambientes."""
+    from shapely.geometry import shape
+    cfg = json.loads((RAIZ / 'config/plantas/uac.json').read_text(encoding='utf-8'))
+    doc = json.loads((RAIZ / 'frontend/public/assets/data/uac.geojson').read_text(encoding='utf-8'))
+    amb = {f['properties']['id']: shape(f['geometry']) for f in doc['features'] if f['properties'].get('tipo') == 'ambiente'}
+    manuais = [f for f in doc['features'] if f['properties'].get('origem') == 'manual']
+    assert len(manuais) == len(cfg['portas_manuais'])
+    for f in manuais:
+        a, b = f['properties']['ambientes']
+        g = shape(f['geometry'])
+        assert g.intersects(amb[a]) and g.intersects(amb[b]), f['properties']

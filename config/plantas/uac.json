@@ -7104,5 +7104,11 @@
     }
   },
   "_entradas": "Acessos externos (o PDF não desenha porta na fachada). Com esta lista, o motor de rotas fecha toda a borda externa do térreo e só abre nestes ambientes (pátio, jardim e as \"portas de fachada\" lidas do PDF não abrem sozinhos: no PDF elas são basculantes de sanitário). Aplicar com python -m scripts.marcar_entradas.",
-  "entradas": [{"id": "T-055", "nome": "Entrada", "fonte": "única porta de entrada: vidro sob o balanço e a borda branca diagonal (fotos da equipe; o exterior é igual ao da UAC de Planaltina no ArchDaily, mas a planta interna é outra). O resto da fachada do hall é vidro fixo, e o jardim lateral é fechado por cobogó."}], "entradas_somente": true
+  "entradas": [{"id": "T-055", "nome": "Entrada", "fonte": "única porta de entrada: vidro sob o balanço e a borda branca diagonal (fotos da equipe; o exterior é igual ao da UAC de Planaltina no ArchDaily, mas a planta interna é outra). O resto da fachada do hall é vidro fixo, e o jardim lateral é fechado por cobogó."}], "entradas_somente": true,
+  "_portas_manuais": "Passagens que o PDF desenha mas o leitor de portas classificou como fachada (o vão parava antes do outro ambiente). Aplicar com python -m scripts.portas_manuais uac. Confirmado por Pedro em 2026-12-02: o auditório tem duas entradas, uma no superior (rampa -> Hall Auditório -> Antecâmara -> Platéia) e outra no térreo, do Pátio Descoberto para a Platéia.",
+  "portas_manuais": [
+    {"andar": 1, "entre": ["S-041", "S-037"], "em": [-48.044975, -15.9892018], "largura_m": 2.1, "nome": "Antecâmara -> Platéia (porta 1)"},
+    {"andar": 1, "entre": ["S-041", "S-037"], "em": [-48.0449581, -15.9891866], "largura_m": 2.1, "nome": "Antecâmara -> Platéia (porta 2)"},
+    {"andar": 0, "entre": ["T-026", "T-047"], "em": [-48.0447579, -15.9892236], "largura_m": 1.82, "nome": "Pátio Descoberto -> Platéia (entrada do auditório no térreo)"}
+  ]
 }
