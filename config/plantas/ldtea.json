@@ -53,6 +53,8 @@
   ]
  ],
  "saida": "frontend/public/assets/data/ldtea.geojson",
+ "entradas_somente": true,
+ "_entradas": "2026-12-02, Pedro: o LDTEA só tem entrada na ponta da torre (hall da escada de emergência); as portas do corredor (ponta sul) e dos halls do lado comprido não são acesso.",
  "fontes": [
   "https://fcte.unb.br/homologa_laboratorios/ (FCTE, lista de laboratórios: prédio, andar e sala de cada laboratório; LDTEA com salas 101-111 no térreo, 202-208 no 1º andar e 304-313 no 2º andar)",
   "https://labnvh.unb.br/espaco-fisico/ (LabNVH: Prédio LDTEA, sala 109, térreo)",

@@ -33,6 +33,8 @@ para_lonlat de modelos_exterior.py / planta_para_geojson.py).
                                        e limite dos ambientes; sem ele, vale a união dos
                                        ambientes de cada andar
   "saida": "frontend/public/assets/data/ru.geojson",   (opcional) padrão: frontend/public/assets/data/<id>.geojson
+  "entradas_somente": true,            (opcional) só as portas com "entrada": true abrem a fachada
+                                       para a rota; as outras portas para a rua ficam fechadas
   "fontes": ["url ou descrição", ...],
   "observacao": "o que foi medido e o que foi inferido",
   "andares": [
@@ -334,8 +336,12 @@ class Gerador:
                 if invadidos:
                     erros.append(f"{s['id']} {s['nome']}: porta em {porta['em']} invade {invadidos}")
                     continue
-                self.features.append({'type': 'Feature', 'properties': {'tipo': 'porta', 'andar': s['andar'],
-                                      **({'entrada': True} if porta.get('entrada') else {})},
+                # "entradas_somente": só as portas de entrada abrem a fachada para a rota; as outras
+                # portas para a rua (serviço, emergência, ou estimadas sem confirmação) ficam fechadas.
+                somente = rua and self.cfg.get('entradas_somente')
+                extra = ({'entrada': True, **({'entrada_unica': True} if somente else {})} if porta.get('entrada')
+                         else {'externa': True} if somente else {})
+                self.features.append({'type': 'Feature', 'properties': {'tipo': 'porta', 'andar': s['andar'], **extra},
                                       'geometry': self.ll(g)})
                 self.ligacoes.append((s['id'], outro['id'] if outro else 'rua'))
         if erros:

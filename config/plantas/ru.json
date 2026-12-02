@@ -29,6 +29,8 @@
   ]
  ],
  "saida": "frontend/public/assets/data/ru.geojson",
+ "entradas_somente": true,
+ "_entradas": "2026-12-02, Pedro: o RU só tem as entradas da varanda (oeste) e a lateral do refeitório (sul); a porta da fila do self-service não é acesso.",
  "fontes": [
   "Contorno e âncora: OSM way 302367610 (campus.geojson, predio 'ru') e config/exteriores/ru.json (x ao longo da fachada maior, y para o gramado da UAC)",
   "Fotos aéreas UnB Imagens (2023), já usadas no exterior: nave central mais alta com faixa de janelas, varanda coberta de refeições voltada ao gramado (x 14-36 m, y 19,6-24,4 m)",
@@ -93,8 +95,7 @@
         30.65,
         0
        ],
-       "largura": 2.4,
-       "entrada": true
+       "largura": 2.4
       }
      ]
     },

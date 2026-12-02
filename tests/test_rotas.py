@@ -18,8 +18,11 @@ CASOS = [
     {'de': {'tipo': 'sala', 'predio': 'ued', 'id': 'S-001'}, 'para': {'tipo': 'sala', 'predio': 'uac', 'id': 'T-005'}},
     {'de': {'tipo': 'ponto', 'lngLat': [-48.04355, -15.99045], 'nome': 'Estacionamento leste'}, 'para': {'predio': 'ru'}},
     {'de': {'tipo': 'sala', 'predio': 'uac', 'id': 'T-005'}, 'para': {'tipo': 'sala', 'predio': 'uac', 'id': 'S-040'}},
-    # RU (planta_manual, config/plantas/ru.json): T-017 é a Cozinha, só pelo corredor de serviço.
+    # RU (planta_manual, config/plantas/ru.json): T-017 é a Cozinha; entra por um acesso do RU.
     {'de': {'tipo': 'sala', 'predio': 'uac', 'id': 'T-005'}, 'para': {'tipo': 'sala', 'predio': 'ru', 'id': 'T-017'}},
+    # Prédio como ponta: sai e chega pelas entradas cadastradas (LDTEA: só a da torre).
+    {'de': {'predio': 'ldtea'}, 'para': {'predio': 'lab-soldagem'}},
+    {'de': {'tipo': 'sala', 'predio': 'uac', 'id': 'T-005'}, 'para': {'tipo': 'sala', 'predio': 'ldtea', 'id': '104'}},
 ]
 
 
@@ -74,10 +77,27 @@ def test_mesmo_predio_de_um_andar_ao_outro(rotas):
     assert not any(p.startswith('Saia da UAC') for p in passos), passos
 
 
-def test_chega_na_cozinha_do_ru_pelo_corredor_de_servico(rotas):
+def test_chega_na_cozinha_do_ru_por_uma_entrada_do_ru(rotas):
+    """O RU só abre para fora na varanda e na lateral do refeitório (entradas_somente, 2026-12-02):
+    a porta do corredor de serviço e a da fila não são acesso."""
     passos = rotas[6]['passos']
-    assert any(p.startswith('Entre n') and 'Corredor de serviço' in p for p in passos), passos
+    entrada = next(p for p in passos if p.startswith('Entre no RU'))
+    assert 'Varanda de refeições' in entrada or 'Refeitório' in entrada, passos
     assert passos[-1].startswith('Chegue em Cozinha'), passos
+
+
+def test_predio_como_ponta_sai_pela_entrada_e_nao_pela_parede(rotas):
+    """Antes a rota "saía" do LDTEA pela parede mais perto (2 m até o galpão ao lado); agora sai
+    pela entrada da torre e contorna."""
+    r = rotas[7]
+    assert not r['erro'] and r['metros'] > 40, r
+    assert r['passos'][-1].startswith('Chegue em Lab. de Soldagem'), r['passos']
+
+
+def test_entra_no_ldtea(rotas):
+    r = rotas[8]
+    assert not r['erro'], r
+    assert any(p.startswith('Entre no LDTEA') for p in r['passos']), r['passos']
 
 
 def test_artigo_do_predio_nas_instrucoes(rotas):
@@ -86,3 +106,14 @@ def test_artigo_do_predio_nas_instrucoes(rotas):
     assert any(p.startswith('Entre no RU') for p in passos), passos
     assert not any(p.startswith('Entre na RU') for p in passos), passos
     assert any(p.startswith('Saia da UAC') for p in passos), passos
+
+
+@pytest.mark.parametrize('predio, entradas', [('ldtea', 1), ('ru', 2)])
+def test_entradas_somente_deixa_so_os_acessos_de_verdade(predio, entradas):
+    """Entradas confirmadas por Pedro (2026-12-02): LDTEA só na ponta da torre; RU na varanda e na
+    lateral do refeitório. As demais portas para a rua saem como "externa" (fechadas para a rota)."""
+    doc = json.loads((RAIZ / f'frontend/public/assets/data/{predio}.geojson').read_text(encoding='utf-8'))
+    portas = [f['properties'] for f in doc['features'] if f['properties'].get('tipo') == 'porta' and f['properties'].get('andar') == 0]
+    abertas = [p for p in portas if p.get('entrada')]
+    assert len(abertas) == entradas and all(p.get('entrada_unica') for p in abertas)
+    assert not any(p.get('entrada') and p.get('externa') for p in portas)

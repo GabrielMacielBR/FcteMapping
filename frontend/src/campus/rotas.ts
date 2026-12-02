@@ -54,6 +54,7 @@ interface Grade {
 interface Ponta {
   andar: number; predio: Planta | null; plantaDoPredio?: Planta | null | ''; geom: Geometria; ponto: LngLat; nome: string;
   andavel?: boolean; sala?: boolean; contorno?: boolean; pontual?: boolean; erro?: undefined;
+  entradas?: Geometria[];   // prédio como ponta: acessos do térreo (a rota sai/chega só por eles)
 }
 interface Par {baixo: Feicao; cima: Feicao; nome: string; categoria: string; trajeto?: Ponto[] | null}
 interface Opcao {celulas?: number[]; pontual?: Ponto; semPorta?: boolean}
@@ -879,8 +880,12 @@ export function criarMotor(campus: Colecao, plantas: Map<string, Planta>, chao: 
       const p: Planta | undefined = x.feicao.properties.predio ? plantas.get(x.feicao.properties.predio) : undefined;
       const anel = aneisDe(x.feicao.geometry)[0];
       const xs = anel.map((q) => q[0]), ys = anel.map((q) => q[1]);
+      // Sair de um prédio ou chegar nele é pelos acessos cadastrados (ambiente ou porta com
+      // "entrada" no térreo), não pelo lado do contorno que estiver mais perto.
+      const entradas = p ? p.doc.features.filter((f) => f.properties.andar === 0 && f.properties.entrada
+        && (f.properties.tipo === 'ambiente' || f.properties.tipo === 'porta')).map((f) => f.geometry) : [];
       return {andar: 0, predio: null, plantaDoPredio: p, geom: x.feicao.geometry, ponto: [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2] as LngLat,
-        nome: p ? p.nome : x.feicao.properties.nome || 'Prédio', contorno: true};
+        nome: p ? p.nome : x.feicao.properties.nome || 'Prédio', contorno: true, entradas};
     }
     const dentro = [...plantas.values()].find((p) => dentroDe(x.lngLat, p.predio.geometry.coordinates[0]));
     if (x.andar !== undefined && (!dentro || dentro.id !== x.predio || !dentro.andares.some((a) => a.nivel === x.andar))) {
@@ -892,10 +897,16 @@ export function criarMotor(campus: Colecao, plantas: Map<string, Planta>, chao: 
   /* Opções de células de uma ponta na grade, da melhor para a pior:
      sala/ambiente: as células dela (a rota sai/chega pela porta); se a sala não tem porta na
        planta (fica isolada), as células livres em volta dela (até 1,6 m), de preferência fora de sala;
-     prédio sem planta: a volta dele (4 m); ponto: a célula livre mais perto. */
+     prédio com acessos cadastrados: só as entradas (o pedaço delas e 1,5 m em volta, para pegar a
+       calçada); prédio sem acessos: a volta dele (4 m); ponto: a célula livre mais perto. */
   function opcoesDe(grade: Grade, x: Ponta): Opcao[] {
     if (x.pontual) return [{pontual: paraC(paraM(x.ponto))}];
-    if (x.contorno) return [{celulas: celulasDe(grade, [x.geom], 4)}];
+    if (x.contorno) {
+      const volta = [{celulas: celulasDe(grade, [x.geom], 4)}];
+      if (!x.entradas?.length) return volta;
+      const pelasEntradas = celulasDe(grade, x.entradas, 1.5).filter((i) => grade.custo[i] !== Infinity);
+      return pelasEntradas.length ? [{celulas: pelasEntradas}, ...volta] : volta;
+    }
     const dentro = celulasDe(grade, [x.geom]);
     const dentroSet = new Set(dentro);
     const volta = celulasDe(grade, [x.geom], 1.6).filter((i) => !dentroSet.has(i));
