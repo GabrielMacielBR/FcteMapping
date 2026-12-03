@@ -43,6 +43,6 @@ const corpo = osso('body', 'data-om-pivot="0 -66"',
     caminho('M 0 -92 C 26 -92 44 -78 44 -62 C 44 -44 26 -32 0 -32 C -26 -32 -44 -44 -44 -62 C -44 -78 -26 -92 0 -92 Z', C.claro)) +
   cabeca);
 
-const guara = personagem({id: 'guara', nome: 'Guará, o lobo-guará', corpo, sombra: 80, tears: {eyeX: 44, eyeY: 22, size: 0.9},
+const guara = personagem({id: 'guara', nome: 'Lobato, o lobo-guará', corpo, sombra: 80, tears: {eyeX: 44, eyeY: 22, size: 0.9},
   anchors: {head: {bone: 'head', offset: [0, -110]}, mouth: {bone: 'nose', offset: [0, 18]}, feet: {bone: 'root'}}});
 export default guara;

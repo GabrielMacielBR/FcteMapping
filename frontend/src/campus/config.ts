@@ -14,7 +14,7 @@ const gravar = (k: string, v: string) => { try { localStorage.setItem(k, v); } c
 
 // Elementos da tela: classe no <body> esconde cada um. Coletar começa escondido (fica aqui).
 const ELEMENTOS = [
-  {chave: 'tela-milton', rotulo: 'Botão do Milton', dica: 'O assistente continua no painel e na busca', classe: 'sem-milton', padrao: 'sim'},
+  {chave: 'tela-milton', rotulo: 'Botão do guia (seu pet)', dica: 'O assistente continua no painel e na busca', classe: 'sem-milton', padrao: 'sim'},
   {chave: 'tela-clima', rotulo: 'Botão do tempo', dica: 'Temperatura e previsão no canto do mapa', classe: 'sem-clima-chip', padrao: 'sim'},
   {chave: 'tela-rotulos', rotulo: 'Nomes dos prédios', dica: 'Badges com o ícone de cada prédio', classe: 'sem-rotulos', padrao: 'sim'},
   {chave: 'tela-coletar', rotulo: 'Botão Coletar', dica: 'Atalho para a coleta de fotos e dados', classe: 'sem-coletar', padrao: 'nao'},

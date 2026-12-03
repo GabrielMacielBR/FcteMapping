@@ -1,5 +1,5 @@
 /* O guia nos lugares montados fora do React (busca, dicas, conversa, listas, folhas). O robô
-   antigo saiu (02/12): quem aparece é o pet escolhido no pacotinho ou, antes da escolha, a Capi
+   antigo saiu (02/12): quem aparece é o pet escolhido no pacotinho ou, antes da escolha, o Milton (a baratinha)
    (src/pets/mascote.ts). Os nomes antigos (miltonSvg, montarCapivara) ficam para quem já usava. */
 import './milton.css';
 import {montarPet, retratoPet} from '../pets/mascote.ts';

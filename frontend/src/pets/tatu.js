@@ -46,6 +46,6 @@ const corpo = osso('body', 'data-om-pivot="0 -60"',
     caminho('M 0 -70 C 30 -70 50 -58 50 -44 C 50 -28 30 -18 0 -18 C -30 -18 -50 -28 -50 -44 C -50 -58 -30 -70 0 -70 Z', C.pele)) +
   cabeca);
 
-const bolinha = personagem({id: 'bolinha', nome: 'Bolinha, o tatu-bola', corpo, sombra: 90, tears: {eyeX: 44, eyeY: 15, size: 0.9},
+const bolinha = personagem({id: 'bolinha', nome: 'Bolota, a tatu-bola', corpo, sombra: 90, tears: {eyeX: 44, eyeY: 15, size: 0.9},
   anchors: {head: {bone: 'head', offset: [0, -90]}, mouth: {bone: 'nose', offset: [0, 8]}, feet: {bone: 'root'}}});
 export default bolinha;

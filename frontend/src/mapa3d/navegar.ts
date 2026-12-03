@@ -20,6 +20,7 @@ import {PROTOTIPO} from '../app/prototipo.ts';
 import {marcarSalaAberta} from '../shared/sala-aberta.ts';
 import {dicaDoPredio, preencherDestino} from '../shared/destino.ts';
 import {MANOBRA} from '../shared/manobra.ts';
+import {guia} from '../pets/guia.ts';
 
 type Ponta = Alvo & {nome: string};
 interface Item {
@@ -414,7 +415,7 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
 
   function mostrarLista(titulo: string, itens: Item[], pergunta = '') {
     $('lista-titulo').textContent = titulo === 'Resultados'
-      ? (!itens.length && pergunta ? 'Milton responde' : `${new Set(itens.map((i) => `${i.rotulo}|${i.extra}`)).size} ${itens.length === 1 ? 'resultado' : 'resultados'}`)
+      ? (!itens.length && pergunta ? `${guia().nome} responde` : `${new Set(itens.map((i) => `${i.rotulo}|${i.extra}`)).size} ${itens.length === 1 ? 'resultado' : 'resultados'}`)
       : titulo;
     const lis: HTMLLIElement[] = [];
     // Busca (Figma 52:2833): mais perto primeiro e "2 min a pé" quando há GPS; o mesmo nome no
@@ -437,8 +438,8 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
     // busca é uma pergunta ou fala disso, perguntar a ele vem primeiro.
     if (pergunta && !escolhendo) {
       const assunto = /\?|^(o que|oq|quando|qual|quais|quanto|como|tem |que horas|cad[eê])|\b(ru|card[aá]pio|almo[cç]o|jantar|caf[eé]|comida|evento|palestra|hackathon|disciplina|mat[eé]ria|aula|prova|professor|[oô]nibus|transporte|circular|metr[oô]|carona|hor[aá]rio)\b/i.test(pergunta.trim());
-      const li = botaoItem(`Perguntar pro Milton: “${pergunta.length > 48 ? `${pergunta.slice(0, 46)}…` : pergunta}”`,
-        assunto ? 'Lugares, RU, eventos, disciplinas e transporte' : 'Ele responde e te leva até lá',
+      const li = botaoItem(`Perguntar ${guia().pro}: “${pergunta.length > 48 ? `${pergunta.slice(0, 46)}…` : pergunta}”`,
+        assunto ? 'Lugares, RU, eventos, disciplinas e transporte' : `${guia().ele} responde e te leva até lá`,
         miltonSvg(32, assunto ? 'pensando' : 'neutro'), () => { sairDaBusca(); inicio(); perguntarMilton(pergunta); });
       li.classList.add('cp-perguntar');
       if (assunto) lis.unshift(li); else lis.push(li);
@@ -843,7 +844,7 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
       if (minha !== vez || !rota) return;
       $('r-calculando').hidden = true;
       if (!res || 'erro' in res || !res.linhas?.length) {
-        $('r-erro').textContent = `${(res && 'erro' in res && res.erro) || 'Não consegui calcular essa rota.'} Tente outro ponto de partida ou pergunte ao Milton.`;
+        $('r-erro').textContent = `${(res && 'erro' in res && res.erro) || 'Não consegui calcular essa rota.'} Tente outro ponto de partida ou pergunte ${guia().ao}.`;
         $('r-erro').hidden = false;
         mapa.rota(null);
         return;

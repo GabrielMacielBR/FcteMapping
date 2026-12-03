@@ -61,3 +61,5 @@
 .pet-retrato { display:inline-block; flex:none; vertical-align:middle; }
 /* o pet andando na rota (mapa3d/cena.ts): os pés no ponto da rota */
 .pet-na-rota { position:absolute; left:0; top:0; width:68px; height:68px; margin:-64px 0 0 -34px; pointer-events:none; z-index:2; filter:drop-shadow(0 3px 3px rgb(59 42 28 / .25)); }
+/* Retrato dentro de uma caixa já medida (balão do chat): ocupa a caixa inteira. */
+.as-av > .pet-retrato { display:block; width:100% !important; height:100% !important; }

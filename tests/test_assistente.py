@@ -298,3 +298,20 @@ def test_sem_fallback_quando_completo_responde_demora_ou_sem_token(chat):
     with chat(httpx.MockTransport(responder), g09_api_url='https://fora.local') as client:
         assert client.post('/api/chat', json=pergunta).json()['partes'][0]['status_http'] == 503
     assert chamadas == ['ok.local', 'lento.local', 'fora.local']
+
+
+@pytest.mark.parametrize('guia, esperado', [(None, 'o **Milton**'), ('bia', 'o **Milton**'), ('capi', 'a **Capitu**'), ('tami', 'o **Tadeu**')])
+def test_o_guia_se_apresenta_com_o_nome_do_pet(chat, guia, esperado):
+    transport, _ = rumo_e_llm([])
+    corpo = {'mensagem': 'quem é você?'} | ({'guia': guia} if guia else {})
+    with chat(transport) as c:
+        r = c.post('/api/chat', json=corpo).json()
+    assert esperado in r['partes'][0]['resposta'] and ('Milton' not in r['partes'][0]['resposta'] or guia in (None, 'bia'))
+
+
+def test_chama_o_pet_pelo_nome_e_guia_desconhecido_e_recusado(chat):
+    transport, _ = rumo_e_llm([])
+    with chat(transport) as c:
+        r = c.post('/api/chat', json={'mensagem': 'oi Capitu', 'guia': 'capi'}).json()
+        assert 'a **Capitu**' in r['partes'][0]['resposta']
+        assert c.post('/api/chat', json={'mensagem': 'oi', 'guia': 'robo'}).status_code == 422

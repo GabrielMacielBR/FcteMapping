@@ -13,6 +13,7 @@ import {CHAVES, useGuardado} from '../armazem.ts';
 import {NOTA_DO_ROSTO, useEnviarAvaliacao} from '../avaliar.tsx';
 import {contaDisponivel} from '../conta.ts';
 import {CapaTema, ConfereReal, DetalheReal, FotoCartazReal, InteressesReal, ListaReal, PublicadoReal} from './EventosReais.tsx';
+import {useGuia} from '../../pets/usarGuia.ts';
 
 /* cartaz desenhado (o do Figma): formas, sem texto */
 export function Cartaz({className = ''}: {className?: string}) {
@@ -108,6 +109,7 @@ function AvaliarEvento({aberta, aoFechar}: {aberta: boolean; aoFechar: () => voi
 }
 
 function Detalhe({e}: {e: Evento}) {
+  const g = useGuia();
   const [lembrete, setLembrete] = useState(true);
   const [vou, setVou] = useState(false);
   return (
@@ -133,7 +135,7 @@ function Detalhe({e}: {e: Evento}) {
             <button type="button" className="fechar-x" aria-label="Dispensar" onClick={() => setLembrete(false)}>×</button>
           </div>
         )}
-        <p className="t-legenda rodape-evento"><span>Publicado por um aluno · conferido pelo Milton</span><button type="button" className="link-acao">Denunciar</button></p>
+        <p className="t-legenda rodape-evento"><span>Publicado por um aluno · conferido {g.o.startsWith("a ") ? "pela" : "pelo"} {g.nome}</span><button type="button" className="link-acao">Denunciar</button></p>
       </div>
     </div>
   );

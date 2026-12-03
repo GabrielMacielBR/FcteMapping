@@ -8,11 +8,14 @@ import '../styles/config.css';
 import '../app/main.tsx';
 import {motorMapa} from '../shared/motor-mapa.ts';
 import {montarPet} from '../pets/mascote.ts';
+import {preencherGuia} from '../pets/guia.ts';
+
+preencherGuia();
 
 /* Carregamento: o pet (pets/mascote.ts) dançando; frases mudando enquanto o mapa monta. */
 {
   const lugar = document.getElementById('ab-milton');
-  // O pet (ou a Capi, na primeira visita) dança enquanto o mapa monta; o robô antigo saiu.
+  // O pet (ou o Milton, na primeira visita) dança enquanto o mapa monta; o robô antigo saiu.
   if (lugar) {
     lugar.querySelector('img')?.remove();
     montarPet(lugar, {humor: 'trabalhando', interativo: false});

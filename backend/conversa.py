@@ -3,6 +3,8 @@ from dataclasses import dataclass
 import re
 import unicodedata
 
+from .guia import NOMES
+
 
 @dataclass(frozen=True)
 class Conversa:
@@ -67,21 +69,21 @@ def conversa_prioritaria(texto: str, historico: list[dict]) -> Conversa | None:
                         'Você pode conversar com alguém de confiança ou com o CVV pelo **188**, gratuitamente, 24 horas. '
                         '**Quem você poderia chamar para conversar agora?**', 'acolhimento')
 
-    if re.search(r'\b(?:meu nome (?:nao|n) (?:e|eh)|(?:eu )?(?:nao|n) (?:sou|me chamo) (?:o )?milton)\b', t):
+    if re.search(rf'\b(?:meu nome (?:nao|n) (?:e|eh)|(?:eu )?(?:nao|n) (?:sou|me chamo) (?:o |a )?(?:{NOMES}))\b', t):
         return Conversa('Você tem razão, confundi os nomes. **Milton sou eu**, o assistente do campus. '
                         'Não vou presumir seu nome. Como posso ajudar?')
-    if re.fullmatch(r'(?:milton[, ]+)?(?:meu nome (?:e|eh)|me chamo)\s+[a-z]+(?: [a-z]+){0,3}[.!]*', t):
+    if re.fullmatch(rf'(?:(?:{NOMES})[, ]+)?(?:meu nome (?:e|eh)|me chamo)\s+[a-z]+(?: [a-z]+){{0,3}}[.!]*', t):
         return Conversa('Prazer! Eu sou o **Milton**, o assistente da FCTE. Como posso ajudar?')
     if re.search(r'\b(?:qual (?:e )?(?:o )?meu nome|voce sabe meu nome)\b', t):
         return Conversa('Não vou presumir seu nome. Eu sou o **Milton**, o assistente do campus.')
-    if re.fullmatch(r'voce (?:e|eh) (?:o )?milton[.!? ]*', t):
+    if re.fullmatch(rf'voce (?:e|eh) (?:o |a )?(?:{NOMES})[.!? ]*', t):
         return Conversa('Sim, eu sou o **Milton**, o assistente da FCTE. Como posso ajudar?')
-    t = re.sub(r'\s+', ' ', re.sub(r'\bmilton\b', '', t)).strip(' ,.!?:;')
+    t = re.sub(r'\s+', ' ', re.sub(rf'\b(?:{NOMES})\b', '', t)).strip(' ,.!?:;')
     if re.fullmatch(r'(?:oi|ola|bom dia|boa tarde|boa noite|opa|e ai|hey)(?:[, !.]*(?:bom dia|boa tarde|boa noite|tudo bem|como vai))?[.!? ]*', t):
         return Conversa('Olá! Eu sou o **Milton**, seu guia na FCTE. Como posso ajudar?')
     if re.fullmatch(r'(?:obrigad[oa]|muito obrigad[oa]|valeu|vlw|brigad[oa])[.!? ]*', t):
         return Conversa('Por nada! Se precisar de algo sobre o campus, estou por aqui.')
-    if re.fullmatch(r'(?:quem (?:e|eh) voce|qual (?:e )?(?:o )?seu nome|como voce se chama|voce (?:e|eh) (?:o )?milton)[.!? ]*', t):
+    if re.fullmatch(rf'(?:quem (?:e|eh) voce|qual (?:e )?(?:o )?seu nome|como voce se chama|voce (?:e|eh) (?:o |a )?(?:{NOMES}))[.!? ]*', t):
         return Conversa('Eu sou o **Milton**, o assistente do campus FCTE/UnB Gama. '
                         'Posso ajudar com locais, serviços, RU, disciplinas e caminhos pelo campus.')
     return None

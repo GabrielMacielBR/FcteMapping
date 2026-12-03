@@ -7,6 +7,7 @@ import {NOTIFICACOES, PROXIMA_AULA} from '../dados.ts';
 import {abrirNoMapa, irPara, voltar} from '../navegacao.ts';
 import {PROTOTIPO} from '../prototipo.ts';
 import {CHAVES, ler} from '../armazem.ts';
+import {useGuia} from '../../pets/usarGuia.ts';
 
 export function AvisoOffline() {
   const [online, setOnline] = useState(navigator.onLine);
@@ -42,6 +43,7 @@ export function AvisoOffline() {
 }
 
 export function Notificacoes() {
+  const g = useGuia();
   const [agora, setAgora] = useState(() => new Date());
   useEffect(() => { const t = setInterval(() => setAgora(new Date()), 20000); return () => clearInterval(t); }, []);
   const hora = agora.toLocaleTimeString('pt-BR', {hour: 'numeric', minute: '2-digit'});
@@ -50,7 +52,7 @@ export function Notificacoes() {
     <div className="tela-bloqueio" style={{backgroundImage: `url(${urlIcone('cena/noite')})`}}>
       <button type="button" className="redondo bloqueio-voltar" aria-label="Voltar" onClick={() => voltar('perfil')}><img src={urlIcone('acoes/voltar')} width={22} height={22} alt="" /></button>
       <div className="relogio"><strong>{hora}</strong><span>{dia}</span></div>
-      <p className="t-legenda bloqueio-legenda">Assim chegam os avisos do Milton</p>
+      <p className="t-legenda bloqueio-legenda">Assim chegam os avisos {g.do}</p>
       <ul className="notificacoes">
         {NOTIFICACOES.map((n) => (
           <li key={n.titulo}>

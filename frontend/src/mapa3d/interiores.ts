@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {tipoDoPredio} from '../campus/predios_icones.ts';
 import {paraLocal, type LngLat} from './geo.ts';
-import {type Edificio} from './plantas.ts';
+import {contem, type Edificio} from './plantas.ts';
 import type {Buffers} from './cena.ts';
 import PlantaWorker from './construir.worker.ts?worker';
 import {iconeHtml} from '../shared/icone-ambiente.ts';
@@ -130,7 +130,7 @@ export function interiores(container: HTMLElement, edificios: Edificio[], voar: 
     w.onmessage = ({data}) => {
       w.terminate();
       if (ativo !== id) return;
-      if (!data.pisos?.length) { redesenhar(); return; }
+      if (!data.pisos?.length) { semPlanta.add(id); redesenhar(); return; }
       pisos = data.pisos;
       elId('dentro-nome').textContent = edificios.find(e => e.id === id)?.nome.split(' - ')[0] || id;
       // Seletor de andar em pilha de lajes (o andar de cima no topo): a laje escolhida sobe e acende.
@@ -185,9 +185,20 @@ export function interiores(container: HTMLElement, edificios: Edificio[], voar: 
     reposicionar = true;
   }
   const PRINCIPAIS = new Set(['ued', 'uac', 'ru', 'ldtea']);
+  /* Interior automático (02/12): chegando perto de um prédio com planta, ele abre sozinho.
+     Distância padrão, em metros, da câmera ao ponto para onde ela olha (o centro da tela), igual
+     em qualquer tela: abre a 230 m ou menos (≈ zoom 18,4 numa tela de 800 px) com esse ponto
+     sobre o prédio; fecha passando de 290 m (folga para não piscar no limite) ou ao sair dele. */
+  const ABRE_INTERIOR_M = 230, FECHA_INTERIOR_M = 290;
+  const semPlanta = new Set<string>();
+  let automatico = '';
+  function predioSob(alvo: LngLat): string {
+    const e = edificios.find((x) => !semPlanta.has(x.id) && contem(x.anel, alvo));
+    return e?.id || '';
+  }
   const v = new THREE.Vector3();
   const vista = new THREE.Matrix4(), anterior = new THREE.Matrix4();
-  function atualizar(camera: THREE.Camera, _alvo: LngLat, zoom: number, permitirInterior = true) {
+  function atualizar(camera: THREE.Camera, alvo: LngLat, zoom: number, permitirInterior = true, distancia = Infinity, podeAutomatico = true) {
     vista.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     if (!reposicionar && vista.equals(anterior)) return;
     reposicionar = false;
@@ -195,7 +206,14 @@ export function interiores(container: HTMLElement, edificios: Edificio[], voar: 
     // Afastou (zoom < 17.4): o pedido acaba e o prédio fecha. Logo depois do pedido a câmera
     // ainda está voando até lá (começa longe): sem essa folga, o 1º toque na busca se perdia.
     if (pedido && zoom < 17.4 && performance.now() - pedidoEm > 2400) pedido = '';
-    const id = permitirInterior && pedido && zoom >= 17.4 ? pedido : '';
+    // Automático: só com a pessoa conduzindo a câmera (num voo de rota ou busca, não abre de passagem).
+    if (!permitirInterior || distancia > FECHA_INTERIOR_M) automatico = '';
+    else if (podeAutomatico) {
+      const sob = predioSob(alvo);
+      if (sob && distancia <= ABRE_INTERIOR_M) automatico = sob;
+      else if (automatico && sob !== automatico) automatico = '';
+    }
+    const id = permitirInterior ? (pedido && zoom >= 17.4 ? pedido : automatico) : '';
     if (id !== ativo) selecionar(id);
     const w = container.clientWidth, h = container.clientHeight;
     const caixas: number[][] = [];
@@ -209,14 +227,16 @@ export function interiores(container: HTMLElement, edificios: Edificio[], voar: 
       const pequeno = Boolean(r.id) && !PRINCIPAIS.has(r.id!) && zoom < 18;
       const comFoco = !semFoco() && (focoSala || focoPredio);
       const eFoco = Boolean(comFoco) && (focoSala ? r.ref === focoSala : r.id === focoPredio);
-      const foraDoFoco = Boolean(comFoco) && !eFoco;
+      // De perto, só o lugar aberto fica com nome; afastando (zoom < 17,4), os prédios principais
+      // voltam, com o aberto destacado.
+      const foraDoFoco = Boolean(comFoco) && !eFoco && (zoom >= 17.4 || !r.id);
       const oculto = foraDoFoco || (!eFoco && pequeno) || (r.id === ativo && pisos.length > 0) || Math.abs(v.z) > 1 || x < 0 || x > w || y < 0 || y > h ||
         (!eFoco && caixas.some(c => caixa[0] < c[2] && caixa[2] > c[0] && caixa[1] < c[3] && caixa[3] > c[1]));
       r.el.hidden = oculto;
       r.el.classList.toggle('foco', eFoco);
       if (!oculto) {
         caixas.push(caixa);
-        r.el.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px) translate(-50%,-50%)`;
+        r.el.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px) translate(-50%,-50%) scale(var(--escala, 1))`;
       }
     }
   }

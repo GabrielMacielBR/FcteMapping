@@ -736,7 +736,8 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
       uniformes.uTempo.value = REDUZIDO ? 0 : agora / 1000;
       grupoNuvens.rotation.y = REDUZIDO ? 0 : agora / 900000;
       camera.updateMatrixWorld();
-      interno.atualizar(camera, paraLngLat(controles.target.x, controles.target.z), zoomDaDistancia(camera.position.distanceTo(controles.target), container.clientHeight), comInterior);
+      const distancia = camera.position.distanceTo(controles.target);
+      interno.atualizar(camera, paraLngLat(controles.target.x, controles.target.z), zoomDaDistancia(distancia, container.clientHeight), comInterior, distancia, !voo);
       posicionarMarcadores();
       if (!sombraPronta) { renderer.shadowMap.needsUpdate = true; sombraPronta = true; }
       renderer.render(cena, camera);
@@ -804,7 +805,7 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
     acordar();
   });
   // Quem anda na rota (navegação e prévia) é o pet: o desenho 2.5D (OpenMascot) numa camada por
-  // cima do mapa, presa ao ponto 3D da rota a cada quadro. Antes da escolha, a Capi.
+  // cima do mapa, presa ao ponto 3D da rota a cada quadro. Antes da escolha, o Milton.
   let miltonAlvo: THREE.Vector3 | null = null;
   let petRota: {el: HTMLDivElement; pet: PetMontado; pos: THREE.Vector3} | null = null;
   const naTela = new THREE.Vector3();

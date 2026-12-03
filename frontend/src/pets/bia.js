@@ -103,7 +103,7 @@ const corpo = osso('body', 'data-om-pivot="0 -60"',
     caminho('M -42 -38 C -20 -32 20 -32 42 -38 C 40 -34 38 -31 35 -28 C 14 -24 -14 -24 -35 -28 C -38 -31 -40 -34 -42 -38 Z', C.gomo)) +
   cabeca);
 
-const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-150 -290 300 300" data-om-character="bia"><title>Bia, a baratinha</title>
+const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-150 -290 300 300" data-om-character="bia"><title>Milton, a baratinha</title>
   <g data-om-bone="shadow" data-om-shadow="">${elipse(0, 0, 92, 8, C.sombra, 'opacity=".12"')}</g>
   <g data-om-bone="root" data-om-pivot="0 0">${corpo}</g></svg>`;
 
@@ -122,7 +122,7 @@ const expressoes = {
   dizzy: e('dizzy', 'grin'), sleepy: e('closed', 'default'), proud: e('happy', 'grin', 'on'),
 };
 const bia = {
-  id: 'bia', name: 'Bia', svg, clips: library, expressions: expressoes,
+  id: 'bia', name: 'Milton', svg, clips: library, expressions: expressoes,
   params: {
     lookX: {min: -1.5, max: 1.5, drives: [{bone: 'head', channel: 'yaw', k: 20}, {bone: 'body', channel: 'yaw', k: 4},
       {bone: 'pupil-l', channel: 'x', k: 5}, {bone: 'pupil-r', channel: 'x', k: 5}]},

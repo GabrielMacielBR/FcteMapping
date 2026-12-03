@@ -17,6 +17,7 @@ import {CHAVE_GRADE, lerGrade} from '../grade.ts';
 import {petPorId, type PetId} from '../../pets/index.ts';
 import {PetVivo} from '../../pets/PetVivo.tsx';
 import {apagarPreferenciasDaConta, contaDisponivel, entrarComGoogle, minhasAvaliacoes, sair, useConta, type MinhaAvaliacao} from '../conta.ts';
+import {useGuia} from '../../pets/usarGuia.ts';
 
 declare global {
   interface Window {temaFcte?: {atual(): string; preferencia(): string; trocar(): string; aplicar(p?: string): string}}
@@ -95,6 +96,7 @@ function SeuPet() {
 /* ---------- Perfil 1 ---------- */
 
 function PerfilInicio() {
+  const g = useGuia();
   const [tema, mudarTema] = useTema();
   const [escolherTema, setEscolherTema] = useState(false);
   const [curso] = useGuardado<{nome: string; semestre: number} | null>(CHAVES.curso, null);
@@ -104,7 +106,7 @@ function PerfilInicio() {
   const [voz, setVoz] = useGuardado(CHAVES.voz, true);
   const [leve, setLeve] = useState(MODO_LEVE);
   const locais = avaliacoesLocais();
-  const cursoCurto = curso ? `${curso.nome.replace('Engenharia', 'Eng.')} · ${curso.semestre}º semestre` : 'Conta seu curso pro Milton';
+  const cursoCurto = curso ? `${curso.nome.replace('Engenharia', 'Eng.')} · ${curso.semestre}º semestre` : `Conta seu curso ${g.pro}`;
   const {usuario, carregando} = useConta();
   const [erroLogin, setErroLogin] = useState('');
   return (
@@ -135,7 +137,7 @@ function PerfilInicio() {
         <Item icone="sistema/tema" titulo="Tema" valor={NOME_TEMA[tema] || 'Automático'} onClick={() => setEscolherTema(true)} />
         <Item icone="sistema/voz" titulo="Respostas por voz" chave={{ligado: voz, aoMudar: setVoz}} />
         <Item icone="sistema/leve" titulo="Modo leve" texto="Menos detalhe no mapa, para celular mais fraco" chave={{ligado: leve, aoMudar: (v) => { definirModoLeve(v); setLeve(v); setTimeout(() => location.reload(), 250); }}} />
-        <Item icone="sistema/privacidade" titulo="O que o Milton sabe de você" texto="Ver, editar ou apagar" onClick={() => irPara('perfil/sabe')} />
+        <Item icone="sistema/privacidade" titulo={`O que ${g.o} sabe de você`} texto="Ver, editar ou apagar" onClick={() => irPara('perfil/sabe')} />
       </Grupo>
 
       {MODO_DEV && (

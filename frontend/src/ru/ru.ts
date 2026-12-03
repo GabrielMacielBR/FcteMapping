@@ -12,6 +12,7 @@
 import {$, el} from '../shared/dom.ts';
 import {registrarServiceWorker} from '../shared/sw-registro.ts';
 import {miltonSvg} from '../campus/milton.ts';
+import {preencherGuia} from '../pets/guia.ts';
 import {EXTRAS, GRUPOS_DESJEJUM, GRUPOS_PRATO, NOME_GRUPO, desenharPrato, grupoDe, icone, type Item} from './prato.ts';
 import type {Prato3D} from './prato3d.ts';
 
@@ -427,3 +428,4 @@ $('ru-prato3d').hidden = modo !== '3d';
 modoPronto = aplicarModo(modo);
 carregar();
 registrarServiceWorker();
+preencherGuia();

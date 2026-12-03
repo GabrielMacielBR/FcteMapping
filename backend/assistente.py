@@ -31,6 +31,7 @@ from .consultas_rag import fallback_g09_ativo, perguntar_grupo09, perguntar_rumo
 from .navegacao import pedido_navegacao, navegacao_pelo_mapa
 from .transporte import eh_transporte, iniciar_consulta
 from .conversa import conversa_prioritaria, FONTES_ACOLHIMENTO
+from .guia import GuiaId, com_guia, nome_do_guia
 
 log = logging.getLogger('coleta.assistente')
 FUSO = ZoneInfo('America/Sao_Paulo')
@@ -180,11 +181,11 @@ def _json_do_texto(texto: str) -> dict:
     return dados
 
 
-async def rotear_com_llm(llm: LLM, pergunta: str, historico: list[dict]) -> tuple[dict[str, str], str | None]:
+async def rotear_com_llm(llm: LLM, pergunta: str, historico: list[dict], guia: str = 'Milton') -> tuple[dict[str, str], str | None]:
     conversa = '\n'.join(f"{'Estudante' if h['papel'] == 'usuario' else 'Assistente'}: {h['texto'][:600]}"
                          for h in historico[-6:])
     usuario = (f'Histórico:\n{conversa}\n\n' if conversa else '') + f'Última mensagem: {pergunta}'
-    dados = _json_do_texto(await llm.completar([{'role': 'system', 'content': ROTEADOR},
+    dados = _json_do_texto(await llm.completar([{'role': 'system', 'content': ROTEADOR.replace('Milton', guia)},
                                                 {'role': 'user', 'content': usuario}], 300))
     rotas = {g: str(dados[g]).strip()[:1000] for g in ('grupo09', 'grupo04', 'transporte')
              if isinstance(dados.get(g), str) and dados[g].strip() and dados[g].strip().lower() != 'null'}
@@ -474,6 +475,8 @@ class ChatInput(BaseModel):
     mensagem: str = Field(min_length=1, max_length=1000)
     historico: list[Mensagem] = Field(default_factory=list, max_length=20)
     contexto: ContextoChat = Field(default_factory=ContextoChat)
+    # Pet que conversa no app (o Milton é a baratinha): as frases prontas saem com o nome dele.
+    guia: GuiaId = 'bia'
 
 
 class PerguntaInput(BaseModel):
@@ -569,7 +572,7 @@ def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=Non
         if direta:
             acolhimento = direta.motivo == 'acolhimento'
             return {'partes': [{'grupo': 'assistente', 'rotulo': 'Acolhimento' if acolhimento else 'Assistente',
-                                'resposta': direta.texto, 'encontrou_base': True, 'fontes': [],
+                                'resposta': com_guia(direta.texto, entrada.guia), 'encontrou_base': True, 'fontes': [],
                                 'acoes': FONTES_ACOLHIMENTO if acolhimento else []}],
                     'milton': {'fala': '', 'humor': 'idle' if acolhimento else 'happy'},
                     'roteamento': 'regras', 'motivo': direta.motivo, 'llm': llm.ativo, 'request_id': request_id,
@@ -591,7 +594,7 @@ def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=Non
                                   else f'{anterior}\nPergunta de seguimento: {entrada.mensagem}')}
         if llm.ativo and 'transporte' not in rotas and not retomada and not conversa:
             try:
-                rotas_llm, conversa = await rotear_com_llm(llm, entrada.mensagem, historico)
+                rotas_llm, conversa = await rotear_com_llm(llm, entrada.mensagem, historico, nome_do_guia(entrada.guia))
                 if rotas_llm or conversa:
                     rotas, roteamento = rotas_llm, 'llm'
             except LLMError as exc:
@@ -602,10 +605,10 @@ def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=Non
             rotas['grupo09'] = pergunta_espacial
         if not rotas:
             return {'partes': [{'grupo': 'assistente', 'rotulo': ROTULOS['assistente'],
-                                'resposta': conversa or (APRESENTACAO if CUMPRIMENTO.match(normalizar(pergunta)) else
+                                'resposta': com_guia(conversa or (APRESENTACAO if CUMPRIMENTO.match(normalizar(pergunta)) else
                                     'Não entendi qual informação do campus você procura. '
                                     'É sobre locais e serviços, RU e disciplinas, ou transporte? '
-                                    'Pode explicar um pouco mais?'), 'encontrou_base': True, 'fontes': [], 'acoes': []}],
+                                    'Pode explicar um pouco mais?'), entrada.guia), 'encontrou_base': True, 'fontes': [], 'acoes': []}],
                     'milton': {'fala': '', 'humor': 'happy'},
                     'roteamento': roteamento, 'llm': llm.ativo, 'request_id': request_id,
                     'tempo_ms': int((time.monotonic() - inicio) * 1000)}

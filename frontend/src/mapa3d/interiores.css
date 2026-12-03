@@ -51,7 +51,9 @@
 @media (prefers-reduced-motion: reduce) { .tres-ponto-rota::after { animation:none; opacity:.4; } }
 
 /* o lugar aberto na folha (29/11): o único nome no mapa, um pouco maior e com anel */
-.tres-predio.foco, .tres-sala.foco { z-index:2; scale:1.12; box-shadow:0 0 0 3px color-mix(in srgb, var(--tipo, #2f6690) 55%, transparent), 0 6px 16px rgb(0 0 0 / .3); transition:scale .3s cubic-bezier(.3,1.4,.5,1); }
+/* O destaque cresce pelo --escala, que entra no fim do transform montado em interiores.ts. A
+   propriedade `scale` multiplicava também o translate da posição e jogava o rótulo para longe. */
+.tres-predio.foco, .tres-sala.foco { z-index:2; --escala:1.12; box-shadow:0 0 0 3px color-mix(in srgb, var(--tipo, #2f6690) 55%, transparent), 0 6px 16px rgb(0 0 0 / .3); }
 
 /* (29/11) Nomes discretos no mapa: sem o fundo branco. Fica o ícone colorido e o nome em
    texto claro com contorno escuro (lê no chão claro de dia e no escuro de noite). O lugar

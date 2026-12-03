@@ -28,6 +28,7 @@ import type {Anel, Caixa, Colecao, Feicao, LngLat, Planta, Props} from '../share
 import {alturaFolhaInicio} from '../shared/folha-inicio.ts';
 import {instalarDetalhesDestino} from '../shared/detalhe-destino.ts';
 import {marcarSalaAberta} from '../shared/sala-aberta.ts';
+import {guia} from '../pets/guia.ts';
 
 // Expressões e camadas do MapLibre montadas em código: o tipo exato não ajuda aqui.
 type Expr = Json;
@@ -1209,7 +1210,7 @@ function montarBusca() {
     if (texto.length > 2 && !escolhendo && window.milton) {
       const pergunta = /\?$|^(onde|qual|quais|quanto|quando|como|que|o que|tem|existe|posso|preciso|me )/i.test(texto)
         || texto.split(/\s+/).length >= 4 || /card[aá]pio|almo[cç]o|jantar|pre[cç]o|hor[aá]rio|disciplina|pr[eé]-?requisito|mat[eé]ria/i.test(texto);
-      const item = {rotulo: `Perguntar pro Milton: “${texto.length > 48 ? `${texto.slice(0, 46)}…` : texto}”`, extra: 'Ele responde e te leva até lá',
+      const item = {rotulo: `Perguntar ${guia().pro}: “${texto.length > 48 ? `${texto.slice(0, 46)}…` : texto}”`, extra: `${guia().ele} responde e te leva até lá`,
         cor: '#fff1c2', icone: miltonSvg(40), ir: () => { const t = campo.value; sairDaBusca(); voltar(); window.milton!.perguntar(t); }};
       if (pergunta || !achados.length) extras.unshift(item); else extras.push(item);
     }

@@ -102,7 +102,7 @@ const corpo = osso('body', 'data-om-pivot="0 -60"',
     caminho('M 0 -78 C 33 -78 56 -66 56 -48 C 56 -30 33 -18 0 -18 C -33 -18 -56 -30 -56 -48 C -56 -66 -33 -78 0 -78 Z', C.barriga)) +
   cabeca);
 
-const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-150 -284 300 294" data-om-character="capi"><title>Capi, a capivara</title>
+const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-150 -284 300 294" data-om-character="capi"><title>Capitu, a capivara</title>
   <g data-om-bone="shadow" data-om-shadow="">${elipse(0, 0, 88, 8, C.sombra, 'opacity=".12"')}</g>
   <g data-om-bone="root" data-om-pivot="0 0">${corpo}</g></svg>`;
 
@@ -131,7 +131,7 @@ const expressoes = {
   proud: {'eye-l': 'happy', 'eye-r': 'happy', mouth: 'grin', blush: 'on'},
 };
 const capi = {
-  id: 'capi', name: 'Capi', svg, clips: library, expressions: expressoes,
+  id: 'capi', name: 'Capitu', svg, clips: library, expressions: expressoes,
   params: {
     lookX: {min: -1.5, max: 1.5, drives: [{bone: 'head', channel: 'yaw', k: 20}, {bone: 'body', channel: 'yaw', k: 4},
       {bone: 'pupil-l', channel: 'x', k: 4}, {bone: 'pupil-r', channel: 'x', k: 4}]},

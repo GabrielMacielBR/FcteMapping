@@ -21,6 +21,8 @@ import {cardapioAgora} from '../../shared/cardapio.ts';
 import {idDaSala, lembrarSala, salaDoDetalhe, type SalaAberta} from '../../shared/sala-aberta.ts';
 import {tipoDoLugar} from './AvaliarLugar.tsx';
 import {MANOBRA} from '../../shared/manobra.ts';
+import {useGuia} from '../../pets/usarGuia.ts';
+import {guia} from '../../pets/guia.ts';
 
 const el = (id: string) => document.getElementById(id);
 
@@ -90,7 +92,7 @@ function useRecomendacao(): Recomendacao {
         const e = evs.find((x) => new Date(x.fim || x.inicio) > agora && [hoje, amanha].includes(diaLocal(new Date(x.inicio))));
         if (e && vivo) {
           const qual = diaLocal(new Date(e.inicio)) === hoje ? 'Hoje' : 'Amanhã';
-          setRec({rotulo: 'Recomendação do Milton', titulo: e.titulo, texto: `${qual}, ${horaLocal(e.inicio)}${e.local ? ` · ${e.local}` : ''}`, ir: {rotulo: 'Ver evento', tela: `eventos/${e.id}`}});
+          setRec({rotulo: `Recomendação ${guia().do}`, titulo: e.titulo, texto: `${qual}, ${horaLocal(e.inicio)}${e.local ? ` · ${e.local}` : ''}`, ir: {rotulo: 'Ver evento', tela: `eventos/${e.id}`}});
           return;
         }
       } catch { /* sem eventos (offline ou sem Supabase): segue */ }
@@ -102,7 +104,7 @@ function useRecomendacao(): Recomendacao {
           const aberto = d.situacao?.estado === 'aberto';
           const logo = d.data === diaLocal(agora) && minDoDia(d.refeicao.inicio) - m > 0 && minDoDia(d.refeicao.inicio) - m <= 75;
           if ((aberto || logo) && vivo) {
-            setRec({rotulo: 'Recomendação do Milton', titulo: aberto ? `${d.refeicao.nome} no RU até ${d.refeicao.fim}` : `${d.refeicao.nome} no RU às ${d.refeicao.inicio}`,
+            setRec({rotulo: `Recomendação ${guia().do}`, titulo: aberto ? `${d.refeicao.nome} no RU até ${d.refeicao.fim}` : `${d.refeicao.nome} no RU às ${d.refeicao.inicio}`,
               texto: prato ? `Hoje tem ${prato}.` : 'Quer ver o cardápio?', ir: {rotulo: 'Ver cardápio', tela: 'ru'}});
             return;
           }
@@ -129,6 +131,7 @@ function BuscaEmbaixo() {
 }
 
 function MiltonRecados() {
+  const g = useGuia();
   const agora = useAgora();
   const [grade] = useGuardado<AulaGrade[]>(CHAVE_GRADE, []);
   const instalavel = useInstalavel();
@@ -152,12 +155,12 @@ function MiltonRecados() {
     recados.push({id: 'aula-depois', rotulo: `${oi}!`, titulo: `${prox.aula.nome} ${prox.hoje ? 'mais tarde' : `na ${DIAS_LONGOS[prox.dia]}`}`, texto: `Às ${prox.aula.inicio}${prox.aula.local ? `, ${prox.aula.local}` : ''}. Eu te lembro aqui.`});
   }
   if (!grade.length) {
-    recados.push({id: 'grade', rotulo: `${oi}! Sou o Milton`, titulo: 'Me conta sua grade?', texto: 'Eu mostro a próxima aula aqui, com a rota pronta.',
+    recados.push({id: 'grade', rotulo: `${oi}! Sou ${g.o}`, titulo: 'Me conta sua grade?', texto: 'Eu mostro a próxima aula aqui, com a rota pronta.',
       acoes: <Botao onClick={() => irPara('grade')}>Contar a grade</Botao>});
   }
   if (instalavel) {
     const adiar = () => { try { localStorage.setItem(CHAVE_INSTALAR, String(Date.now())); } catch { /* ok */ } };
-    recados.push({id: 'instalar', rotulo: 'Dica do Milton', titulo: 'Me leva no seu celular?',
+    recados.push({id: 'instalar', rotulo: `Dica ${g.do}`, titulo: 'Me leva no seu celular?',
       texto: pedidoInstalar ? 'Instala o app: abre direto no mapa, mais rápido e até sem internet.' : 'No Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início".',
       acoes: pedidoInstalar ? <Botao onClick={async () => { const p = pedidoInstalar; if (!p) return; await p.prompt(); const r = await p.userChoice; if (r.outcome !== 'accepted') adiar(); pedidoInstalar = null; dispatchEvent(new Event('fcte-instalavel')); }}>Instalar o app</Botao> : undefined,
       humor: 'feliz'});
@@ -187,9 +190,9 @@ function MiltonRecados() {
 
   if (!atual) return null;
   return (
-    <section key={atual.id} className={`milton-cartao milton-cartao--${atual.id} ${saindo ? 'saindo' : ''} ${segurando ? 'segurando' : ''}`} aria-label="Recado do Milton" aria-live="polite"
+    <section key={atual.id} className={`milton-cartao milton-cartao--${atual.id} ${saindo ? 'saindo' : ''} ${segurando ? 'segurando' : ''}`} aria-label={`Recado ${g.do}`} aria-live="polite"
       onPointerEnter={() => setSegurando(true)} onPointerLeave={() => setSegurando(false)} onFocus={() => setSegurando(true)} onBlur={() => setSegurando(false)}>
-      <button type="button" className="milton-cartao-corpo" aria-label="Conversar com o Milton" onClick={() => irPara('milton')}>
+      <button type="button" className="milton-cartao-corpo" aria-label={`Conversar ${g.com}`} onClick={() => irPara('milton')}>
         <Milton tamanho={96} humor={atual.humor || 'neutro'} gesto="acenar" global />
       </button>
       <div className="milton-cartao-balao">
@@ -353,6 +356,7 @@ function NavegacaoAtiva() {
 /* ---------- sugestão do Milton sob a busca ---------- */
 
 function SugestaoMilton() {
+  const g = useGuia();
   const [ver, setVer] = useState(false);
   const [porque, setPorque] = useState(false);
   useEffect(() => {
@@ -366,7 +370,7 @@ function SugestaoMilton() {
   if (!ver) return null;
   const h = new Date().getHours();
   return (
-    <aside className="sugestao-mapa" aria-label="Sugestão do Milton">
+    <aside className="sugestao-mapa" aria-label={`Sugestão ${g.do}`}>
       <div className="sugestao-mapa-cab">
         <Milton tamanho={40} humor="feliz" />
         <span><small className="t-rotulo">{h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'} · pra você</small><strong>Hackathon hoje às 18h no UED</strong>

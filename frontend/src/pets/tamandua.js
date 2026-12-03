@@ -47,6 +47,6 @@ const corpo = osso('body', 'data-om-pivot="0 -60"',
     caminho('M 0 -74 C 28 -74 46 -62 46 -46 C 46 -28 28 -18 0 -18 C -28 -18 -46 -28 -46 -46 C -46 -62 -28 -74 0 -74 Z', C.claro)) +
   cabeca);
 
-const tami = personagem({id: 'tami', nome: 'Tami, o tamanduá-bandeira', corpo, viewBox: '-160 -290 320 300', sombra: 92, tears: {eyeX: 42, eyeY: 26, size: 0.9},
+const tami = personagem({id: 'tami', nome: 'Tadeu, o tamanduá-bandeira', corpo, viewBox: '-160 -290 320 300', sombra: 92, tears: {eyeX: 42, eyeY: 26, size: 0.9},
   anchors: {head: {bone: 'head', offset: [0, -90]}, mouth: {bone: 'nose', offset: [0, 60]}, feet: {bone: 'root'}}});
 export default tami;

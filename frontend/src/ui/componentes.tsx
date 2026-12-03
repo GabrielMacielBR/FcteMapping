@@ -6,11 +6,12 @@ import {montarPet, type PetMontado} from '../pets/mascote.ts';
 import {petPorId, type PetId} from '../pets/index.ts';
 import {CHAVES, useGuardado} from '../app/armazem.ts';
 import {Icone} from './Icone.tsx';
+import {useGuia} from '../pets/usarGuia.ts';
 
 /* ---------- Milton (o guia) ---------- */
 
 /* O guia do app: o pet escolhido no pacotinho (pets/mascote.ts), animado, olhando para o dedo.
-   O robô antigo saiu (02/12). Antes da escolha aparece a Capi, ou `petAntes` (a introdução mostra
+   O robô antigo saiu (02/12). Antes da escolha aparece o Milton (a baratinha), ou `petAntes` (a introdução mostra
    um bicho por passo, como prévia do pacotinho). Menor que 36 px, fica parado. `global`: recebe o
    humor e os gestos do app inteiro (milton-humor, milton-gesto). O nome Milton ficou no código. */
 export function Milton({tamanho = 40, humor = 'neutro', seguir = true, rotulo = '', className = '', global = false, gesto, petAntes}:
@@ -240,7 +241,9 @@ export function Linha({icone, milton, titulo, texto, direita, onClick, href}: {i
 
 /* ---------- Caixa "Peça qualquer coisa ao Milton…" ---------- */
 
-export function CaixaMilton({placeholder = 'Peça qualquer coisa ao Milton…', aoEnviar, aoFalar, milton = false}: {placeholder?: string; aoEnviar: (t: string) => void; aoFalar?: () => void; milton?: boolean}) {
+export function CaixaMilton({placeholder, aoEnviar, aoFalar, milton = false}: {placeholder?: string; aoEnviar: (t: string) => void; aoFalar?: () => void; milton?: boolean}) {
+  const g = useGuia();
+  const dica = placeholder ?? `Peça qualquer coisa ${g.ao}…`;
   const campo = useRef<HTMLInputElement>(null);
   return (
     <form className={`caixa-milton ${milton ? 'caixa-milton--rosto' : ''}`} onSubmit={(e) => {
@@ -249,8 +252,8 @@ export function CaixaMilton({placeholder = 'Peça qualquer coisa ao Milton…', 
       if (t) { aoEnviar(t); campo.current!.value = ''; }
     }}>
       {milton && <Milton tamanho={28} seguir={false} />}
-      <input ref={campo} type="text" placeholder={placeholder} aria-label={placeholder.replace('…', '')} enterKeyHint="send" autoComplete="off" maxLength={1000} />
-      {aoFalar && <BotaoRedondo icone="acoes/microfone" rotulo="Falar com o Milton" onClick={aoFalar} tamanho={42} />}
+      <input ref={campo} type="text" placeholder={dica} aria-label={dica.replace('…', '')} enterKeyHint="send" autoComplete="off" maxLength={1000} />
+      {aoFalar && <BotaoRedondo icone="acoes/microfone" rotulo={`Falar ${g.com}`} onClick={aoFalar} tamanho={42} />}
     </form>
   );
 }

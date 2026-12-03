@@ -7,6 +7,7 @@ import {Icone} from '../../ui/Icone.tsx';
 import {irDepoisDaIntro, irPara} from '../navegacao.ts';
 import {PROTOTIPO} from '../prototipo.ts';
 import {CHAVES, gravar} from '../armazem.ts';
+import {useGuia} from '../../pets/usarGuia.ts';
 
 /* O topo mostra o mapa 3D de verdade (a tela é transparente em cima, main.tsx: sobreOMapa) e a
    câmera passeia devagar em volta do campus enquanto a pessoa lê (cena.ts: "mapa-passeio"). */
@@ -27,12 +28,13 @@ function BaixeOApp() {
     {titulo: 'Funciona sem internet', texto: 'Mapa, rotas e cardápio salvos'},
     {titulo: 'Fala com você', texto: 'Voz andando pelo campus'},
   ];
+  const g = useGuia();
   return (
     <div className="abertura">
       <CabecaMapa />
       <div className="abertura-corpo">
-        <Milton tamanho={84} humor="feliz" petAntes="capi" />
-        <h1 className="t-h1 abertura-titulo">O Milton é melhor no app</h1>
+        <Milton tamanho={84} humor="feliz" petAntes="bia" />
+        <h1 className="t-h1 abertura-titulo">{g.O} é melhor no app</h1>
         <ul className="vantagens">
           {vantagens.map((v) => (
             <li key={v.titulo}><span className="check" aria-hidden="true"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 7.2 5.8 10 11 4.2" /></svg></span><span><strong>{v.titulo}</strong><small>{v.texto}</small></span></li>
@@ -56,12 +58,13 @@ function BoasVindas() {
     {icone: 'badges/ru', texto: 'Monto seu\nprato'},
     {icone: 'badges/evento', texto: 'Te aviso de\neventos'},
   ];
+  const g = useGuia();
   return (
     <div className="abertura">
       <CabecaMapa />
       <div className="abertura-corpo">
-        <Milton tamanho={110} humor="feliz" petAntes="capi" />
-        <h1 className="t-h1 abertura-titulo">Oi, eu sou o Milton</h1>
+        <Milton tamanho={110} humor="feliz" petAntes="bia" />
+        <h1 className="t-h1 abertura-titulo">Oi, eu sou {g.o}</h1>
         <p className="t-pequeno centro">Te ajudo a achar salas, comer bem no RU e não perder nada do campus.</p>
         <ul className="tiles">
           {tiles.map((t) => <li key={t.texto}><Icone nome={t.icone} tamanho={40} /><span style={{whiteSpace: 'pre-line'}}>{t.texto}</span></li>)}
@@ -148,7 +151,7 @@ function Leve() {
         <p className="t-pequeno centro">Se o celular estiver travando, o modo leve tira sombras e detalhes do 3D.</p>
         <div className="lista-opcoes abertura-opcoes" role="radiogroup" aria-label="Modo do mapa">
           <button type="button" role="radio" aria-checked={!leve} className={`opcao ${!leve ? 'opcao--ativa' : ''}`} onClick={() => setLeve(false)}>
-            <span className="opcao-texto"><strong>Tá liso, deixa completo</strong><small>Sombras, luzes e o Milton em 3D</small></span>
+            <span className="opcao-texto"><strong>Tá liso, deixa completo</strong><small>Sombras, luzes e o mapa inteiro animado</small></span>
           </button>
           <button type="button" role="radio" aria-checked={leve} className={`opcao ${leve ? 'opcao--ativa' : ''}`} onClick={() => setLeve(true)}>
             <span className="opcao-texto"><strong>Tá travando, usa o leve</strong><small>Menos detalhe, mais rápido</small></span>

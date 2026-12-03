@@ -15,6 +15,8 @@ import {EXTRAS as EXTRAS_RU, GRUPOS_DESJEJUM, GRUPOS_PRATO, NOME_GRUPO, desenhar
 import {Loja, useLoja} from './loja.ts';
 import {$} from '../shared/dom.ts';
 import {MODO_DEV} from '../shared/modo.ts';
+import {guia} from '../pets/guia.ts';
+import {useGuia} from '../pets/usarGuia.ts';
 import {ORIGEM_GPS, resolverNavegacao, limparOrigemNavegacaoChat, type PlanoNavegacao, type EscolhasNavegacao, type ResolucaoNavegacao} from './navegacao_chat.ts';
 
 const CHAVE = 'campus-fcte-chat-v1';
@@ -157,10 +159,11 @@ function Blocos({texto, fontes}: {texto?: string; fontes: Fonte[]}) {
 /* ---------- mensagens ---------- */
 
 // Rostinho do Milton nos balões: o retrato parado do pet (pets/mascote.ts), nunca dado do servidor.
-let rostinho: string | null = null;
+// Do tamanho do balão (antes era gerado com 64 px dentro da caixa de 32: só aparecia a orelha) e
+// sem guardar o texto, para trocar junto com o pet e não ficar vazio antes do desenho carregar.
 function Avatar() {
-  if (rostinho === null) rostinho = miltonSvg(64);
-  return <span className="as-av" aria-hidden="true" dangerouslySetInnerHTML={{__html: rostinho}} />;
+  const g = useGuia();
+  return <span key={g.id} className="as-av" aria-hidden="true" dangerouslySetInnerHTML={{__html: miltonSvg(32)}} />;
 }
 
 /* O prato do dia desenhado na conversa, para ver o que é a comida. Mesmo desenho da tela /ru
@@ -363,7 +366,8 @@ async function consultar(texto: string, turnos: Turno[]): Promise<Resposta> {
     const r = await fetch('/api/chat', {
       method: 'POST', credentials: 'same-origin', signal: controller.signal,
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({mensagem: texto, historico: historicoPara(turnos),
+      // guia: o pet que conversa (o backend responde com o nome dele, "Eu sou a Capitu").
+      body: JSON.stringify({mensagem: texto, historico: historicoPara(turnos), guia: guia().id,
         contexto: anterior ? {previous_request_id: anterior.request_id} : {}}),
     });
     const dados = await r.json().catch(() => ({}));
@@ -386,6 +390,7 @@ async function consultar(texto: string, turnos: Turno[]): Promise<Resposta> {
 
 function Assistente() {
   const {aberto, focar, humor: humorAtual} = useLoja(estado);
+  const g = useGuia();
   const [turnos, setTurnos] = useState<Turno[]>(carregar);
   const [pendente, setPendente] = useState<string | null>(null);
   const [demorando, setDemorando] = useState(false);
@@ -410,7 +415,7 @@ function Assistente() {
     // "Tirei foto de um cartaz", "quero publicar um evento": o Milton abre a câmera do cartaz
     // (Foto de evento pelo Milton, 28/11) em vez de mandar a pergunta para a IA.
     if (/(cartaz|panfleto|flyer)|publicar (um |o )?evento|divulgar (um |o )?evento/i.test(pergunta) && /(foto|tirei|fotograf|public|divulg|cartaz)/i.test(pergunta)) {
-      const t: Turno = {pergunta, resposta: {partes: [{rotulo: 'Milton', resposta: 'Bora! Abri a câmera do cartaz: enquadra ele que eu leio o título, a data e o local, e você confere antes de publicar.', grupo: '', encontrou_base: true, fontes: []}]} as unknown as Resposta};
+      const t: Turno = {pergunta, resposta: {partes: [{rotulo: guia().nome, resposta: 'Bora! Abri a câmera do cartaz: enquadra ele que eu leio o título, a data e o local, e você confere antes de publicar.', grupo: '', encontrou_base: true, fontes: []}]} as unknown as Resposta};
       setTurnos((x) => { const n = [...x, t]; salvar(n); return n; });
       fechar();
       dispatchEvent(new CustomEvent('fcte-ir', {detail: 'eventos/cartaz'}));
@@ -494,12 +499,12 @@ function Assistente() {
              onKeyDown={(e) => { if (e.key === 'Escape') fechar(); }} onClick={aoClicar}>
       <header className="as-topo" data-humor={humorAtual}>
         <span id="milton-topo" ref={topo} className="mi-avatar as-topo-av" aria-hidden="true" />
-        <div className="as-titulo"><h2 id="as-titulo">Milton</h2><small id="as-status">{STATUS[humorAtual] || 'Seu guia no campus'}</small></div>
+        <div className="as-titulo"><h2 id="as-titulo">{g.nome}</h2><small id="as-status">{STATUS[humorAtual] || 'Seu guia no campus'}</small></div>
         <button id="nova" className="as-icone" type="button" aria-label="Começar de novo" title="Começar de novo" hidden={turnos.length === 0}
                 onClick={() => { limparOrigemNavegacaoChat(); setTurnos([]); salvar([]); caixa.current?.focus(); }}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5"/><path d="M4 4v4.5h4.5"/></svg>
         </button>
-        <button id="fechar-assistente" className="as-icone" type="button" aria-label="Fechar a conversa com o Milton" onClick={fechar}>
+        <button id="fechar-assistente" className="as-icone" type="button" aria-label={`Fechar a conversa ${g.com}`} onClick={fechar}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
       </header>
@@ -509,12 +514,12 @@ function Assistente() {
           <div className="as-msg bot">
             <Avatar />
             <div className="as-bolha-bot">
-              <p><strong>E aí! Eu sou o Milton.</strong> Conheço cada canto do campus: salas, laboratórios, banheiros, o RU e as disciplinas.</p>
+              <p><strong>E aí! Eu sou {g.o}.</strong> Conheço cada canto do campus: salas, laboratórios, banheiros, o RU e as disciplinas.</p>
               <p>Pergunta do seu jeito que eu te levo até lá.</p>
             </div>
           </div>
         </section>
-        <div id="conversa" className="as-log" role="log" aria-live="polite" aria-label="Conversa com o Milton">
+        <div id="conversa" className="as-log" role="log" aria-live="polite" aria-label={`Conversa ${g.com}`}>
           {turnos.map((t, i) => (
             <Fragment key={i}>
               <div className="as-msg usuario"><div className="as-bolha">{t.pergunta}</div></div>
@@ -541,8 +546,8 @@ function Assistente() {
           {SUGESTOES.map((s) => <button key={s} type="button" role="listitem" onClick={() => perguntar(s)}>{s}</button>)}
         </div>
         <form id="form" className="as-form" autoComplete="off" onSubmit={(e) => { e.preventDefault(); enviar(); }}>
-          <label htmlFor="mensagem" className="as-sr">Sua pergunta para o Milton</label>
-          <textarea id="mensagem" ref={caixa} rows={1} maxLength={1000} placeholder="Pergunte pro Milton…" enterKeyHint="send" required
+          <label htmlFor="mensagem" className="as-sr">Sua pergunta {g.pro}</label>
+          <textarea id="mensagem" ref={caixa} rows={1} maxLength={1000} placeholder={`Pergunte ${g.pro}…`} enterKeyHint="send" required
                     value={texto} onChange={(e) => setTexto(e.target.value)} onFocus={() => setTimeout(rolarFim, 250)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); enviar(); }

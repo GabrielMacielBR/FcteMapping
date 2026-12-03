@@ -2,15 +2,15 @@
    os retratos pequenos (busca, dicas, conversa), o carregamento e o boneco que anda na rota.
    Os humores e gestos que o app já emite (milton-humor, milton-gesto) viram animações da
    biblioteca do OpenMascot. O robô antigo saiu de vez: antes da escolha (introdução, carregamento
-   da primeira visita), quem aparece é a Capi, ou o bicho que a tela pedir (prévia do pacotinho). */
+   da primeira visita), quem aparece é o Milton (a baratinha), ou o bicho que a tela pedir (prévia do pacotinho). */
 import {CHAVES, ler} from '../app/armazem.ts';
 import {carregarPet, carregarPlayer, petPorId, type PetId} from './index.ts';
 import type {MascotPlayer} from './openmascot.js';
 
 /** O pet desta pessoa, ou null se ainda não escolheu. */
 export const petAtual = (): PetId | null => petPorId(ler<string | null>(CHAVES.pet, null))?.id ?? null;
-/** Quem aparece agora: o pet escolhido ou, antes do pacotinho, a Capi. */
-export const petDoGuia = (): PetId => petAtual() ?? 'capi';
+/** Quem aparece agora: o pet escolhido ou, antes do pacotinho, o Milton (a baratinha, guia padrão). */
+export const petDoGuia = (): PetId => petAtual() ?? 'bia';
 
 const reduzido = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -111,7 +111,7 @@ function prepararRetrato(id: PetId): Promise<void> {
   return p;
 }
 
-/** Retrato parado do pet (ou da Capi, antes da escolha) para `innerHTML`. */
+/** Retrato parado do pet (ou do Milton, antes da escolha) para `innerHTML`. */
 export function retratoPet(tamanho: number): string {
   const id = petDoGuia();
   const svg = retratos.get(id);
