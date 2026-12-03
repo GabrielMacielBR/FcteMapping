@@ -27,7 +27,7 @@ const HUMOR: Record<string, Anima> = {
   erro: {clip: 'wrong'}, confuso: {clip: 'emote-confused'}, offline: {clip: 'emote-sad'}, triste: {clip: 'emote-sad'},
   surpreso: {clip: 'emote-surprised'}, dormindo: {clip: 'emote-sleepy', loop: true}, sleeping: {clip: 'emote-sleepy', loop: true},
 };
-/** Gestos do Milton (milton3d/capivara.ts) -> animação. */
+/** Gestos que o app emite (evento milton-gesto) -> animação. */
 const GESTO: Record<string, Anima> = {
   comemorar: {clip: 'emote-celebrate'}, acenar: {clip: 'wave'}, pular: {clip: 'jump'}, apontar: {clip: 'point-right'},
   virar: {clip: 'turn-around'}, sim: {clip: 'nod-yes'}, nao: {clip: 'shake-no'}, andar: {clip: 'dance-hop', loop: true},
@@ -42,10 +42,34 @@ addEventListener('milton-gesto', (e) => { for (const g of globais) g.gesto(Strin
 
 const carregar = (id: PetId) => Promise.all([carregarPlayer(), carregarPet(id)]);
 
+/* O player já para fora da tela (IntersectionObserver) e com a aba escondida, mas não quando o
+   pet fica atrás de outra tela (visibility:hidden, display:none, opacidade 0): ali ele seguia
+   desenhando a 60 fps sem ninguém ver. Uma conferência por segundo pausa e retoma esses. */
+interface Vigiado {el: HTMLElement; player: MascotPlayer; pausado: boolean}
+const vigiados = new Set<Vigiado>();
+let vigia: ReturnType<typeof setInterval> | undefined;
+const visivel = (el: HTMLElement) => typeof el.checkVisibility === 'function' ? el.checkVisibility({visibilityProperty: true, opacityProperty: true}) : true;
+function conferirVisiveis(): void {
+  if (!vigiados.size) { clearInterval(vigia); vigia = undefined; return; }
+  for (const v of vigiados) {
+    // Saiu da página sem destruir (tela desmontada): para de vez e larga a referência.
+    if (!v.el.isConnected) { v.player.stop(); vigiados.delete(v); continue; }
+    const ver = visivel(v.el);
+    if (!ver && !v.pausado) { v.player.stop(); v.pausado = true; }
+    else if (ver && v.pausado) { v.player.start(); v.pausado = false; }
+  }
+}
+function vigiar(v: Vigiado): () => void {
+  vigiados.add(v);
+  vigia ??= setInterval(conferirVisiveis, 1000);
+  conferirVisiveis();
+  return () => { vigiados.delete(v); };
+}
+
 /** Põe o pet animado dentro de `el`. `parado`: um quadro só (lugares pequenos e listas). */
 export function montarPet(el: HTMLElement, {humor = 'neutro', global = false, interativo = true, parado = false, id = petDoGuia()}:
   {humor?: string; global?: boolean; interativo?: boolean; parado?: boolean; id?: PetId} = {}): PetMontado {
-  let player: MascotPlayer | null = null, vivo = true, atual = humor;
+  let player: MascotPlayer | null = null, vivo = true, atual = humor, soltar = () => {};
   const quieto = parado || reduzido();
   const tocar = (a: Anima | undefined) => { if (a && player && !quieto) player.play(a.clip, a.loop ? {loop: true} : undefined); };
   el.classList.add('pet-mascote');
@@ -54,11 +78,12 @@ export function montarPet(el: HTMLElement, {humor = 'neutro', global = false, in
     el.replaceChildren();
     player = new Player(el, personagem, {lookAtPointer: interativo && !quieto, padding: 4, autoplay: !quieto});
     if (atual !== 'neutro') tocar(HUMOR[atual]);
+    if (!quieto) soltar = vigiar({el, player, pausado: false});
   }).catch((e) => console.warn('Pet indisponível', e));
   const api: PetMontado = {
     humor(h) { atual = h; tocar(HUMOR[h] || HUMOR.neutro); },
     gesto(g) { if (g === 'parar') tocar(HUMOR[atual] || HUMOR.neutro); else tocar(GESTO[g]); },
-    destruir() { vivo = false; globais.delete(api); player?.destroy(); player = null; el.classList.remove('pet-mascote'); },
+    destruir() { vivo = false; soltar(); globais.delete(api); player?.destroy(); player = null; el.classList.remove('pet-mascote'); },
   };
   if (global) globais.add(api);
   return api;

@@ -272,9 +272,9 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
   }
 
   async function carregar() {
-    const [c, ch, lista] = await Promise.all([
-      json('/assets/data/campus.geojson'), json('/assets/data/chao.geojson').catch(() => null), json('/api/plantas').catch(() => []),
-    ]) as [Colecao, Colecao | null, {id: string; nome: string; titulo?: string; ambientes: number}[]];
+    const [c, lista] = await Promise.all([
+      json('/assets/data/campus.geojson'), json('/api/plantas').catch(() => []),
+    ]) as [Colecao, {id: string; nome: string; titulo?: string; ambientes: number}[]];
     campus = c;
     montarIndice();
     montarListaPredios();
@@ -298,7 +298,7 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
         if (data.tipo === 'rota') { pedidos.get(data.id)?.(data.r); pedidos.delete(data.id); }
       };
       worker.onerror = () => { for (const f of pedidos.values()) f(null); pedidos.clear(); };
-      worker.postMessage({tipo: 'iniciar', campus: c, chao: ch, plantas: [...plantas.values()].map(({id, nome, titulo, doc, andares, predio}) => ({id, nome, titulo, doc, andares, andar: 0, predio}))});
+      worker.postMessage({tipo: 'iniciar', campus: c, chaoUrl: '/assets/data/chao.geojson', plantas: [...plantas.values()].map(({id, nome, titulo, doc, andares, predio}) => ({id, nome, titulo, doc, andares, andar: 0, predio}))});
     } catch (e) { console.warn('rotas sem Worker', e); }
     registrarChat();
     aplicarHash();
@@ -958,7 +958,7 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
     }
     dispatchEvent(new CustomEvent('milton-gesto', {detail: 'comemorar'}));
     dispatchEvent(new CustomEvent('milton-humor', {detail: 'feliz'}));
-    void import('../milton3d/palco.ts').then((m) => m.confete(innerWidth / 2, innerHeight * .4));
+    void import('../app/confete.ts').then((m) => m.estourarConfete(innerWidth / 2, innerHeight * .4));
     aviso(`Chegamos! ${rota?.destino?.nome || ''}`, 5000);
   }
   function pararNavegacao() {
@@ -1017,7 +1017,15 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
   /* ---------------------------------------------------------------- botões do mapa */
   $('bussola').addEventListener('click', () => mapa.vistaInicial());
   const bussolaIco = $('bussola').querySelector<HTMLElement>('img, svg');
-  setInterval(() => { if (bussolaIco && !document.hidden) bussolaIco.style.transform = `rotate(${-mapa.rumo()}deg)`; }, 250);
+  // Só escreve quando o rumo muda e o mapa está à vista (antes: 4 escritas de estilo por segundo sempre).
+  let rumoMostrado = NaN;
+  setInterval(() => {
+    if (!bussolaIco || document.hidden || document.body.hasAttribute('data-mapa-encoberto')) return;
+    const rumo = Math.round(mapa.rumo() * 2) / 2;
+    if (rumo === rumoMostrado) return;
+    rumoMostrado = rumo;
+    bussolaIco.style.transform = `rotate(${-rumo}deg)`;
+  }, 250);
   const tresD = $('perspectiva');
   tresD.addEventListener('click', () => {
     const plano = mapa.inclinacao() > 12;

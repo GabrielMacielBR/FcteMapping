@@ -60,7 +60,7 @@ export function AvaliarAgora({tela}: {tela: string}) {
   const fechar = () => voltar('');
   useEffect(() => {
     if (!feito) return;
-    if (feito !== 'repetida') void import('../../milton3d/palco.ts').then((m) => m.confete(innerWidth / 2, innerHeight * .62));
+    if (feito !== 'repetida') void import('../confete.ts').then((m) => m.estourarConfete(innerWidth / 2, innerHeight * .62));
     const t = setTimeout(fechar, 2600);
     return () => clearTimeout(t);
   }, [feito]);

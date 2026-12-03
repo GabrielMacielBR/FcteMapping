@@ -259,7 +259,7 @@ Um prédio só é sugerido se o ponto estiver inequivocamente dentro da área e 
 - `frontend/planta.html`, `editor.html`, `frontend/src/planta/`: mapa interno e editor; `src/shared/ambientes.ts` (tipos de sala, cores e ícones, usados também pelo campus), `geoplanta.ts`, `src/campus/rotulos3d.ts`.
 - `backend/plantas.py`, `backend/propostas.py`: mapas internos editáveis e propostas por sala.
 - `frontend/src/sw.ts`, `frontend/public/manifest.webmanifest`: app instalável, cache offline e envio em segundo plano.
-- `frontend/package.json`: MapLibre 4.7.1 (build CSP), Leaflet 1.9.4, pdf.js 3.11 e React 19 vêm do npm; `frontend/src/vendor/open-bot-avatar`: avatar do Milton.
+- `frontend/package.json`: three.js (mapa 3D e prato do RU), MapLibre 4.7.1 (build CSP, motor alternativo e plantas), Leaflet 1.9.4, pdf.js 3.11 e React 19 vêm do npm; `frontend/src/pets/`: os pets do Milton (OpenMascot, MIT).
 - `supabase/setup.sql`: estrutura e permissões.
 - `Dockerfile`, `compose.yaml`, `deploy/Caddyfile`, `render.yaml`: deploy.
 - `tests/`: testes (`python -m pytest`).
@@ -298,7 +298,7 @@ Rotas a pé (`frontend/src/campus/rotas.ts`, num Web Worker): grade de 50 cm sob
 
 **Controles.** Coluna à direita: zoom, bússola, 3D/2D, interior dos prédios ao aproximar (desligável: mais leve), modo escuro (`tema.js`, segue o aparelho) e onde estou. Cada prédio tem uma badge com o ícone do tipo (`predios_icones.js`) que leva até ele. Créditos do mapa num "i".
 
-**Milton** (`chat.tsx`, `milton.ts`): o assistente é o Milton, avatar animado do [open-bot-avatar](https://github.com/DominikScholz/open-bot-avatar) (MIT, vendorizado em `frontend/src/vendor/open-bot-avatar`): olha para o cursor, "pensa" enquanto espera e fica feliz com a resposta. A conversa segue o estilo do Waze (balões, sugestões em pílulas). Pergunta escrita ou falada na busca ("quanto custa o RU?") vai para o Milton.
+**Milton** (`chat.tsx`, `milton.ts`): o assistente é o Milton, que aparece como o pet escolhido no pacotinho (`frontend/src/pets/`, animado com o [OpenMascot](https://jbraunschweiger.github.io/openmascot/), MIT; antes da escolha, a Capi): olha para o cursor, "pensa" enquanto espera e fica feliz com a resposta. Pets fora da vista (atrás de outra tela) ficam pausados. A conversa segue o estilo do Waze (balões, sugestões em pílulas). Pergunta escrita ou falada na busca ("quanto custa o RU?") vai para o Milton.
 
 **Tempo simulado.** No painel do tempo dá para escolher outra hora e outro tempo (para mostrar como o campus reage) e desligar a reação do mapa ao tempo ("O mapa reage ao tempo e à hora").
 

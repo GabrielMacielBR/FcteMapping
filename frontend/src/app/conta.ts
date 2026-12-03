@@ -271,13 +271,23 @@ export interface NovoEvento {titulo: string; inicio: string; fim: string | null;
 export interface EventoPublico extends NovoEvento {id: string; cartaz: string | null}
 export const CHAVE_ULTIMO_EVENTO = 'fcte-ultimo-evento';
 
-/** Lista pública (view eventos_publicos, sem autor). Não precisa de conta. */
-export async function listarEventos(): Promise<EventoPublico[]> {
-  const c = await obterCliente();
-  const {data, error} = await c.from('eventos_publicos').select('id, titulo, inicio, fim, local, inscricao_url, temas, cartaz').order('inicio').limit(60);
-  if (error) throw error;
-  return (data || []) as EventoPublico[];
+/** Lista pública (view eventos_publicos, sem autor). Não precisa de conta. Ao abrir o app, o
+    pino no mapa e a recomendação pediam a mesma lista juntos: fica guardada por 1 minuto
+    (publicar ou denunciar limpa). */
+let eventosGuardados: {em: number; lista: Promise<EventoPublico[]>} | null = null;
+export function listarEventos(): Promise<EventoPublico[]> {
+  if (eventosGuardados && Date.now() - eventosGuardados.em < 60_000) return eventosGuardados.lista;
+  const lista = (async () => {
+    const c = await obterCliente();
+    const {data, error} = await c.from('eventos_publicos').select('id, titulo, inicio, fim, local, inscricao_url, temas, cartaz').order('inicio').limit(60);
+    if (error) throw error;
+    return (data || []) as EventoPublico[];
+  })();
+  eventosGuardados = {em: Date.now(), lista};
+  lista.catch(() => { eventosGuardados = null; });
+  return lista;
 }
+const esquecerEventos = () => { eventosGuardados = null; };
 
 /** Publica com a conta da pessoa (RLS: user_id = auth.uid()). Quem errar some com 3 denúncias. */
 export async function publicarEvento(e: NovoEvento): Promise<string> {
@@ -287,6 +297,7 @@ export async function publicarEvento(e: NovoEvento): Promise<string> {
     inscricao_url: e.inscricao_url, temas: e.temas.slice(0, 6), moderacao: 'publicada',
   }).select('id').single();
   if (error) throw error;
+  esquecerEventos();
   return data.id as string;
 }
 
@@ -294,6 +305,7 @@ export async function denunciarEvento(evento_id: string, motivo: string): Promis
   const c = await obterCliente();
   const {error} = await c.from('denuncias').insert({alvo_tipo: 'evento', alvo_id: evento_id, motivo: motivo.slice(0, 280)});
   if (error && error.code !== '23505') throw error;   // denunciar duas vezes não é erro
+  esquecerEventos();
 }
 
 /** Guarda a ação e vai para o Google; volta e conclui sozinho (refazerPendente). */

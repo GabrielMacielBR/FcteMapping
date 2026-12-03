@@ -17,6 +17,7 @@ import {CHAVE_GRADE, DIAS_LONGOS, proximaAula, textoFalta, type AulaGrade} from 
 import {abrirNoMapa, irPara} from '../navegacao.ts';
 import {PROTOTIPO} from '../prototipo.ts';
 import {detalhesDe, listarEventos, resumoDe, type Resumo} from '../conta.ts';
+import {cardapioAgora} from '../../shared/cardapio.ts';
 import {idDaSala, lembrarSala, salaDoDetalhe, type SalaAberta} from '../../shared/sala-aberta.ts';
 import {tipoDoLugar} from './AvaliarLugar.tsx';
 import {MANOBRA} from '../../shared/manobra.ts';
@@ -94,9 +95,8 @@ function useRecomendacao(): Recomendacao {
         }
       } catch { /* sem eventos (offline ou sem Supabase): segue */ }
       try {
-        const r = await fetch('/api/ru/cardapio', {credentials: 'same-origin'});
-        if (r.ok) {
-          const d = await r.json() as {data: string; refeicao: {nome: string; inicio: string; fim: string}; situacao?: {estado: string}; cardapio?: {itens?: {nome: string; categoria?: string}[]}};
+        const d = await cardapioAgora<{data: string; refeicao: {nome: string; inicio: string; fim: string}; situacao?: {estado: string}; cardapio?: {itens?: {nome: string; categoria?: string}[]}}>();
+        if (d) {
           const m = agora.getHours() * 60 + agora.getMinutes();
           const prato = d.cardapio?.itens?.find((i) => /prote|principal/i.test(i.categoria || ''))?.nome;
           const aberto = d.situacao?.estado === 'aberto';

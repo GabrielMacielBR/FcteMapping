@@ -156,7 +156,7 @@ function Blocos({texto, fontes}: {texto?: string; fontes: Fonte[]}) {
 
 /* ---------- mensagens ---------- */
 
-// Rostinho do Milton nos balões: um SVG parado (gerado pelo open-bot-avatar, nunca dado do servidor).
+// Rostinho do Milton nos balões: o retrato parado do pet (pets/mascote.ts), nunca dado do servidor.
 let rostinho: string | null = null;
 function Avatar() {
   if (rostinho === null) rostinho = miltonSvg(64);
@@ -564,7 +564,7 @@ function animar(id: string, el: HTMLElement | null, opcoes: Parameters<typeof mo
   if (miltons[id] || !el) return;
   miltons[id] = montarMilton(el, opcoes);
 }
-/* Humores do Milton: a capivara tem uma expressão para cada um (src/ui/milton.ts); "confuso",
+/* Humores do Milton: o pet tem uma animação para cada um (src/pets/mascote.ts); "confuso",
    "comemorando" e "offline" ganham também uma animação por cima (classe mi-<humor> no <body>). */
 const EXTRAS = ['confuso', 'comemorando', 'offline'];
 let voltaHumor: ReturnType<typeof setTimeout> | undefined;

@@ -5,6 +5,7 @@ import {$} from '../shared/dom.ts';
 import {grupoDe, type Item} from '../ru/prato.ts';
 import {urlIcone} from '../ui/Icone.tsx';
 import {irPara} from '../app/navegacao.ts';
+import {cardapioAgora} from '../shared/cardapio.ts';
 
 interface Cardapio {data: string; dia_semana: string; refeicao: {id: string; nome: string; inicio: string; fim: string}; situacao?: {estado: string; texto: string}; cardapio: {itens: Item[]}}
 
@@ -16,9 +17,8 @@ async function preencher(): Promise<void> {
   $('ru-cartao-prato').innerHTML = `<img src="${urlIcone('badges/ru')}" width="28" height="28" alt="">`;
   cartao.addEventListener('click', (e) => { e.preventDefault(); irPara('ru'); });
   try {
-    const r = await fetch('/api/ru/cardapio', {credentials: 'same-origin'});
-    if (!r.ok) return;
-    const d = await r.json() as Cardapio;
+    const d = await cardapioAgora<Cardapio>();
+    if (!d) return;
     const itens = (d.cardapio?.itens || []).filter((i) => i && typeof i.nome === 'string');
     const ehHoje = d.data === hoje();
     // Cabeçalho: a refeição; à direita, um selo com a situação (aberto até / abre às).

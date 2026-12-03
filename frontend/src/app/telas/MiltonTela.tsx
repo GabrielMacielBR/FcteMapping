@@ -12,6 +12,7 @@ import {abrirNoMapa, irPara, voltar} from '../navegacao.ts';
 import {PROTOTIPO} from '../prototipo.ts';
 import {DIAS_LONGOS, proximaAula, textoFalta} from '../grade.ts';
 import {ler} from '../armazem.ts';
+import {cardapioAgora} from '../../shared/cardapio.ts';
 
 /** Manda a pergunta ao chat do Milton (carrega o painel se ainda não carregou). */
 export function perguntarAoMilton(texto: string): void {
@@ -43,7 +44,7 @@ function useRuAgora(): RuAgora | null {
   const [ru, setRu] = useState<RuAgora | null>(null);
   useEffect(() => {
     let vivo = true;
-    fetch('/api/ru/cardapio', {credentials: 'same-origin'}).then((r) => (r.ok ? r.json() : null)).then((d) => {
+    cardapioAgora<{refeicao: {nome: string; inicio: string; fim: string}; situacao?: {estado: string}; data?: string; cardapio?: {itens?: Item[]}}>().then((d) => {
       if (!vivo || !d) return;
       const itens: Item[] = (d.cardapio?.itens || []).filter((i: Item) => i && typeof i.nome === 'string');
       const nomes = ['proteina', 'feijao', 'legume'].map((g) => itens.find((i) => grupoDe(i.categoria) === g && GRUPOS_PRATO.includes(g))?.nome).filter(Boolean) as string[];

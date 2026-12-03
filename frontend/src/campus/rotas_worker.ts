@@ -1,15 +1,20 @@
 /* Motor de rotas num Web Worker: o A* e as grades (térreo e paredes de cada prédio) rodam fora
    do fio principal, então o mapa e as animações não engasgam enquanto a rota é calculada.
-   Mensagens: {tipo:'iniciar', campus, plantas:[...], chao, aquecer} -> {tipo:'pronto'};
+   Mensagens: {tipo:'iniciar', campus, plantas:[...], chao | chaoUrl, aquecer} -> {tipo:'pronto'};
+   Com chaoUrl o próprio worker baixa o chão (1,4 MB): o fio principal não lê nem copia esse JSON,
+   e o navegador já tem o arquivo em cache (o worker do mapa 3D baixou antes).
    {tipo:'rota', id, origem, destino, acessivel} -> {tipo:'rota', id, r}. */
 import {criarMotor, type Motor} from './rotas.ts';
 import type {Planta} from '../shared/tipos.ts';
 
 let motor: Motor | null = null;
 
-self.onmessage = ({data}) => {
+const lerChao = (url: string) => fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+
+self.onmessage = async ({data}) => {
   if (data.tipo === 'iniciar') {
-    motor = criarMotor(data.campus, new Map((data.plantas as Planta[]).map((p) => [p.id, p])), data.chao);
+    const chao = data.chao ?? (data.chaoUrl ? await lerChao(data.chaoUrl) : null);
+    motor = criarMotor(data.campus, new Map((data.plantas as Planta[]).map((p) => [p.id, p])), chao);
     self.postMessage({tipo: 'pronto'});
     // Aquece: monta a grade do térreo (e as paredes dos prédios) antes da primeira rota pedida.
     if (data.aquecer) {
