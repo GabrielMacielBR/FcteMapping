@@ -5,7 +5,9 @@ Uso:
 
 Lê config/viaduto.json (geometria das vias do OpenStreetMap). As vias com bridge=yes ficam na
 altura do tabuleiro; as rampas descem até o chão ao longo das vias ligadas a elas, por
-`rampa_m` metros (aterro). Saem peças para fill-extrusion (base_m/altura_m/cor_hex):
+`rampa_m` metros (aterro). Saem peças para fill-extrusion (base_m/altura_m/cor_hex). As peças da
+rampa levam também a altura de cada canto (bases_m/topos_m, na ordem do anel): o mapa 3D
+desenha a subida e o talude inclinados, contínuos; o MapLibre usa a média (base_m/altura_m).
 - tabuleiro: faixas curtas ao longo da via, cada uma na altura daquele trecho;
 - defensa: mureta tipo New Jersey dos dois lados (90 cm acima do pavimento);
 - pilar: pilares sob o trecho em ponte, a cada `vao_pilares_m`;
@@ -85,10 +87,42 @@ def gerar(cfg):
     esp, larg, vao = cfg['espessura_m'], cfg['largura_m'], cfg['vao_pilares_m']
     feats = []
 
-    def peca(tipo, aneis, base, topo, **extra):
-        feats.append({'type': 'Feature', 'properties': {'tipo': tipo, 'base_m': round(base, 2), 'altura_m': round(max(topo, base + 0.05), 2),
-                                                        'cor_hex': COR[tipo], **extra},
-                      'geometry': {'type': 'Polygon', 'coordinates': aneis}})
+    def peca(tipo, aneis, base, topo, cantos=None, **extra):
+        """cantos: (bases, topos) por vértice do anel, para peças inclinadas."""
+        props = {'tipo': tipo, 'base_m': round(base, 2), 'altura_m': round(max(topo, base + 0.05), 2), 'cor_hex': COR[tipo], **extra}
+        if cantos:
+            bs, ts = cantos
+            props['bases_m'] = [round(max(0.0, b), 2) for b in bs]
+            props['topos_m'] = [round(max(t, b), 2) for b, t in zip(bs, ts)]
+        feats.append({'type': 'Feature', 'properties': props, 'geometry': {'type': 'Polygon', 'coordinates': aneis}})
+
+    def ab(ha, hb):
+        # faixa(): cantos na ordem [a-esq, b-esq, b-dir, a-dir]
+        return [ha, hb, hb, ha]
+
+    def quad(a, b, off_a, off_b, off_a2, off_b2):
+        """Quadrilátero entre dois deslocamentos laterais que podem mudar de a para b (talude).
+        Ordem: [a-interno, b-interno, b-externo, a-externo]."""
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        L = math.hypot(dx, dy) or 1
+        nx, ny = -dy / L, dx / L
+        cantos = [(a[0] + nx * off_a, a[1] + ny * off_a), (b[0] + nx * off_b, b[1] + ny * off_b),
+                  (b[0] + nx * off_b2, b[1] + ny * off_b2), (a[0] + nx * off_a2, a[1] + ny * off_a2)]
+        anel = [deM(*c) for c in cantos]
+        return [anel + [anel[0]]]
+
+    # Pista de cada via (em metros): onde duas alças se juntam, a mureta de uma não pode
+    # atravessar o asfalto da outra (antes saíam paredes no meio da pista nas junções).
+    from shapely.geometry import LineString, Point
+    pistas = {}
+    for v in vias:
+        if v['tags'].get('highway') in ('primary', 'busway') or max(alt[v['osm']]) <= 0.05:
+            continue
+        pistas[v['osm']] = LineString([paraM(*c) for c in v['coords']]).buffer(larg / 2 - 0.5, cap_style=2)
+
+    def sobre_outra_pista(osm, ponto):
+        pt = Point(ponto)
+        return any(o != osm and g.contains(pt) for o, g in pistas.items())
 
     for v in vias:
         if v['tags'].get('highway') in ('primary', 'busway'):
@@ -97,7 +131,8 @@ def gerar(cfg):
         if max(hs) <= 0.05:
             continue
         m = [paraM(*c) for c in v['coords']]
-        # Fatia em pedaços de ~3 m para a rampa subir suave.
+        # Fatia em pedaços de ~5 m; cada peça vai da altura do começo (ha) à do fim (hb) do trecho,
+        # então a subida é uma rampa contínua (antes: um degrau por pedaço).
         for i in range(1, len(m)):
             a, b = m[i - 1], m[i]
             L = math.dist(a, b)
@@ -105,32 +140,46 @@ def gerar(cfg):
             for k in range(n):
                 p = (a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n)
                 q = (a[0] + (b[0] - a[0]) * (k + 1) / n, a[1] + (b[1] - a[1]) * (k + 1) / n)
-                h = hs[i - 1] + (hs[i] - hs[i - 1]) * (k + 0.5) / n
-                if h <= 0.05:
+                ha = hs[i - 1] + (hs[i] - hs[i - 1]) * k / n
+                hb = hs[i - 1] + (hs[i] - hs[i - 1]) * (k + 1) / n
+                h = (ha + hb) / 2
+                if max(ha, hb) <= 0.05:
                     continue
                 ponte = bool(v['tags'].get('bridge'))
                 if ponte:
                     # Tabuleiro: pavimento escuro em cima, viga de concreto clara embaixo (a face que se vê da rodovia).
-                    peca('viga', faixa(p, q, larg + 0.3, deM), h - esp, h - 0.12, osm=v['osm'])
-                    peca('tabuleiro', faixa(p, q, larg, deM), h - 0.12, h, osm=v['osm'])
+                    peca('viga', faixa(p, q, larg + 0.3, deM), h - esp, h - 0.12, (ab(ha - esp, hb - esp), ab(ha - 0.12, hb - 0.12)), osm=v['osm'])
+                    peca('tabuleiro', faixa(p, q, larg, deM), h - 0.12, h, (ab(ha - 0.12, hb - 0.12), ab(ha, hb)), osm=v['osm'])
                 else:
-                    # Rampa em aterro: pavimento por cima e encosta de grama em degraus (talude ~1:1,5).
-                    peca('tabuleiro', faixa(p, q, larg, deM), max(0.0, h - 0.25), h, osm=v['osm'])
-                    camadas = max(1, min(2, math.ceil(h / 2.5)))
-                    for c_ in range(camadas):
-                        topo = h - 0.25 - c_ * (h - 0.25) / camadas
-                        base_c = max(0.0, topo - (h - 0.25) / camadas)
-                        aba = 1.5 * (h - topo) + 0.6
-                        if topo > 0.05:
-                            peca('aterro', faixa(p, q, larg + 2 * aba, deM), base_c, topo)
+                    # Rampa em aterro: pavimento por cima de um núcleo de terra e, dos dois lados, um
+                    # talude de grama inclinado (~1:1,5) do pé da pista até o chão.
+                    peca('tabuleiro', faixa(p, q, larg, deM), max(0.0, h - 0.25), h, (ab(max(0.0, ha - 0.25), max(0.0, hb - 0.25)), ab(ha, hb)), osm=v['osm'])
+                    ta, tb = max(0.0, ha - 0.25), max(0.0, hb - 0.25)
+                    if max(ta, tb) > 0.05:
+                        peca('aterro', faixa(p, q, larg, deM), 0, h - 0.25, ([0, 0, 0, 0], ab(ta, tb)))
+                        aba_a, aba_b = 1.5 * ta + 0.3, 1.5 * tb + 0.3
+                        for lado in (-1, 1):
+                            # talude do lado em que outra alça encosta: ficaria por cima da pista dela
+                            mx, my = (p[0] + q[0]) / 2, (p[1] + q[1]) / 2
+                            ddx, ddy = q[0] - p[0], q[1] - p[1]
+                            LL = math.hypot(ddx, ddy) or 1
+                            if sobre_outra_pista(v['osm'], (mx - ddy / LL * lado * (larg / 2 + 1.0), my + ddx / LL * lado * (larg / 2 + 1.0))):
+                                continue
+                            peca('aterro', quad(p, q, lado * larg / 2, lado * larg / 2, lado * (larg / 2 + aba_a), lado * (larg / 2 + aba_b)),
+                                 0, h - 0.25, ([0, 0, 0, 0], [ta, tb, 0, 0]))
+                dx_, dy_ = q[0] - p[0], q[1] - p[1]
+                L_ = math.hypot(dx_, dy_) or 1
                 for lado in (-1, 1):
-                    peca('defensa', faixa(p, q, 0.4, deM, lado * (larg / 2 - 0.2)), h, h + 0.9)
+                    meio = ((p[0] + q[0]) / 2 - dy_ / L_ * lado * (larg / 2 - 0.2), (p[1] + q[1]) / 2 + dx_ / L_ * lado * (larg / 2 - 0.2))
+                    if sobre_outra_pista(v['osm'], meio):
+                        continue
+                    peca('defensa', faixa(p, q, 0.4, deM, lado * (larg / 2 - 0.2)), h, h + 0.9, (ab(ha, hb), ab(ha + 0.9, hb + 0.9)))
                     # Nas alças em aterro alto, guard-rail metálico sobre a mureta (vídeo 3, 7:24).
                     if not ponte and h > 2.0:
-                        peca('guarda', faixa(p, q, 0.12, deM, lado * (larg / 2 - 0.2)), h + 0.9, h + 1.25)
+                        peca('guarda', faixa(p, q, 0.12, deM, lado * (larg / 2 - 0.2)), h + 0.9, h + 1.25, (ab(ha + 0.9, hb + 0.9), ab(ha + 1.25, hb + 1.25)))
                 # Faixa pintada no meio (tracejada): só um pedaço sim, outro não.
                 if k % 2 == 0:
-                    peca('faixa', faixa(p, q, 0.15, deM), h, h + 0.02)
+                    peca('faixa', faixa(p, q, 0.15, deM), h, h + 0.02, (ab(ha, hb), ab(ha + 0.02, hb + 0.02)))
         if v['tags'].get('bridge'):
             from shapely.geometry import LineString
             linha = LineString(m)
@@ -145,16 +194,14 @@ def gerar(cfg):
                 c = linha.interpolate(s_)
                 a_, b_ = linha.interpolate(max(0, s_ - 0.75)), linha.interpolate(min(linha.length, s_ + 0.75))
                 peca('pilar', faixa((a_.x, a_.y), (b_.x, b_.y), larg - 1.0, deM), 0, cfg['altura_tabuleiro_m'] - esp)
-            # Encontros: muro de concreto inclinado nas pontas, em degraus (largo embaixo, estreito em cima).
+            # Encontros: muro de concreto nas pontas, uma rampa inclinada (alto junto à ponte, chão
+            # 4 m para fora), no lugar dos quatro degraus de antes.
             H0 = cfg['altura_tabuleiro_m'] - esp
             for a, b in ((m[0], m[1]), (m[-1], m[-2])):
                 dx, dy = b[0] - a[0], b[1] - a[1]
                 L = math.hypot(dx, dy) or 1
-                for k in range(4):
-                    topo = H0 * (4 - k) / 4
-                    recuo = 0.6 + k * 1.2
-                    p2 = (a[0] - dx / L * recuo, a[1] - dy / L * recuo)
-                    peca('encontro', faixa(a, p2, larg + 1.2 + k * 0.8, deM), 0, topo)
+                p2 = (a[0] - dx / L * 4.2, a[1] - dy / L * 4.2)
+                peca('encontro', faixa(a, p2, larg + 1.6, deM), 0, H0 / 2, ([0, 0, 0, 0], ab(H0, 0.0)))
     # Letreiro de boas-vindas: na face externa de cada alça, centrado onde ela cruza a rodovia.
     letreiros = []
     cfg_l = cfg.get('letreiro')

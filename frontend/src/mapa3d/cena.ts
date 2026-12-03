@@ -10,6 +10,7 @@
    - antialiasing (MSAA) e resolução até 2x, que baixa sozinha se o quadro ficar lento; o quadro só é redesenhado quando algo muda, com o
      vento a 30 quadros por segundo quando ninguém está mexendo. */
 import {MODO_LEVE} from '../shared/modo.ts';
+import {nevoaDaBorda} from './nevoa.ts';
 import * as THREE from 'three';
 import {MapControls} from 'three/examples/jsm/controls/MapControls.js';
 import {interiores} from './interiores.ts';
@@ -418,6 +419,9 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
   cena.add(malhaCeu);
   const grupoNuvens = nuvens();
   cena.add(grupoNuvens);
+  // névoa cartoon em volta do que está mapeado (nevoa.ts): mostra até onde o mapa vai
+  const nevoa = nevoaDaBorda(uniformes.uTempo, TINTA);
+  cena.add(nevoa.malha);
 
   // luz de fim de tarde (sol a oeste-noroeste, como a foto de referência do campus)
   const hemi = new THREE.HemisphereLight('#dcecf5', '#b89a6c', 1.05);
@@ -952,6 +956,7 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
     hemi.color.set(c.ceuLuz); hemi.groundColor.set(c.chaoLuz); hemi.intensity = c.hemi;
     sol.color.set(c.corSol); sol.intensity = c.sol;
     grupoNuvens.visible = !escuro;
+    nevoa.tema(escuro);
     acordar();
   };
   aplicarTema(document.documentElement.dataset.theme === 'dark');

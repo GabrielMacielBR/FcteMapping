@@ -6,6 +6,7 @@
 import {Earcut} from 'three/src/extras/Earcut.js';
 import {paraLocal, type LngLat} from './geo.ts';
 import {centroAnel, contem, envelope, type Edificio, type Faixa} from './plantas.ts';
+import {visivelNaBorda} from './borda.ts';
 import {infoDe} from '../shared/ambientes.ts';
 import {pecasDoChao} from '../campus/chao3d.ts';
 import {pontosDeLuz} from '../campus/luzes.ts';
@@ -122,6 +123,50 @@ function prisma(m: Malha, linhas: number[], poligono: Anel[], base: number, topo
   }
 }
 
+/** Prisma com altura própria em cada canto (bases[i], topos[i]): rampas e taludes do viaduto
+    sobem e descem inclinados, sem os degraus de um prisma por trecho. Só anel simples. */
+function prismaInclinado(m: Malha, linhas: number[], anel: Anel, bases: number[], topos: number[], corParede: [number, number, number],
+  corTopo: [number, number, number], comLinhas: boolean) {
+  const pts = anel.map(paraLocal);
+  if (pts.length > 1 && pts[0][0] === pts.at(-1)![0] && pts[0][1] === pts.at(-1)![1]) pts.pop();
+  const n = pts.length;
+  if (n < 3 || bases.length < n || topos.length < n) return;
+  let area = 0;
+  for (let i = 0; i < n; i++) { const [x1, z1] = pts[i], [x2, z2] = pts[(i + 1) % n]; area += x1 * z2 - x2 * z1; }
+  const externa = area > 0;
+  const embaixo: [number, number, number] = [corParede[0] * .9, corParede[1] * .9, corParede[2] * .92];
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    if (topos[i] - bases[i] < .01 && topos[j] - bases[j] < .01) continue;   // parede sem altura (pé do talude)
+    const [x1, z1] = pts[i], [x2, z2] = pts[j];
+    const dx = x2 - x1, dz = z2 - z1, len = Math.hypot(dx, dz) || 1, s = externa ? 1 : -1;
+    const nrm: [number, number, number] = [(dz / len) * s, 0, (-dx / len) * s];
+    const a = m.vert(x1, bases[i], z1, nrm, embaixo, 0), b = m.vert(x2, bases[j], z2, nrm, embaixo, 0);
+    const c = m.vert(x2, topos[j], z2, nrm, corParede, 0), d = m.vert(x1, topos[i], z1, nrm, corParede, 0);
+    if (externa) m.idx.push(a, c, b, a, d, c); else m.idx.push(a, b, c, a, c, d);
+    // Só as bordas no sentido da pista (lados 0-1 e 2-3 da faixa): as transversais riscavam a
+    // avenida a cada 5 m, como se fosse feita de placas.
+    if (comLinhas && (n !== 4 || i % 2 === 0)) linhas.push(x1, topos[i], z1, x2, topos[j], z2);
+  }
+  // Tampa em leque a partir do canto 0, cada triângulo com a própria normal, virada para cima.
+  const face = (alturas: number[], cima: boolean, cor: [number, number, number]) => {
+    for (let k = 1; k < n - 1; k++) {
+      const v = [0, k, k + 1].map((i) => [pts[i][0], alturas[i], pts[i][1]]);
+      const ux = v[1][0] - v[0][0], uy = v[1][1] - v[0][1], uz = v[1][2] - v[0][2];
+      const wx = v[2][0] - v[0][0], wy = v[2][1] - v[0][1], wz = v[2][2] - v[0][2];
+      let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+      const l = Math.hypot(nx, ny, nz) || 1;
+      nx /= l; ny /= l; nz /= l;
+      const inverter = (ny < 0) === cima;
+      if (inverter) { nx = -nx; ny = -ny; nz = -nz; }
+      const ids = v.map((p) => m.vert(p[0], p[1], p[2], [nx, ny, nz], cor, 0));
+      if (inverter) m.idx.push(ids[0], ids[2], ids[1]); else m.idx.push(ids[0], ids[1], ids[2]);
+    }
+  };
+  face(topos, true, corTopo);
+  if (Math.min(...bases.slice(0, n)) > .3) face(bases, false, corParede);
+}
+
 /* ---------------------------------------------------------------- montagem */
 async function lerJson(url: string): Promise<Colecao | null> {
   try { const r = await fetch(url); return r.ok ? await r.json() : null; } catch { return null; }
@@ -209,6 +254,8 @@ self.onmessage = async ({data}) => {
   for (const f of chao?.features || []) {
     const p = f.properties, tipo = String(p.tipo);
     if (f.geometry.type === 'Point') {
+      // fora da borda do mapa, sob a névoa: não desenha (borda.ts)
+      if (!visivelNaBorda(f.geometry.coordinates as LngLat)) continue;
       const [x, z] = paraLocal(f.geometry.coordinates as LngLat);
       if (tipo === 'arvore') arvores.push(x, z, Number(p.raio_m) || 2.5);
       else if (tipo === 'carro') carros.push(x, z, Number(p.rumo) || 0);
@@ -281,7 +328,13 @@ self.onmessage = async ({data}) => {
   registrar('');
   for (const f of viaduto?.features || []) {
     const p = f.properties;
-    for (const pol of aneis(f.geometry)) prisma(predios, linhas, pol, Number(p.base_m) || 0, Number(p.altura_m) || 0, pintado(String(p.cor_hex || '#8a8f98'), .2), pintado(String(p.cor_hex || '#8a8f98'), .15), 0, p.tipo === 'tabuleiro');
+    const parede = pintado(String(p.cor_hex || '#8a8f98'), .2), topo = pintado(String(p.cor_hex || '#8a8f98'), .15);
+    // Peças com altura por canto (scripts/modelos_viaduto.py): rampa e talude contínuos.
+    if (Array.isArray(p.bases_m) && Array.isArray(p.topos_m) && f.geometry.type === 'Polygon') {
+      prismaInclinado(predios, linhas, (f.geometry.coordinates as Anel[])[0], p.bases_m as number[], p.topos_m as number[], parede, topo, p.tipo === 'tabuleiro');
+      continue;
+    }
+    for (const pol of aneis(f.geometry)) prisma(predios, linhas, pol, Number(p.base_m) || 0, Number(p.altura_m) || 0, parede, topo, 0, p.tipo === 'tabuleiro');
   }
 
   // Peças do chão, as mesmas do mapa MapLibre (chao3d.ts e obras3d.ts): praça solar ao lado
@@ -323,6 +376,7 @@ self.onmessage = async ({data}) => {
   // Luzes da noite (as mesmas do clima do MapLibre): x, z, raio, força, r, g, b, núcleo, pisca, altura.
   const luzes: number[] = [];
   for (const f of pontosDeLuz(chao as unknown as ColecaoMapa, exteriores as unknown as ColecaoMapa).features) {
+    if (!visivelNaBorda(f.geometry.coordinates as LngLat)) continue;
     const q = f.properties, [x, z] = paraLocal(f.geometry.coordinates as LngLat), [r, g, b] = rgb(String(q.cor));
     luzes.push(x, z, Number(q.raio), Number(q.forca), r, g, b, q.nucleo ? 1 : 0, q.pisca ? 1 : 0, Number(q.altura) || 0);
   }
