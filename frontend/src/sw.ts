@@ -54,7 +54,7 @@ const PAGES = ['/', '/entrar', '/coleta', '/planta', '/planta/editar', '/ru'];
 
 // Respostas pequenas que valem guardar para o app abrir configurado offline.
 // /api/ru/cardapio: sem rede, a tela do RU mostra o último cardápio visto (com aviso).
-const DATA_PATHS = ['/health', '/api/chat/estado', '/api/buildings', '/api/buildings/catalog', '/api/suggestions', '/api/form', '/api/consent', '/api/ru/cardapio'];
+const DATA_PATHS = ['/health', '/api/chat/estado', '/api/buildings', '/api/buildings/catalog', '/api/suggestions', '/api/form', '/api/consent', '/api/ru/cardapio', '/api/eventos/sigaa'];
 
 sw.addEventListener('install', (event) => {
   event.waitUntil((async () => {

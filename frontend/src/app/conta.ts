@@ -9,6 +9,7 @@ import {useSyncExternalStore} from 'react';
 import type {Session, SupabaseClient} from '@supabase/supabase-js';
 import {CHAVES, gravar, ler} from './armazem.ts';
 import {CHAVE_GRADE, CHAVE_SEMESTRE_GRADE, lerGrade, type AulaGrade} from './grade.ts';
+import {eventosDoSigaa, type EventoComSigaa} from './eventos-sigaa.ts';
 
 const URL_BRUTA = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() || '';
 const CHAVE_PUBLICA = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined)?.trim() || '';
@@ -273,15 +274,26 @@ export const CHAVE_ULTIMO_EVENTO = 'fcte-ultimo-evento';
 
 /** Lista pública (view eventos_publicos, sem autor). Não precisa de conta. Ao abrir o app, o
     pino no mapa e a recomendação pediam a mesma lista juntos: fica guardada por 1 minuto
-    (publicar ou denunciar limpa). */
-let eventosGuardados: {em: number; lista: Promise<EventoPublico[]>} | null = null;
-export function listarEventos(): Promise<EventoPublico[]> {
+    (publicar ou denunciar limpa).
+   Junto vêm os eventos de extensão com inscrição aberta no SIGAA (app/eventos-sigaa.ts); se uma
+   das fontes falhar, a outra aparece sozinha. */
+let eventosGuardados: {em: number; lista: Promise<EventoComSigaa[]>} | null = null;
+export function listarEventos(): Promise<EventoComSigaa[]> {
   if (eventosGuardados && Date.now() - eventosGuardados.em < 60_000) return eventosGuardados.lista;
   const lista = (async () => {
-    const c = await obterCliente();
-    const {data, error} = await c.from('eventos_publicos').select('id, titulo, inicio, fim, local, inscricao_url, temas, cartaz').order('inicio').limit(60);
-    if (error) throw error;
-    return (data || []) as EventoPublico[];
+    const [alunos, sigaa] = await Promise.allSettled([
+      (async () => {
+        if (!contaDisponivel) return [] as EventoPublico[];
+        const c = await obterCliente();
+        const {data, error} = await c.from('eventos_publicos').select('id, titulo, inicio, fim, local, inscricao_url, temas, cartaz').order('inicio').limit(60);
+        if (error) throw error;
+        return (data || []) as EventoPublico[];
+      })(),
+      eventosDoSigaa(),
+    ]);
+    if (alunos.status === 'rejected' && sigaa.status === 'rejected') throw alunos.reason;
+    const todos: EventoComSigaa[] = [...(alunos.status === 'fulfilled' ? alunos.value : []), ...(sigaa.status === 'fulfilled' ? sigaa.value : [])];
+    return todos.sort((a, b) => a.inicio.localeCompare(b.inicio));
   })();
   eventosGuardados = {em: Date.now(), lista};
   lista.catch(() => { eventosGuardados = null; });

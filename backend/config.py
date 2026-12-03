@@ -110,6 +110,10 @@ class Settings(BaseSettings):
     g09_fallback_token: SecretStr = SecretStr('')
     g09_fallback_timeout_seconds: int = Field(default=60, ge=5, le=300)
     rate_limit_chat: int = Field(default=30, ge=0, le=1000)
+    # Eventos de extensão com inscrição aberta no campus Gama (página pública do SIGAA).
+    # Vazio desliga. Lida no máximo a cada `sigaa_eventos_horas`.
+    sigaa_eventos_url: str = 'https://sigaa.unb.br/sigaa/public/extensao/paginaListaPeriodosInscricoesAtividadesPublico.jsf'
+    sigaa_eventos_horas: float = Field(default=3, ge=0.25, le=48)
     # Cardápio do RU (/api/ru/cardapio): quanto tempo a resposta do RUmo fica guardada no servidor,
     # e quantas consultas novas ao RUmo por minuto (respostas guardadas não contam).
     ru_cache_minutes: int = Field(default=30, ge=1, le=1440)

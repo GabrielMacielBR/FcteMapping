@@ -312,26 +312,34 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
     const eventos: {id: string; titulo: string; local: string; inicio?: string}[] = [];
     try {
       const conta = await import('../app/conta.ts');
-      if (conta.contaDisponivel) eventos.push(...(await conta.listarEventos()));
+      eventos.push(...(await conta.listarEventos()));   // alunos (se houver Supabase) + SIGAA
     } catch { /* sem eventos publicados */ }
     if (PROTOTIPO) {
       const {EVENTOS} = await import('../app/dados.ts');
       eventos.push(...EVENTOS.filter((e) => /UED|UAC|Ginásio|RU/i.test(e.onde)).map((e) => ({id: e.id, titulo: e.titulo.split(' · ')[0], local: e.onde})));
     }
     const semana = Date.now() + 7 * 864e5;
+    // Um pino por prédio: com vários eventos no mesmo lugar (ex.: auditório da UAC), o primeiro
+    // e "+N"; tocar abre a lista de Eventos. Antes os pinos ficavam empilhados no mesmo ponto.
+    const porPredio = new Map<Item, typeof eventos>();
     for (const e of eventos) {
       if (e.inicio && (new Date(e.inicio).getTime() > semana || new Date(e.inicio).getTime() < Date.now() - 864e5)) continue;
       const lugar = semAcento(e.local.split(/[·,]/)[0]).replace(/ginasio/, 'quadra');
       const it = indice.find((x) => x.alvo.tipo === 'predio' && (semAcento(x.rotulo).startsWith(lugar) || x.chave.includes(lugar)));
-      if (!it) continue;
+      if (it) porPredio.set(it, [...(porPredio.get(it) || []), e]);
+    }
+    for (const [it, lista] of porPredio) {
+      lista.sort((a, b) => (a.inicio || '').localeCompare(b.inicio || ''));
+      const e = lista[0], mais = lista.length - 1;
       const el = document.createElement('button');
       el.type = 'button';
       el.className = 'tres-evento';
       el.innerHTML = `${imgFigma('badges/evento', 26)}<span></span>`;
-      el.querySelector('span')!.textContent = e.titulo.length > 22 ? `${e.titulo.slice(0, 20)}…` : e.titulo;
-      el.setAttribute('aria-label', `Evento: ${e.titulo}`);
-      el.addEventListener('click', (ev) => { ev.stopPropagation(); dispatchEvent(new CustomEvent('fcte-ir', {detail: `eventos/${e.id}`})); });
-      mapa.marcador(`evento-${e.id}`, [it.centro[0], it.centro[1], 16], el);
+      const curto = e.titulo.length > 22 ? `${e.titulo.slice(0, 20)}…` : e.titulo;
+      el.querySelector('span')!.textContent = mais ? `${curto} +${mais}` : curto;
+      el.setAttribute('aria-label', mais ? `${lista.length} eventos em ${it.rotulo}: ${lista.map((x) => x.titulo).join('; ')}` : `Evento: ${e.titulo}`);
+      el.addEventListener('click', (ev) => { ev.stopPropagation(); dispatchEvent(new CustomEvent('fcte-ir', {detail: mais ? 'eventos' : `eventos/${e.id}`})); });
+      mapa.marcador(`evento-${it.rotulo}`, [it.centro[0], it.centro[1], 16], el);
     }
   }
 

@@ -662,3 +662,8 @@ body.sem-internet .cp-fabs, body.sem-internet .cl-chip { display:none !important
 /* (29/11) Tela que termina na caixa do Milton (RU, Milton): 16 px da caixa até a barra de abas,
    o mesmo do cartão do mapa (12 aqui + 4 entre o fim da tela e o topo da barra). */
 .app-tela:not(.sem-barra) .pagina:has(> .caixa-milton:last-child) { padding-bottom:12px; }
+
+/* Eventos do SIGAA (app/eventos-sigaa.ts): selo com prazo e vagas, resumo e links. */
+.evento-linha .selo-sigaa { font-style:normal; font:600 11px/16px var(--fonte); color:var(--cor-acao-fundo); }
+.resumo-sigaa { margin:12px 0; white-space:pre-line; color:var(--cor-texto-secundario); }
+a.botao { text-decoration:none; justify-content:center; }

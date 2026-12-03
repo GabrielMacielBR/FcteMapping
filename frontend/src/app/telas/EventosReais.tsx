@@ -10,19 +10,27 @@ import {INTERESSES} from '../dados.ts';
 import {irPara, voltar} from '../navegacao.ts';
 import {CHAVES, gravar, ler, useGuardado} from '../armazem.ts';
 import {CHAVE_ULTIMO_EVENTO, denunciarEvento, entrarEFazer, listarEventos, publicarEvento, useConta, type EventoPublico, type NovoEvento} from '../conta.ts';
+import type {EventoComSigaa} from '../eventos-sigaa.ts';
 import {EntrarGoogle} from '../avaliar.tsx';
 import {Cartaz} from './Eventos.tsx';
 
 const ZONA = 'America/Sao_Paulo';
 const dataLocal = (iso: string) => new Date(iso).toLocaleDateString('sv-SE', {timeZone: ZONA});
 const hojeLocal = () => new Date().toLocaleDateString('sv-SE', {timeZone: ZONA});
+const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+/** Selo dos eventos do SIGAA na lista: prazo da inscrição e vagas que sobram. */
+const seloSigaa = (e: EventoComSigaa) => {
+  const s = e.sigaa!;
+  return ['SIGAA', s.inscricao_fim ? `inscrição até ${ddmm(s.inscricao_fim)}` : '', s.vagas_restantes != null ? `${s.vagas_restantes} vagas` : ''].filter(Boolean).join(' · ');
+};
 const hora = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', {timeZone: ZONA, hour: '2-digit', minute: '2-digit'}).replace(':00', 'h').replace(':', 'h');
 
-function quando(e: {inicio: string; fim: string | null}): string {
+function quando(e: {inicio: string; fim: string | null} & Partial<EventoComSigaa>): string {
   const d = dataLocal(e.inicio);
   const amanha = new Date(Date.now() + 864e5).toLocaleDateString('sv-SE', {timeZone: ZONA});
   const dia = d === hojeLocal() ? 'Hoje' : d === amanha ? 'Amanhã'
     : new Date(e.inicio).toLocaleDateString('pt-BR', {timeZone: ZONA, weekday: 'long', day: 'numeric', month: 'short'}).replace(/^./, (c) => c.toUpperCase());
+  if (e.sigaa?.semHora) return e.sigaa.turno ? `${dia} · ${e.sigaa.turno.toLowerCase()}` : dia;
   return `${dia}, ${hora(e.inicio)}${e.fim ? ` às ${hora(e.fim)}` : ''}`;
 }
 
@@ -38,9 +46,9 @@ function DataBadge({iso}: {iso: string}) {
 }
 
 /* Lista guardada entre as telas (lista -> detalhe) sem buscar de novo. */
-let cache: EventoPublico[] | null = null;
-function useEventos(): {eventos: EventoPublico[] | null; erro: boolean} {
-  const [eventos, setEventos] = useState<EventoPublico[] | null>(cache);
+let cache: EventoComSigaa[] | null = null;
+function useEventos(): {eventos: EventoComSigaa[] | null; erro: boolean} {
+  const [eventos, setEventos] = useState<EventoComSigaa[] | null>(cache);
   const [erro, setErro] = useState(false);
   useEffect(() => {
     let vivo = true;
@@ -127,7 +135,8 @@ export function ListaReal() {
           <li key={e.id}>
             <button type="button" className="evento-linha" onClick={() => irPara(`eventos/${e.id}`)}>
               <DataBadge iso={e.inicio} />
-              <span className="linha-texto"><strong>{e.titulo}</strong><small>{hora(e.inicio)} · {e.local}</small>{e.temas[0] && <em>{e.temas.join(' · ')}</em>}</span>
+              <span className="linha-texto"><strong>{e.titulo}</strong><small>{e.sigaa?.periodo || (e.sigaa?.semHora ? e.sigaa.turno || 'Dia todo' : hora(e.inicio))} · {e.local}</small>
+                {e.sigaa ? <em className="selo-sigaa">{seloSigaa(e)}</em> : e.temas[0] && <em>{e.temas.join(' · ')}</em>}</span>
             </button>
           </li>
         ))}
@@ -162,6 +171,27 @@ export function CapaTema({temas}: {temas: string[]}) {
   return <div className="capa-tema"><Icone nome={icone} tamanho={72} /><span>{temas[0] || 'Evento'}</span></div>;
 }
 
+/** Evento do SIGAA: datas, vagas, o resumo do projeto e os links para ver e se inscrever lá. */
+function DetalheSigaa({e}: {e: EventoComSigaa}) {
+  const s = e.sigaa!;
+  return (
+    <>
+      <dl className="tabela-info">
+        <div><dt>Quando</dt><dd>{s.periodo ? `${s.periodo}${s.turno ? ` · ${s.turno.toLowerCase()}` : ''}` : quando(e)}</dd></div>
+        <div><dt>Onde</dt><dd>{e.local}</dd></div>
+        {s.tipo && <div><dt>Tipo</dt><dd>{s.tipo}{s.carga_horaria ? ` · ${s.carga_horaria}h` : ''}</dd></div>}
+        {s.inscricao_fim && <div><dt>Inscrição</dt><dd>até {ddmm(s.inscricao_fim)}</dd></div>}
+        {s.vagas_restantes != null && <div><dt>Vagas</dt><dd>{s.vagas_restantes} de {s.vagas ?? '?'} restantes</dd></div>}
+      </dl>
+      {s.resumo && <p className="t-pequeno resumo-sigaa">{s.resumo}</p>}
+      <div className="botoes-dupla">
+        <a className="botao botao--primario" href={s.url_inscricao} target="_blank" rel="noopener noreferrer nofollow">Inscrever-se no SIGAA</a>
+        <a className="botao botao--secundario" href={s.url} target="_blank" rel="noopener noreferrer nofollow">Ver no SIGAA</a>
+      </div>
+    </>
+  );
+}
+
 export function DetalheReal({id}: {id: string}) {
   const {eventos, erro} = useEventos();
   const e = eventos?.find((x) => x.id === id);
@@ -185,21 +215,24 @@ export function DetalheReal({id}: {id: string}) {
   };
   return (
     <div className="pagina pagina--sem-margem">
-      <div className="evento-capa">{e.cartaz ? <img className="evento-capa-foto" src={e.cartaz} alt={`Cartaz: ${e.titulo}`} /> : <CapaTema temas={e.temas} />}<BotaoRedondo icone="acoes/voltar" rotulo="Voltar" tamanho={36} className="sobre-capa" onClick={() => voltar('eventos')} /></div>
+      <div className="evento-capa">{e.cartaz ? <img className="evento-capa-foto" src={e.cartaz} alt={`Cartaz: ${e.titulo}`} /> : <CapaTema temas={e.sigaa?.area ? [e.sigaa.area] : e.temas} />}<BotaoRedondo icone="acoes/voltar" rotulo="Voltar" tamanho={36} className="sobre-capa" onClick={() => voltar('eventos')} /></div>
       <div className="pagina-miolo">
         <h1 className="t-h1">{e.titulo}</h1>
+        {e.sigaa ? <DetalheSigaa e={e} /> : (
         <dl className="tabela-info">
           <div><dt>Quando</dt><dd>{quando(e)}</dd></div>
           <div><dt>Onde</dt><dd>{e.local}</dd></div>
           {e.temas.length > 0 && <div><dt>Temas</dt><dd>{e.temas.join(', ')}</dd></div>}
           {e.inscricao_url && <div><dt>Inscrição</dt><dd><a className="link-acao" href={e.inscricao_url} target="_blank" rel="noopener noreferrer nofollow">Abrir link</a></dd></div>}
-        </dl>
+        </dl>)}
         <div className="botoes-dupla">
           <Botao onClick={() => { setVou(indo ? vou.filter((x) => x !== e.id) : [...vou, e.id]); lembrarIda(e, !indo); }} aria-pressed={indo}>{indo ? 'Vou ✓' : 'Quero ir'}</Botao>
           <Botao tipo="secundario" onClick={() => { irPara(''); setTimeout(() => { const b = document.getElementById('busca') as HTMLInputElement | null; if (b) { b.value = e.local.split(/[·,]/)[0].trim(); b.dispatchEvent(new Event('input', {bubbles: true})); } }, 120); }}>Ver no mapa</Botao>
         </div>
-        <p className="t-legenda rodape-evento"><span>Publicado por um aluno · conferido por quem publicou</span>
-          <button type="button" className="link-acao" onClick={() => setDenuncia('perguntar')}>Denunciar</button></p>
+        {e.sigaa
+          ? <p className="t-legenda rodape-evento"><span>Fonte: SIGAA UnB · Extensão (inscrições abertas no campus Gama)</span></p>
+          : <p className="t-legenda rodape-evento"><span>Publicado por um aluno · conferido por quem publicou</span>
+              <button type="button" className="link-acao" onClick={() => setDenuncia('perguntar')}>Denunciar</button></p>}
       </div>
       <Folha aberta={denuncia === 'perguntar' || denuncia === 'feito'} aoFechar={() => setDenuncia('')} rotulo="Denunciar evento">
         {denuncia === 'feito' ? (

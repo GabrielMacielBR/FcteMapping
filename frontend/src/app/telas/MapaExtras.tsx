@@ -92,7 +92,7 @@ function useRecomendacao(): Recomendacao {
         const e = evs.find((x) => new Date(x.fim || x.inicio) > agora && [hoje, amanha].includes(diaLocal(new Date(x.inicio))));
         if (e && vivo) {
           const qual = diaLocal(new Date(e.inicio)) === hoje ? 'Hoje' : 'Amanhã';
-          setRec({rotulo: `Recomendação ${guia().do}`, titulo: e.titulo, texto: `${qual}, ${horaLocal(e.inicio)}${e.local ? ` · ${e.local}` : ''}`, ir: {rotulo: 'Ver evento', tela: `eventos/${e.id}`}});
+          setRec({rotulo: `Recomendação ${guia().do}`, titulo: e.titulo, texto: `${qual}${'sigaa' in e && e.sigaa?.semHora ? '' : `, ${horaLocal(e.inicio)}`}${e.local ? ` · ${e.local}` : ''}`, ir: {rotulo: 'Ver evento', tela: `eventos/${e.id}`}});
           return;
         }
       } catch { /* sem eventos (offline ou sem Supabase): segue */ }
