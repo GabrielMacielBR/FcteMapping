@@ -66,24 +66,41 @@ function vigiar(v: Vigiado): () => void {
   return () => { vigiados.delete(v); };
 }
 
-/** Põe o pet animado dentro de `el`. `parado`: um quadro só (lugares pequenos e listas). */
-export function montarPet(el: HTMLElement, {humor = 'neutro', global = false, interativo = true, parado = false, id = petDoGuia()}:
+/** Põe o pet animado dentro de `el`. `parado`: um quadro só (lugares pequenos e listas).
+    Sem `id`, é o pet do guia e acompanha a troca: escolher outro no pacotinho, ou entrar na conta
+    e o pet dela vencer o do aparelho (conta.ts), troca o bicho na hora em todo lugar montado.
+    (Antes só os retratos parados trocavam; o do mapa e o do chat ficavam com o bicho antigo.) */
+export function montarPet(el: HTMLElement, {humor = 'neutro', global = false, interativo = true, parado = false, id}:
   {humor?: string; global?: boolean; interativo?: boolean; parado?: boolean; id?: PetId} = {}): PetMontado {
-  let player: MascotPlayer | null = null, vivo = true, atual = humor, soltar = () => {};
+  let player: MascotPlayer | null = null, vivo = true, atual = humor, soltar = () => {}, montado: PetId | null = null;
   const quieto = parado || reduzido();
   const tocar = (a: Anima | undefined) => { if (a && player && !quieto) player.play(a.clip, a.loop ? {loop: true} : undefined); };
   el.classList.add('pet-mascote');
-  void carregar(id).then(([Player, personagem]) => {
-    if (!vivo) return;
-    el.replaceChildren();
-    player = new Player(el, personagem, {lookAtPointer: interativo && !quieto, padding: 4, autoplay: !quieto});
-    if (atual !== 'neutro') tocar(HUMOR[atual]);
-    if (!quieto) soltar = vigiar({el, player, pausado: false});
-  }).catch((e) => console.warn('Pet indisponível', e));
+  const montar = (qual: PetId) => {
+    montado = qual;
+    void carregar(qual).then(([Player, personagem]) => {
+      if (!vivo || montado !== qual) return;   // trocou de novo enquanto carregava
+      soltar(); player?.destroy();
+      el.replaceChildren();
+      player = new Player(el, personagem, {lookAtPointer: interativo && !quieto, padding: 4, autoplay: !quieto});
+      if (atual !== 'neutro') tocar(HUMOR[atual]);
+      soltar = quieto ? () => {} : vigiar({el, player, pausado: false});
+    }).catch((e) => console.warn('Pet indisponível', e));
+  };
+  montar(id ?? petDoGuia());
+  const trocou = (e: Event) => {
+    if ((e as CustomEvent<string>).detail !== CHAVES.pet || id) return;
+    const novo = petDoGuia();
+    if (novo !== montado) montar(novo);
+  };
+  if (!id) addEventListener('fcte-preferencia', trocou);
   const api: PetMontado = {
     humor(h) { atual = h; tocar(HUMOR[h] || HUMOR.neutro); },
     gesto(g) { if (g === 'parar') tocar(HUMOR[atual] || HUMOR.neutro); else tocar(GESTO[g]); },
-    destruir() { vivo = false; soltar(); globais.delete(api); player?.destroy(); player = null; el.classList.remove('pet-mascote'); },
+    destruir() {
+      vivo = false; soltar(); globais.delete(api); removeEventListener('fcte-preferencia', trocou);
+      player?.destroy(); player = null; el.classList.remove('pet-mascote');
+    },
   };
   if (global) globais.add(api);
   return api;
