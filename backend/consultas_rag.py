@@ -53,6 +53,8 @@ def normalizar_resposta(dados, grupo):
              'alertas': [str(v) for v in (dados.get('valores_sem_fonte') or [])][:10]}
     if status == 'unavailable':
         parte['indisponivel'] = True
+    if grupo == 'grupo04' and isinstance(dados.get('trace'), dict):
+        parte['trace'] = resumir_trace(dados['trace'])
     if grupo == 'grupo09' and dados.get('navegacao') is not None:
         plano = PlanoNavegacao.model_validate(dados['navegacao'])
         if plano.total != len(plano.locais) or any(l.fonte_n not in numeros for l in plano.locais):
@@ -65,6 +67,37 @@ def normalizar_resposta(dados, grupo):
     return parte
 
 
+def resumir_trace(trace: dict) -> dict:
+    """Trace do orquestrador do RUmo (?trace=true), sem os trechos inteiros nem as mensagens.
+
+    Fica o que a tela "Como cheguei nisso" mostra: subperguntas, agentes e ferramentas acionados,
+    tempos e o veredito do Agente Validador. Os trechos já vêm nas fontes da resposta.
+    """
+    def texto(v, n=200):
+        return str(v)[:n] if v is not None else ''
+    etapas = {e.get('etapa'): e for e in trace.get('etapas') or [] if isinstance(e, dict)}
+    execucoes = []
+    for ex in (etapas.get('execucao_paralela') or {}).get('execucoes') or []:
+        if not isinstance(ex, dict):
+            continue
+        ferramenta = ex.get('ferramenta') if isinstance(ex.get('ferramenta'), dict) else None
+        execucoes.append({'agente': texto(ex.get('nome_agente') or ex.get('agente'), 60),
+                          'subpergunta': texto(ex.get('subpergunta')),
+                          'tempo_s': ex.get('tempo_total_s') if isinstance(ex.get('tempo_total_s'), (int, float)) else None,
+                          'trechos': ex.get('n_trechos') if isinstance(ex.get('n_trechos'), int) else None,
+                          'ferramenta': texto(ferramenta.get('nome'), 60) if ferramenta else '',
+                          'erro': texto(ex.get('erro'), 120)})
+    validacao = []
+    for r in (etapas.get('validacao_factual') or {}).get('resultados') or []:
+        if isinstance(r, dict):
+            validacao.append({'agente': texto(r.get('agente'), 60), 'aprovado': bool(r.get('aprovado')),
+                              'motivos': [texto(m, 160) for m in (r.get('motivos') or [])[:5]]})
+    return {'subperguntas': [texto(s) for s in (trace.get('subperguntas') or [])[:6]],
+            'execucoes': execucoes[:8], 'validacao': validacao[:8],
+            'degradado': bool(trace.get('degradado')),
+            'avisos': [texto(a, 200) for a in (trace.get('avisos') or [])[:5]]}
+
+
 async def consultar(grupo, url, token, timeout, pergunta, contexto, max_trechos=5, transport=None):
     nome, variavel = ('RAG de serviços e infraestrutura', 'G09_API_URL') if grupo == 'grupo09' else ('RUmo', 'RUMO_API_URL')
     if not url.strip():
@@ -73,10 +106,13 @@ async def consultar(grupo, url, token, timeout, pergunta, contexto, max_trechos=
         headers = cabecalhos_integracao(url, token)
         prazo = httpx.Timeout(timeout, connect=min(10, timeout))
         async with asyncio.timeout(timeout), httpx.AsyncClient(transport=transport, timeout=prazo, follow_redirects=False) as cliente:
-            resposta = await cliente.post(f"{url.rstrip('/')}/perguntar", headers=headers,
+            # Do RUmo pede também o trace do orquestrador (agentes, ferramentas e validação).
+            params = {'trace': 'true'} if grupo == 'grupo04' else None
+            resposta = await cliente.post(f"{url.rstrip('/')}/perguntar", headers=headers, params=params,
                 json={'pergunta': pergunta, 'contexto': contexto, 'max_trechos': max_trechos})
         resposta.raise_for_status()
-        if len(resposta.content) > 512_000:
+        # O trace do RUmo traz as mensagens entre agentes com os trechos: cabe mais.
+        if len(resposta.content) > (2_000_000 if grupo == 'grupo04' else 512_000):
             raise ValueError('Resposta remota excede limite')
         return normalizar_resposta(resposta.json(), grupo)
     except httpx.HTTPStatusError as exc:

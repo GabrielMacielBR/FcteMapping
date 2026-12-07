@@ -76,7 +76,7 @@ export function abaDe(tela: string): Aba {
   if (raiz === 'ru' || raiz === 'milton' || raiz === 'eventos' || raiz === 'perfil') return raiz;
   // Disciplina e sala são do mapa no Figma (12 · Sala/disciplina, ação azul).
   if (raiz === 'disciplina') return 'mapa';
-  if (raiz === 'contribuicoes' || raiz === 'avisos') return 'perfil';
+  if (raiz === 'contribuicoes' || raiz === 'avisos' || raiz === 'fluxo') return 'perfil';
   if (raiz === 'avaliar' || raiz === 'local' || raiz === 'sala') return 'mapa';
   return 'mapa';
 }

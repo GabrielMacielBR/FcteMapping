@@ -667,3 +667,28 @@ body.sem-internet .cp-fabs, body.sem-internet .cl-chip { display:none !important
 .evento-linha .selo-sigaa { font-style:normal; font:600 11px/16px var(--fonte); color:var(--cor-acao-fundo); }
 .resumo-sigaa { margin:12px 0; white-space:pre-line; color:var(--cor-texto-secundario); }
 a.botao { text-decoration:none; justify-content:center; }
+
+/* Fluxograma do curso (telas/Fluxo.tsx, Grupo 04 #134) */
+.fluxo-filtros { overflow-x:auto; scrollbar-width:none; }
+.fluxo-filtros button { flex:1 0 auto; padding-inline:12px; }
+.fluxo-disc { padding:10px 12px; gap:10px; }
+.fluxo-disc .hora-badge { min-width:68px; padding:6px 8px; font-size:12px; line-height:16px; text-align:center; font-variant-numeric:tabular-nums; }
+.aula-linha.fluxo-disc .linha-texto strong { font-size:15px; line-height:20px; }
+.aula-linha.fluxo-disc .linha-texto small { font-size:12px; line-height:16px; }
+.fluxo-disc .linha-texto { min-width:0; }
+.fluxo-disc .linha-texto strong { overflow-wrap:anywhere; }
+.fluxo-cursada { opacity:.72; }
+.fluxo-bloqueada .linha-texto strong { color:var(--cor-texto-secundario); }
+.fluxo-detalhe { display:grid; gap:10px; }
+.fluxo-detalhe > .etiqueta { justify-self:start; }
+.fluxo-detalhe .rotulo-secao { margin:8px 0 0; }
+.fluxo-incerta { border-left:3px dashed var(--cor-borda-suave); padding-left:8px; }
+/* Alertas do RUmo na semana (telas/Grade.tsx, #64) e aviso antes do arquivo (#132) */
+.alerta-semana { margin:4px 0 8px; }
+.aviso-privacidade { margin-bottom:8px; }
+
+/* RU · Montar do meu jeito (Grupo 04, #58/#63): um item por compartimento. */
+.montar-grupo { border: 0; margin: 0 0 12px; padding: 0; display: grid; gap: 4px; }
+.montar-grupo legend { font-weight: 600; margin-bottom: 4px; }
+.montar-opcao { display: flex; gap: 8px; align-items: center; min-height: 40px; }
+.montar-opcao span { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }

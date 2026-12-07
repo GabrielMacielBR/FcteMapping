@@ -18,6 +18,8 @@ import {petPorId, type PetId} from '../../pets/index.ts';
 import {PetVivo} from '../../pets/PetVivo.tsx';
 import {apagarPreferenciasDaConta, contaDisponivel, entrarComGoogle, minhasAvaliacoes, sair, useConta, type MinhaAvaliacao} from '../conta.ts';
 import {useGuia} from '../../pets/usarGuia.ts';
+import {CHAVE_PERSONA, PERSONAS, aplicarPersona, limparPersona} from '../personas.ts';
+import {rumoGet} from '../../shared/rumo.ts';
 
 declare global {
   interface Window {temaFcte?: {atual(): string; preferencia(): string; trocar(): string; aplicar(p?: string): string}}
@@ -122,11 +124,14 @@ function PerfilInicio() {
 
       <Grupo titulo="Sobre você">
         <Item icone="sistema/grade" titulo="Aulas e grade" texto={lerGrade().length ? `${lerGrade().length} ${lerGrade().length === 1 ? 'disciplina' : 'disciplinas'} na semana` : 'Me conta suas aulas'} onClick={() => irPara('grade/semana')} />
+        <Item icone="sistema/grade" titulo="Fluxograma do curso" texto="Pré-requisitos, o que já libera e turmas 2026.2" onClick={() => irPara('fluxo')} />
         <Item icone="badges/ru" titulo="Comida no RU" texto={ru?.feito ? (resumoPerfil(ru) || 'Perfil montado') : 'Me conta como você come'} onClick={() => irPara('ru/entrevista')} />
         {PROTOTIPO && <Item icone="sistema/interesses" titulo="Interesses" texto={(interesses || ['Tecnologia', 'Bolsas e editais', 'Esporte']).map((i) => i.toLowerCase()).join(' · ').replace(/^./, (c) => c.toUpperCase())} onClick={() => irPara('eventos/interesses')} />}
         {PROTOTIPO && <Item icone="badges/onibus" titulo="Como você chega" texto="Ônibus 0.110 · rampas" />}
         {(usuario || locais.length > 0 || (PROTOTIPO && !contaDisponivel)) && <Item icone="acoes/estrela" titulo="Suas contribuições" texto={usuario ? 'O que você avaliou e o que mudou' : locais.length ? `${locais.length} ${locais.length === 1 ? 'avaliação guardada' : 'avaliações guardadas'} neste celular` : `${C.avaliacoes} avaliações · ${C.fotos} fotos · ${C.eventos} eventos`} onClick={() => irPara('perfil/contribuicoes')} />}
       </Grupo>
+
+      <Demonstracao />
 
       <Grupo titulo="Configurações">
         {contaDisponivel && (usuario
@@ -162,6 +167,65 @@ function PerfilInicio() {
         </div>
       </Folha>
     </div>
+  );
+}
+
+/* ---------- Demonstração: perfis de exemplo e estado do RUmo (Grupo 04, #125 e #132) ---------- */
+
+interface SaudeRumo {status: string; backend: string; busca: string; chunks: number; cardapio?: {status?: string; semana_local?: {inicio: string; fim: string}}}
+
+function useSaudeRumo(): {saude: SaudeRumo | null; erro: boolean} {
+  const [estado, setEstado] = useState<{saude: SaudeRumo | null; erro: boolean}>({saude: null, erro: false});
+  useEffect(() => {
+    let vivo = true;
+    rumoGet<SaudeRumo>('saude').then((s) => { if (vivo) setEstado({saude: s, erro: false}); }).catch(() => { if (vivo) setEstado({saude: null, erro: true}); });
+    return () => { vivo = false; };
+  }, []);
+  return estado;
+}
+
+const NOME_MODO: Record<string, string> = {extrativo: 'sem IA (frases das fontes)', openai: 'IA por API', hf: 'IA local', ollama: 'IA local'};
+
+function Demonstracao() {
+  const [persona] = useGuardado<string | null>(CHAVE_PERSONA, null);
+  const [aberta, setAberta] = useState(false);
+  const [aplicando, setAplicando] = useState('');
+  const [erro, setErro] = useState('');
+  const {saude, erro: rumoFora} = useSaudeRumo();
+  const atual = PERSONAS.find((p) => p.id === persona);
+  const escolher = async (id: string) => {
+    setErro(''); setAplicando(id);
+    try {
+      if (id) await aplicarPersona(id); else limparPersona();
+      setAberta(false);
+    } catch { setErro('Não consegui montar esse perfil agora. Confira a conexão com o RUmo.'); }
+    finally { setAplicando(''); }
+  };
+  const semana = saude?.cardapio?.semana_local;
+  return (
+    <Grupo titulo="Demonstração">
+      <Item icone="abas/perfil-inativo" titulo="Perfil de exemplo" texto={atual ? `Usando ${atual.rotulo}` : 'Três estudantes fictícios, sem dado pessoal'} onClick={() => setAberta(true)} />
+      <Item icone="sistema/leve" titulo="RUmo (Grupo 04)"
+        texto={saude ? `No ar · ${NOME_MODO[saude.backend] || saude.backend} · busca ${saude.busca} · ${saude.chunks} trechos${semana ? ` · cardápio ${semana.inicio.slice(8)}/${semana.inicio.slice(5, 7)} a ${semana.fim.slice(8)}/${semana.fim.slice(5, 7)}` : ''}`
+          : rumoFora ? 'Fora do ar agora: RU e disciplinas no chat ficam indisponíveis' : 'Verificando…'} />
+      <Folha aberta={aberta} aoFechar={() => setAberta(false)} rotulo="Perfil de exemplo">
+        <h2 className="t-h1">Perfil de exemplo</h2>
+        <p className="t-pequeno">Troca curso, comida do RU, grade e fluxograma por um estudante inventado. Serve para mostrar o app sem usar dados seus. Substitui o que você tinha preenchido.</p>
+        <div className="grupo-lista" role="radiogroup" aria-label="Perfil de exemplo">
+          {PERSONAS.map((p) => (
+            <button key={p.id} type="button" role="radio" aria-checked={persona === p.id} disabled={Boolean(aplicando)} className="item-perfil item-opcao" onClick={() => void escolher(p.id)}>
+              <span className="linha-texto"><strong>{aplicando === p.id ? 'Montando…' : p.rotulo}</strong><small>{p.descricao}</small></span>
+              <span className={`radio ${persona === p.id ? 'radio--ligado' : ''}`} aria-hidden="true" />
+            </button>
+          ))}
+          <button type="button" role="radio" aria-checked={!persona} disabled={Boolean(aplicando)} className="item-perfil item-opcao" onClick={() => void escolher('')}>
+            <span className="linha-texto"><strong>Sem perfil (anônimo)</strong><small>Apaga curso, comida, grade e fluxograma. O app fica genérico.</small></span>
+            <span className={`radio ${!persona ? 'radio--ligado' : ''}`} aria-hidden="true" />
+          </button>
+        </div>
+        {erro && <p className="t-legenda erro-envio" role="alert">{erro}</p>}
+      </Folha>
+    </Grupo>
   );
 }
 

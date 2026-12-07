@@ -13,6 +13,8 @@ import {PROTOTIPO} from '../prototipo.ts';
 import {DIAS_LONGOS, proximaAula, textoFalta} from '../grade.ts';
 import {ler} from '../armazem.ts';
 import {cardapioAgora} from '../../shared/cardapio.ts';
+import {cartaoProativo, dispensarCartao, fonteCurta, semCitacoes, telaDaAcao} from '../proativo.ts';
+import type {CartaoProativo} from '../../shared/rumo.ts';
 
 /** Manda a pergunta ao chat do Milton (carrega o painel se ainda não carregou). */
 export function perguntarAoMilton(texto: string): void {
@@ -80,6 +82,25 @@ export function SemIa() {
   );
 }
 
+/** O cartão que o Milton puxa sozinho (RUmo /proativo): um só, com fonte, dispensável até amanhã. */
+function CartaoDoMilton() {
+  const [cartao, setCartao] = useState<CartaoProativo | null>(null);
+  useEffect(() => { let vivo = true; void cartaoProativo().then((c) => { if (vivo) setCartao(c); }); return () => { vivo = false; }; }, []);
+  if (!cartao) return null;
+  const tela = telaDaAcao(cartao.acao_sugerida?.rota);
+  const fechar = () => { dispensarCartao(cartao.chave_dispensa); setCartao(null); };
+  return (
+    <section className="sugestao-milton" aria-label="Recado do Milton">
+      <div className="dica"><Milton tamanho={28} seguir={false} /><p><strong>{cartao.titulo}</strong><br />{semCitacoes(cartao.mensagem)}</p></div>
+      {fonteCurta(cartao) && <p className="fonte">{`Fonte: ${fonteCurta(cartao)}`}</p>}
+      <div className="botoes-linha">
+        {tela && cartao.acao_sugerida && <Botao onClick={() => irPara(tela)}>{cartao.acao_sugerida.rotulo}</Botao>}
+        {cartao.dispensavel && <Botao tipo="secundario" onClick={fechar}>Agora não</Botao>}
+      </div>
+    </section>
+  );
+}
+
 function Inicio() {
   const ru = useRuAgora();
   const ia = useIaNoAr();
@@ -97,6 +118,7 @@ function Inicio() {
         <BotaoRedondo icone="acoes/passo-a-passo" rotulo="Ver a conversa" tamanho={40} onClick={abrirConversa} />
       </header>
       {ia === false && <SemIa />}
+      <CartaoDoMilton />
       <div className="lista-agora">
         {aula ? <CardAgora rotulo={aula.hoje ? (aula.faltaMin === 0 ? 'Agora' : `Hoje ${textoFalta(aula.faltaMin)}`) : DIAS_LONGOS[aula.dia]} titulo={aula.aula.nome} texto={`${aula.aula.local || 'Sala não informada'} · ${aula.aula.inicio}`} icone="badges/aula"
             acao={aula.aula.predio && aula.aula.sala ? 'Rota' : 'Ver'} onClick={() => (aula.aula.predio && aula.aula.sala ? abrirNoMapa(`#rota=|${aula.aula.predio}/${aula.aula.sala}`) : irPara('grade/semana'))} />

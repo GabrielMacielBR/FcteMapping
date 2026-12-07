@@ -30,6 +30,7 @@ from .tiles import SatelliteCache, TileCache, TileError
 from .plantas import carregar_iniciais, get_planta_store, registrar as registrar_plantas
 from .assistente import registrar as registrar_assistente
 from .ru import registrar as registrar_ru
+from .rumo import registrar as registrar_rumo
 from .eventos_sigaa import registrar as registrar_sigaa
 from .grade_sigaa import registrar as registrar_grade
 from .transporte import registrar as registrar_transporte
@@ -156,7 +157,9 @@ def create_app(settings: Settings | None = None, *, tile_transport=None, chat_tr
               'ru': RateLimiter(settings.rate_limit_ru),
               # Ler um comprovante leva até minutos no RAG; poucas leituras por minuto bastam.
               'grade': RateLimiter(6),
-              'sigaa': RateLimiter(60)}
+              'sigaa': RateLimiter(60),
+              # Telas que leem o RUmo (fluxograma, semana, cartão do Milton): rotas sem LLM.
+              'rumo': RateLimiter(120)}
     client_errors: deque = deque(maxlen=200)
     try:
         consent = json.loads(settings.consent_path.read_text(encoding='utf-8-sig'))
@@ -320,6 +323,8 @@ def create_app(settings: Settings | None = None, *, tile_transport=None, chat_tr
     registrar_assistente(app, settings, todas_plantas, throttle, chat_transport)
     # Cardápio do RU para a tela /ru (prato), também pelo RUmo.
     registrar_ru(app, settings, throttle, chat_transport)
+    # Rotas determinísticas do RUmo para as telas (grafo, turmas, proativo, semana, saúde).
+    registrar_rumo(app, settings, throttle, chat_transport)
     registrar_sigaa(app, settings, throttle, chat_transport)
     # Grade do SIGAA por print/PDF, lida pelo RAG do Grupo 09 (túnel) e devolvida em JSON.
     registrar_grade(app, settings, throttle, chat_transport)
