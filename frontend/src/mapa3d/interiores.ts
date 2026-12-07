@@ -36,7 +36,7 @@ export function interiores(container: HTMLElement, edificios: Edificio[], voar: 
   const semFoco = () => detalhe.hidden;
   new MutationObserver(() => { if (detalhe.hidden) { focoSala = null; focoPredio = ''; } reposicionar = true; redesenhar(); })
     .observe(detalhe, {attributes: true, attributeFilter: ['hidden']});
-  addEventListener('mapa-foco', (e) => { focoPredio = String((e as CustomEvent<string>).detail || ''); focoSala = null; reposicionar = true; redesenhar(); }, eventos);
+  addEventListener('mapa-foco', (e) => { focoPredio = String((e as CustomEvent<string>).detail || ''); preCarregar(focoPredio); focoSala = null; reposicionar = true; redesenhar(); }, eventos);
   // Só fecha a ficha de SALA (a do prédio, aberta pelo navegar.ts, continua).
   function fecharFicha() {
     if (elId('v-detalhe').hidden || !elId('v-detalhe').dataset.sala) return;
@@ -99,7 +99,7 @@ export function interiores(container: HTMLElement, edificios: Edificio[], voar: 
     return {el, pos: new THREE.Vector3(x, r.altura + .5, z), id: edificio?.id, ref: r};
   }
   const predios = edificios.map(e => marca(e, e));
-  let salas: ReturnType<typeof marca>[] = [], ativo = '', worker: Worker | undefined;
+  let salas: ReturnType<typeof marca>[] = [], ativo = '';
   let pisos: Piso[] = [];
   let atual: Piso | undefined;
   let reposicionar = true;
@@ -117,7 +117,6 @@ export function interiores(container: HTMLElement, edificios: Edificio[], voar: 
     redesenhar();
   }
   function selecionar(id: string) {
-    worker?.terminate();
     ativo = id; pisos = [];
     fecharFicha();
     atual = undefined;
@@ -125,13 +124,10 @@ export function interiores(container: HTMLElement, edificios: Edificio[], voar: 
     document.body.classList.remove('interior-aberto');
     mostrar('');
     if (!id) return;
-    const w = new PlantaWorker();
-    worker = w;
-    w.onmessage = ({data}) => {
-      w.terminate();
+    carregar(id).then((prontos) => {
       if (ativo !== id) return;
-      if (!data.pisos?.length) { semPlanta.add(id); redesenhar(); return; }
-      pisos = data.pisos;
+      if (!prontos.length) { semPlanta.add(id); redesenhar(); return; }
+      pisos = prontos;
       elId('dentro-nome').textContent = edificios.find(e => e.id === id)?.nome.split(' - ')[0] || id;
       // Seletor de andar em pilha de lajes (o andar de cima no topo): a laje escolhida sobe e acende.
       andares.replaceChildren(...[...pisos].sort((a, b) => b.nivel - a.nivel).map(p => {
@@ -155,9 +151,26 @@ export function interiores(container: HTMLElement, edificios: Edificio[], voar: 
         || (nivelPedido !== null && pisos.find((p) => p.nivel === nivelPedido)) || pisos[0];
       trocar(piso);
       if (alvo) abrirSala(piso.salas.findIndex((s) => s.codigo === alvo) + 1);
-    };
-    w.postMessage({planta: id});
+    });
   }
+  /* Planta montada uma vez por prédio e guardada: reabrir é instantâneo. O pedido começa já
+     quando a ficha do prédio abre (evento "mapa-foco") ou no toque em "Ver por dentro", em
+     paralelo ao voo da câmera, e não só quando o zoom chega perto. */
+  const montadas = new Map<string, Promise<Piso[]>>();
+  function carregar(id: string): Promise<Piso[]> {
+    let pronto = montadas.get(id);
+    if (pronto) return pronto;
+    pronto = new Promise<Piso[]>((ok) => {
+      const w = new PlantaWorker();
+      w.onmessage = ({data}) => { w.terminate(); ok(data.pisos || []); };
+      w.onerror = () => { w.terminate(); ok([]); };
+      w.postMessage({planta: id});
+    });
+    montadas.set(id, pronto);
+    pronto.then((p) => { if (!p.length) montadas.delete(id); });
+    return pronto;
+  }
+  const preCarregar = (id: string) => { if (id && !semPlanta.has(id) && edificios.some((e) => e.id === id)) void carregar(id); };
   let pendente: {predio: string; codigo: string} | null = null;
   /** Abre a ficha de uma sala: se o prédio já está aberto, na hora; senão quando ele abrir. */
   function focar(predio: string, codigo: string) {
@@ -166,13 +179,14 @@ export function interiores(container: HTMLElement, edificios: Edificio[], voar: 
       if (piso) { if (piso !== atual) trocar(piso); abrirSala(piso.salas.findIndex((s) => s.codigo === codigo) + 1); return; }
     }
     pendente = {predio, codigo};
+    preCarregar(predio);
     pedido = predio; pedidoEm = performance.now();
     reposicionar = true;
   }
   let andarPendente: {predio: string; nivel: number} | null = null;
   /** Prédio cujo interior foi pedido (Ver por dentro, sala da busca, rota). Sem pedido, aproximar mostra só o prédio por fora. */
   let pedido = '', pedidoEm = 0;
-  function abrirInterior(id: string | null) { pedido = id || ''; pedidoEm = performance.now(); reposicionar = true; }
+  function abrirInterior(id: string | null) { preCarregar(id || ''); pedido = id || ''; pedidoEm = performance.now(); reposicionar = true; }
   /** Troca para o andar `nivel` do prédio (na hora, ou assim que o prédio abrir). */
   function andar(predio: string, nivel: number) {
     if (ativo === predio && pisos.length) {
@@ -213,7 +227,10 @@ export function interiores(container: HTMLElement, edificios: Edificio[], voar: 
       if (sob && distancia <= ABRE_INTERIOR_M) automatico = sob;
       else if (automatico && sob !== automatico) automatico = '';
     }
-    const id = permitirInterior ? (pedido && zoom >= 17.4 ? pedido : automatico) : '';
+    // Pedido explícito abre já durante o voo da câmera (a planta vem pré-carregada); depois da
+    // folga, só perto (zoom >= 17.4).
+    const pedidoValendo = pedido && (zoom >= 17.4 || performance.now() - pedidoEm < 2400);
+    const id = permitirInterior ? (pedidoValendo ? pedido : automatico) : '';
     if (id !== ativo) selecionar(id);
     const w = container.clientWidth, h = container.clientHeight;
     const caixas: number[][] = [];
@@ -240,5 +257,5 @@ export function interiores(container: HTMLElement, edificios: Edificio[], voar: 
       }
     }
   }
-  return {atualizar, abrirSala, focar, andar, abrirInterior, destruir() { worker?.terminate(); controlador.abort(); camada.remove(); nav.hidden = true; }};
+  return {atualizar, abrirSala, focar, andar, abrirInterior, destruir() { controlador.abort(); camada.remove(); nav.hidden = true; }};
 }
