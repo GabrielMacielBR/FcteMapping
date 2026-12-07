@@ -2,6 +2,8 @@
    nome, a aba ativa num fundo na cor dela. Mapa · RU · Milton · Eventos · Perfil.
    O Milton é uma aba como as outras (07/12): tocar abre a conversa; tocar de novo, ou em outra
    aba, fecha. */
+import {Milton} from '../ui/componentes.tsx';
+import {useGuia} from '../pets/usarGuia.ts';
 import {Icone} from '../ui/Icone.tsx';
 import {irPara, type Aba} from './navegacao.ts';
 
@@ -22,6 +24,7 @@ function abrirMilton(): void {
 
 export function BarraAbas({aba, conversa}: {aba: Aba; humor?: string; conversa: boolean}) {
   const i = ABAS.findIndex((a) => a.id === aba);
+  const g = useGuia();   // a aba do chat é o pet escolhido (Milton, Capitu, Lobato...)
   return (
     <nav className="barra-abas barra-abas--cinco" aria-label="Seções do app">
       {/* o fundo da aba ativa é um só e desliza até a aba tocada (movimento.css) */}
@@ -39,8 +42,10 @@ export function BarraAbas({aba, conversa}: {aba: Aba; humor?: string; conversa: 
         return (
           <button key={a.id} type="button" className={`aba aba-${a.id} ${ativa ? 'ativa' : ''}`}
             aria-current={ativa ? 'page' : undefined} aria-expanded={a.id === 'milton' ? conversa : undefined} onClick={ir}>
-            <Icone nome={`abas/${a.id}-${ativa ? 'ativo' : 'inativo'}`} tamanho={26} />
-            <span className="aba-rotulo">{a.rotulo}</span>
+            {a.id === 'milton'
+              ? <span key={g.id} className={`aba-pet ${conversa ? 'aba-pet--ativo' : ''}`}><Milton tamanho={28} seguir={false} /></span>
+              : <Icone nome={`abas/${a.id}-${ativa ? 'ativo' : 'inativo'}`} tamanho={26} />}
+            <span className="aba-rotulo">{a.id === 'milton' ? g.nome : a.rotulo}</span>
           </button>
         );
       })}

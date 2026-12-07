@@ -4,10 +4,11 @@
    Telas do Figma 40:1257: Para você 40:1317 · Detalhe 40:1514 · Foto do cartaz 40:1692 ·
    Milton confirma 40:1744 · Publicado 52:2660. A foto fica só no aparelho (não sobe). */
 import {useEffect, useMemo, useRef, useState} from 'react';
-import {Botao, BotaoRedondo, Chip, Folha, Milton} from '../../ui/componentes.tsx';
+import {Botao, BotaoRedondo, CaixaMilton, Chip, Folha, Milton} from '../../ui/componentes.tsx';
 import {Icone} from '../../ui/Icone.tsx';
 import {INTERESSES} from '../dados.ts';
 import {irPara, voltar} from '../navegacao.ts';
+import {perguntarAoMilton} from './MiltonTela.tsx';
 import {CHAVES, gravar, ler, useGuardado} from '../armazem.ts';
 import {CHAVE_ULTIMO_EVENTO, denunciarEvento, entrarEFazer, listarEventos, publicarEvento, useConta, type EventoPublico, type NovoEvento} from '../conta.ts';
 import type {EventoComSigaa} from '../eventos-sigaa.ts';
@@ -112,6 +113,7 @@ export function ListaReal() {
 
   return (
     <div className="pagina">
+      <CaixaMilton topo placeholder="Pergunte dos eventos {ao}…" aoEnviar={perguntarAoMilton} aoFalar={() => irPara('milton/ouvindo')} />
       <header className="topo-pagina">
         <h1 className="t-h1 grande">Eventos</h1>
         <button type="button" className="subtitulo-botao" onClick={() => irPara('eventos/interesses')} aria-label="Mudar meus interesses">

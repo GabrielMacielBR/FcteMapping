@@ -3,11 +3,12 @@
    Com o Supabase configurado, as telas reais estão em EventosReais.tsx. Sem ele: no protótipo,
    os eventos de exemplo (dados.ts); no site, o aviso de que ainda não há eventos. */
 import {useRef, useState} from 'react';
-import {Botao, BotaoRedondo, Chip, DicaMilton, Folha, Milton, Rostos, type Nota3} from '../../ui/componentes.tsx';
+import {Botao, BotaoRedondo, CaixaMilton, Chip, DicaMilton, Folha, Milton, Rostos, type Nota3} from '../../ui/componentes.tsx';
 import {Icone} from '../../ui/Icone.tsx';
 import fotoMapa from '../../ui/figma/fotos/mapa.jpg';
 import {EVENTOS, INTERESSES, type Evento} from '../dados.ts';
 import {irPara, voltar} from '../navegacao.ts';
+import {perguntarAoMilton} from './MiltonTela.tsx';
 import {PROTOTIPO} from '../prototipo.ts';
 import {CHAVES, useGuardado} from '../armazem.ts';
 import {NOTA_DO_ROSTO, useEnviarAvaliacao} from '../avaliar.tsx';
@@ -57,6 +58,7 @@ function Lista() {
   const [destaque, ...resto] = EVENTOS;
   return (
     <div className="pagina">
+      <CaixaMilton topo placeholder="Pergunte dos eventos {ao}…" aoEnviar={perguntarAoMilton} aoFalar={() => irPara('milton/ouvindo')} />
       <header className="topo-pagina">
         <h1 className="t-h1 grande">Eventos</h1>
         <button type="button" className="subtitulo-botao" onClick={() => irPara('eventos/interesses')} aria-label="Mudar meus interesses">
@@ -190,6 +192,7 @@ function Publicado() {
 function SemEventos() {
   return (
     <div className="pagina">
+      <CaixaMilton topo placeholder="Pergunte dos eventos {ao}…" aoEnviar={perguntarAoMilton} aoFalar={() => irPara('milton/ouvindo')} />
       <header className="topo-pagina"><h1 className="t-h1 grande">Eventos</h1><p className="t-pequeno">Do campus, pra você</p></header>
       <div className="vazio">
         <Milton tamanho={72} humor="pensando" />

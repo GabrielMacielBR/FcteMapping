@@ -526,7 +526,7 @@ function Assistente() {
       return;
     }
     jaAberto.current = true;
-    if (topo.current) animar('milton-topo', topo.current, {profundidade: 6});
+    if (topo.current) animar(`milton-topo-${g.id}`, topo.current, {profundidade: 6});
     rolarFim();
     if (focar) caixa.current?.focus({preventScroll: true});
     if (estadoCarregado.current) return;
@@ -574,7 +574,7 @@ function Assistente() {
              onKeyDown={(e) => { if (e.key === 'Escape') fechar(); }} onClick={aoClicar}>
       <header className="as-topo" data-humor={humorAtual}>
         <div className="as-titulo topo-texto"><h2 id="as-titulo">{g.nome}</h2><small id="as-status">{STATUS[humorAtual] || 'Seu amigo no campus'}</small></div>
-        <span id="milton-topo" ref={topo} className="mi-avatar as-topo-av" aria-hidden="true" />
+        <span key={g.id} id="milton-topo" ref={topo} className="mi-avatar as-topo-av" aria-hidden="true" />
         <button id="nova" className="as-icone" type="button" aria-label="Começar de novo" title="Começar de novo" hidden={turnos.length === 0}
                 onClick={() => { limparOrigemNavegacaoChat(); setTurnos([]); salvar([]); caixa.current?.focus(); }}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5"/><path d="M4 4v4.5h4.5"/></svg>

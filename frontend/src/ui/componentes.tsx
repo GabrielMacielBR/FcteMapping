@@ -241,19 +241,19 @@ export function Linha({icone, milton, titulo, texto, direita, onClick, href}: {i
 
 /* ---------- Caixa "Peça qualquer coisa ao Milton…" ---------- */
 
-export function CaixaMilton({placeholder, aoEnviar, aoFalar, milton = false}: {placeholder?: string; aoEnviar: (t: string) => void; aoFalar?: () => void; milton?: boolean}) {
+export function CaixaMilton({placeholder, aoEnviar, aoFalar, milton = false, topo = false}: {placeholder?: string; aoEnviar: (t: string) => void; aoFalar?: () => void; milton?: boolean; topo?: boolean}) {
   const g = useGuia();
-  const dica = placeholder ?? `Peça qualquer coisa ${g.ao}…`;
+  const dica = (placeholder ?? 'Peça qualquer coisa {ao}…').replace('{ao}', g.ao);
   const campo = useRef<HTMLInputElement>(null);
   return (
-    <form className={`caixa-milton ${milton ? 'caixa-milton--rosto' : ''}`} onSubmit={(e) => {
+    <form className={`caixa-milton ${milton || topo ? 'caixa-milton--rosto' : ''} ${topo ? 'caixa-milton--topo' : ''}`} onSubmit={(e) => {
       e.preventDefault();
       const t = campo.current?.value.trim();
       if (t) { aoEnviar(t); campo.current!.value = ''; }
     }}>
-      {milton && <Milton tamanho={28} seguir={false} />}
+      {(milton || topo) && <Milton tamanho={topo ? 32 : 28} seguir={false} />}
       <input ref={campo} type="text" placeholder={dica} aria-label={dica.replace('…', '')} enterKeyHint="send" autoComplete="off" maxLength={1000} />
-      {aoFalar && <BotaoRedondo icone="acoes/microfone" rotulo={`Falar ${g.com}`} onClick={aoFalar} tamanho={42} />}
+      {aoFalar && <BotaoRedondo icone="acoes/microfone" rotulo={`Falar ${g.com}`} onClick={aoFalar} tamanho={topo ? 40 : 42} />}
     </form>
   );
 }

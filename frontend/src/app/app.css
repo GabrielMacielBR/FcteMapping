@@ -699,3 +699,43 @@ a.botao { text-decoration:none; justify-content:center; }
 .aba-milton { --cor-aba:var(--aba-milton); }
 /* O botão flutuante antigo do Milton sai: a aba faz o mesmo. */
 body:has(.barra-abas--cinco) .mi-fab-area { display:none !important; }
+
+/* Caixa do Milton no topo (07/12): no RU e no Eventos ela fica onde a busca fica no mapa,
+   com o mesmo desenho (52px, cantos 18px, sombra flutuante), e acompanha a rolagem. */
+.caixa-milton--topo {
+  position:sticky; top:calc(10px + env(safe-area-inset-top, 0px)); z-index:5; flex:none;
+  height:52px; min-height:52px; padding:6px 6px 6px 8px; gap:10px; border-radius:18px;
+  background:var(--cor-fundo-superficie); border:1px solid var(--cor-borda-suave); box-shadow:var(--sombra-flutuante);
+  animation:topo-entra .4s var(--mola) both;
+}
+.caixa-milton--topo input { height:40px; }
+.caixa-milton--topo .redondo { background:var(--cor-fundo-sutil); border:1px solid var(--cor-borda-suave); }
+
+/* prato: 2D (desenho) ou 3D (gira com o dedo) */
+.prato-imagem--2d, .prato-imagem--3d { position:relative; }
+.prato-imagem--3d { height:220px; place-items:stretch; }
+.prato-2d { display:grid; place-items:center; }
+.prato-2d > svg { width:180px; height:180px; margin-top:6px; }
+.prato-3d { width:100%; height:100%; }
+.prato-3d .ru-3d-tela { display:block; width:100% !important; height:100% !important; touch-action:pan-y; cursor:grab; outline:none; }
+.prato-modo {
+  position:absolute; top:10px; right:10px; display:flex; padding:3px; gap:2px; border-radius:999px;
+  background:var(--cor-fundo-superficie); border:1px solid var(--cor-borda-suave); box-shadow:0 2px 8px rgb(31 23 15 / .12);
+}
+.prato-modo button {
+  min-width:38px; height:28px; padding:0 8px; border:0; border-radius:999px; background:none; cursor:pointer;
+  font:600 12px/1 var(--fonte); color:var(--cor-texto-secundario);
+}
+.prato-modo button[aria-checked=true] { background:var(--cor-acao-fundo); color:var(--cor-acao-texto); }
+
+/* aba do chat com o pet escolhido: apagadinho como os ícones inativos, colorido quando aberta */
+.aba-pet { display:grid; place-items:center; width:28px; height:28px; filter:saturate(.35); opacity:.85; transition:filter .2s, opacity .2s; }
+.aba-pet--ativo, .aba.ativa .aba-pet { filter:none; opacity:1; }
+.aba-pet .milton { pointer-events:none; }
+
+/* cartão do pet no Perfil no tema escuro: fundo do tema com um toque da cor do pet, texto claro */
+:root[data-theme=dark] .perfil-pet:not(.perfil-pet--vazio) {
+  background:radial-gradient(120% 140% at 0% 50%, color-mix(in srgb, var(--fundo2, var(--cor-fundo-sutil)) 32%, var(--cor-fundo-superficie)) 0%, var(--cor-fundo-superficie) 100%);
+  color:var(--cor-texto-primario);
+}
+:root[data-theme=dark] .perfil-pet small { color:var(--cor-texto-secundario); opacity:1; }

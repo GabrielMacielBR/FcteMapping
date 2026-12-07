@@ -3,13 +3,45 @@
    aparelho e monta o prato: tira o que tem alergênico marcado e troca a proteína pela opção
    vegetariana quando a pessoa não come carne. Fila e tempo a pé ainda não têm fonte: só no
    protótipo. */
-import {useEffect, useMemo, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import {Botao, BotaoRedondo, CaixaMilton, Chip, Etiqueta, Folha, Milton, Progresso} from '../../ui/componentes.tsx';
 import {Icone, urlIcone} from '../../ui/Icone.tsx';
 import {EXTRAS, GRUPOS_DESJEJUM, GRUPOS_PRATO, NOME_GRUPO, desenharPrato, grupoDe, type Item} from '../../ru/prato.ts';
 import {abrirNoMapa, irPara, voltar} from '../navegacao.ts';
 import {CHAVES, gravar, ler, useGuardado} from '../armazem.ts';
 import {perguntarAoMilton} from './MiltonTela.tsx';
+import type {Prato3D} from '../../ru/prato3d.ts';
+
+/* Prato em 3D (o mesmo do /ru): gira com o dedo; tocar numa porção abre o "Montar do meu jeito".
+   Sem WebGL, avisa e a tela volta para o desenho 2D. */
+function PratoEm3D({grupos, escolha, extras, aoTocar, semWebGL}: {grupos: string[]; escolha: Record<string, Item | null>; extras: Item[]; aoTocar: () => void; semWebGL: () => void}) {
+  const caixa = useRef<HTMLDivElement>(null);
+  const prato = useRef<Prato3D | null>(null);
+  const tocar = useRef(aoTocar);
+  tocar.current = aoTocar;
+  const opcoes = useRef({grupos, escolha, extras});
+  opcoes.current = {grupos, escolha, extras};
+  useEffect(() => {
+    let vivo = true;
+    import('../../ru/prato3d.ts').then(({montarPrato3D}) => {
+      if (!vivo || !caixa.current) return;
+      prato.current = montarPrato3D(caixa.current, () => tocar.current());
+      if (!prato.current) { semWebGL(); return; }
+      prato.current.atualizar(opcoes.current);
+      prato.current.apresentar(120);
+    }).catch(() => semWebGL());
+    return () => { vivo = false; prato.current?.destruir(); prato.current = null; };
+  }, []);  // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { prato.current?.atualizar({grupos, escolha, extras}); }, [grupos, escolha, extras]);
+  // o toque no prato gira/escolhe a porção; não abre o cardápio (o cartão é um link)
+  return <div ref={caixa} className="prato-3d" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} />;
+}
+
+const CHAVE_PRATO_MODO = 'fcte-prato-modo';
+function usePratoModo(): ['2d' | '3d', (m: '2d' | '3d') => void] {
+  const [modo, setModo] = useState<'2d' | '3d'>(() => { try { return localStorage.getItem(CHAVE_PRATO_MODO) === '2d' ? '2d' : '3d'; } catch { return '3d'; } });
+  return [modo, (m) => { setModo(m); try { localStorage.setItem(CHAVE_PRATO_MODO, m); } catch { /* modo privado */ } }];
+}
 
 interface Refeicao {id: string; nome: string; inicio: string; fim: string}
 interface Cardapio {
@@ -209,6 +241,7 @@ function RuHoje() {
   const [manual, setManual] = useGuardado<Manual | null>(CHAVE_MANUAL, null);
   const prato = useMemo(() => aplicarManual(sugerido, itens, manual, chaveManual), [sugerido, itens, manual, chaveManual]);
   const [montando, setMontando] = useState(false);
+  const [modoPrato, setModoPrato] = usePratoModo();
   const descricao = descreverPrato(prato.grupos, prato.escolha, prato.extras);
   const nomes = ['proteina', 'feijao', 'legume', 'salada', 'arroz', 'pao', 'complemento', 'fruta']
     .map((g) => prato.escolha[g]?.nome).filter(Boolean).slice(0, 3) as string[];
@@ -222,6 +255,7 @@ function RuHoje() {
 
   return (
     <div className="pagina">
+      <CaixaMilton topo placeholder="Pergunte do RU {ao}…" aoEnviar={perguntarAoMilton} aoFalar={() => irPara('milton/ouvindo')} />
       <header className="topo">
         <div className="topo-texto">
           <h1>Seu RU hoje</h1>
@@ -239,7 +273,16 @@ function RuHoje() {
                  onClick={() => irPara(`ru/cardapio${refeicao ? `/${refeicao}` : ''}`)}
                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); irPara(`ru/cardapio${refeicao ? `/${refeicao}` : ''}`); } }}>
           {itens.length > 0
-            ? <div className="prato-imagem" aria-hidden="true" dangerouslySetInnerHTML={{__html: desenharPrato({grupos: prato.grupos, escolha: prato.escolha, extras: prato.extras})}} />
+            ? <div className={`prato-imagem prato-imagem--${modoPrato}`}>
+                {modoPrato === '3d'
+                  ? <PratoEm3D grupos={prato.grupos} escolha={prato.escolha} extras={prato.extras} aoTocar={() => setMontando(true)} semWebGL={() => setModoPrato('2d')} />
+                  : <div className="prato-2d" aria-hidden="true" dangerouslySetInnerHTML={{__html: desenharPrato({grupos: prato.grupos, escolha: prato.escolha, extras: prato.extras})}} />}
+                <div className="prato-modo" role="radiogroup" aria-label="Ver o prato em" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                  {(['2d', '3d'] as const).map((m) => (
+                    <button key={m} type="button" role="radio" aria-checked={modoPrato === m} onClick={() => setModoPrato(m)}>{m.toUpperCase()}</button>
+                  ))}
+                </div>
+              </div>
             : <div className="prato-imagem prato-imagem--vazio" aria-hidden="true">{carregando ? <span className="prato-carregando" /> : <Milton tamanho={72} humor="pensando" seguir={false} />}</div>}
           <div className="prato-conteudo">
             {itens.length > 0 ? (
@@ -289,8 +332,6 @@ function RuHoje() {
       <div className="chips chips--rolar">
         {['Algo mais leve', 'Tem opção vegana?', 'Quanto custa o RU?'].map((s) => <Chip key={s} onClick={() => perguntarAoMilton(s)}>{s}</Chip>)}
       </div>
-      <div className="espaco-flex" />
-      <CaixaMilton aoEnviar={perguntarAoMilton} aoFalar={() => irPara('milton/ouvindo')} />
     </div>
   );
 }
