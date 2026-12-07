@@ -70,6 +70,7 @@ function iconePasso(icone: string): string {
 export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codigo: string) => void): {abrirPredio: (id: string) => boolean} {
   let campus: Colecao | null = null;
   const plantas = new Map<string, Planta>();
+  let predioNaFicha: Item | null = null;   // prédio da ficha aberta (preencherPredio)
   let indice: Item[] = [];
   let escolhendo: 'origem' | 'destino' | null = null;
   let rota: {origem: Ponta | null; destino: Ponta | null; acessivel: boolean; resultado: Rota | null} | null = null;
@@ -291,6 +292,12 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
     for (const p of docs) if (p) plantas.set(p.id, p);
     montarIndice();
     montarListaPredios();
+    // A ficha de um prédio já estava aberta antes das plantas chegarem: refaz com andares e "Ver por dentro".
+    const aberto = predioNaFicha;
+    if (aberto && plantas.has(aberto.predio) && !$('v-detalhe').hidden && $('d-nome').textContent === aberto.rotulo) {
+      preencherPredio(indice.find((x) => x.alvo.tipo === 'predio' && x.predio === aberto.predio) || aberto);
+      if (!LARGO.matches) document.documentElement.style.setProperty('--folha', `${alturaDoConteudo()}px`);
+    }
     // motor de rotas num Worker (o A* não trava o mapa)
     try {
       worker = new Worker(new URL('../campus/rotas_worker.ts', import.meta.url), {type: 'module'});
@@ -580,11 +587,24 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
       return;
     }
     const f = it.alvo.tipo === 'predio' ? it.alvo.feicao : null;
-    const pl = plantas.get(it.predio);
     // só o nome deste prédio fica no mapa enquanto a folha dele está aberta (interiores.ts)
     dispatchEvent(new CustomEvent('mapa-foco', {detail: it.predio}));
     marcarSalaAberta(null);   // prédio: o detalhe não é de sala
     mapa.abrirInterior(null);
+    preencherPredio(it);
+    mostrar('v-detalhe', 'meio');
+    if (!LARGO.matches) document.documentElement.style.setProperty('--folha', `${alturaDoConteudo()}px`);
+    mapa.destacarPredio(it.predio);
+    const anel = f ? anelDe(f) : [it.centro];
+    mapa.enquadrar(anel.map(([x, y]) => [x, y, 0]), {duracao: 900});
+  }
+  /** Ficha do prédio (nome, fatos, dica, botões). Separada do escolher() para poder ser refeita
+      quando as plantas chegam: quem abre a ficha nos primeiros segundos ganha o "Ver por dentro"
+      assim que a planta do prédio carrega, sem a câmera se mexer de novo. */
+  function preencherPredio(it: Item) {
+    predioNaFicha = it;
+    const f = it.alvo.tipo === 'predio' ? it.alvo.feicao : null;
+    const pl = plantas.get(it.predio);
     const tipo = tipoDoPredio({...(f?.properties || {}), nome: it.rotulo});
     // Uma linha só, como no Figma: "3 min a pé · 220 m · 2 andares".
     const partes: string[] = [];
@@ -606,11 +626,6 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
       cardapio: it.predio === 'ru',
       enviar: {ir: () => compartilhar(`${it.rotulo} no mapa do campus`, `#${it.predio}`)},
     });
-    mostrar('v-detalhe', 'meio');
-    if (!LARGO.matches) document.documentElement.style.setProperty('--folha', `${alturaDoConteudo()}px`);
-    mapa.destacarPredio(it.predio);
-    const anel = f ? anelDe(f) : [it.centro];
-    mapa.enquadrar(anel.map(([x, y]) => [x, y, 0]), {duracao: 900});
   }
   /** "Ver por dentro": a câmera entra e o interior abre (só sob pedido, decisão de 28/11). */
   function verPorDentro(predio: string, centro: LngLat) {

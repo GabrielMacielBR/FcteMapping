@@ -545,11 +545,9 @@ body.app-tela-aberta .hoje-cartao, .cp-top:has(#dentro:not([hidden])) .hoje-cart
   font:400 15px/20px var(--fonte); text-align:left; cursor:text; animation:recado-linha .45s .3s cubic-bezier(.2,1.2,.4,1) both;
 }
 .milton-cartao-balao .busca-embaixo { grid-column:1 / -1; }
-@media (max-width:899px) {
-  .cp-top > .cp-search { transition:opacity .25s var(--curva), transform .3s var(--curva); }
-  body.com-busca-embaixo:not(.buscando, .folha-recolhida, .interior-aberto, .navegando):has(#v-inicio:not([hidden])) .cp-top > .cp-search { display:none; }
-  body.com-busca-embaixo:not(.buscando) .hoje-cartao { animation:hoje-entra .35s cubic-bezier(.3,1.4,.5,1) both; }
-}
+/* A busca fica sempre no topo (07/12): a caixa dentro do cartão do Milton saiu. */
+/* Texto do recado em no máximo 3 linhas: o cartão não cobre o mapa. */
+.milton-cartao-texto { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; line-clamp:3; overflow:hidden; }
 /* cartão da recomendação: Milton e texto numa linha, a busca na largura toda embaixo */
 .milton-cartao--recomenda { grid-template-columns:80px minmax(0, 1fr); column-gap:12px; row-gap:0; padding:0 0 6px; }
 .milton-cartao--recomenda .milton-cartao-corpo { width:80px; height:84px; }
