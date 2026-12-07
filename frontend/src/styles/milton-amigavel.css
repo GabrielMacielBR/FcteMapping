@@ -36,6 +36,24 @@ html:not([data-avancado]) :is(.tecnico, .fonte, .as-fontes, .as-trace, .as-cita,
 .as-msg.bot .as-respostas > :nth-child(2) { animation-delay:.12s; }
 .as-msg.bot .as-respostas > :nth-child(n+3) { animation-delay:.22s; }
 
+/* ---------------------------------------------------------------- 3. pouco texto por vez */
+.as-texto--curto { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+.as-ver-mais { justify-self:start; margin-top:4px; padding:4px 10px; border:0; border-radius:999px; cursor:pointer;
+  background:none; color:var(--cor-acao-primaria, #8f5f3a); font:600 13px/18px var(--fonte, inherit); }
+.as-ver-mais:hover { text-decoration:underline; }
+.as-sugestoes[hidden] { display:none !important; }
+
+/* ---------------------------------------------------------------- 4. chat mais espaçoso
+   Um Milton só (no topo e no "pensando"); os balões usam a largura toda e a letra cresce um pouco. */
+.as-corpo { padding-left:10px !important; padding-right:10px !important; }
+.as-msg.bot:not(#pensando) > .as-av { display:none; }
+.as-msg.bot .as-bolha-bot, .as-msg.bot .as-parte, .as-respostas .as-sem-ia { max-width:100%; }
+.as-texto, .as-bolha-bot p, .as-sem-ia > p { font-size:15px; line-height:22px; }
+.as-fala-dentro { margin:0 0 8px; font:500 15px/22px var(--fonte, inherit); }
+@media (min-width:900px) {
+  .as-painel { width:min(500px, calc(100vw - 24px)) !important; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .entra, .entra-escada > *, .as-msg.bot .as-respostas > *, .sugestao-milton.entra .dica > :first-child { animation:none !important; }
 }

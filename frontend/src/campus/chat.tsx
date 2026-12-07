@@ -241,10 +241,12 @@ async function prepararNavegacao(p: Parte, escolhas: EscolhasNavegacao = {}): Pr
     navegacao_pendente: resultado.pendencia, navegacao_escolhas: escolhas};
 }
 
-function CartaoParte({p: inicial}: {p: Parte}) {
+function CartaoParte({p: inicial, fala}: {p: Parte; fala?: string}) {
   const [p, setParte] = useState(inicial);
   const [escolha, setEscolha] = useState('');
   const [calculando, setCalculando] = useState(false);
+  const longa = !modoAvancado() && String(inicial.resposta || '').length > 160;
+  const [inteira, setInteira] = useState(false);
   const [usandoGps, setUsandoGps] = useState(false);
   useEffect(() => { setParte(inicial); setEscolha(''); }, [inicial]);
   const continuar = async (valor: string) => {
@@ -285,8 +287,10 @@ function CartaoParte({p: inicial}: {p: Parte}) {
           {sub ? <span className="as-sub">{sub}</span> : null}
         </div>
       ) : null}
+      {fala ? <p className="as-fala-dentro">{inline(fala, [])}</p> : null}
       {p.prato ? <PratoNoChat prato={p.prato} /> : null}
-      <div className="as-texto"><Blocos texto={p.resposta} fontes={fontes} /></div>
+      <div className={`as-texto${longa && !inteira ? ' as-texto--curto' : ''}`}><Blocos texto={p.resposta} fontes={fontes} /></div>
+      {longa && !inteira ? <button type="button" className="as-ver-mais" onClick={() => setInteira(true)}>Ver mais</button> : null}
       {p.navegacao_pendente ? (
         <form className="as-localizacao" onSubmit={(e) => {
           e.preventDefault();
@@ -351,27 +355,26 @@ function CartaoParte({p: inicial}: {p: Parte}) {
 // perguntas e demora continuam com a frase própria.
 const semIa = (erro: string) => !/muitas perguntas|demorou|segundinhos/i.test(erro);
 
-function MsgResposta({resposta}: {resposta: Resposta}) {
+function MsgResposta({resposta, pergunta}: {resposta: Resposta; pergunta?: string}) {
   return (
     <div className="as-msg bot">
       <Avatar />
       <div className="as-respostas">
-        {resposta.milton?.fala ? (
+        {resposta.milton?.fala && (modoAvancado() || resposta.erro || !resposta.partes?.length) ? (
           <div className="as-bolha-bot as-fala"><p>{inline(resposta.milton.fala, [])}</p></div>
         ) : null}
         {resposta.erro ? (semIa(resposta.erro) ? (
           // Figma 52:2967 (Milton sem IA): diz o que não dá e o que ainda funciona.
           <div className="as-sem-ia">
-            <p>Ops, minha cabecinha de IA tá cochilando agora. Essa eu não consigo responder.</p>
-            <div className="as-ainda"><strong>Ainda funciona:</strong><span>Salas e rotas · cardápio do RU · ônibus</span></div>
+            <p>Ops, essa eu não consegui agora 😅 Tenta de novo daqui a pouquinho?</p>
             <div className="as-sem-ia-acoes">
-              <button type="button" onClick={() => { const c = document.querySelector<HTMLTextAreaElement>('#mensagem'); if (c) { c.value = 'Onde fica '; c.focus(); } }}>Onde fica…</button>
-              <a href="/?tela=ru">Cardápio</a>
+              {pergunta ? <button type="button" onClick={() => ponte.perguntar(pergunta)}>Tentar de novo</button> : null}
+              <a href="/?tela=ru">Ver cardápio</a>
             </div>
           </div>
         ) : (
           <p className="as-erro">{resposta.erro}</p>
-        )) : (resposta.partes || []).map((p, i) => <CartaoParte key={i} p={p} />)}
+        )) : (resposta.partes || []).map((p, i) => <CartaoParte key={i} p={p} fala={i === 0 && !modoAvancado() ? resposta.milton?.fala : undefined} />)}
       </div>
     </div>
   );
@@ -559,7 +562,7 @@ function Assistente() {
           {turnos.map((t, i) => (
             <Fragment key={i}>
               <div className="as-msg usuario"><div className="as-bolha">{t.pergunta}</div></div>
-              <MsgResposta resposta={t.resposta || {erro: 'Resposta perdida.'}} />
+              <MsgResposta resposta={t.resposta || {erro: 'Resposta perdida.'}} pergunta={t.pergunta} />
             </Fragment>
           ))}
           {pendente !== null ? (
@@ -578,7 +581,7 @@ function Assistente() {
       </div>
 
       <footer className="as-rodape">
-        <div className="as-sugestoes entra-escada" role="list" aria-label="Sugestões">
+        <div className="as-sugestoes entra-escada" role="list" aria-label="Sugestões" hidden={conversando}>
           {SUGESTOES.map((s) => <button key={s} type="button" role="listitem" onClick={() => perguntar(s)}>{s}</button>)}
         </div>
         <form id="form" className="as-form" autoComplete="off" onSubmit={(e) => { e.preventDefault(); enviar(); }}>

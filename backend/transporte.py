@@ -19,11 +19,9 @@ def eh_transporte(texto: str) -> bool:
 async def iniciar_consulta(pergunta: str, contexto: dict) -> dict:
     return {'grupo': 'transporte', 'rotulo': 'Ônibus até a FCTE', 'status': 'answered',
             'encontrou_base': True, 'planejamento_externo': True,
-            'resposta': 'Toque em **Planejar viagem com transporte público no Google Maps**. '
-                        'O destino já está definido como FCTE/UnB Gama. No Google Maps, escolha sua origem '
-                        'ou use sua localização e ajuste a data e o horário da viagem, inclusive para amanhã. '
-                        'As opções de ônibus, baldeações e caminhadas serão consultadas e exibidas lá.',
-            'fontes': [], 'acoes': [{'rotulo': 'Planejar viagem com transporte público no Google Maps', 'url': LINK_GOOGLE}]}
+            # Curto (docs/MILTON_PERSONA.md): o Google Maps mostra as linhas, horários e baldeações.
+            'resposta': 'Já deixei a FCTE como destino. Lá você escolhe de onde sai e o horário.',
+            'fontes': [], 'acoes': [{'rotulo': 'Abrir no Google Maps', 'url': LINK_GOOGLE}]}
 
 
 def registrar(app: FastAPI, throttle):

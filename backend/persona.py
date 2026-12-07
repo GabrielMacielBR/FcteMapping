@@ -60,7 +60,7 @@ def fala(partes: list[dict], sorteio: random.Random | None = None) -> dict:
     fora = [p for p in partes if p.get('indisponivel')]
     frases: list[str] = []
     if any(p.get('grupo') == 'transporte' for p in partes):
-        frases += [abertura('onibus', sorteio), 'Abri o Google Maps com a FCTE de destino.']
+        frases.append(abertura('onibus', sorteio))
     for p in achou:
         resumo = p.get('resumo') or {}
         if p.get('grupo') == 'transporte':
