@@ -808,6 +808,32 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
     if (sim) irPara({zoom: 16.4, inclinacao: 55, duracao: 1200});
     acordar();
   });
+  /* Tela parada: depois de 20 s sem toque, rolagem ou tecla, e só no mapa livre (sem busca,
+     folha, prédio aberto, rota ou outra tela por cima), a câmera abre um pouco e passa a girar
+     devagar em volta do campus, como vitrine. Qualquer toque para na hora, onde estiver.
+     Com "movimento reduzido", não acontece. */
+  const OCIOSO_MS = 20000;
+  let ultimoToque = performance.now(), passeando = false;
+  const mapaLivre = () => !['buscando', 'folha-aberta', 'interior-aberto', 'navegando', 'app-tela-aberta'].some((c) => document.body.classList.contains(c))
+    && !document.body.hasAttribute('data-mapa-encoberto') && !document.hidden;
+  const pararPasseio = () => {
+    ultimoToque = performance.now();
+    if (!passeando) return;
+    passeando = false;
+    controles.autoRotate = false;
+    voo = null;   // se ainda estava abrindo o enquadramento, fica onde está
+  };
+  for (const tipo of ['pointerdown', 'wheel', 'keydown', 'touchstart'] as const) addEventListener(tipo, pararPasseio, {passive: true, capture: true});
+  if (!REDUZIDO) setInterval(() => {
+    if (passeando || controles.autoRotate || performance.now() - ultimoToque < OCIOSO_MS || !mapaLivre()) return;
+    passeando = true;
+    controles.autoRotateSpeed = .28;
+    controles.autoRotate = true;
+    // abre um pouco para o campus caber, sem pular de lugar (voo suave de 2,5 s)
+    if (zoomDaDistancia(camera.position.distanceTo(controles.target), container.clientHeight) > 17.2) irPara({zoom: 16.9, inclinacao: 56, duracao: 2500});
+    acordar();
+  }, 2000);
+
   // Quem anda na rota (navegação e prévia) é o pet: o desenho 2.5D (OpenMascot) numa camada por
   // cima do mapa, presa ao ponto 3D da rota a cada quadro. Antes da escolha, o Milton.
   let miltonAlvo: THREE.Vector3 | null = null;
