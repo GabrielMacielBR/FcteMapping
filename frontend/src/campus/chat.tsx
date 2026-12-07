@@ -32,10 +32,47 @@ interface Parte {
   fontes?: Fonte[]; alertas?: string[]; acoes?: {url: string; rotulo: string}[];
   request_id?: string; base_version?: string; modelo?: string; backend?: string;
   prato?: PratoRU;
+  trace?: TraceRumo;
   navegacao?: PlanoNavegacao;
   navegacao_pendente?: ResolucaoNavegacao['pendencia'];
   navegacao_escolhas?: EscolhasNavegacao;
 }
+// Trace do orquestrador do RUmo, resumido pelo backend (consultas_rag.resumir_trace).
+interface TraceRumo {
+  subperguntas: string[];
+  execucoes: {agente: string; subpergunta: string; tempo_s: number | null; trechos: number | null; ferramenta: string; erro: string}[];
+  validacao: {agente: string; aprovado: boolean; motivos: string[]}[];
+  degradado: boolean; avisos: string[];
+}
+
+/** "Como cheguei nisso": agentes, ferramentas e validação factual do RUmo, para quem quiser conferir. */
+function TraceDoRumo({trace}: {trace: TraceRumo}) {
+  const execucoes = Array.isArray(trace.execucoes) ? trace.execucoes : [];
+  const validacao = Array.isArray(trace.validacao) ? trace.validacao : [];
+  if (!execucoes.length && !validacao.length) return null;
+  return (
+    <details className="as-fontes as-trace">
+      <summary>Como cheguei nisso</summary>
+      {trace.subperguntas?.length > 1 ? <p>{`Dividi em ${trace.subperguntas.length} perguntas: ${trace.subperguntas.map((s) => `“${s}”`).join(' e ')}.`}</p> : null}
+      <ol>
+        {execucoes.map((e, i) => (
+          <li key={i}>
+            <strong>{e.agente}</strong>{e.ferramenta ? ` · ferramenta ${e.ferramenta}` : ''}
+            {typeof e.trechos === 'number' ? ` · ${e.trechos} ${e.trechos === 1 ? 'trecho' : 'trechos'}` : ''}
+            {typeof e.tempo_s === 'number' ? ` · ${e.tempo_s < 0.001 ? '<1' : Math.round(e.tempo_s * 1000)} ms` : ''}
+            {e.erro ? ` · falhou: ${e.erro}` : ''}
+            {e.subpergunta ? <small>{` “${e.subpergunta}”`}</small> : null}
+          </li>
+        ))}
+      </ol>
+      {validacao.map((v, i) => (
+        <p key={i}>{`Agente Validador (${v.agente}): ${v.aprovado ? 'aprovou, toda afirmação tem fonte' : 'pediu correção'}`}{v.motivos.length ? ` · ${v.motivos.join('; ')}` : ''}</p>
+      ))}
+      {trace.degradado ? <p>Respondi em modo reduzido: copiei as frases das fontes, sem redação por IA.</p> : null}
+    </details>
+  );
+}
+
 // Prato do RU que vem junto da resposta do RUmo sobre cardápio (backend/ru.py, prato_do_chat).
 interface PratoRU {data: string; dia_semana: string; refeicao: {id: string; nome: string; inicio: string; fim: string}; itens: Item[]; url: string}
 interface Resposta {partes?: Parte[]; milton?: {fala: string; humor: string}; erro?: string; offline?: boolean}
@@ -304,6 +341,7 @@ function CartaoParte({p: inicial}: {p: Parte}) {
           </ol>
         </details>
       ) : null}
+      {p.trace ? <TraceDoRumo trace={p.trace} /> : null}
       {MODO_DEV && (p.request_id || p.base_version) ? (
         <details className="as-fontes"><summary>Registro da consulta</summary><p>{registro}</p></details>
       ) : null}

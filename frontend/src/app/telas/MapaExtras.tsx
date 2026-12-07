@@ -23,6 +23,7 @@ import {tipoDoLugar} from './AvaliarLugar.tsx';
 import {MANOBRA} from '../../shared/manobra.ts';
 import {useGuia} from '../../pets/usarGuia.ts';
 import {guia} from '../../pets/guia.ts';
+import {cartaoProativo, dispensarCartao, fonteCurta, semCitacoes, telaDaAcao} from '../proativo.ts';
 
 const el = (id: string) => document.getElementById(id);
 
@@ -74,7 +75,7 @@ interface Recado {id: string; rotulo: string; titulo: string; texto: string; aco
 /* A recomendação do Milton (o último recado, que fica): só com dados reais. Um evento de hoje
    ou de amanhã (Supabase), senão o RU aberto ou abrindo na próxima hora (/api/ru/cardapio),
    senão o convite para perguntar. */
-interface Recomendacao {rotulo: string; titulo: string; texto: string; ir?: {rotulo: string; tela: string}}
+interface Recomendacao {rotulo: string; titulo: string; texto: string; ir?: {rotulo: string; tela: string}; chave?: string}
 const ZONA = 'America/Sao_Paulo';
 const diaLocal = (d: Date) => d.toLocaleDateString('sv-SE', {timeZone: ZONA});
 const horaLocal = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', {timeZone: ZONA, hour: '2-digit', minute: '2-digit'});
@@ -86,6 +87,14 @@ function useRecomendacao(): Recomendacao {
     let vivo = true;
     (async () => {
       const agora = new Date();
+      // 1º) o cartão proativo do RUmo (hora + dia + perfil, com fonte; #65). Dispensado, só amanhã.
+      const cartao = await cartaoProativo();
+      if (cartao && vivo) {
+        const tela = telaDaAcao(cartao.acao_sugerida?.rota);
+        setRec({rotulo: `Recomendação ${guia().do}`, titulo: cartao.titulo, texto: `${semCitacoes(cartao.mensagem)}${fonteCurta(cartao) ? ` Fonte: ${fonteCurta(cartao)}.` : ''}`,
+          ir: tela && cartao.acao_sugerida ? {rotulo: cartao.acao_sugerida.rotulo, tela} : undefined, chave: cartao.chave_dispensa});
+        return;
+      }
       try {
         const evs = await listarEventos();
         const hoje = diaLocal(agora), amanha = diaLocal(new Date(Date.now() + 864e5));
@@ -177,6 +186,7 @@ function MiltonRecados() {
   const tirar = (id: string, adiarInstalar = false) => {
     if (adiarInstalar) { try { localStorage.setItem(CHAVE_INSTALAR, String(Date.now())); } catch { /* ok */ } }
     setSaindo(true);
+    if (id === 'recomenda' && rec.chave) dispensarCartao(rec.chave);
     setTimeout(() => { marcarVisto(id); setSaiu((s) => new Set(s).add(id)); setSaindo(false); }, 420);
   };
 

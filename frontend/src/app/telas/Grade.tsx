@@ -10,6 +10,42 @@ import {irDepoisDaIntro, irPara, voltar} from '../navegacao.ts';
 import {CHAVES, gravar, useGuardado} from '../armazem.ts';
 import {CHAVE_GRADE, CHAVE_SEMESTRE_GRADE, DIAS, aulasDoComprovante, juntarGrade, lerComprovante, lerGrade, gravarGrade, turmasSemHorario, type AulaGrade} from '../grade.ts';
 import {procurarSalas, type SalaIndice} from '../../shared/salas.ts';
+import {rumoPost} from '../../shared/rumo.ts';
+import {turmasDoPerfil} from '../proativo.ts';
+
+/* Alertas da semana pelo RUmo (Grupo 04, #64, POST /minha-semana): feriado e recesso do calendário
+   oficial, intervalo apertado entre aulas e janela para o RU. Vai só código e turma de cada
+   disciplina; o RUmo não guarda nada nem manda a um LLM. */
+interface InsightSemana {tipo: string; severidade?: string; mensagem?: string; dados?: {mensagem?: string}}
+interface DiaSemana {dia: string; data_br: string; tem_aula: boolean; dia_sem_aula: boolean; mensagem_dia_sem_aula: string | null; insights: InsightSemana[];
+  calendario?: {feriado?: {nome?: string} | null; status?: string}}
+const NUM_DIA_RUMO: Record<string, number> = {'segunda-feira': 1, 'terça-feira': 2, 'quarta-feira': 3, 'quinta-feira': 4, 'sexta-feira': 5, 'sábado': 6};
+
+function useAlertasSemana(grade: AulaGrade[]): {porDia: Map<number, {data: string; textos: string[]}>; fonte: string} {
+  const [res, setRes] = useState<{porDia: Map<number, {data: string; textos: string[]}>; fonte: string}>({porDia: new Map(), fonte: ''});
+  const chave = grade.map((a) => `${a.codigo}:${a.turma}`).sort().join('|');
+  useEffect(() => {
+    const turmas = turmasDoPerfil();
+    if (!turmas.length) { setRes({porDia: new Map(), fonte: ''}); return; }
+    const controle = new AbortController();
+    rumoPost<{dias: DiaSemana[]; fonte_ru?: {titulo?: string}}>('minha-semana', {perfil: {turmas}, data: new Date().toLocaleDateString('sv-SE', {timeZone: 'America/Sao_Paulo'})}, controle.signal)
+      .then((d) => {
+        const porDia = new Map<number, {data: string; textos: string[]}>();
+        for (const dia of d.dias || []) {
+          const n = NUM_DIA_RUMO[dia.dia];
+          if (!n) continue;
+          const textos = (dia.insights || []).map((i) => i.mensagem || i.dados?.mensagem || '').filter(Boolean).map((t) => t.replace(/\s*\[\d+\]/g, ''));
+          if (dia.dia_sem_aula && dia.mensagem_dia_sem_aula && grade.some((a) => a.dias.includes(n))) textos.unshift(dia.mensagem_dia_sem_aula);
+          if (textos.length) porDia.set(n, {data: dia.data_br, textos: [...new Set(textos)]});
+        }
+        setRes({porDia, fonte: d.fonte_ru?.titulo || ''});
+      })
+      .catch(() => { /* sem RUmo, a semana continua sem os alertas */ });
+    return () => controle.abort();
+  }, [chave]);   // eslint-disable-line react-hooks/exhaustive-deps
+  return res;
+}
+
 
 function Passo({passo, titulo, subtitulo, children, rodape}: {passo: number; titulo: string; subtitulo?: React.ReactNode; children: React.ReactNode; rodape: React.ReactNode}) {
   return (
@@ -108,6 +144,8 @@ function ComoTrazer() {
     <Passo passo={1} titulo="Como trago sua grade?" subtitulo="Com ela eu aviso da próxima aula e já deixo a rota pronta."
            rodape={<><Botao bloco disabled={lendo} onClick={continuar}>{lendo ? 'Lendo o comprovante…' : modo === 'digitar' ? 'Continuar' : modo === 'foto' ? 'Escolher imagem' : 'Escolher PDF'}</Botao>
              <Botao tipo="texto" onClick={() => { cancelar.current?.abort(); irDepoisDaIntro(); }}>Agora não</Botao></>}>
+      {/* LGPD: o que acontece com o arquivo aparece antes de escolher, não depois (#132). */}
+      {modo !== 'digitar' && <p className="nota-sutil aviso-privacidade" role="note"><strong>Antes de escolher o arquivo: </strong>prefira o comprovante de matrícula, não o histórico. Ele é lido e descartado na hora, sem ficar guardado no servidor. Fico só com disciplina, turma, horário e sala; nome, matrícula, CPF e notas são ignorados.</p>}
       <div className="lista-opcoes">
         <Opcao figura="grade/digitar" titulo="Digitar disciplinas" texto="Nome, dias, horário e sala. Eu acho a sala no mapa." ativo={modo === 'digitar'} onClick={() => setModo('digitar')} />
         <Opcao figura="grade/foto" titulo="Foto ou print" texto="Print do comprovante de matrícula do SIGAA." ativo={modo === 'foto'} onClick={() => setModo('foto')} />
@@ -117,9 +155,7 @@ function ComoTrazer() {
              onChange={(e) => { void enviar(e.target.files?.[0]); }} />
       {lendo && <p className="nota-sutil" role="status">Lendo as tabelas do comprovante. Pode levar até um minuto.</p>}
       {erro && <p className="t-legenda erro-envio" role="alert">{erro}</p>}
-      <p className="nota-sutil">{modo === 'digitar'
-        ? 'A grade fica neste celular e, se você entrar com a conta, na sua conta. Dá pra ver e apagar no Perfil.'
-        : 'O arquivo só é lido e descartado: guardo as disciplinas, horários e salas, nunca nome ou matrícula.'}</p>
+      {modo === 'digitar' && <p className="nota-sutil">A grade fica neste celular e, se você entrar com a conta, na sua conta. Dá pra ver e apagar no Perfil.</p>}
     </Passo>
   );
 }
@@ -173,7 +209,9 @@ function EditarAula({aula, aoSalvar, aoApagar, aoFechar}: {aula: AulaGrade; aoSa
 }
 
 function Semana() {
-  const [grade, setGrade] = useGuardado<AulaGrade[]>(CHAVE_GRADE, []);
+  const [gradeBruta, setGrade] = useGuardado<AulaGrade[]>(CHAVE_GRADE, []);
+  const grade = gradeBruta || [];
+  const alertas = useAlertasSemana(grade);
   const [editando, setEditando] = useState<AulaGrade | null>(null);
   const salvar = (a: AulaGrade) => { setGrade(grade.some((x) => x.id === a.id) ? grade.map((x) => (x.id === a.id ? a : x)) : [...grade, a]); setEditando(null); };
   const porDia = [1, 2, 3, 4, 5, 6].map((d) => ({d, aulas: grade.filter((a) => a.dias.includes(d)).sort((x, y) => x.inicio.localeCompare(y.inicio))})).filter((x) => x.aulas.length);
@@ -184,6 +222,7 @@ function Semana() {
       {porDia.map(({d, aulas}) => (
         <section key={d} className="dia-grade">
           <h2 className="rotulo-secao">{DIAS[d]}</h2>
+          {alertas.porDia.get(d)?.textos.map((t) => <p key={t} className="nota-sutil alerta-semana">{t}</p>)}
           <ul className="lista-aulas">
             {aulas.map((a) => (
               <li key={a.id + d}>
@@ -198,6 +237,7 @@ function Semana() {
         </section>
       ))}
       <Botao tipo="secundario" bloco icone="acoes/aproximar" onClick={() => setEditando(novaAula())}>Adicionar aula</Botao>
+      {alertas.porDia.size > 0 && <p className="fonte">{`Alertas do RUmo (Grupo 04) com o calendário 2026.2 e os horários do RU${alertas.fonte ? ` · ${alertas.fonte}` : ''}.`}</p>}
       {grade.length > 0 && <div className="nota-milton"><Milton tamanho={36} seguir={false} petAntes="bia" /><p>Mostro a próxima aula no mapa, com a rota pronta.</p></div>}
       {editando && <EditarAula aula={editando} aoFechar={() => setEditando(null)} aoSalvar={salvar}
         aoApagar={grade.some((x) => x.id === editando.id) ? () => { setGrade(grade.filter((x) => x.id !== editando.id)); setEditando(null); } : undefined} />}

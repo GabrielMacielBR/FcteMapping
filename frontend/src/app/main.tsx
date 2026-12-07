@@ -32,6 +32,7 @@ const Disciplina = carregar(() => import('./telas/Disciplina.tsx'), 'Disciplina'
 const Sala = carregar(() => import('./telas/Sala.tsx'), 'Sala');
 const AvaliarAgora = carregar(() => import('./telas/AvaliarAgora.tsx'), 'AvaliarAgora');
 const Pacotinho = carregar(() => import('./telas/Pacotinho.tsx'), 'Pacotinho');
+const Fluxo = carregar(() => import('./telas/Fluxo.tsx'), 'Fluxo');
 
 function telaDe(tela: string): Tela | null {
   const raiz = tela.split('/')[0];
@@ -48,6 +49,7 @@ function telaDe(tela: string): Tela | null {
     case 'sala': return Sala;
     case 'avisos': return Notificacoes;
     case 'pacotinho': return Pacotinho;
+    case 'fluxo': return Fluxo;
     default: return null;
   }
 }
