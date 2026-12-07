@@ -581,7 +581,8 @@ self.onmessage = async ({data}) => {
     // O aterro é grama: o mesmo verde do chão em volta (sem o tom de papel), lado um pouco mais escuro.
     const aterro = p.tipo === 'aterro', grama = rgb(COR_CHAO.grama);
     const parede = aterro ? [grama[0] * .8, grama[1] * .8, grama[2] * .8] as [number, number, number] : pintado(String(p.cor_hex || '#8a8f98'), .2);
-    const topo = aterro ? grama : pintado(String(p.cor_hex || '#8a8f98'), .15);
+    // O tabuleiro é pista: o mesmo asfalto do chão (sem o tom de papel), para emendar com as vias.
+    const topo = aterro ? grama : p.tipo === 'tabuleiro' ? rgb(COR_CHAO.asfalto) : pintado(String(p.cor_hex || '#8a8f98'), .15);
     // Peças com altura por canto (scripts/modelos_viaduto.py): rampa e talude contínuos.
     if (Array.isArray(p.bases_m) && Array.isArray(p.topos_m) && f.geometry.type === 'Polygon') {
       prismaInclinado(predios, linhas, (f.geometry.coordinates as Anel[])[0], p.bases_m as number[], p.topos_m as number[], parede, topo, p.tipo === 'tabuleiro');

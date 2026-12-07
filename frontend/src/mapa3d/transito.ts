@@ -49,7 +49,18 @@ function juntar(gs: THREE.BufferGeometry[]) {
   return g;
 }
 
-export function criarTransito(cena: THREE.Scene, rotasF?: Float32Array, corredorF?: Float32Array, gradiente?: THREE.Texture) {
+export function criarTransito(cena: THREE.Scene, rotasF?: Float32Array, corredorF?: Float32Array, gradiente?: THREE.Texture, estacionados?: Float32Array) {
+  // Carros parados na beira das vias (chao.geojson): uma faixa que passa por cima de algum fica sem trânsito.
+  const parados: [number, number][] = [];
+  for (let i = 0; estacionados && i < estacionados.length; i += 3) parados.push([estacionados[i], estacionados[i + 1]]);
+  const tp = new THREE.Vector3(), td = new THREE.Vector3();
+  const faixaLivre = (r: Rota, lado: number, ida: boolean) => {
+    for (let d = 0; d <= r.total; d += 2) {
+      ponto(r, d, lado, ida, tp, td);
+      for (const [x, z] of parados) if (Math.abs(x - tp.x) < 3.2 && Math.abs(z - tp.z) < 3.2) return false;
+    }
+    return true;
+  };
   const toon = (cor: string) => new THREE.MeshToonMaterial({color: cor, gradientMap: gradiente});
   const rotas: {tipo: number; r: Rota}[] = [];
   for (let i = 0; rotasF && i < rotasF.length;) {
@@ -63,12 +74,17 @@ export function criarTransito(cena: THREE.Scene, rotasF?: Float32Array, corredor
   const carros: Veiculo[] = [];
   let cor = 0;
   for (const {tipo, r} of rotas) {
+    // Rodovia: fluxo forte, duas faixas no mesmo sentido. Viaduto: um carro por mão de vez em quando.
+    // Dentro do campus o movimento é bem menor: só as vias longas, um carro por mão, e nunca numa
+    // faixa com carro estacionado em cima.
+    if (tipo === TIPO_ROTA.via && r.total < 200) continue;
     const faixas = tipo === TIPO_ROTA.rodovia
       ? [{lado: -1.8, vel: 19, ida: true, gap: 70}, {lado: 1.8, vel: 15, ida: true, gap: 55}]
       : tipo === TIPO_ROTA.viaduto
-        ? [{lado: 1.7, vel: 11, ida: true, gap: 70}, {lado: 1.7, vel: 10, ida: false, gap: 80}]
-        : [{lado: 1.6, vel: 8, ida: true, gap: 90}, {lado: 1.6, vel: 8, ida: false, gap: 110}];
+        ? [{lado: 1.7, vel: 10, ida: true, gap: 160}, {lado: 1.7, vel: 10, ida: false, gap: 160}]
+        : [{lado: 1.7, vel: 7, ida: true, gap: Infinity}, {lado: 1.7, vel: 7, ida: false, gap: Infinity}];
     for (const f of faixas) {
+      if (tipo !== TIPO_ROTA.rodovia && !faixaLivre(r, f.lado, f.ida)) continue;
       const n = Math.max(1, Math.round(r.total / f.gap));
       const passo = r.total / n, inicio = Math.random() * passo;
       for (let k = 0; k < n; k++) {
@@ -113,15 +129,20 @@ export function criarTransito(cena: THREE.Scene, rotasF?: Float32Array, corredor
   cena.add(mCarros, mFrente, mTras, mSanfona);
 
   const o = new THREE.Object3D(), p = new THREE.Vector3(), d = new THREE.Vector3(), q = new THREE.Vector3(), alvo = new THREE.Vector3();
-  const pousar = (m: THREE.InstancedMesh, i: number, pos: V3, dir: V3) => {
+  const pousar = (m: THREE.InstancedMesh, i: number, pos: V3, dir: V3, escala = 1) => {
     o.position.copy(pos);
+    o.scale.setScalar(Math.max(.001, escala));
     o.lookAt(alvo.copy(pos).add(dir));
     o.updateMatrix();
     m.setMatrixAt(i, o.matrix);
   };
 
   function desenhar() {
-    carros.forEach((c, i) => { ponto(c.rota, c.s, c.faixa, c.ida, p, d); pousar(mCarros, i, p, d); });
+    // via e viaduto: o carro aparece e some aos poucos nas pontas da rota (sem pular)
+    carros.forEach((c, i) => {
+      ponto(c.rota, c.s, c.faixa, c.ida, p, d);
+      pousar(mCarros, i, p, d, c.ping ? Math.min(1, c.s / 8, (c.rota.total - c.s) / 8) : 1);
+    });
     onibus.forEach((b, i) => {
       // frente: o centro fica meia carroceria atrás do nariz; o de trás segue o caminho (dobra na curva)
       const nariz = b.s;
@@ -145,10 +166,8 @@ export function criarTransito(cena: THREE.Scene, rotasF?: Float32Array, corredor
       const t = Math.min(dt, .1);
       for (const c of carros) {
         c.s += c.vel * t;
-        if (c.s > c.rota.total) {
-          c.s -= c.rota.total;
-          if (c.ping) c.ida = !c.ida;   // via e viaduto: volta pela outra mão
-        }
+        // no fim da rota recomeça do início, na mesma mão (não cai em cima de quem vem na outra)
+        if (c.s > c.rota.total) c.s -= c.rota.total;
       }
       for (const b of onibus) {
         if (b.espera > 0) { b.espera -= t; continue; }

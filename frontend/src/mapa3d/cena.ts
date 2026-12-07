@@ -474,7 +474,7 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
   const bichos = LEVE ? null : criarBichos(cena, geo.passeios, geo.obstaculos, GRADIENTE);
   if (!LEVE) criarFlores(cena, geo.passeios, geo.obstaculos, GRADIENTE);
   // carros na rodovia, nas vias e no viaduto; o BRT articulado no corredor (transito.ts)
-  const transito = LEVE ? null : criarTransito(cena, geo.rotas, geo.corredor, GRADIENTE);
+  const transito = LEVE ? null : criarTransito(cena, geo.rotas, geo.corredor, GRADIENTE, geo.carros);
   let ultimoTransito = 0;
   let ultimoBicho = 0;
   const noite = luzesDaNoite(geo.luzes || new Float32Array());
