@@ -1,13 +1,16 @@
 /* Borda do que está mapeado no 3D: dentro dela o mapa; fora, a névoa (nevoa.ts). Gerada dos
-   GeoJSON do mapa (prédios, praças, estacionamentos e viaduto, concave hull + ~30 m de folga) e
-   cortada a oeste pelo canteiro central da rodovia (entre as pistas OSM 778765716 e 778765717),
-   como marcado em 02/12. É estrelada em relação ao CENTRO: cada raio cruza a borda uma vez só. */
+   GeoJSON do mapa (prédios, praças, estacionamentos e viaduto, concave hull + ~30 m de folga).
+   A oeste ia até o canteiro central da rodovia (02/12); desde 07/12 inclui a rodovia inteira e o
+   terminal do BRT Gama, a sudoeste. É estrelada em relação ao CENTRO: cada raio cruza a borda uma vez só. */
 import {contem} from './plantas.ts';
 import {paraLocal, paraLngLat, type LngLat} from './geo.ts';
 
 export const CONTORNO: LngLat[] = [
   [-48.043463, -15.986956], [-48.0430986, -15.9890026], [-48.0430592, -15.9900623], [-48.0431392, -15.9902508],
-  [-48.0439741, -15.9911324], [-48.0446053, -15.9911944], [-48.047636, -15.9910872], [-48.0482728, -15.9908372],
+  [-48.0439741, -15.9911324], [-48.0446053, -15.9911944],
+  // (07/12) a oeste a borda não corta mais no canteiro: vai pelas duas pistas da rodovia e pelo
+  // corredor do BRT até depois da rotatória sudoeste do terminal do BRT Gama (satélite).
+  [-48.0518, -15.9952], [-48.0527, -15.9936],
   [-48.0435825, -15.9865899],
 ];
 export const CENTRO: LngLat = [-48.0450185, -15.9895291];
