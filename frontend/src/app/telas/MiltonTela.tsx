@@ -15,6 +15,7 @@ import {ler} from '../armazem.ts';
 import {cardapioAgora} from '../../shared/cardapio.ts';
 import {cartaoProativo, dispensarCartao, fonteCurta, semCitacoes, telaDaAcao} from '../proativo.ts';
 import type {CartaoProativo} from '../../shared/rumo.ts';
+import '../../shared/modo.ts';
 
 /** Manda a pergunta ao chat do Milton (carrega o painel se ainda não carregou). */
 export function perguntarAoMilton(texto: string): void {
@@ -24,7 +25,22 @@ export function abrirConversa(): void {
   void import('../../campus/chat.tsx').then(() => window.milton?.abrir());
 }
 
+// Poucas na tela (persona, seção 7): três sugestões, trocando a cada dia.
 const SUGESTOES = ['Onde fica o Lab. de Hardware?', 'Banheiro no térreo da UED', 'O que tem no almoço hoje?', 'Qual ônibus pego para a FCTE?'];
+const MAX_CARDS = 3;
+function sugestoesDoDia(): string[] {
+  const d = new Date().getDate();
+  return [0, 1, 2].map((i) => SUGESTOES[(d + i) % SUGESTOES.length]);
+}
+
+/** Recado do Milton em uma frase só, sem jargão do cardápio ("na trilha padrão"). */
+function recadoCurto(texto: string): string {
+  const limpo = semCitacoes(texto).replace(/\s*na trilha (padr[ãa]o|ovolacto|vegana?)\b/gi, '').replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+  const frases = limpo.match(/[^.!?]+[.!?]?/g) || [limpo];
+  // A última frase costuma ser a novidade ("Hoje tem…"); a primeira repete o título.
+  const escolhida = (frases.length > 1 ? frases[frases.length - 1] : frases[0]).trim();
+  return escolhida.length > 110 ? `${escolhida.slice(0, 108).replace(/\s+\S*$/, '')}…` : escolhida;
+}
 
 function saudacao(): string {
   const h = Number(new Intl.DateTimeFormat('pt-BR', {hour: 'numeric', hourCycle: 'h23', timeZone: 'America/Sao_Paulo'}).format(new Date()));
@@ -90,9 +106,9 @@ function CartaoDoMilton() {
   const tela = telaDaAcao(cartao.acao_sugerida?.rota);
   const fechar = () => { dispensarCartao(cartao.chave_dispensa); setCartao(null); };
   return (
-    <section className="sugestao-milton" aria-label="Recado do Milton">
-      <div className="dica"><Milton tamanho={28} seguir={false} /><p><strong>{cartao.titulo}</strong><br />{semCitacoes(cartao.mensagem)}</p></div>
-      {fonteCurta(cartao) && <p className="fonte">{`Fonte: ${fonteCurta(cartao)}`}</p>}
+    <section className="sugestao-milton entra" aria-label="Recado do Milton">
+      <div className="dica"><Milton tamanho={28} seguir={false} /><p><strong>{cartao.titulo}</strong><br />{recadoCurto(cartao.mensagem)}</p></div>
+      {fonteCurta(cartao) && <p className="fonte tecnico">{`Fonte: ${fonteCurta(cartao)}`}</p>}
       <div className="botoes-linha">
         {tela && cartao.acao_sugerida && <Botao onClick={() => irPara(tela)}>{cartao.acao_sugerida.rotulo}</Botao>}
         {cartao.dispensavel && <Botao tipo="secundario" onClick={fechar}>Agora não</Botao>}
@@ -114,23 +130,24 @@ function Inicio() {
     <div className="pagina">
       <header className="topo">
         <Milton tamanho={40} humor="feliz" />
-        <div className="topo-texto"><h1>{saudacao()}</h1><p>Separei o que importa pra você agora</p></div>
+        <div className="topo-texto"><h1>{saudacao()}</h1><p>Separei umas coisinhas pra você 😉</p></div>
         <BotaoRedondo icone="acoes/passo-a-passo" rotulo="Ver a conversa" tamanho={40} onClick={abrirConversa} />
       </header>
       {ia === false && <SemIa />}
       <CartaoDoMilton />
-      <div className="lista-agora">
-        {aula ? <CardAgora rotulo={aula.hoje ? (aula.faltaMin === 0 ? 'Agora' : `Hoje ${textoFalta(aula.faltaMin)}`) : DIAS_LONGOS[aula.dia]} titulo={aula.aula.nome} texto={`${aula.aula.local || 'Sala não informada'} · ${aula.aula.inicio}`} icone="badges/aula"
+      <div className="lista-agora entra-escada">{[
+
+        aula ? <CardAgora key="aula" rotulo={aula.hoje ? (aula.faltaMin === 0 ? 'Agora' : `Hoje ${textoFalta(aula.faltaMin)}`) : DIAS_LONGOS[aula.dia]} titulo={aula.aula.nome} texto={`${aula.aula.local || 'Sala não informada'} · ${aula.aula.inicio}`} icone="badges/aula"
             acao={aula.aula.predio && aula.aula.sala ? 'Rota' : 'Ver'} onClick={() => (aula.aula.predio && aula.aula.sala ? abrirNoMapa(`#rota=|${aula.aula.predio}/${aula.aula.sala}`) : irPara('grade/semana'))} />
-          : <CardAgora rotulo="Grade" titulo="Me conta suas aulas" texto="Eu aviso da próxima e deixo a rota pronta" icone="sistema/grade" acao="Contar" onClick={() => irPara('grade')} />}
-        {almocoAgora && <CardAgora rotulo="RU · hoje" titulo="Como tava o almoço?" texto="Um toque e entra no resumo de todo mundo" icone="badges/ru" acao="Contar" onClick={() => irPara('avaliar/almoco')} />}
-        {vou.map((e) => <CardAgora key={e.id} rotulo="Você vai" titulo={e.titulo} texto={new Date(e.fim).toLocaleString('pt-BR', {weekday: 'short', hour: '2-digit', minute: '2-digit'})} icone="badges/evento" acao="Ver" onClick={() => irPara(`eventos/${e.id}`)} />)}
-        {ru && <CardAgora rotulo={ru.quando} titulo={ru.titulo} texto={ru.texto} icone="badges/ru" acao="Ver" onClick={() => irPara('ru')} />}
-        {PROTOTIPO && <CardAgora rotulo="Ônibus" titulo={`${ONIBUS.linha} ${ONIBUS.falta}`} texto={ONIBUS.texto} icone="badges/onibus" acao="Ver" onClick={() => perguntarAoMilton('Qual o próximo ônibus da FCTE?')} />}
-        {PROTOTIPO && <CardAgora rotulo="Hoje 18h" titulo="Hackathon FCTE" texto="Tecnologia · 32 vão" icone="badges/evento" acao="Quero ir" onClick={() => irPara(`eventos/${evento.id}`)} />}
-      </div>
+          : <CardAgora key="grade" rotulo="Grade" titulo="Me conta suas aulas" texto="Eu aviso da próxima e deixo a rota pronta" icone="sistema/grade" acao="Contar" onClick={() => irPara('grade')} />,
+        almocoAgora && <CardAgora key="almoco" rotulo="RU · hoje" titulo="Como tava o almoço?" texto="Um toque e entra no resumo de todo mundo" icone="badges/ru" acao="Contar" onClick={() => irPara('avaliar/almoco')} />,
+        ...vou.map((e) => <CardAgora key={e.id} rotulo="Você vai" titulo={e.titulo} texto={new Date(e.fim).toLocaleString('pt-BR', {weekday: 'short', hour: '2-digit', minute: '2-digit'})} icone="badges/evento" acao="Ver" onClick={() => irPara(`eventos/${e.id}`)} />),
+        ru && <CardAgora key="ru" rotulo={ru.quando} titulo={ru.titulo} texto={ru.texto} icone="badges/ru" acao="Ver" onClick={() => irPara('ru')} />,
+        PROTOTIPO && <CardAgora key="onibus" rotulo="Ônibus" titulo={`${ONIBUS.linha} ${ONIBUS.falta}`} texto={ONIBUS.texto} icone="badges/onibus" acao="Ver" onClick={() => perguntarAoMilton('Qual o próximo ônibus da FCTE?')} />,
+        PROTOTIPO && <CardAgora key="evento" rotulo="Hoje 18h" titulo="Hackathon FCTE" texto="Tecnologia · 32 vão" icone="badges/evento" acao="Quero ir" onClick={() => irPara(`eventos/${evento.id}`)} />,
+      ].filter(Boolean).slice(0, MAX_CARDS)}</div>
       {PROTOTIPO && sugestao && (
-        <div className="sugestao-milton">
+        <div className="sugestao-milton entra entra--atraso">
           <div className="dica"><Milton tamanho={28} seguir={false} /><p>Notei que você almoça às 12h. Quer aviso quando a fila estiver curta?</p></div>
           <div className="botoes-linha"><Botao onClick={() => setSugestao(false)}>Quero</Botao><Botao tipo="secundario" onClick={() => setSugestao(false)}>Não</Botao></div>
         </div>
@@ -138,7 +155,7 @@ function Inicio() {
       {!PROTOTIPO && (
         <section className="perguntas-prontas" aria-label="Perguntas prontas">
           <p className="t-rotulo">Pergunte, por exemplo</p>
-          <div className="chips">{SUGESTOES.map((s) => <Chip key={s} onClick={() => perguntarAoMilton(s)}>{s}</Chip>)}</div>
+          <div className="chips entra-escada">{sugestoesDoDia().map((s) => <Chip key={s} onClick={() => perguntarAoMilton(s)}>{s}</Chip>)}</div>
         </section>
       )}
       <div className="espaco-flex" />

@@ -32,6 +32,7 @@ from .navegacao import pedido_navegacao, navegacao_pelo_mapa
 from .transporte import eh_transporte, iniciar_consulta
 from .conversa import conversa_prioritaria, FONTES_ACOLHIMENTO
 from .guia import GuiaId, com_guia, nome_do_guia
+from . import persona
 
 log = logging.getLogger('coleta.assistente')
 FUSO = ZoneInfo('America/Sao_Paulo')
@@ -158,6 +159,7 @@ Se a pessoa disser "peça minha localização", "usar GPS" ou equivalente, retom
 preservando se era ônibus ou rota interna. Não consulte os dois RAGs só por faltar o nome do destino nessa frase.
 GPS dentro de um prédio não determina o andar; a interface pode pedir prédio, andar e ambiente de origem.
 Não invente posição atual, coordenadas, horários, ônibus, distância ou rota. Não diga que já obteve a permissão do navegador.
+O campo conversa é lido pela pessoa: """ + persona.VOZ + """
 Leia o histórico e a última mensagem. Responda SOMENTE com um JSON, sem texto em volta:
 {"grupo09": "<pergunta completa e autônoma sobre serviços/infraestrutura/localização, ou null>",
  "grupo04": "<pergunta completa e autônoma só sobre RU/disciplinas, ou null>",
@@ -356,37 +358,8 @@ def link_rota(predio_id: str, sala_id: str | None = None) -> str:
 
 
 def fala_do_milton(partes: list[dict]) -> dict:
-    """Frase curta do Milton antes das respostas, e o humor dele.
-
-    O Milton só apresenta e liga as partes: nunca repete nem resume o conteúdo de outro
-    sistema (combinado com o mentor). Montada por regras, sem LLM, para não inventar nada.
-    """
-    achou = [p for p in partes if p.get('encontrou_base') and not p.get('indisponivel')]
-    fora = [p for p in partes if p.get('indisponivel')]
-    frases: list[str] = []
-    if any(p.get('grupo') == 'transporte' for p in partes):
-        frases.append('Abra o planejador do Google Maps para conferir o transporte até a FCTE.')
-    for p in achou:
-        resumo = p.get('resumo') or {}
-        if p.get('navegacao', {}).get('operacao') in {'proximidade', 'rota'}:
-            frases.append('Vou calcular o caminho até o destino.')
-        elif p.get('dominio') == 'mapa' and resumo.get('lugares'):
-            n, primeiro = resumo['lugares'], resumo.get('primeiro')
-            frases.append(f'Achei {n} lugares no mapa' + (f', começando por **{primeiro}**.' if primeiro else '.') if n > 1
-                          else f'Achei **{primeiro}** no mapa.' if primeiro else 'Achei no mapa.')
-            frases.append('Toque em **Me leva lá** que eu traço o caminho.')
-        elif p.get('dominio') == 'mapa' and resumo.get('predio'):
-            frases.append(f"Achei o prédio **{resumo['predio']}**. Toque em **Me leva lá** que eu traço o caminho.")
-        elif p.get('grupo') == 'grupo04':
-            frases.append('Sobre RU e disciplinas, quem responde é o **RUmo**, com os documentos oficiais da UnB:')
-        elif p.get('grupo') == 'grupo09':
-            frases.append('Encontrei isto nos documentos de serviços e infraestrutura da FCTE:')
-    for p in fora:
-        frases.append(f"O serviço **{p.get('rotulo') or 'consultado'}** está fora do ar agora"
-                      + ('; o resto eu respondi.' if achou else '. Tenta de novo daqui a pouco?'))
-    if not achou and not fora and not frases:
-        return {'fala': 'Hmm, não achei isso por aqui. Tenta pelo nome ou código da sala, ou pelo prédio?', 'humor': 'confuso'}
-    return {'fala': ' '.join(frases), 'humor': 'happy' if achou or frases and not fora else 'confuso'}
+    """Frase curta do Milton antes das respostas, e o humor dele (ver backend/persona.py)."""
+    return persona.fala(partes)
 
 
 def resposta_mapa_regras(pergunta: str, achado: dict) -> str:
@@ -399,17 +372,18 @@ def resposta_mapa_regras(pergunta: str, achado: dict) -> str:
         return (f"**{p['nome']}**{titulo}: andares {andares}; {qtd} ambientes desenhados no mapa interno. [1]"
                 if qtd else f"**{p['nome']}**{titulo} já está no mapa, mas ainda sem salas desenhadas. [1]")
     if not ambientes:
-        return NAO_ENCONTREI + ' Tente o nome da sala como está na porta, ou o código (ex.: T-004).'
+        return persona.SEM_LUGAR
     if len(ambientes) == 1:
         a = ambientes[0]
-        texto = f"**{a['nome']}** fica na {a['predio']}, {a['andar']} (código {a['id']}). [1]"
+        texto = f"**{a['nome']}** fica na {a['predio']}, {a['andar']} · {a['id']}. [1]"
     else:
-        linhas = [f"- **{a['nome']}**: {a['predio']}, {a['andar']} (código {a['id']}) [{i}]"
+        linhas = [f"- **{a['nome']}**: {a['predio']}, {a['andar']} · {a['id']} [{i}]"
                   for i, a in enumerate(ambientes, 1)]
-        extra = f' Mostrando {len(ambientes)} de {achado["total"]}.' if achado['total'] > len(ambientes) else ''
-        texto = f'Encontrei {achado["total"]} ambientes.{extra}\n' + '\n'.join(linhas)
+        # A contagem já está na fala do Milton (persona.py); aqui fica só a lista.
+        extra = f'\nE mais {achado["total"] - len(ambientes)} parecidos: me fala o andar ou o prédio que eu filtro.' if achado['total'] > len(ambientes) else ''
+        texto = '\n'.join(linhas) + extra
     if re.search(r'\b(como chego|chegar|caminho|rota)\b', normalizar(pergunta)):
-        texto += '\n\nToque em **Ver no mapa** e depois em **Como chegar** para a rota a pé.'
+        texto += '\n\nToca em **Me leva lá** que eu traço o caminho a pé.'
     return texto
 
 
@@ -423,7 +397,8 @@ def fontes_mapa(achado: dict) -> list[dict]:
             for i, a in enumerate(achado['ambientes'], 1)]
 
 
-REDATOR_MAPA = """Você é o assistente de localização do campus FCTE/UnB (Gama). Responda em português, em até 80 palavras,
+REDATOR_MAPA = persona.VOZ + """
+Você é o assistente de localização do campus FCTE/UnB (Gama). Responda em português, em até 50 palavras,
 usando SOMENTE os ambientes numerados abaixo. Cite cada um com [n]. Não invente rotas, distâncias, horários
 ou salas que não estão na lista. Se a lista não responde, diga: "Não encontrei esse ambiente nos mapas internos." """
 
@@ -494,10 +469,7 @@ def contexto_da_entrada(entrada):
     return contexto
 
 
-APRESENTACAO = ('Oi! Eu sou o **Milton**, o guia do campus FCTE. Posso dizer **onde fica** uma sala, laboratório ou banheiro '
-                'e consultar documentos sobre **biblioteca, serviços e infraestrutura** (Grupo 09), '
-                'além do **RU** e das **disciplinas** (RUmo, Grupo 04). Para **ônibus até a FCTE**, abro o planejamento no Google Maps. '
-                'Pergunte, por exemplo: “Onde fica o Lab. de Hardware?” ou “Quanto custa o almoço no RU?”.')
+APRESENTACAO = persona.APRESENTACAO
 
 
 def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=None):
@@ -583,9 +555,8 @@ def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=Non
         rotas = rotear_por_regras(pergunta)
         if pede_localizacao(entrada.mensagem) and not retomada:
             rotas = {}
-            conversa = ('Para uma rota dentro do campus, me diga o destino, por exemplo “qual o banheiro mais próximo?”, '
-                        'e depois toque em **Usar minha localização** no formulário. '
-                        'Para ônibus até a FCTE, abro o Google Maps, onde você escolhe a origem e autoriza a localização.')
+            conversa = ('Bora! Me diz pra onde você quer ir, tipo “banheiro mais perto”, '
+                        'que aí eu peço sua localização.')
         if not rotas and not conversa:
             dominio = dominio_do_complemento(pergunta, historico)
             if dominio:
@@ -606,9 +577,7 @@ def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=Non
         if not rotas:
             return {'partes': [{'grupo': 'assistente', 'rotulo': ROTULOS['assistente'],
                                 'resposta': com_guia(conversa or (APRESENTACAO if CUMPRIMENTO.match(normalizar(pergunta)) else
-                                    'Não entendi qual informação do campus você procura. '
-                                    'É sobre locais e serviços, RU e disciplinas, ou transporte? '
-                                    'Pode explicar um pouco mais?'), entrada.guia), 'encontrou_base': True, 'fontes': [], 'acoes': []}],
+                                    persona.NAO_ENTENDI), entrada.guia), 'encontrou_base': True, 'fontes': [], 'acoes': []}],
                     'milton': {'fala': '', 'humor': 'happy'},
                     'roteamento': roteamento, 'llm': llm.ativo, 'request_id': request_id,
                     'tempo_ms': int((time.monotonic() - inicio) * 1000)}

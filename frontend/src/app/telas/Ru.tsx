@@ -329,7 +329,8 @@ function CardapioCompleto({refeicao}: {refeicao: string | null}) {
           ))}
         </ul>
       )}
-      <p className="fonte">Fonte: RUmo (Grupo 04), a partir da DRU/UnB. Pode mudar sem aviso.</p>
+      <p className="t-legenda">O cardápio pode mudar sem aviso, tá?</p>
+      <p className="fonte tecnico">Fonte: RUmo (Grupo 04), a partir da DRU/UnB.</p>
       <a className="link-acao" href={dados ? `/ru?data=${dados.data}&refeicao=${dados.refeicao.id}` : '/ru'}>Ver no prato 3D</a>
     </div>
   );

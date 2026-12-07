@@ -70,20 +70,21 @@ def conversa_prioritaria(texto: str, historico: list[dict]) -> Conversa | None:
                         '**Quem você poderia chamar para conversar agora?**', 'acolhimento')
 
     if re.search(rf'\b(?:meu nome (?:nao|n) (?:e|eh)|(?:eu )?(?:nao|n) (?:sou|me chamo) (?:o |a )?(?:{NOMES}))\b', t):
-        return Conversa('Você tem razão, confundi os nomes. **Milton sou eu**, o assistente do campus. '
-                        'Não vou presumir seu nome. Como posso ajudar?')
+        # Tom da persona (docs/MILTON_PERSONA.md): amigo, alegre, frases curtas.
+        return Conversa('Opa, foi mal! Me confundi. **Milton sou eu**, seu amigo aqui do campus. '
+                        'Em que posso te ajudar?')
     if re.fullmatch(rf'(?:(?:{NOMES})[, ]+)?(?:meu nome (?:e|eh)|me chamo)\s+[a-z]+(?: [a-z]+){{0,3}}[.!]*', t):
-        return Conversa('Prazer! Eu sou o **Milton**, o assistente da FCTE. Como posso ajudar?')
+        return Conversa('Prazer! Eu sou o **Milton**. Bora explorar a FCTE? Me pergunta o que quiser.')
     if re.search(r'\b(?:qual (?:e )?(?:o )?meu nome|voce sabe meu nome)\b', t):
-        return Conversa('Não vou presumir seu nome. Eu sou o **Milton**, o assistente do campus.')
+        return Conversa('Ainda não sei, mas adoraria saber! Eu sou o **Milton**, prazer.')
     if re.fullmatch(rf'voce (?:e|eh) (?:o |a )?(?:{NOMES})[.!? ]*', t):
-        return Conversa('Sim, eu sou o **Milton**, o assistente da FCTE. Como posso ajudar?')
+        return Conversa('Sou eu! O **Milton**. Em que posso te ajudar?')
     t = re.sub(r'\s+', ' ', re.sub(rf'\b(?:{NOMES})\b', '', t)).strip(' ,.!?:;')
     if re.fullmatch(r'(?:oi|ola|bom dia|boa tarde|boa noite|opa|e ai|hey)(?:[, !.]*(?:bom dia|boa tarde|boa noite|tudo bem|como vai))?[.!? ]*', t):
-        return Conversa('Olá! Eu sou o **Milton**, seu guia na FCTE. Como posso ajudar?')
+        return Conversa('Oi, oi! Eu sou o **Milton**. Tô por aqui pra te ajudar no campus. Manda!')
     if re.fullmatch(r'(?:obrigad[oa]|muito obrigad[oa]|valeu|vlw|brigad[oa])[.!? ]*', t):
-        return Conversa('Por nada! Se precisar de algo sobre o campus, estou por aqui.')
+        return Conversa('Imagina! Precisando, é só chamar. 😄')
     if re.fullmatch(rf'(?:quem (?:e|eh) voce|qual (?:e )?(?:o )?seu nome|como voce se chama|voce (?:e|eh) (?:o |a )?(?:{NOMES}))[.!? ]*', t):
-        return Conversa('Eu sou o **Milton**, o assistente do campus FCTE/UnB Gama. '
-                        'Posso ajudar com locais, serviços, RU, disciplinas e caminhos pelo campus.')
+        return Conversa('Eu sou o **Milton**, seu amigo aqui na FCTE! '
+                        'Te ajudo a achar lugares, ver o RU, entender as disciplinas e chegar de ônibus.')
     return None

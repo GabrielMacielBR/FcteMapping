@@ -73,7 +73,7 @@ export function CardResposta({titulo, children, fonte, acao, humor = 'neutro'}: 
     <article className="card-resposta">
       <header><Milton tamanho={40} humor={humor} /><h3>{titulo}</h3></header>
       {children && <div className="card-resposta-texto">{children}</div>}
-      {fonte && <p className="fonte">Fonte: {fonte}</p>}
+      {fonte && <p className="fonte tecnico">Fonte: {fonte}</p>}
       {acao}
     </article>
   );

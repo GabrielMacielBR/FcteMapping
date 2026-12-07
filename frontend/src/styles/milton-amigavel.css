@@ -1,0 +1,41 @@
+/* Milton amigável (docs/MILTON_PERSONA.md, seções 5 e 7).
+
+   1. Modo normal × avançado: tudo que é técnico (fontes, citações [n], sistema que respondeu,
+      registro da consulta, trace) só aparece com <html data-avancado> (shared/modo.ts).
+   2. Instruções entram animadas, uma de cada vez, para a tela não "pular" cheia de coisa. */
+
+/* ---------------------------------------------------------------- 1. técnico só no avançado */
+html:not([data-avancado]) :is(.tecnico, .fonte, .as-fontes, .as-trace, .as-cita, .as-cab, .as-alerta) { display:none !important; }
+
+/* ---------------------------------------------------------------- 2. entrada animada
+   .entra: o elemento entra sozinho. .entra-escada: os filhos entram em escadinha (~60 ms). */
+@keyframes milton-entra {
+  from { opacity:0; transform:translateY(10px) scale(.97); }
+  to   { opacity:1; transform:none; }
+}
+@keyframes milton-balanca {
+  0%, 100% { rotate:0deg; }
+  30% { rotate:-6deg; }
+  60% { rotate:4deg; }
+}
+.entra,
+.entra-escada > * {
+  animation:milton-entra .42s var(--mola, cubic-bezier(.3,1.35,.5,1)) both;
+}
+.entra-escada > :nth-child(1) { animation-delay:.04s; }
+.entra-escada > :nth-child(2) { animation-delay:.10s; }
+.entra-escada > :nth-child(3) { animation-delay:.16s; }
+.entra-escada > :nth-child(4) { animation-delay:.22s; }
+.entra-escada > :nth-child(n+5) { animation-delay:.28s; }
+.entra--atraso { animation-delay:.12s; }
+/* o rostinho do Milton dá um "oi" quando o recado aparece */
+.sugestao-milton.entra .dica > :first-child { animation:milton-balanca .9s .35s ease-in-out both; transform-origin:50% 90%; }
+
+/* Respostas no chat também entram suaves (fala primeiro, cartão depois). */
+.as-msg.bot .as-respostas > * { animation:milton-entra .38s var(--mola, cubic-bezier(.3,1.35,.5,1)) both; }
+.as-msg.bot .as-respostas > :nth-child(2) { animation-delay:.12s; }
+.as-msg.bot .as-respostas > :nth-child(n+3) { animation-delay:.22s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .entra, .entra-escada > *, .as-msg.bot .as-respostas > *, .sugestao-milton.entra .dica > :first-child { animation:none !important; }
+}

@@ -11,7 +11,7 @@ import {irPara, voltar} from '../navegacao.ts';
 import {PROTOTIPO, desligarPrototipo} from '../prototipo.ts';
 import {CHAVES, gravar, ler, useGuardado} from '../armazem.ts';
 import {resumoPerfil, type PerfilRu} from './Ru.tsx';
-import {MODO_DEV, MODO_LEVE, definirModoLeve} from '../../shared/modo.ts';
+import {MODO_DEV, MODO_LEVE, definirModoLeve, definirModoAvancado, modoAvancado} from '../../shared/modo.ts';
 import {avaliacoesLocais} from '../avaliar.tsx';
 import {CHAVE_GRADE, lerGrade} from '../grade.ts';
 import {petPorId, type PetId} from '../../pets/index.ts';
@@ -131,7 +131,7 @@ function PerfilInicio() {
         {(usuario || locais.length > 0 || (PROTOTIPO && !contaDisponivel)) && <Item icone="acoes/estrela" titulo="Suas contribuições" texto={usuario ? 'O que você avaliou e o que mudou' : locais.length ? `${locais.length} ${locais.length === 1 ? 'avaliação guardada' : 'avaliações guardadas'} neste celular` : `${C.avaliacoes} avaliações · ${C.fotos} fotos · ${C.eventos} eventos`} onClick={() => irPara('perfil/contribuicoes')} />}
       </Grupo>
 
-      <Demonstracao />
+      {modoAvancado() && <Demonstracao />}
 
       <Grupo titulo="Configurações">
         {contaDisponivel && (usuario
@@ -142,6 +142,7 @@ function PerfilInicio() {
         <Item icone="sistema/tema" titulo="Tema" valor={NOME_TEMA[tema] || 'Automático'} onClick={() => setEscolherTema(true)} />
         <Item icone="sistema/voz" titulo="Respostas por voz" chave={{ligado: voz, aoMudar: setVoz}} />
         <Item icone="sistema/leve" titulo="Modo leve" texto="Menos detalhe no mapa, para celular mais fraco" chave={{ligado: leve, aoMudar: (v) => { definirModoLeve(v); setLeve(v); setTimeout(() => location.reload(), 250); }}} />
+        <ChaveAvancado />
         <Item icone="sistema/privacidade" titulo={`O que ${g.o} sabe de você`} texto="Ver, editar ou apagar" onClick={() => irPara('perfil/sabe')} />
       </Grupo>
 
@@ -168,6 +169,13 @@ function PerfilInicio() {
       </Folha>
     </div>
   );
+}
+
+/** Modo avançado: mostra fontes, sistema que respondeu e registros nas respostas do Milton. */
+function ChaveAvancado() {
+  const [ligado, setLigado] = useState(modoAvancado);
+  return <Item icone="acoes/configuracoes" titulo="Modo avançado" texto="Mostra fontes e detalhes técnicos das respostas"
+    chave={{ligado, aoMudar: (v) => { definirModoAvancado(v); setLigado(modoAvancado()); }}} />;
 }
 
 /* ---------- Demonstração: perfis de exemplo e estado do RUmo (Grupo 04, #125 e #132) ---------- */

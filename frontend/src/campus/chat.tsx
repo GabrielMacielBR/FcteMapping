@@ -14,7 +14,7 @@ import {miltonSvg, montarMilton, type Milton} from './milton.ts';
 import {EXTRAS as EXTRAS_RU, GRUPOS_DESJEJUM, GRUPOS_PRATO, NOME_GRUPO, desenharPrato, grupoDe, icone, type Item} from '../ru/prato.ts';
 import {Loja, useLoja} from './loja.ts';
 import {$} from '../shared/dom.ts';
-import {MODO_DEV} from '../shared/modo.ts';
+import {modoAvancado} from '../shared/modo.ts';
 import {guia} from '../pets/guia.ts';
 import {useGuia} from '../pets/usarGuia.ts';
 import {ORIGEM_GPS, resolverNavegacao, limparOrigemNavegacaoChat, type PlanoNavegacao, type EscolhasNavegacao, type ResolucaoNavegacao} from './navegacao_chat.ts';
@@ -80,13 +80,11 @@ interface Turno {pergunta: string; resposta: Resposta | null}
 
 const STATUS: Record<string, string> = {thinking: 'pensando…', confuso: 'hmm…', offline: 'sem internet', comemorando: 'chegamos!'};
 
+// Três sugestões só (docs/MILTON_PERSONA.md): o resto a pessoa descobre conversando.
 const SUGESTOES = [
-  'Qual ônibus pego amanhã para a FCTE?',
   'Onde fica o Lab. de Hardware?',
-  'Banheiro no térreo da UED',
   'O que tem no almoço hoje?',
-  'Quanto custa o RU?',
-  'Pré-requisitos de Testes de Software',
+  'Qual ônibus pego para a FCTE?',
 ];
 
 /* ---------- estado compartilhado com o resto da página ---------- */
@@ -276,12 +274,12 @@ function CartaoParte({p: inicial}: {p: Parte}) {
   else if (!p.encontrou_base) classes.push('sem-base');
   const sub = p.grupo === 'grupo09' ? 'Grupo 09' : p.grupo === 'grupo04' ? 'Grupo 04' : '';
   const alertas = Array.isArray(p.alertas) ? p.alertas : [];
-  const acoes = Array.isArray(p.acoes) ? p.acoes : [];
+  const acoes = (Array.isArray(p.acoes) ? p.acoes : []).slice(0, modoAvancado() ? undefined : 2);
   const registro = [p.request_id ? `Execução: ${p.request_id}` : '', p.base_version ? `Base: ${p.base_version}` : '',
     p.modelo ? `Modelo: ${p.modelo}` : '', p.backend ? `Modo: ${p.backend}` : ''].filter(Boolean).join(' · ');
   return (
     <article className={classes.filter(Boolean).join(' ')}>
-      {MODO_DEV ? (
+      {modoAvancado() ? (
         <div className="as-cab">
           <span className="as-selo">{p.rotulo || 'Assistente'}</span>
           {sub ? <span className="as-sub">{sub}</span> : null}
@@ -308,7 +306,7 @@ function CartaoParte({p: inicial}: {p: Parte}) {
         </form>
       ) : null}
       {alertas.length ? (
-        <p className="as-alerta">{`Confira na fonte: ${alertas.join(', ')} não aparece${alertas.length > 1 ? 'm' : ''} nos trechos usados.`}</p>
+        <p className="as-alerta tecnico">{`Confira na fonte: ${alertas.join(', ')} não aparece${alertas.length > 1 ? 'm' : ''} nos trechos usados.`}</p>
       ) : null}
       {acoes.length ? (
         <div className="as-acoes">
@@ -342,7 +340,7 @@ function CartaoParte({p: inicial}: {p: Parte}) {
         </details>
       ) : null}
       {p.trace ? <TraceDoRumo trace={p.trace} /> : null}
-      {MODO_DEV && (p.request_id || p.base_version) ? (
+      {modoAvancado() && (p.request_id || p.base_version) ? (
         <details className="as-fontes"><summary>Registro da consulta</summary><p>{registro}</p></details>
       ) : null}
     </article>
@@ -364,8 +362,8 @@ function MsgResposta({resposta}: {resposta: Resposta}) {
         {resposta.erro ? (semIa(resposta.erro) ? (
           // Figma 52:2967 (Milton sem IA): diz o que não dá e o que ainda funciona.
           <div className="as-sem-ia">
-            <p>Minha parte de IA está fora do ar agora. Isso eu não consigo responder.</p>
-            <div className="as-ainda"><strong>Ainda funciona:</strong><span>Achar salas e rotas · cardápio do RU · ônibus</span></div>
+            <p>Ops, minha cabecinha de IA tá cochilando agora. Essa eu não consigo responder.</p>
+            <div className="as-ainda"><strong>Ainda funciona:</strong><span>Salas e rotas · cardápio do RU · ônibus</span></div>
             <div className="as-sem-ia-acoes">
               <button type="button" onClick={() => { const c = document.querySelector<HTMLTextAreaElement>('#mensagem'); if (c) { c.value = 'Onde fica '; c.focus(); } }}>Onde fica…</button>
               <a href="/?tela=ru">Cardápio</a>
@@ -548,12 +546,12 @@ function Assistente() {
       </header>
 
       <div id="as-corpo" className="as-corpo" ref={corpo}>
-        <section id="boas-vindas" className="as-boas-vindas" aria-label="Como usar" hidden={conversando}>
+        <section id="boas-vindas" className="as-boas-vindas entra" aria-label="Como usar" hidden={conversando}>
           <div className="as-msg bot">
             <Avatar />
             <div className="as-bolha-bot">
-              <p><strong>E aí! Eu sou {g.o}.</strong> Conheço cada canto do campus: salas, laboratórios, banheiros, o RU e as disciplinas.</p>
-              <p>Pergunta do seu jeito que eu te levo até lá.</p>
+              <p><strong>E aí! Eu sou {g.o}.</strong> Conheço cada cantinho do campus.</p>
+              <p>Pergunta do seu jeito que eu te ajudo!</p>
             </div>
           </div>
         </section>
@@ -580,7 +578,7 @@ function Assistente() {
       </div>
 
       <footer className="as-rodape">
-        <div className="as-sugestoes" role="list" aria-label="Sugestões">
+        <div className="as-sugestoes entra-escada" role="list" aria-label="Sugestões">
           {SUGESTOES.map((s) => <button key={s} type="button" role="listitem" onClick={() => perguntar(s)}>{s}</button>)}
         </div>
         <form id="form" className="as-form" autoComplete="off" onSubmit={(e) => { e.preventDefault(); enviar(); }}>
