@@ -19,6 +19,9 @@ import {Icone} from '../ui/Icone.tsx';
 import {guia} from '../pets/guia.ts';
 import {useGuia} from '../pets/usarGuia.ts';
 import {ORIGEM_GPS, resolverNavegacao, limparOrigemNavegacaoChat, type PlanoNavegacao, type EscolhasNavegacao, type ResolucaoNavegacao} from './navegacao_chat.ts';
+import {duracao, interpretarPedidoDia, type Bloco, type PlanoDia, type Sugestao} from '../app/dia.ts';
+import {falaDoDia, prepararDia} from './dia_chat.ts';
+import {montarHashRota} from './rotavista.ts';
 
 const CHAVE = 'campus-fcte-chat-v1';
 const MAX_TURNOS = 30;
@@ -37,6 +40,7 @@ interface Parte {
   navegacao?: PlanoNavegacao;
   navegacao_pendente?: ResolucaoNavegacao['pendencia'];
   navegacao_escolhas?: EscolhasNavegacao;
+  dia?: PlanoDia;
 }
 // Trace do orquestrador do RUmo, resumido pelo backend (consultas_rag.resumir_trace).
 interface TraceRumo {
@@ -86,6 +90,7 @@ const SUGESTOES: {icone: string; titulo: string; texto: string; pergunta: string
   {icone: 'badges/ru', titulo: 'O que tem no almoço?', texto: 'O cardápio de hoje no prato', pergunta: 'O que tem no almoço hoje?'},
   {icone: 'abas/mapa-ativo', titulo: 'Onde fica uma sala', texto: 'Eu te levo até a porta', pergunta: 'Onde fica o Lab. de Hardware?'},
   {icone: 'badges/onibus', titulo: 'Ônibus pra FCTE', texto: 'Linhas e horários no mapa', pergunta: 'Qual ônibus pego para a FCTE?'},
+  {icone: 'sistema/grade', titulo: 'Como vai ser meu dia?', texto: 'Aulas, buracos e trajetos de amanhã', pergunta: 'Como vai ser meu dia amanhã?'},
 ];
 
 /* ---------- estado compartilhado com o resto da página ---------- */
@@ -235,6 +240,95 @@ function PratoNoChat({prato}: {prato: PratoRU}) {
   );
 }
 
+/* ---------- seu dia (app/dia.ts): aulas, trajetos, buracos e o que fazer neles ---------- */
+
+const ICONE_SUGESTAO: Record<Sugestao['tipo'], string> = {ru: '🍽️', estudo: '📚', lanche: '🥪', descanso: '🌳', evento: '🎟️'};
+const aPe = (m?: number | null) => (typeof m === 'number' ? `${m} min a pé` : '');
+const salaChave = (predio: string, sala: string) => (sala ? `${predio}/${sala}` : predio);
+
+function SugestaoDia({s, de}: {s: Sugestao; de: string}) {
+  const rota = s.lugar ? `/#${montarHashRota(de, salaChave(s.lugar.predio, s.lugar.sala))}` : s.url || '';
+  return (
+    <li className={`as-dia-sug as-dia-sug--${s.tipo}`}>
+      <span className="as-dia-sug-ico" aria-hidden="true">{ICONE_SUGESTAO[s.tipo]}</span>
+      <span className="as-dia-sug-txt"><strong>{s.titulo}</strong><small>{[s.detalhe, aPe(s.minutos)].filter(Boolean).join(' · ')}</small></span>
+      {rota ? <Link url={rota} className="as-dia-ir">{s.lugar ? 'Me leva' : 'Ver'}</Link> : null}
+    </li>
+  );
+}
+
+function DiaNoChat({plano}: {plano: PlanoDia}) {
+  const [, mes, dia] = plano.data.split('-');
+  let anterior = '';
+  const itens = plano.blocos.map((b: Bloco, i) => {
+    if (b.tipo === 'aula') {
+      anterior = salaChave(b.predio, b.sala);
+      return (
+        <li key={i} className="as-dia-aula">
+          <span className="as-dia-hora">{b.inicio}<small>{b.fim}</small></span>
+          <span className="as-dia-card"><strong>{b.nome}</strong><small>{b.local}</small></span>
+          {b.predio ? <Link url={`/#${salaChave(b.predio, b.sala)}`} className="as-dia-ir">Mapa</Link> : null}
+        </li>
+      );
+    }
+    if (b.tipo === 'trajeto') {
+      return (
+        <li key={i} className="as-dia-trajeto">
+          <span className="as-dia-hora" aria-hidden="true" />
+          <span>🚶 {typeof b.minutos === 'number' ? `${b.minutos} min` : 'Caminho'} até {b.para}</span>
+          <Link url={`/#${montarHashRota(b.origem, b.destino)}`} className="as-dia-ir">Me leva</Link>
+        </li>
+      );
+    }
+    if (b.tipo === 'buraco') {
+      const de = anterior;
+      return (
+        <li key={i} className="as-dia-buraco">
+          <span className="as-dia-hora">{b.inicio}<small>{b.fim}</small></span>
+          <div className="as-dia-card">
+            <strong>{`Buraco de ${duracao(b.minutos)}`}</strong>
+            {b.sugestoes.length ? <ul>{b.sugestoes.map((s, k) => <SugestaoDia key={k} s={s} de={de} />)}</ul> : <small>Dá uma respirada!</small>}
+          </div>
+        </li>
+      );
+    }
+    if (b.tipo === 'chegada') {
+      const primeira = plano.blocos.find((x): x is Extract<Bloco, {tipo: 'aula'}> => x.tipo === 'aula');
+      return (
+        <li key={i} className="as-dia-ponta">
+          <span className="as-dia-hora">🚌</span>
+          <span className="as-dia-card"><strong>Chegada</strong>
+            <small>{b.minutos ? `Da ${b.parada} até a 1ª aula: ${b.minutos} min a pé` : 'Chegue alguns minutos antes da 1ª aula'}</small></span>
+          <span className="as-dia-botoes">
+            <Link url={b.onibus} className="as-dia-ir">Ônibus</Link>
+            {primeira?.predio ? <Link url={`/#${montarHashRota('', salaChave(primeira.predio, primeira.sala))}`} className="as-dia-ir">Me leva</Link> : null}
+          </span>
+        </li>
+      );
+    }
+    return (
+      <li key={i} className="as-dia-ponta">
+        <span className="as-dia-hora">🏠</span>
+        <span className="as-dia-card"><strong>{`Saída às ${b.hora}`}</strong>
+          <small>{b.minutos ? `${b.minutos} min a pé até a ${b.parada}` : 'Fim das aulas'}</small></span>
+        <Link url={b.onibus} className="as-dia-ir">Ônibus</Link>
+      </li>
+    );
+  });
+  return (
+    <figure className="as-dia">
+      <figcaption>
+        <strong>{`Seu dia · ${plano.rotulo.charAt(0).toUpperCase()}${plano.rotulo.slice(1)}`}</strong>
+        <span>{`${plano.diaSemana}, ${dia}/${mes}`}</span>
+      </figcaption>
+      {plano.aulas ? <p className="as-dia-resumo">{`${plano.aulas} aula${plano.aulas > 1 ? 's' : ''}${plano.buracos ? ` · ${plano.buracos} buraco${plano.buracos > 1 ? 's' : ''}` : ' · sem buracos'}`}</p> : null}
+      {itens.length ? <ol className="as-dia-linha">{itens}</ol> : null}
+      {plano.extrasLivre.length ? <ul className="as-dia-livre">{plano.extrasLivre.map((s, k) => <SugestaoDia key={k} s={s} de="" />)}</ul> : null}
+      {plano.semGrade ? <Link url="/?tela=grade" className="u-btn u-btn--principal as-prato-btn">Enviar minha grade</Link> : null}
+    </figure>
+  );
+}
+
 async function prepararNavegacao(p: Parte, escolhas: EscolhasNavegacao = {}): Promise<Parte> {
   if (!p.navegacao || p.navegacao.operacao === 'contar') return p;
   const resultado = await resolverNavegacao(p.navegacao, escolhas);
@@ -291,6 +385,7 @@ function CartaoParte({p: inicial, fala}: {p: Parte; fala?: string}) {
       ) : null}
       {fala ? <p className="as-fala-dentro">{inline(fala, [])}</p> : null}
       {p.prato ? <PratoNoChat prato={p.prato} /> : null}
+      {p.dia ? <DiaNoChat plano={p.dia} /> : null}
       {soPrato ? null : <div className={`as-texto${longa && !inteira ? ' as-texto--curto' : ''}`}><Blocos texto={p.resposta} fontes={fontes} /></div>}
       {longa && !inteira ? <button type="button" className="as-ver-mais" onClick={() => setInteira(true)}>Ver mais</button> : null}
       {p.navegacao_pendente ? (
@@ -387,6 +482,7 @@ function MsgResposta({resposta, pergunta}: {resposta: Resposta; pergunta?: strin
 // Carregamento (docs/MILTON_PERSONA.md, humor "pensando"): um ícone do assunto com um anel pulsando,
 // a frase do Milton brilhando e trocando sozinha, e uma barrinha de progresso. Sem os três pontinhos.
 const ASSUNTOS: {re: RegExp; icone: string; frases: string[]}[] = [
+  {re: /meu dia|minha agenda|minhas aulas|tenho aula|que aulas?/i, icone: 'sistema/grade', frases: ['Abrindo sua grade…', 'Montando seu dia…', 'Calculando os trajetos…']},
   {re: /almo[cç]o|jantar|caf[eé]|card[aá]pio|\bru\b|comida|prato|refei[cç]/i, icone: 'badges/ru', frases: ['Espiando a cozinha do RU…', 'Conferindo o cardápio…', 'Hmm, tá cheirando bem…']},
   {re: /onde|sala|lab|banheiro|pr[eé]dio|andar|chegar|rota|perto/i, icone: 'abas/mapa-ativo', frases: ['Procurando no mapa…', 'Andando pelos corredores…', 'Achando o melhor caminho…']},
   {re: /[oô]nibus|bus[aã]o|brt|transporte/i, icone: 'badges/onibus', frases: ['Olhando as linhas…', 'Preparando sua viagem…']},
@@ -494,6 +590,35 @@ function Assistente() {
       setTurnos((x) => { const n = [...x, t]; salvar(n); return n; });
       fechar();
       dispatchEvent(new CustomEvent('fcte-ir', {detail: 'eventos/cartaz'}));
+      return;
+    }
+    // "Como vai ser meu dia amanhã?": o cartão é montado aqui, com a grade que fica no aparelho.
+    const pedidoDia = interpretarPedidoDia(pergunta);
+    if (pedidoDia) {
+      ocupado.current = true;
+      setPendente(pergunta);
+      humor('thinking');
+      rolarFim();
+      let plano: PlanoDia | null = null;
+      try { plano = await prepararDia(pedidoDia); } catch { plano = null; }
+      const parte: Parte = plano ? {grupo: 'assistente', rotulo: guia().nome, resposta: plano.fala, encontrou_base: true, fontes: [], dia: plano} : {};
+      const resposta: Resposta = plano ? {partes: [parte], milton: {fala: '', humor: 'happy'}} : {erro: 'Não consegui montar seu dia agora. Tente de novo.'};
+      const novos = [...turnosRef.current, {pergunta, resposta}];
+      salvar(novos);
+      setTurnos(novos);
+      setPendente(null);
+      ocupado.current = false;
+      humor(plano ? 'happy' : 'confuso', 2600);
+      rolarFim();
+      // A fala do guia vem do Gemini, com a personalidade do chat; enquanto isso vale o texto por regras.
+      if (plano && !plano.semGrade) {
+        const fala = await falaDoDia(plano);
+        if (fala) setTurnos((x) => {
+          const n = x.map((t) => (t.resposta === resposta ? {...t, resposta: {...resposta, partes: [{...parte, resposta: fala, dia: {...plano!, fala, falaIa: true}}]}} : t));
+          salvar(n);
+          return n;
+        });
+      }
       return;
     }
     ocupado.current = true;

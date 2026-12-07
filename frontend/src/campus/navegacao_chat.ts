@@ -34,6 +34,17 @@ let andarDaConversa: {predio: string; nivel: number} | undefined;
 export const ORIGEM_GPS = '__gps__';
 export function registrarNavegacaoChat(adaptador: MapaNavegacao) { mapa = adaptador; }
 export function limparOrigemNavegacaoChat() { origemDaConversa = undefined; andarDaConversa = undefined; }
+
+/** Minutos a pé entre dois pontos, sem mostrar a rota (cartão "seu dia"). null sem mapa, sem
+    caminho completo ou se o cálculo passar de `limiteMs`. */
+export async function minutosAPe(origem: Alvo, destino: Alvo, limiteMs = 6000): Promise<number | null> {
+  if (!mapa) return null;
+  const tempo = new Promise<null>((ok) => setTimeout(() => ok(null), limiteMs));
+  try {
+    const r = await Promise.race([mapa.rota(origem, destino, false), tempo]);
+    return r && !('erro' in r) && !r.semAcesso && r.linhas.length ? Math.max(1, Math.round(r.minutos)) : null;
+  } catch { return null; }
+}
 const chave = (l: LocalRag) => `${l.predio_id}/${l.ambiente_id}`;
 const alvo = (l: LocalRag): Alvo => ({tipo: 'sala', predio: l.predio_id, id: l.ambiente_id, nome: l.nome});
 const referencia = (l: LocalRag) => `**${l.nome}**, ${l.andar_nome} da ${l.predio} (${l.ambiente_id}) [${l.fonte_n}]`;

@@ -315,3 +315,30 @@ def test_chama_o_pet_pelo_nome_e_guia_desconhecido_e_recusado(chat):
         r = c.post('/api/chat', json={'mensagem': 'oi Capitu', 'guia': 'capi'}).json()
         assert 'a **Capitu**' in r['partes'][0]['resposta']
         assert c.post('/api/chat', json={'mensagem': 'oi', 'guia': 'robo'}).status_code == 422
+
+
+DIA = {'rotulo': 'amanhã', 'dia_semana': 'terça', 'aulas': [
+    {'nome': 'Cálculo 1', 'inicio': '08:00', 'fim': '09:50', 'local': 'UED · S10'},
+    {'nome': 'Estruturas de Dados', 'inicio': '12:10', 'fim': '13:50', 'local': 'UAC · I2'}],
+    'buracos': [{'inicio': '09:50', 'fim': '12:10', 'sugestoes': ['Almoço no RU', 'Estudar na biblioteca']}]}
+
+
+def test_fala_do_dia_vem_do_llm_com_o_nome_do_guia_e_so_horas_do_resumo(chat):
+    transport, chamadas = rumo_e_llm(llm_respostas=['Amanhã o Milton te espera às 8h! Das 9h50 às 12h10 dá pra almoçar no RU e estudar.'])
+    with chat(transport, chat_llm_key='sk-teste') as c:
+        r = c.post('/api/dia/fala', json={'guia': 'capi', 'dia': DIA})
+    assert r.status_code == 200 and 'Capitu' in r.json()['fala'] and '9h50' in r.json()['fala']
+    # A grade não vai inteira: só o resumo do cartão.
+    corpo = json.loads(chamadas[-1][1]) if isinstance(chamadas[-1][1], str) else chamadas[-1][1]
+    assert 'Estruturas de Dados' in json.dumps(corpo, ensure_ascii=False)
+
+
+@pytest.mark.parametrize('resposta', ['Amanhã começa às 7h30 na UED!', None])
+def test_fala_do_dia_com_hora_inventada_ou_sem_llm_fica_com_o_texto_por_regras(chat, resposta):
+    transport, _ = rumo_e_llm(llm_respostas=[resposta] if resposta else [])
+    with chat(transport, chat_llm_key='sk-teste') as c:
+        assert c.post('/api/dia/fala', json={'dia': DIA}).status_code == 204
+    with chat(transport) as c:   # sem chave de LLM
+        assert c.post('/api/dia/fala', json={'dia': DIA}).status_code == 204
+    with chat(transport, chat_llm_key='sk-teste') as c:   # resumo fora do formato
+        assert c.post('/api/dia/fala', json={'dia': {**DIA, 'aulas': [{'nome': 'x', 'inicio': '8h', 'fim': '9h'}]}}).status_code == 422

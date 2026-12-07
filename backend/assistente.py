@@ -454,6 +454,69 @@ class ChatInput(BaseModel):
     guia: GuiaId = 'bia'
 
 
+class AulaResumo(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    nome: str = Field(max_length=80)
+    inicio: str = Field(pattern=r'^\d{2}:\d{2}$')
+    fim: str = Field(pattern=r'^\d{2}:\d{2}$')
+    local: str = Field(default='', max_length=60)
+
+
+class BuracoResumo(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    inicio: str = Field(pattern=r'^\d{2}:\d{2}$')
+    fim: str = Field(pattern=r'^\d{2}:\d{2}$')
+    sugestoes: list[str] = Field(default_factory=list, max_length=5)
+
+
+class DiaResumo(BaseModel):
+    """O que o cartão "seu dia" mostra (frontend/src/app/dia.ts, resumoParaFala). A grade fica no aparelho;
+    só este resumo vem para a fala do guia."""
+    model_config = ConfigDict(extra='forbid')
+    rotulo: str = Field(max_length=20)
+    dia_semana: str = Field(max_length=10)
+    livre: bool = False
+    sem_grade: bool = False
+    aulas: list[AulaResumo] = Field(default_factory=list, max_length=12)
+    buracos: list[BuracoResumo] = Field(default_factory=list, max_length=12)
+    extras: list[str] = Field(default_factory=list, max_length=6)
+
+
+class FalaDiaInput(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    guia: GuiaId = 'bia'
+    dia: DiaResumo
+
+
+REDATOR_DIA = persona.VOZ + """
+Você escreve a fala de abertura do cartão "seu dia" do app do campus FCTE/UnB (Gama). O cartão logo abaixo
+já mostra cada aula, trajeto e sugestão: a fala não lista tudo. Em português, de 20 a 45 palavras, 1 ou 2 frases,
+com o jeito do guia. Diga como começa o dia, destaque o maior intervalo e uma ou duas ideias para ele.
+Use SOMENTE as aulas, horários, locais e sugestões do JSON; não invente horários, salas, pratos nem eventos.
+Escreva horários como 8h ou 9h50. Se não houver aula, anime a pessoa para o dia livre. Sem listas e sem títulos."""
+
+_HORA_FALA = re.compile(r'\b(\d{1,2})(?:h(\d{2})?|:(\d{2}))\b')
+
+
+def horas_permitidas(dia: DiaResumo) -> set[int]:
+    hs = {a.inicio for a in dia.aulas} | {a.fim for a in dia.aulas} | {b.inicio for b in dia.buracos} | {b.fim for b in dia.buracos}
+    return {int(h[:2]) * 60 + int(h[3:]) for h in hs}
+
+
+def fala_confere(texto: str, dia: DiaResumo) -> bool:
+    """Toda hora citada precisa estar no resumo; durações ("2h20 livres") também aparecem como hora, então
+    aceita-se também a diferença entre o fim e o início de cada intervalo."""
+    if not texto or len(texto) > 420:
+        return False
+    permitidas = horas_permitidas(dia)
+    permitidas |= {(int(b.fim[:2]) * 60 + int(b.fim[3:])) - (int(b.inicio[:2]) * 60 + int(b.inicio[3:])) for b in dia.buracos}
+    for m in _HORA_FALA.finditer(texto):
+        minutos = int(m.group(1)) * 60 + int(m.group(2) or m.group(3) or 0)
+        if minutos not in permitidas:
+            return False
+    return True
+
+
 class PerguntaInput(BaseModel):
     """Contrato comum entre os grupos (docs/visao/escopo-grupos.md do Grupo 04)."""
     model_config = ConfigDict(extra='ignore')
@@ -619,6 +682,26 @@ def registrar(app: FastAPI, settings: Settings, plantas, throttle, transport=Non
             partes.sort(key=lambda p: not p['encontrou_base'])
         return {'partes': partes, 'milton': fala_do_milton(partes), 'roteamento': roteamento, 'llm': llm.ativo, 'request_id': request_id,
                 'tempo_ms': int((time.monotonic() - inicio) * 1000)}
+
+    @app.post('/api/dia/fala')
+    async def fala_do_dia(request: Request, entrada: FalaDiaInput):
+        """Fala do guia no cartão "seu dia". Sem LLM, lenta ou com hora inventada: 204 e o app mantém o texto por regras."""
+        throttle(request, 'chat')
+        if not llm.ativo:
+            return JSONResponse(None, status_code=204)
+        nome = nome_do_guia(entrada.guia)
+        try:
+            texto = await asyncio.wait_for(llm.completar([
+                {'role': 'system', 'content': REDATOR_DIA.replace('Milton', nome)},
+                {'role': 'user', 'content': json.dumps(entrada.dia.model_dump(), ensure_ascii=False)}], 220), timeout=9)
+        except (LLMError, asyncio.TimeoutError) as exc:
+            log.info('Fala do dia sem LLM: %s', type(exc).__name__)
+            return JSONResponse(None, status_code=204)
+        texto = ' '.join(texto.replace('#', '').split())
+        if not fala_confere(texto, entrada.dia):
+            log.info('Fala do dia descartada: hora fora do resumo')
+            return JSONResponse(None, status_code=204)
+        return {'fala': com_guia(texto, entrada.guia)}
 
     @app.post('/perguntar')
     async def perguntar(request: Request, entrada: PerguntaInput):
