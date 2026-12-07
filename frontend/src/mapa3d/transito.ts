@@ -5,6 +5,7 @@
    (transito-rotas.ts). Cada faixa anda numa velocidade só, então ninguém atravessa ninguém.
    Com "movimento reduzido" ficam parados onde estão. */
 import * as THREE from 'three';
+import {alturaEm} from './relevo.ts';
 import {TIPO_ROTA} from './transito-rotas.ts';
 
 type V3 = THREE.Vector3;
@@ -65,7 +66,10 @@ export function criarTransito(cena: THREE.Scene, rotasF?: Float32Array, corredor
   const rotas: {tipo: number; r: Rota}[] = [];
   for (let i = 0; rotasF && i < rotasF.length;) {
     const n = rotasF[i], tipo = rotasF[i + 1], pts: V3[] = [];
-    for (let k = 0; k < n; k++) pts.push(new THREE.Vector3(rotasF[i + 2 + k * 3], rotasF[i + 3 + k * 3], rotasF[i + 4 + k * 3]));
+    for (let k = 0; k < n; k++) {
+      const x = rotasF[i + 2 + k * 3], z = rotasF[i + 4 + k * 3];
+      pts.push(new THREE.Vector3(x, rotasF[i + 3 + k * 3] + alturaEm(x, z), z));
+    }
     i += 2 + n * 3;
     if (n > 1) rotas.push({tipo, r: rota(pts)});
   }
@@ -99,7 +103,7 @@ export function criarTransito(cena: THREE.Scene, rotasF?: Float32Array, corredor
   if (corredorF && corredorF.length > 5) {
     terminal = corredorF[0];
     const pts: V3[] = [];
-    for (let i = 1; i < corredorF.length; i += 2) pts.push(new THREE.Vector3(corredorF[i], .1, corredorF[i + 1]));
+    for (let i = 1; i < corredorF.length; i += 2) pts.push(new THREE.Vector3(corredorF[i], .1 + alturaEm(corredorF[i], corredorF[i + 1]), corredorF[i + 1]));
     corredor = rota(pts);
     const r = corredor;
     // dois por sentido, em pontos opostos do corredor

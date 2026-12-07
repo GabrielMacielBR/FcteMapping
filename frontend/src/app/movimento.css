@@ -104,6 +104,54 @@ html[data-vt=voltar]::view-transition-new(tela) { animation-name:vt-vem-esq; ani
 .tres-predio:not([hidden]), .tres-sala:not([hidden]), .tres-eu, .tres-ponto-rota { animation:etiqueta-entra .4s var(--mola) both; }
 @keyframes etiqueta-entra { from { opacity:0; scale:.6; } }
 
+/* ---------------------------------------------------------------- seletores (movimento.ts)
+   Um fundo só desliza até a opção escolhida; o botão ativo fica transparente por cima dele. */
+.segmentado.com-pilula { position:relative; }
+.com-pilula { isolation:isolate; }
+.com-pilula > button { position:relative; z-index:1; }
+.com-pilula::before {
+  content:""; position:absolute; z-index:0; left:0; top:0; box-sizing:border-box; pointer-events:none;
+  width:var(--pil-w); height:var(--pil-h); border-radius:var(--pil-raio, 12px);
+  transform:translate(var(--pil-x), var(--pil-y));
+  background:var(--cor-fundo-superficie); border:1px solid var(--cor-borda-suave); box-shadow:0 4px 14px rgb(74 51 38 / .08);
+}
+.pilula-pronta::before { transition:transform .42s var(--mola), width .42s var(--mola), height .3s var(--curva), background-color .25s; }
+.pagina--folha .segmentado.com-pilula::before, .disc-tabs.com-pilula::before,
+.segmentado--pilula.com-pilula::before, .prato-modo.com-pilula::before { background:var(--cor-acao-fundo); border-color:transparent; box-shadow:none; }
+.com-pilula > button.ativo, .com-pilula > button[aria-checked="true"], .com-pilula > button[aria-selected="true"] {
+  background:transparent !important; border-color:transparent !important; box-shadow:none !important;
+}
+.com-pilula > button { transition-property:scale, color; }
+
+/* ---------------------------------------------------------------- escolher
+   O que acabou de ser escolhido dá um pulinho (opções, rostos, chips, "Vou", cartas, estrelas). */
+:where(.opcao--ativa, .rostos button.ativo, .chip--ativo, .grade-tiles [aria-checked="true"], .lista-opcoes [aria-checked="true"],
+  .grupo-lista [aria-checked="true"], button[aria-pressed="true"]:not(.aba)) { animation:escolhe-pop .38s var(--mola); }
+.rostos button.ativo .milton { animation:rosto-pula .5s var(--mola); }
+.estrelas--editar .icone:not(.apagada) { animation:estrela-acende .36s var(--mola) both; }
+.estrelas--editar button:nth-child(2) .icone:not(.apagada) { animation-delay:.03s; }
+.estrelas--editar button:nth-child(3) .icone:not(.apagada) { animation-delay:.06s; }
+.estrelas--editar button:nth-child(4) .icone:not(.apagada) { animation-delay:.09s; }
+.estrelas--editar button:nth-child(5) .icone:not(.apagada) { animation-delay:.12s; }
+.estrelas--editar .icone { transition:opacity .2s, filter .2s; }
+@keyframes escolhe-pop { 40% { scale:1.035; } }
+@keyframes rosto-pula { 0% { transform:translateY(0) scale(1); } 45% { transform:translateY(-6px) scale(1.12); } }
+@keyframes estrela-acende { 0% { transform:scale(.6) rotate(-20deg); } 60% { transform:scale(1.2) rotate(6deg); } }
+/* chaves (liga/desliga): a bolinha estica um pouco no meio do caminho */
+.chave::after { transition:translate .32s var(--mola), width .18s var(--curva); }
+.chave:active::after { width:26px; }
+.chave:checked:active::after { translate:12px 0; }
+
+/* ---------------------------------------------------------------- abrir detalhes (fontes do chat, "mais") */
+details > summary::before { display:inline-block; transition:rotate .25s var(--mola); }
+details[open] > summary::before { rotate:90deg; }
+details[open] > :not(summary) { animation:conteudo-entra .24s var(--curva) both; }
+
+/* ---------------------------------------------------------------- imagens (movimento.ts)
+   Fotos e cartazes que ainda estão baixando surgem com um fade quando chegam. */
+img { transition:opacity .3s var(--curva); }
+img.img-chegando { opacity:0; }
+
 /* ---------------------------------------------------------------- menos movimento */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration:.01ms !important; animation-delay:0s !important; transition-duration:.01ms !important; }

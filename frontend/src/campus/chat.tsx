@@ -33,6 +33,7 @@ interface Parte {
   fontes?: Fonte[]; alertas?: string[]; acoes?: {url: string; rotulo: string}[];
   request_id?: string; base_version?: string; modelo?: string; backend?: string;
   prato?: PratoRU;
+  pergunta?: string;   // a subpergunta que o backend mandou para este grupo
   trace?: TraceRumo;
   navegacao?: PlanoNavegacao;
   navegacao_pendente?: ResolucaoNavegacao['pendencia'];
@@ -242,11 +243,15 @@ async function prepararNavegacao(p: Parte, escolhas: EscolhasNavegacao = {}): Pr
     navegacao_pendente: resultado.pendencia, navegacao_escolhas: escolhas};
 }
 
+const PERGUNTA_ESPECIFICA_RU = /vegan|vegetarian|leve|lactose|gl[uú]ten|alerg|carne|frango|peixe|su[ií]n|porco|calori|prote[ií]n|sobremesa|doce|fruta|saud[aá]vel|dieta|pre[cç]o|cust|valor|hor[aá]rio|abre|fecha|sem\s/i;
+
 function CartaoParte({p: inicial, fala}: {p: Parte; fala?: string}) {
   const [p, setParte] = useState(inicial);
   const [escolha, setEscolha] = useState('');
   const [calculando, setCalculando] = useState(false);
-  const soPrato = !modoAvancado() && Boolean(inicial.prato?.itens?.length);
+  // "O que tem no almoço?": o prato basta. Pergunta com filtro (vegana, mais leve, sem carne,
+  // preço...) precisa do texto do RUmo, senão a resposta some e só fica o cardápio.
+  const soPrato = !modoAvancado() && Boolean(inicial.prato?.itens?.length) && !PERGUNTA_ESPECIFICA_RU.test(inicial.pergunta || '');
   const longa = !soPrato && !modoAvancado() && String(inicial.resposta || '').length > 160;
   const [inteira, setInteira] = useState(false);
   const [usandoGps, setUsandoGps] = useState(false);
@@ -528,7 +533,9 @@ function Assistente() {
     jaAberto.current = true;
     if (topo.current) animar(`milton-topo-${g.id}`, topo.current, {profundidade: 6});
     rolarFim();
-    if (focar) caixa.current?.focus({preventScroll: true});
+    // No celular não abre o teclado sozinho: ele cobre metade da tela e esconde os atalhos.
+    // O teclado sobe quando a pessoa toca no campo.
+    if (focar && !matchMedia('(pointer: coarse)').matches) caixa.current?.focus({preventScroll: true});
     if (estadoCarregado.current) return;
     (async () => {
       try {
@@ -655,10 +662,17 @@ function humor(h: string, ms?: number): void {
   dispatchEvent(new CustomEvent('milton-humor', {detail: h}));
 }
 
-// Sem internet, o Milton fica "offline" (cinza e quieto) até a conexão voltar.
-addEventListener('offline', () => humor('offline'));
+// Sem internet, o Milton fica "offline" (cinza e quieto) até a conexão voltar. navigator.onLine
+// mente no Safari do iOS (diz offline com Wi-Fi ligado), então confirma com /ping, que o service
+// worker não serve do cache, antes de deixar o Milton cinza (mesma regra do AvisoOffline).
+async function conferirRede(): Promise<void> {
+  if (navigator.onLine) return;
+  const ok = await fetch('/ping', {cache: 'no-store', signal: AbortSignal.timeout(5000)}).then((r) => r.ok, () => false);
+  if (!ok) humor('offline');
+}
+addEventListener('offline', () => void conferirRede());
 addEventListener('online', () => humor('idle'));
-if (!navigator.onLine) humor('offline');
+void conferirRede();
 
 /* ---------- abrir e fechar ---------- */
 

@@ -223,6 +223,10 @@ html:root .as-painel .as-corpo { padding-left:var(--margem, 16px) !important; pa
 .as-inicio-titulo { margin:10px 0 0; font:600 22px/28px var(--fonte-titulo); color:var(--ch-texto); }
 .as-inicio-texto { margin:0 0 14px; font:400 14px/20px var(--fonte); color:var(--ch-suave); }
 .as-inicio-sugestoes { display:grid; gap:8px; width:100%; }
+/* Teclado aberto (teclado.js): sobra pouca tela, então a abertura encolhe e os atalhos ficam à vista. */
+body.teclado-aberto .as-inicio { padding:4px 0; }
+body.teclado-aberto .as-inicio-milton, body.teclado-aberto .as-inicio-texto { display:none; }
+body.teclado-aberto .as-inicio-titulo { margin:0 0 6px; font-size:18px; line-height:24px; }
 .as-inicio-sugestoes button {
   display:flex; align-items:center; gap:14px; width:100%; padding:12px 14px; border:1px solid var(--ch-linha); border-radius:20px;
   background:var(--ch-cartao); color:var(--ch-texto); text-align:left; cursor:pointer;

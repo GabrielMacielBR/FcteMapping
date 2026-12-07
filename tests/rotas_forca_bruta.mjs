@@ -29,6 +29,7 @@ const {criarMotor} = await import(pathToFileURL(motorArq).href);
 
 const campus = ler('frontend/public/assets/data/campus.geojson');
 const chao = ler('frontend/public/assets/data/chao.geojson');
+const OBRAS_INTERDITADAS = chao.features.filter((f) => f.properties.tipo === 'area_obra' && f.properties.interditada).length;
 const plantas = new Map();
 for (const item of ler('config/plantas/predios.json').predios) {
   if (!item.geojson) continue;
@@ -200,6 +201,8 @@ function obstaculoEm(q, ignorar) {
 
 function conferir(caso, r) {
   const falhas = [];
+  // Ponta dentro de canteiro interditado (config/campus_obras.json): recusar é o certo.
+  if (r.erro && r.detalhe === 'obra' && OBRAS_INTERDITADAS > 0) return {falhas, paredes: 0, salas: 0, fechada: true};
   if (r.erro) { falhas.push({tipo: 'erro', msg: r.erro}); return {falhas, paredes: 0, salas: 0}; }
   const passos = r.passos.map((p) => p.texto);
   if (!passos[0]?.startsWith('Saia')) falhas.push({tipo: 'instrucao', msg: `começa com "${passos[0]}"`});

@@ -191,7 +191,7 @@ body[data-mapa-encoberto] :is(.cl-chuva, .cl-neblina, .cl-clarao) { visibility:h
 .tile-info { display:grid; gap:0; padding:9px 11px; border-radius:16px; background:var(--cor-fundo-superficie); border:1px solid var(--cor-borda-suave); color:var(--cor-texto-primario); text-align:left; font:inherit; cursor:default; }
 button.tile-info { cursor:pointer; }
 .tile-info small { font:400 12px/16px var(--fonte); color:var(--cor-texto-secundario); }
-.tile-info strong { font:600 15px/20px var(--fonte-titulo); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tile-info strong { font:600 15px/20px var(--fonte-titulo); overflow-wrap:anywhere; }
 .cardapio { list-style:none; margin:0; padding:0; border-radius:20px; background:var(--cor-fundo-superficie); border:1px solid var(--cor-borda-suave); overflow:hidden; }
 .cardapio-item { display:flex; gap:12px; align-items:center; padding:10px 16px; }
 .cardapio-item + .cardapio-item { border-top:1px solid var(--cor-borda-suave); }
@@ -611,7 +611,13 @@ body.sem-internet .cp-fabs, body.sem-internet .cl-chip { display:none !important
 
 /* grade: editar aula */
 .campo-rotulo { display:grid; gap:6px; font:600 13px/18px var(--fonte-titulo); color:var(--cor-texto-secundario); }
-.campos-dupla { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.campos-dupla { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:10px; }
+.campos-dupla > .campo-rotulo { min-width:0; }
+.campos-dupla .campo { box-sizing:border-box; width:100%; min-width:0; }
+/* Safari do iOS: hora/data nativas têm largura mínima própria e passam da coluna (estouravam a
+   folha "Nova aula"); sem a aparência nativa elas obedecem ao width. O seletor continua nativo. */
+.campo[type="time"], .campo[type="date"] { -webkit-appearance:none; appearance:none; display:block; min-width:0; max-width:100%; }
+.campo[type="time"]::-webkit-date-and-time-value, .campo[type="date"]::-webkit-date-and-time-value { text-align:center; }
 .sugestoes-sala { list-style:none; margin:-4px 0 0; padding:0; display:grid; gap:4px; }
 .sugestoes-sala button { width:100%; display:grid; text-align:left; padding:8px 12px; border-radius:12px; border:1px solid var(--cor-borda-suave); background:var(--cor-fundo-sutil); color:var(--cor-texto-primario); cursor:pointer; }
 .sugestoes-sala small { color:var(--cor-texto-secundario); font:400 12px/16px var(--fonte); }
@@ -729,8 +735,11 @@ body:has(.barra-abas--cinco) .mi-fab-area { display:none !important; }
 .prato-modo button[aria-checked=true] { background:var(--cor-acao-fundo); color:var(--cor-acao-texto); }
 
 /* aba do chat com o pet escolhido: apagadinho como os ícones inativos, colorido quando aberta */
-.aba-pet { display:grid; place-items:center; width:28px; height:28px; filter:saturate(.35); opacity:.85; transition:filter .2s, opacity .2s; }
-.aba-pet--ativo, .aba.ativa .aba-pet { filter:none; opacity:1; }
+/* Mesma borda creme (#F2EAD8, ~2.7px) que os ícones das outras abas têm no SVG: drop-shadows
+   sem desfoque em volta da silhueta do pet. */
+.aba-pet { --borda-aba:drop-shadow(1.4px 0 0 #F2EAD8) drop-shadow(-1.4px 0 0 #F2EAD8) drop-shadow(0 1.4px 0 #F2EAD8) drop-shadow(0 -1.4px 0 #F2EAD8);
+  display:grid; place-items:center; width:28px; height:28px; filter:saturate(.35) var(--borda-aba); opacity:.85; transition:filter .2s, opacity .2s; }
+.aba-pet--ativo, .aba.ativa .aba-pet { filter:var(--borda-aba); opacity:1; }
 .aba-pet .milton { pointer-events:none; }
 
 /* cartão do pet no Perfil no tema escuro: fundo do tema com um toque da cor do pet, texto claro */

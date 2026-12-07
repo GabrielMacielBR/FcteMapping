@@ -225,87 +225,6 @@ function prisma(m: Malha, linhas: number[], poligono: Anel[], base: number, topo
   }
 }
 
-/* ---------------------------------------------------------------- sala aberta (2.5D) */
-// Sala por dentro como maquete: piso na cor da sala e paredes baixas com espessura, sem teto,
-// para ver o interior de cima. As portas abrem um vão na parede.
-const PAREDE_SALA = 1.3, ESPESSURA_PAREDE = .16;
-type Vao = {x: number; z: number; raio: number};
-
-function vaosDasPortas(portas: Feicao[]): Vao[] {
-  const vaos: Vao[] = [];
-  for (const f of portas) for (const pol of aneis(f.geometry)) {
-    const pts = pol[0].map(paraLocal);
-    const xs = pts.map(p => p[0]), zs = pts.map(p => p[1]);
-    const x = (Math.min(...xs) + Math.max(...xs)) / 2, z = (Math.min(...zs) + Math.max(...zs)) / 2;
-    // meia largura da porta: a maior dimensão do retângulo dela, com folga mínima de 45 cm
-    const raio = Math.max(.45, Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) / 2);
-    vaos.push({x, z, raio});
-  }
-  return vaos;
-}
-
-/** Trechos [t0, t1] (0..1) da aresta que ficam de pé, tirando os vãos das portas encostadas nela. */
-function trechosDaParede(x1: number, z1: number, x2: number, z2: number, vaos: Vao[]): [number, number][] {
-  const dx = x2 - x1, dz = z2 - z1, len = Math.hypot(dx, dz);
-  if (len < .05) return [];
-  const cortes: [number, number][] = [];
-  for (const v of vaos) {
-    const t = ((v.x - x1) * dx + (v.z - z1) * dz) / (len * len);
-    if (t < -.1 || t > 1.1) continue;
-    const dist = Math.abs((v.x - x1) * dz - (v.z - z1) * dx) / len;
-    if (dist > .6) continue;
-    cortes.push([t - v.raio / len, t + v.raio / len]);
-  }
-  cortes.sort((a, b) => a[0] - b[0]);
-  const trechos: [number, number][] = [];
-  let ini = 0;
-  for (const [a, b] of cortes) { if (a > ini) trechos.push([ini, Math.min(a, 1)]); ini = Math.max(ini, b); }
-  if (ini < 1) trechos.push([ini, 1]);
-  return trechos.filter(([a, b]) => (b - a) * len > .08);
-}
-
-function salaAberta(m: Malha, poligono: Anel[], base: number, topo: number, cor: string, id: number, vaos: Vao[]) {
-  const corPiso = pintado(cor, .12), corParede = pintado(cor, .3), corTopo = pintado(cor, -.12);
-  plano(m, poligono, base + .03, corPiso, id);
-  const alto = base + Math.min(PAREDE_SALA, topo - base);
-  for (const [k, anel] of poligono.entries()) {
-    const pts = anel.map(paraLocal);
-    if (pts.length > 1 && pts[0][0] === pts.at(-1)![0] && pts[0][1] === pts.at(-1)![1]) pts.pop();
-    const n = pts.length;
-    if (n < 3) continue;
-    let area = 0;
-    for (let i = 0; i < n; i++) { const [a, b] = pts[i], [c, d] = pts[(i + 1) % n]; area += a * d - c * b; }
-    const s = ((area > 0) === (k === 0)) ? -1 : 1;   // -1: normal de fora para dentro
-    for (let i = 0; i < n; i++) {
-      const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % n];
-      const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz) || 1;
-      const nx = (dz / len) * s, nz = (-dx / len) * s;      // aponta para dentro da sala
-      for (const [t0, t1] of trechosDaParede(ax, az, bx, bz, vaos)) {
-        const x1 = ax + dx * t0, z1 = az + dz * t0, x2 = ax + dx * t1, z2 = az + dz * t1;
-        const ix1 = x1 + nx * ESPESSURA_PAREDE, iz1 = z1 + nz * ESPESSURA_PAREDE, ix2 = x2 + nx * ESPESSURA_PAREDE, iz2 = z2 + nz * ESPESSURA_PAREDE;
-        const caixa = (p: [number, number][], nrm: [number, number, number]) => {
-          const embaixo: [number, number, number] = [corParede[0] * .86, corParede[1] * .86, corParede[2] * .9];
-          const a = m.vert(p[0][0], base, p[0][1], nrm, embaixo, id), b = m.vert(p[1][0], base, p[1][1], nrm, embaixo, id);
-          const c = m.vert(p[1][0], alto, p[1][1], nrm, corParede, id), d = m.vert(p[0][0], alto, p[0][1], nrm, corParede, id);
-          m.idx.push(a, c, b, a, d, c, a, b, c, a, c, d);   // dupla face: vista de dentro e de fora
-        };
-        caixa([[x1, z1], [x2, z2]], [-nx, 0, -nz]);
-        caixa([[ix1, iz1], [ix2, iz2]], [nx, 0, nz]);
-        caixa([[x1, z1], [ix1, iz1]], [-dz / len, 0, dx / len]);
-        caixa([[x2, z2], [ix2, iz2]], [dz / len, 0, -dx / len]);
-        // tampo da parede, um tom mais escuro: desenha o contorno da sala vista de cima
-        const q = [m.vert(x1, alto, z1, [0, 1, 0], corTopo, id), m.vert(x2, alto, z2, [0, 1, 0], corTopo, id),
-          m.vert(ix2, alto, iz2, [0, 1, 0], corTopo, id), m.vert(ix1, alto, iz1, [0, 1, 0], corTopo, id)];
-        m.idx.push(q[0], q[1], q[2], q[0], q[2], q[3], q[0], q[2], q[1], q[0], q[3], q[2]);
-      }
-    }
-  }
-}
-
-/** Sala que vira maquete aberta: bloco de sala comum, sem altura própria na planta. */
-const salaVazada = (p: Record<string, unknown>, altura: number) =>
-  p.altura_m == null && p.base_m == null && altura >= 2 && p.categoria !== 'elevador';
-
 /** Prisma com altura própria em cada canto (bases[i], topos[i]): rampas e taludes do viaduto
     sobem e descem inclinados, sem os degraus de um prisma por trecho. Só anel simples. */
 function prismaInclinado(m: Malha, linhas: number[], anel: Anel, bases: number[], topos: number[], corParede: [number, number, number],
@@ -368,11 +287,10 @@ async function carregarInterior(id: string) {
       const p = f.properties, info = infoDe(p);
       return {codigo: String(p.id), nome: String(p.nome || p.id), nomeado: !!p.nomeado,
         centro: p.rotulo as LngLat || centroAnel(aneis(f.geometry)[0][0]),
-        altura: piso + (salaVazada(p, info.altura) ? PAREDE_SALA : Number(p.rampa_id ? .2 : p.altura_m ?? info.altura)), area: Number(p.area_m2),
+        altura: piso + Number(p.rampa_id ? .2 : p.altura_m ?? info.altura), area: Number(p.area_m2),
         categoria: info.um, icone: info.icone, cor: info.cor};
     });
     const ids = new Map(ambientes.map((f, i) => [f.properties.id, i + 1]));
-    const vaos = vaosDasPortas(features.filter(f => f.properties.tipo === 'porta'));
     const rampas = new Map(ambientes.filter(f => f.properties.rampa_id).map(f => [f.properties.rampa_id, ids.get(f.properties.id)!]));
     for (const f of features) {
       const p = f.properties, info = infoDe(p);
@@ -384,11 +302,6 @@ async function carregarInterior(id: string) {
           base = nivel === 0 ? 0 : laje; topo = piso + Number(p.altura_m ?? 0); tinta = '#d9dde3'; break;
         case 'ambiente':
           if (p.rampa_id || p.modelo_id) continue;
-          if (salaVazada(p, info.altura)) {
-            salaAberta(m, aneis(f.geometry)[0] ? aneis(f.geometry)[0] : [], piso, piso + info.altura, String(p.cor_hex ?? info.cor), ids.get(p.id)!, vaos);
-            for (const pol of aneis(f.geometry).slice(1)) salaAberta(m, pol, piso, piso + info.altura, String(p.cor_hex ?? info.cor), ids.get(p.id)!, vaos);
-            continue;
-          }
           base += Number(p.base_m ?? 0); topo = piso + Number(p.altura_m ?? info.altura);
           tinta = String(p.cor_hex ?? info.cor); sala = ids.get(p.id)!; break;
         case 'porta':
@@ -416,6 +329,7 @@ async function carregarInterior(id: string) {
 /* Corredor do BRT (satélite): faixas de concreto cinza-claro no canteiro central, diferentes do
    asfalto das pistas, com o terminal do BRT Gama no meio (plataforma e cobertura branca). */
 const COR_CONCRETO = '#cfccc4', COR_PLATAFORMA = '#e4e0d6', COR_COBERTURA = '#f6f4ee', MEIA_CORREDOR = 8;
+const MEIO_CANTEIRO = 1.2;   // meia largura do canteiro central entre as faixas do BRT
 function desenharCorredor(solo: Malha, marcas: Malha, predios: Malha, linhas: number[], eixo: [number, number][], terminal: number): LngLat[][] {
   if (eixo.length < 2) return [];
   const aneis: LngLat[][] = [];
@@ -433,9 +347,13 @@ function desenharCorredor(solo: Malha, marcas: Malha, predios: Malha, linhas: nu
     const anel = [lado(i - 1, MEIA_CORREDOR), lado(i, MEIA_CORREDOR), lado(i, -MEIA_CORREDOR), lado(i - 1, -MEIA_CORREDOR)];
     aneis.push(anel as LngLat[]);
     plano(solo, [anel.map(ll)], .1, concreto);
-    // tracejado no meio (fora do terminal) e as bordas contínuas
+    // canteiro central entre as duas faixas exclusivas (grama com meio-fio), como no satélite;
+    // no terminal a plataforma fica no lugar dele
     const noTerminal = terminal >= 0 && Math.abs(s[i] - terminal) < 62;
-    if (!noTerminal && Math.floor(s[i] / 6) % 2 === 0) plano(marcas, [[lado(i - 1, .12), lado(i, .12), lado(i, -.12), lado(i - 1, -.12)].map(ll)], .13, branca);
+    if (!noTerminal) {
+      prisma(solo, [], [[lado(i - 1, MEIO_CANTEIRO), lado(i, MEIO_CANTEIRO), lado(i, -MEIO_CANTEIRO), lado(i - 1, -MEIO_CANTEIRO)].map(ll)],
+        0, .28, rgb('#b9b3a6'), rgb(COR_CHAO.grama), 0, false);
+    }
     for (const o of [MEIA_CORREDOR - .4, -(MEIA_CORREDOR - .4)]) plano(marcas, [[lado(i - 1, o + .12), lado(i, o + .12), lado(i, o - .12), lado(i - 1, o - .12)].map(ll)], .13, branca);
   }
   if (terminal >= 0) {
@@ -562,8 +480,11 @@ self.onmessage = async ({data}) => {
     const grande = topo - base >= 1.2;
     // Vidraças acendem à noite; as peças claras das luminárias dos pátios viram lâmpada.
     const parte = String(p.parte);
+    // 3: fachada lisa do corpo do prédio; o shader desenha as janelas (cena.ts), já que a maioria
+    // dos prédios não tem as vidraças modeladas e ficava um bloco preto à noite.
     predios.brilho = ['janela', 'vidro', 'entrada-vidro', 'entrada-porta-vidro'].includes(parte) ? 1
-      : parte === 'detalhe' && (p.cor_hex === '#d9dcd8' || p.cor_hex === '#f6f3e8') ? 2 : 0;
+      : parte === 'detalhe' && (p.cor_hex === '#d9dcd8' || p.cor_hex === '#f6f3e8') ? 2
+      : ['corpo', 'conteiner', 'torre', 'parede'].includes(parte) && grande ? 3 : 0;
     for (const pol of aneis(f.geometry)) prisma(predios, linhas, pol, base, topo, cor, [cor[0] * 1.04, cor[1] * 1.03, cor[2] * 1.0], id, grande);
     predios.brilho = 0;
   }
@@ -573,7 +494,9 @@ self.onmessage = async ({data}) => {
     if (p.tipo !== 'predio' || comExterior.has(chave)) continue;
     registrar(chave);
     const id = idPredio(chave, String(p.nome || chave));
+    predios.brilho = 3;
     for (const pol of aneis(f.geometry)) prisma(predios, linhas, pol, 0, Number(p.altura) || 6, pintado('#e3d5bb', .1), pintado('#c9b48f', .1), id, true);
+    predios.brilho = 0;
   }
   registrar('');
   for (const f of viaduto?.features || []) {

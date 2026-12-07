@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {alturaEm} from './relevo.ts';
 import {tipoDoPredio} from '../campus/predios_icones.ts';
 import {paraLocal, type LngLat} from './geo.ts';
 import {contem, type Edificio} from './plantas.ts';
@@ -96,7 +97,7 @@ export function interiores(container: HTMLElement, edificios: Edificio[], voar: 
     el.append(document.createTextNode(edificio ? r.nome.split(' - ')[0] : r.nome));
     camada.append(el);
     const [x, z] = paraLocal(r.centro);
-    return {el, pos: new THREE.Vector3(x, r.altura + .5, z), id: edificio?.id, ref: r};
+    return {el, pos: new THREE.Vector3(x, r.altura + .5 + alturaEm(x, z), z), id: edificio?.id, ref: r};
   }
   const predios = edificios.map(e => marca(e, e));
   let salas: ReturnType<typeof marca>[] = [], ativo = '';

@@ -851,7 +851,8 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
     if (!rota) return;
     const {origem, destino, acessivel} = rota;
     rota.resultado = null;
-    for (const id of ['r-resumo', 'r-acoes', 'r-erro', 'r-milton']) $(id).hidden = true;
+    // 'r-ver-passos' também: senão o link da rota anterior fica na tela junto com o erro.
+    for (const id of ['r-resumo', 'r-acoes', 'r-erro', 'r-milton', 'r-ver-passos']) $(id).hidden = true;
     $('r-passos').replaceChildren();
     if (!origem || !destino) { mapa.rota(null); $('r-calculando').hidden = true; return; }
     $('r-calculando').hidden = false;
@@ -859,7 +860,9 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
       if (minha !== vez || !rota) return;
       $('r-calculando').hidden = true;
       if (!res || 'erro' in res || !res.linhas?.length) {
-        $('r-erro').textContent = `${(res && 'erro' in res && res.erro) || 'Não consegui calcular essa rota.'} Tente outro ponto de partida ou pergunte ${guia().ao}.`;
+        // Canteiro interditado: trocar a partida não resolve, a mensagem do motor já basta.
+        const obra = Boolean(res && 'erro' in res && (res as {detalhe?: string}).detalhe === 'obra');
+        $('r-erro').textContent = `${(res && 'erro' in res && res.erro) || 'Não consegui calcular essa rota.'}${obra ? '' : ` Tente outro ponto de partida ou pergunte ${guia().ao}.`}`;
         $('r-erro').hidden = false;
         mapa.rota(null);
         return;
