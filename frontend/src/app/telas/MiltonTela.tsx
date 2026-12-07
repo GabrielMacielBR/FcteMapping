@@ -6,6 +6,7 @@
 import {useEffect, useRef, useState} from 'react';
 import {Botao, BotaoRedondo, CaixaMilton, Chip, Milton} from '../../ui/componentes.tsx';
 import {Icone} from '../../ui/Icone.tsx';
+import {useGuia} from '../../pets/usarGuia.ts';
 import {GRUPOS_PRATO, grupoDe, type Item} from '../../ru/prato.ts';
 import {EVENTOS, ONIBUS} from '../dados.ts';
 import {abrirNoMapa, irPara, voltar} from '../navegacao.ts';
@@ -100,13 +101,14 @@ export function SemIa() {
 
 /** O cartão que o Milton puxa sozinho (RUmo /proativo): um só, com fonte, dispensável até amanhã. */
 function CartaoDoMilton() {
+  const guia = useGuia();
   const [cartao, setCartao] = useState<CartaoProativo | null>(null);
   useEffect(() => { let vivo = true; void cartaoProativo().then((c) => { if (vivo) setCartao(c); }); return () => { vivo = false; }; }, []);
   if (!cartao) return null;
   const tela = telaDaAcao(cartao.acao_sugerida?.rota);
   const fechar = () => { dispensarCartao(cartao.chave_dispensa); setCartao(null); };
   return (
-    <section className="sugestao-milton entra" aria-label="Recado do Milton">
+    <section className="sugestao-milton entra" aria-label={`Recado ${guia.do}`}>
       <div className="dica"><Milton tamanho={28} seguir={false} /><p><strong>{cartao.titulo}</strong><br />{recadoCurto(cartao.mensagem)}</p></div>
       {fonteCurta(cartao) && <p className="fonte tecnico">{`Fonte: ${fonteCurta(cartao)}`}</p>}
       <div className="botoes-linha">

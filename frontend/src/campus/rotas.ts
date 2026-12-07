@@ -1058,6 +1058,12 @@ export function criarMotor(campus: Colecao, plantas: Map<string, Planta>, chao: 
     if ('erro' in pa && pa.erro) return {erro: pa.erro};
     if ('erro' in pb && pb.erro) return {erro: pb.erro};
     const a = pa as Ponta, b = pb as Ponta;
+    // Ponta dentro de canteiro interditado (config/campus_obras.json): o motor não acharia
+    // caminho de qualquer jeito; diz o motivo em vez de "não há caminho conhecido".
+    for (const [p, sentido] of [[a, 'a partir de lá'], [b, 'até lá']] as const) {
+      const obra = obraEm(p.ponto);
+      if (obra) return {erro: `${p.nome} está numa área fechada para obras (${obra.properties.nome || 'canteiro'}). Não dá para traçar rota ${sentido} agora.`, detalhe: 'obra'};
+    }
     const terreo = gradeTerreo(acessivel);
     // Mesmo andar de cima do mesmo prédio: direto (se o andar não for dividido).
     if (a.andar > 0 && b.predio === a.predio && b.andar === a.andar) {
@@ -1404,6 +1410,11 @@ export function criarMotor(campus: Colecao, plantas: Map<string, Planta>, chao: 
   }
 
   const centroDe = (f: Feicao): LngLat => (typeof f.properties.rotulo === 'string' ? JSON.parse(f.properties.rotulo) : f.properties.rotulo);
+
+  const obrasInterditadas = (chao?.features || []).filter((f) => f.properties.tipo === 'area_obra' && f.properties.interditada && f.geometry.type === 'Polygon');
+  function obraEm(lngLat: LngLat): Feicao | undefined {
+    return obrasInterditadas.find((f) => dentroDe(lngLat, aneisDe(f.geometry)[0]));
+  }
 
   function dentroDoCampus(lngLat: LngLat): boolean {
     const [x, y] = paraM(lngLat);

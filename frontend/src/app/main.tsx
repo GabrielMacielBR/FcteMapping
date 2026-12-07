@@ -7,6 +7,8 @@ import '../ui/ui.css';
 import './app.css';
 import './mapa.css';
 import './movimento.css';
+import './movimento.ts';
+import './colunaPc.ts';
 import {motorMapa} from '../shared/motor-mapa.ts';
 import './conversa.css';
 import {BarraAbas} from './BarraAbas.tsx';

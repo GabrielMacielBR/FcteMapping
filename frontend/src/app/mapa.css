@@ -272,7 +272,11 @@ body.folha-aberta .sugestao-mapa { display:none; }
   .cp-top { position:fixed; top:12px; left:12px; right:auto; width:400px; padding:0; }
   .cp-quick { flex-wrap:nowrap; overflow-x:auto; margin:0; padding:0 0 4px; }
   .cp-inside { position:fixed; top:12px; left:428px; max-width:calc(100vw - 440px - 260px); }
-  .cp-sheet { top:128px; left:12px; width:400px; bottom:calc(12px + 72px + 34px); border-radius:24px; border-bottom:1px solid var(--cor-borda-suave); padding-top:12px; }
+  /* Começa logo abaixo do topo (colunaPc.ts mede onde ele termina) e cresce com o conteúdo,
+     até o espaço que sobra acima da barra de abas; antes era um bloco fixo, vazio e por baixo
+     dos atalhos. */
+  .cp-sheet { top:calc(var(--cp-top-fim, 178px) + 10px); left:12px; width:400px; bottom:auto; height:auto !important;
+    max-height:calc(100dvh - var(--cp-top-fim, 178px) - 10px - 12px - 76px - 12px); border-radius:24px; border-bottom:1px solid var(--cor-borda-suave); padding-top:12px; }
   .cp-sheet-body { padding-bottom:16px; }
   .cp-fabs { top:12px; }
   /* No computador a barra fica sob o painel da esquerda, flutuando como um cartão. */

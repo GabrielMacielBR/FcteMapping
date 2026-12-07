@@ -189,20 +189,6 @@ function Publicado() {
   );
 }
 
-function SemEventos() {
-  return (
-    <div className="pagina">
-      <CaixaMilton topo placeholder="Pergunte dos eventos {ao}…" aoEnviar={perguntarAoMilton} aoFalar={() => irPara('milton/ouvindo')} />
-      <header className="topo-pagina"><h1 className="t-h1 grande">Eventos</h1><p className="t-pequeno">Do campus, pra você</p></header>
-      <div className="vazio">
-        <Milton tamanho={72} humor="pensando" />
-        <h2 className="t-h2">Ainda não tenho eventos publicados</h2>
-        <p className="t-pequeno centro">Em breve os alunos vão poder publicar cartazes e eu te aviso do que combina com você.</p>
-      </div>
-    </div>
-  );
-}
-
 export function Eventos({tela}: {tela: string}) {
   const sub = tela.split('/')[1] || '';
   // Com o Supabase configurado, tudo é real (lista, detalhe, publicar, denunciar).
@@ -214,7 +200,13 @@ export function Eventos({tela}: {tela: string}) {
     if (sub) return <DetalheReal id={sub} />;
     return <ListaReal />;
   }
-  if (!PROTOTIPO) return <SemEventos />;
+  // Sem conta configurada os eventos do SIGAA continuam reais (listarEventos junta os dois);
+  // só publicar cartaz fica de fora. Antes a aba dizia "sem eventos" com o SIGAA respondendo.
+  if (!PROTOTIPO) {
+    if (sub === 'interesses') return <InteressesReal />;
+    if (sub && !['cartaz', 'confere', 'publicado'].includes(sub)) return <DetalheReal id={sub} />;
+    return <ListaReal />;
+  }
   if (sub === 'interesses') return <Interesses />;
   if (sub === 'cartaz') return <FotoCartaz />;
   if (sub === 'confere') return <Confere />;

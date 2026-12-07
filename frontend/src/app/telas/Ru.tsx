@@ -324,13 +324,15 @@ function RuHoje() {
       {dados && (
         <div className="tiles-info">
           <div className="tile-info"><small>ABRE</small><strong>{dados.refeicao.inicio}–{dados.refeicao.fim}</strong></div>
-          <div className="tile-info"><small>AGORA</small><strong>{dados.situacao.estado === 'aberto' ? 'Aberto' : dados.situacao.estado === 'fechado' ? 'Fechado' : dados.situacao.texto.split(/[.,·(]/)[0].trim()}</strong></div>
+          <div className="tile-info"><small>AGORA</small><strong>{dados.situacao.estado === 'aberto' ? 'Aberto' : dados.situacao.estado === 'fechado' ? 'Fechado' : dados.situacao.texto.split(/[.,·(]/)[0].trim().replace(/(\d+) h (\d+)/, '$1h$2')}</strong></div>
           <button type="button" className="tile-info" onClick={() => abrirNoMapa(dados.links?.rota || '#rota=|ru')}><small>A PÉ</small><strong>Ver rota</strong></button>
         </div>
       )}
 
       <div className="chips chips--rolar">
-        {['Algo mais leve', 'Tem opção vegana?', 'Quanto custa o RU?'].map((s) => <Chip key={s} onClick={() => perguntarAoMilton(s)}>{s}</Chip>)}
+        {/* O rótulo é curto; a pergunta enviada diz que é do RU (o roteador por regras precisa da pista). */}
+        {([['Algo mais leve', 'Tem algo mais leve no RU hoje?'], ['Tem opção vegana?', 'Tem opção vegana no RU hoje?'], ['Quanto custa o RU?', 'Quanto custa o RU?']] as const)
+          .map(([rotulo, pergunta]) => <Chip key={rotulo} onClick={() => perguntarAoMilton(pergunta)}>{rotulo}</Chip>)}
       </div>
     </div>
   );

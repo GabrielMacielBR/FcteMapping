@@ -10,6 +10,7 @@ import {CHAVES, ler, useGuardado} from '../armazem.ts';
 import {irPara, voltar} from '../navegacao.ts';
 import {lerGrade} from '../grade.ts';
 import {perguntarAoMilton} from './MiltonTela.tsx';
+import {useGuia} from '../../pets/usarGuia.ts';
 import {ErroRumo, rumoGet, rumoPost, type CurriculoResumo, type GrafoCompleto, type NoGrafo, type Progresso, type TurmaOferta} from '../../shared/rumo.ts';
 
 export const CHAVE_FLUXO = 'fcte-fluxo';
@@ -194,6 +195,7 @@ export function Fluxo() {
 function DetalheDisciplina({no, situacao, arestas, nomes, cursei, aoAlternar}: {
   no: NoGrafo; situacao: Situacao; arestas: Aresta[]; nomes: Map<string, string>; cursei: boolean; aoAlternar: () => void;
 }) {
+  const guia = useGuia();
   const [turmas, setTurmas] = useState<{lista: TurmaOferta[]; periodo: string; erro: string; carregando: boolean}>({lista: [], periodo: '', erro: '', carregando: true});
   useEffect(() => {
     let vivo = true;
@@ -247,7 +249,7 @@ function DetalheDisciplina({no, situacao, arestas, nomes, cursei, aoAlternar}: {
           ))}
         </ul>
       )}
-      <Botao tipo="texto" onClick={() => { irPara(''); perguntarAoMilton(`Quais os pré-requisitos de ${no.nome} (${no.codigo})?`); }}>Perguntar ao Milton</Botao>
+      <Botao tipo="texto" onClick={() => { irPara(''); perguntarAoMilton(`Quais os pré-requisitos de ${no.nome} (${no.codigo})?`); }}>{`Perguntar ${guia.ao}`}</Botao>
     </div>
   );
 }

@@ -135,7 +135,8 @@ button, input, a { font:inherit; color:inherit; }
 .cp-item .ico svg { width:20px; height:20px; }
 .cp-item .ico svg[viewBox="0 0 100 100"] { width:36px; height:36px; }   /* rostinho do Milton */
 .cp-item .txt { display:flex; flex-direction:column; min-width:0; flex:1; }
-.cp-item strong { font-size:var(--t-lg); font-weight:var(--peso-medio); letter-spacing:-0.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+/* Até 2 linhas: nomes de prédio parecidos ("Laboratório anexo · ...") só se distinguem pelo fim. */
+.cp-item strong { font-size:var(--t-lg); font-weight:var(--peso-medio); letter-spacing:-0.01em; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; }
 .cp-item small { font-size:var(--t-sm); color:var(--suave); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .cp-item .seta { flex:none; color:var(--linha-forte); width:18px; height:18px; }
 .cp-vazio { padding:var(--e-5) var(--e-2); color:var(--suave); font-size:var(--t-md); }

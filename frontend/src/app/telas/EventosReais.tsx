@@ -10,7 +10,7 @@ import {INTERESSES} from '../dados.ts';
 import {irPara, voltar} from '../navegacao.ts';
 import {perguntarAoMilton} from './MiltonTela.tsx';
 import {CHAVES, gravar, ler, useGuardado} from '../armazem.ts';
-import {CHAVE_ULTIMO_EVENTO, denunciarEvento, entrarEFazer, listarEventos, publicarEvento, useConta, type EventoPublico, type NovoEvento} from '../conta.ts';
+import {CHAVE_ULTIMO_EVENTO, contaDisponivel, denunciarEvento, entrarEFazer, listarEventos, publicarEvento, useConta, type EventoPublico, type NovoEvento} from '../conta.ts';
 import type {EventoComSigaa} from '../eventos-sigaa.ts';
 import {EntrarGoogle} from '../avaliar.tsx';
 import {Cartaz} from './Eventos.tsx';
@@ -151,7 +151,8 @@ export function ListaReal() {
           <p className="t-pequeno centro">Viu um cartaz no campus? Tira uma foto, confere os dados e publica. Aparece aqui e no mapa pra todo mundo.</p>
         </div>
       )}
-      <button type="button" className="fab-publicar" onClick={() => irPara('eventos/cartaz')}><Icone nome="acoes/camera" tamanho={20} />Publicar cartaz</button>
+      {/* Publicar precisa de conta (Supabase); sem ela a lista mostra só os eventos do SIGAA. */}
+      {contaDisponivel && <button type="button" className="fab-publicar" onClick={() => irPara('eventos/cartaz')}><Icone nome="acoes/camera" tamanho={20} />Publicar cartaz</button>}
     </div>
   );
 }

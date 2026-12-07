@@ -28,12 +28,17 @@ function passoEntre(de: string, para: string, voltando: boolean): Passo {
 function avisar(voltando = false) {
   const para = telaAtual(), de = anterior;
   anterior = para;
-  const doc = document as Document & {startViewTransition?: (f: () => void) => {finished: Promise<void>}};
-  if (de === para || !doc.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) { avisarJa(); return; }
+  const doc = document as Document & {startViewTransition?: (f: () => void) => {finished: Promise<void>; ready: Promise<void>}};
+  // Aba escondida: o navegador aborta a transição (InvalidStateError); troca direto.
+  if (de === para || document.hidden || !doc.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) { avisarJa(); return; }
   document.documentElement.dataset.vt = passoEntre(de, para, voltando);
+  const limpar = () => { delete document.documentElement.dataset.vt; };
   try {
-    doc.startViewTransition(() => flushSync(avisarJa)).finished.finally(() => { delete document.documentElement.dataset.vt; });
-  } catch { delete document.documentElement.dataset.vt; avisarJa(); }
+    const t = doc.startViewTransition(() => flushSync(avisarJa));
+    // Transição pulada (outra começou, aba escondida) rejeita `ready`: a tela já trocou, só limpa.
+    t.ready.catch(() => {});
+    t.finished.then(limpar, limpar);
+  } catch { limpar(); avisarJa(); }
 }
 addEventListener('popstate', () => avisar(true));
 

@@ -9,15 +9,36 @@ import {PROTOTIPO} from '../prototipo.ts';
 import {CHAVES, ler} from '../armazem.ts';
 import {useGuia} from '../../pets/usarGuia.ts';
 
+/* navigator.onLine sozinho mente no Safari do iOS (diz offline com o Wi-Fi ligado, logo depois
+   de a página carregar da rede). Só avisa "sem internet" se o próprio servidor não responder. */
+async function servidorResponde(): Promise<boolean> {
+  try {
+    // /ping: o service worker não responde do cache (sw.ts), então só dá certo com rede de verdade.
+    const r = await fetch('/ping', {cache: 'no-store', signal: AbortSignal.timeout(5000)});
+    return r.ok;
+  } catch { return false; }
+}
+
 export function AvisoOffline() {
-  const [online, setOnline] = useState(navigator.onLine);
+  const [online, setOnline] = useState(true);
   const [fechado, setFechado] = useState(false);
   useEffect(() => {
-    const on = () => { setOnline(true); setFechado(false); };
-    const off = () => setOnline(false);
+    let vivo = true;
+    let espera: ReturnType<typeof setTimeout> | undefined;
+    const conferir = async () => {
+      clearTimeout(espera);
+      const ok = navigator.onLine || await servidorResponde();
+      if (!vivo) return;
+      setOnline(ok);
+      if (ok) setFechado(false);
+      else espera = setTimeout(() => void conferir(), 15000);   // volta sozinho quando a rede volta
+    };
+    const on = () => void conferir();
+    const off = () => void conferir();
+    void conferir();
     addEventListener('online', on);
     addEventListener('offline', off);
-    return () => { removeEventListener('online', on); removeEventListener('offline', off); };
+    return () => { vivo = false; clearTimeout(espera); removeEventListener('online', on); removeEventListener('offline', off); };
   }, []);
   useEffect(() => { document.body.classList.toggle('sem-internet', !online); }, [online]);
   if (online || fechado) return null;

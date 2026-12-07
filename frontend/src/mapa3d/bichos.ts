@@ -3,6 +3,7 @@
    feitos de caixas, no mesmo material toon do mapa. Só se mexem com a câmera perto o bastante
    para vê-los; longe, somem e não gastam quadro. Com "movimento reduzido", ficam parados. */
 import * as THREE from 'three';
+import {alturaEm} from './relevo.ts';
 
 type Pt = [number, number];
 interface Passeio {pts: Pt[]; y: number; caixa: [number, number, number, number]; area: number; centro: Pt}
@@ -149,7 +150,7 @@ export function criarBichos(cena: THREE.Scene, dados: Float32Array | undefined, 
     if (!inicio) continue;
     const tipo = i % 5 === 1 || i % 5 === 3 ? 'gato' : 'cachorro';
     const m = montar(tipo, material);
-    m.grupo.position.set(inicio[0], passeio.y, inicio[1]);
+    m.grupo.position.set(inicio[0], passeio.y + alturaEm(inicio[0], inicio[1]), inicio[1]);
     grupo.add(m.grupo);
     bichos.push({tipo, ...m, passeio, pos: inicio, alvo: inicio, velocidade: 0, estado: 'parado',
       espera: Math.random() * 3, fase: Math.random() * 10, rumo: Math.random() * Math.PI * 2});
@@ -206,7 +207,7 @@ export function criarBichos(cena: THREE.Scene, dados: Float32Array | undefined, 
       b.pernas.forEach((p, i) => { p.rotation.x = Math.sin(b.fase * ritmo + (i === 0 || i === 3 ? 0 : Math.PI)) * .6; });
       b.cauda.rotation.y = Math.sin(b.fase * ritmo * .5) * .35;
       b.cabeca.rotation.y = 0;
-      b.grupo.position.set(b.pos[0], b.passeio.y + Math.abs(Math.sin(b.fase * ritmo)) * .03 * ESCALA, b.pos[1]);
+      b.grupo.position.set(b.pos[0], b.passeio.y + alturaEm(b.pos[0], b.pos[1]) + Math.abs(Math.sin(b.fase * ritmo)) * .03 * ESCALA, b.pos[1]);
     }
   }
 
@@ -244,7 +245,7 @@ export function criarFlores(cena: THREE.Scene, dados: Float32Array | undefined, 
   pontos.forEach(([x, z], i) => {
     const s = .7 + Math.random() * .7;
     e.set(0, Math.random() * Math.PI, 0);
-    m.compose(new THREE.Vector3(x, ys[i] + .14 * s, z), q.setFromEuler(e), new THREE.Vector3(s, s, s));
+    m.compose(new THREE.Vector3(x, ys[i] + alturaEm(x, z) + .14 * s, z), q.setFromEuler(e), new THREE.Vector3(s, s, s));
     malha.setMatrixAt(i, m);
     malha.setColorAt(i, cor.set(CORES_FLOR[(i / 14 | 0) % CORES_FLOR.length]));
   });

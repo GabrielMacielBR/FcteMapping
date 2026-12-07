@@ -7,6 +7,7 @@ import {MODO_LEVE} from '../shared/modo.ts';
 window.modoLeveFcte = MODO_LEVE;
 import ConstruirWorker from './construir.worker.ts?worker';
 import {contem} from './plantas.ts';
+import {carregarRelevo} from './relevo.ts';
 import {instalarNavegacao} from './navegar.ts';
 import type {Mapa3D} from './cena.ts';
 
@@ -68,11 +69,12 @@ async function iniciar() {
   const t0 = performance.now();
   progresso(.15, 'Desenhando o campus…');
   const worker = new ConstruirWorker();
-  const geo = await new Promise<Geometria>((ok, erro) => {
+  // o relevo baixa junto com a montagem no worker (são poucos blocos pequenos)
+  const [geo] = await Promise.all([new Promise<Geometria>((ok, erro) => {
     worker.onmessage = (e) => ok(e.data as Geometria);
     worker.onerror = erro;
     worker.postMessage('montar');
-  });
+  }), carregarRelevo()]);
   worker.terminate();
   progresso(.85, 'Pintando…');
   const container = document.getElementById('mapa')!;

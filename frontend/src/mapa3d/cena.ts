@@ -10,6 +10,7 @@
    - antialiasing (MSAA) e resolução até 2x, que baixa sozinha se o quadro ficar lento; o quadro só é redesenhado quando algo muda, com o
      vento a 30 quadros por segundo quando ninguém está mexendo. */
 import {MODO_LEVE} from '../shared/modo.ts';
+import {alturaEm, relevarGeometria, relevarPosicoes} from './relevo.ts';
 import {nevoaDaBorda} from './nevoa.ts';
 import * as THREE from 'three';
 import {MapControls} from 'three/examples/jsm/controls/MapControls.js';
@@ -77,7 +78,7 @@ function comTinta(s: {uniforms: Record<string, unknown>; fragmentShader: string}
   s.fragmentShader = s.fragmentShader
     .replace('#include <common>', '#include <common>\nuniform vec3 uTintaCor;\nuniform float uTintaForca;\nuniform float uJanelas;\nuniform float uLampadas;' + (brilho ? '\nvarying float vBrilho;' : ''))
     .replace('#include <opaque_fragment>', `outgoingLight *= mix(vec3(1.0), uTintaCor, uTintaForca);
-      ${brilho ? `outgoingLight += diffuseColor.rgb * 0.0 + (step(.5, vBrilho) * step(vBrilho, 1.5) * uJanelas * vec3(1.0, .78, .42) + step(1.5, vBrilho) * uLampadas * vec3(1.0, .93, .74)) * 1.15;` : ''}
+      ${brilho ? `outgoingLight += diffuseColor.rgb * 0.0 + (step(.5, vBrilho) * step(vBrilho, 1.5) * uJanelas * vec3(1.0, .78, .42) + step(1.5, vBrilho) * step(vBrilho, 2.5) * uLampadas * vec3(1.0, .93, .74)) * 1.15;` : ''}
       #include <opaque_fragment>`);
 }
 
@@ -205,7 +206,7 @@ function arvores(dados: Float32Array): THREE.InstancedMesh | null {
   for (let i = 0; i < n; i++) {
     const x = dados[i * 3], z = dados[i * 3 + 1], r = dados[i * 3 + 2];
     const k = Math.max(1.1, r / 1.25) * (.9 + ((i * 37) % 10) / 50);
-    o.position.set(x, 0, z); o.rotation.set(0, (i * 1.7) % 6.28, 0); o.scale.set(k, k * (.95 + ((i * 13) % 7) / 40), k);
+    o.position.set(x, alturaEm(x, z), z); o.rotation.set(0, (i * 1.7) % 6.28, 0); o.scale.set(k, k * (.95 + ((i * 13) % 7) / 40), k);
     o.updateMatrix();
     im.setMatrixAt(i, o.matrix);
     im.setColorAt(i, i % 11 === 0 ? tons[6] : tons[i % 6]);
@@ -224,7 +225,7 @@ function carros(dados: Float32Array): THREE.InstancedMesh | null {
   const cores = ['#f3d27a', '#eda9a6', '#9ccbe3', '#f4efe6', '#b9aedc', '#e79a76', '#a9c98f', '#5e6a7a'].map((c) => new THREE.Color(c));
   const o = new THREE.Object3D();
   for (let i = 0; i < n; i++) {
-    o.position.set(dados[i * 3], 0, dados[i * 3 + 1]);
+    o.position.set(dados[i * 3], alturaEm(dados[i * 3], dados[i * 3 + 1]), dados[i * 3 + 1]);
     o.rotation.set(0, -dados[i * 3 + 2] * Math.PI / 180, 0);
     o.updateMatrix();
     im.setMatrixAt(i, o.matrix);
@@ -258,10 +259,11 @@ function postes(dados: Float32Array): THREE.Group | null {
   for (let i = 0; i < n; i++) {
     const [x, z, h, b, rumo] = [dados[i * N], dados[i * N + 1], dados[i * N + 2], dados[i * N + 3], dados[i * N + 4]];
     const m = Math.max(0, dados[i * N + 5]);
-    o.position.set(x, 0, z); o.rotation.set(0, 0, 0); o.scale.set(1, h, 1); o.updateMatrix();
+    const chao = alturaEm(x, z);
+    o.position.set(x, chao, z); o.rotation.set(0, 0, 0); o.scale.set(1, h, 1); o.updateMatrix();
     fuste.setMatrixAt(i, o.matrix);
     // braço aponta para o rumo (graus a partir do norte, sentido horário)
-    o.position.set(x, h, z); o.rotation.set(0, -THREE.MathUtils.degToRad(rumo), 0); o.scale.set(1, 1, m === 2 ? 1 : Math.max(.6, b)); o.updateMatrix();
+    o.position.set(x, chao + h, z); o.rotation.set(0, -THREE.MathUtils.degToRad(rumo), 0); o.scale.set(1, 1, m === 2 ? 1 : Math.max(.6, b)); o.updateMatrix();
     malhasCabeca[m].setMatrixAt(usados[m]++, o.matrix);
   }
   malhasCabeca.forEach((mh, k) => { mh.count = contagem[k]; mh.castShadow = true; });
@@ -296,10 +298,11 @@ function luzesDaNoite(dados: Float32Array) {
   const cabecas: number[] = [], corCabeca: number[] = [], piscaCabeca: number[] = [];
   for (let i = 0; i < n; i++) {
     const [x, z, raio, forca, r, g, b, nucleo, pisca, altura] = Array.from(dados.subarray(i * N, i * N + N));
-    o.position.set(x, .2, z); o.scale.set(raio, 1, raio); o.updateMatrix();
+    const chao = alturaEm(x, z);
+    o.position.set(x, chao + .2, z); o.scale.set(raio, 1, raio); o.updateMatrix();
     pocos.setMatrixAt(i, o.matrix);
     cor.set([r, g, b], i * 3); fp.set([forca, pisca], i * 2);
-    if (nucleo) { cabecas.push(x, Math.max(.6, altura - .2), z); corCabeca.push(r, g, b); piscaCabeca.push(pisca); }
+    if (nucleo) { cabecas.push(x, chao + Math.max(.6, altura - .2), z); corCabeca.push(r, g, b); piscaCabeca.push(pisca); }
   }
   pocos.geometry.setAttribute('aCor', new THREE.InstancedBufferAttribute(cor, 3));
   pocos.geometry.setAttribute('aForcaPisca', new THREE.InstancedBufferAttribute(fp, 2));
@@ -439,25 +442,55 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
   cena.add(sol);
 
   // chão de fundo: cerrado pintado até o horizonte
-  const fundo = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2), toon({color: '#a5be72'}, {escala: .012, forca: .22, tracos: .06}));
+  // em grade, para acompanhar o relevo em volta (fora da área coberta, a borda do relevo);
+  // 2,5 m abaixo: a grade é mais grossa que o chão e, nos vales, passaria por cima dele
+  const fundo = new THREE.Mesh(relevarGeometria(new THREE.PlaneGeometry(9000, 9000, 300, 300).rotateX(-Math.PI / 2).translate(0, -2.5, 0)), toon({color: '#a5be72'}, {escala: .012, forca: .22, tracos: .06}));
   fundo.receiveShadow = true;
   cena.add(fundo);
 
   const solo = malha(geo.solo, toon({vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1}, {escala: .06, forca: .16, tracos: .07}));
+  // relevo: o chão e as marcas são polígonos grandes; subdivididos, acompanham o terreno
+  solo.geometry = relevarGeometria(solo.geometry, 10);
   solo.receiveShadow = true;
   cena.add(solo);
   const matMarcas = new THREE.MeshBasicMaterial({vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2});
   matMarcas.onBeforeCompile = (s) => comTinta(s);
   const marcas = malha(geo.marcas, matMarcas);
+  marcas.geometry = relevarGeometria(marcas.geometry, 10);
   cena.add(marcas);
 
   const matPredios = new THREE.MeshToonMaterial({gradientMap: GRADIENTE, vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1});
   matPredios.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float brilho;\nvarying float vBrilho;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBrilho = brilho;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float brilho;\nvarying float vBrilho;\nvarying vec3 vPosP;\nvarying vec3 vNorP;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBrilho = brilho;\nvPosP = (modelMatrix * vec4(position, 1.0)).xyz;\nvNorP = normal;');
     comTinta(s, true);
+    // Janelas desenhadas nas fachadas lisas (brilho 3, construir.worker.ts): uma por andar
+    // (3,6 m) a cada 2,8 m. De dia, vidro um pouco mais escuro; à noite ~70% delas acendem.
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vPosP;\nvarying vec3 vNorP;')
+      .replace('#include <opaque_fragment>', `
+        float fachada = step(2.5, vBrilho) * step(vBrilho, 3.5) * (1.0 - step(.5, abs(vNorP.y)));
+        if (fachada > 0.0) {
+          vec2 ao = normalize(vec2(-vNorP.z, vNorP.x) + 1e-5);
+          float alt = vPosP.y - .9;
+          vec2 cel = vec2(dot(vPosP.xz, ao) / 2.8, alt / 3.6);
+          vec2 f = fract(cel);
+          vec2 w = max(fwidth(cel), vec2(1e-4));
+          float jx = smoothstep(.2 - w.x, .2 + w.x, f.x) * (1.0 - smoothstep(.8 - w.x, .8 + w.x, f.x));
+          float jy = smoothstep(.02, .02 + w.y * 2.0, f.y) * (1.0 - smoothstep(.45 - w.y, .45 + w.y, f.y));
+          // longe demais a grade vira ruído: some aos poucos
+          float nitida = 1.0 - smoothstep(.25, .5, max(w.x, w.y));
+          float janela = jx * jy * nitida;
+          float acesa = step(fract(sin(dot(floor(cel), vec2(12.9898, 78.233))) * 43758.5453), .72);
+          outgoingLight = mix(outgoingLight, outgoingLight * vec3(.7, .78, .9), janela * .5 * (1.0 - uJanelas));
+          outgoingLight += janela * acesa * uJanelas * vec3(1.0, .78, .42) * 1.1;
+        }
+        #include <opaque_fragment>`);
   };
+  // prédios: o relevo tem um patamar plano sob cada um, então cada vértice sobe junto (sem
+  // subdividir: as faixas de índice por prédio, usadas para esconder o prédio aberto, ficam)
   const predios = malha(geo.predios, matPredios);
+  relevarGeometria(predios.geometry);
   // Os brises são mais finos que um texel da sombra do campus. Na fachada,
   // usamos a luz toon e o degradê dos vértices; o prédio ainda sombreia o piso.
   predios.castShadow = true;
@@ -465,6 +498,7 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
 
   const gLinhas = new THREE.BufferGeometry();
   gLinhas.setAttribute('position', new THREE.BufferAttribute(geo.linhas, 3));
+  relevarGeometria(gLinhas);
   const materialLinha = new THREE.LineBasicMaterial({color: '#4a3426', transparent: true, opacity: .55});
   const linhas: THREE.LineSegments = new THREE.LineSegments(gLinhas, materialLinha);
   cena.add(linhas);
@@ -526,7 +560,7 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
     if (Math.abs(f - 1) < 1e-5) { zoomPendente = 0; return false; }
     // escala a câmera e o alvo em volta do ponto sob o cursor
     controles.target.sub(zoomPonto).multiplyScalar(f).add(zoomPonto);
-    controles.target.y = 0;
+    controles.target.y = alturaEm(controles.target.x, controles.target.z);
     camera.position.sub(zoomPonto).multiplyScalar(f).add(zoomPonto);
     return true;
   }
@@ -598,7 +632,7 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
   /* ---- animação de câmera (irPara) ---- */
   let voo: {de: THREE.Vector3; para: THREE.Vector3; camDe: THREE.Vector3; camPara: THREE.Vector3; t0: number; dur: number; arco: number} | null = null;
   const irPara: Mapa3D['irPara'] = ({centro, zoom, rumo, inclinacao, duracao = 900}) => {
-    const alvo = centro ? new THREE.Vector3(paraLocal(centro)[0], 0, paraLocal(centro)[1]) : controles.target.clone();
+    const alvo = centro ? new THREE.Vector3(paraLocal(centro)[0], alturaEm(...paraLocal(centro)), paraLocal(centro)[1]) : controles.target.clone();
     const dist = zoom !== undefined ? distanciaDoZoom(zoom, container.clientHeight) : camera.position.distanceTo(controles.target);
     const atual = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controles.target));
     const rumoAtual = THREE.MathUtils.radToDeg(Math.atan2(-(camera.position.x - controles.target.x), (camera.position.z - controles.target.z))) ;
@@ -684,8 +718,8 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
     recortar(linhas.geometry, geo.linhas.length / 3, ocultas.map(f => [f.linhaInicio, f.linhaFim]));
     if (buffers) {
       coresOriginais = buffers.cor;
-      posicoesOriginais = buffers.pos;
-      piso = malha({...buffers, cor: buffers.cor.slice(), pos: buffers.pos.slice()}, matPiso);
+      posicoesOriginais = relevarPosicoes(buffers.pos);
+      piso = malha({...buffers, cor: buffers.cor.slice(), pos: posicoesOriginais.slice()}, matPiso);
       // O andar novo sobe até o lugar (animação curta, sem com movimento reduzido).
       if (!REDUZIDO) { piso.position.y = -3.2; animPiso = performance.now(); }
       cena.add(piso);
@@ -870,7 +904,7 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
       petRota = {el, pet, pos: new THREE.Vector3()};
     }
     const [x, z] = paraLocal([ponto[0], ponto[1]]);
-    const novo = new THREE.Vector3(x, ponto[2], z);
+    const novo = new THREE.Vector3(x, ponto[2] + alturaEm(x, z), z);
     if (petRota.el.hidden || !miltonAlvo) petRota.pos.copy(novo);
     petRota.el.hidden = false;
     miltonAlvo = novo;
@@ -919,7 +953,7 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
   function destino3d(ponto: [number, number, number] | null) {
     if (!ponto) { pino3d.visible = false; acordar(); return; }
     const [x, z] = paraLocal([ponto[0], ponto[1]]);
-    pino3d.position.set(x, ponto[2], z);
+    pino3d.position.set(x, ponto[2] + alturaEm(x, z), z);
     pino3d.visible = true;
     pinoT0 = performance.now();
     acordar();
@@ -928,7 +962,7 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
     if (halo) { vidaGrupo.remove(halo); halo.geometry.dispose(); halo = null; }
     const e = id ? geo.edificios.find((x) => x.id === id) : null;
     if (e && e.anel.length > 2) {
-      const pts = e.anel.map((p) => { const [x, z] = paraLocal(p); return [x, .35, z] as [number, number, number]; });
+      const pts = e.anel.map((p) => { const [x, z] = paraLocal(p); return [x, .35 + alturaEm(x, z), z] as [number, number, number]; });
       const [cx, cz] = paraLocal(e.centro);
       const g = faixa([...pts, pts[0]], 1.4, 0);
       g.translate(-cx, 0, -cz);
@@ -1070,7 +1104,7 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
     tema: aplicarTema,
     rota(trechos) {
       for (const m of [...grupoRota.children] as THREE.Mesh[]) { grupoRota.remove(m); m.geometry.dispose(); }
-      caminho = (trechos || []).flat().map(([x, y, z]) => new THREE.Vector3(x, y, z));
+      caminho = (trechos || []).flat().map(([x, y, z]) => new THREE.Vector3(x, y + alturaEm(x, z), z));
       acum = [0];
       for (let i = 1; i < caminho.length; i++) acum.push(acum[i - 1] + caminho[i].distanceTo(caminho[i - 1]));
       cometa.visible = caminho.length > 1;
@@ -1087,12 +1121,12 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
       const atual = marcasMapa.get(id);
       if (!ponto) { atual?.el.remove(); marcasMapa.delete(id); acordar(); return; }
       const [x, z] = paraLocal([ponto[0], ponto[1]]);
-      if (atual && (!el || el === atual.el)) atual.pos.set(x, ponto[2], z);
+      if (atual && (!el || el === atual.el)) atual.pos.set(x, ponto[2] + alturaEm(x, z), z);
       else {
         atual?.el.remove();
         const novo = el || document.createElement('div');
         camadaMarcas.append(novo);
-        marcasMapa.set(id, {el: novo, pos: new THREE.Vector3(x, ponto[2], z)});
+        marcasMapa.set(id, {el: novo, pos: new THREE.Vector3(x, ponto[2] + alturaEm(x, z), z)});
       }
       acordar();
     },
