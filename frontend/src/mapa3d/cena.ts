@@ -14,6 +14,7 @@ import {nevoaDaBorda} from './nevoa.ts';
 import * as THREE from 'three';
 import {MapControls} from 'three/examples/jsm/controls/MapControls.js';
 import {interiores} from './interiores.ts';
+import {criarBichos, criarFlores} from './bichos.ts';
 import {montarPet, type PetMontado} from '../pets/mascote.ts';
 import type {Edificio, Faixa} from './plantas.ts';
 import {CAMPO_DE_VISAO, distanciaDoZoom, paraLngLat, paraLocal, zoomDaDistancia, type LngLat} from './geo.ts';
@@ -22,7 +23,7 @@ export interface Geometria {
   edificios: Edificio[]; faixas: Faixa[];
   solo: Buffers; marcas: Buffers; predios: Buffers; linhas: Float32Array;
   arvores: Float32Array; carros: Float32Array; postes: Float32Array;
-  luzes?: Float32Array;
+  luzes?: Float32Array; passeios?: Float32Array; obstaculos?: Float32Array;
   nomesPredios: {id: string; nome: string}[]; caixa: number[]; tempos: {baixar: number; montar: number};
 }
 export interface Buffers {pos: Float32Array; nor: Float32Array; cor: Float32Array; idx: Uint16Array | Uint32Array; id: Float32Array; luz?: Float32Array}
@@ -468,6 +469,10 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
   cena.add(linhas);
 
   for (const extra of [arvores(geo.arvores), carros(geo.carros), postes(geo.postes)]) if (extra) cena.add(extra);
+  // Cachorros e gatos andando pelas calçadas e gramados (fora do modo leve).
+  const bichos = LEVE ? null : criarBichos(cena, geo.passeios, geo.obstaculos, GRADIENTE);
+  if (!LEVE) criarFlores(cena, geo.passeios, geo.obstaculos, GRADIENTE);
+  let ultimoBicho = 0;
   const noite = luzesDaNoite(geo.luzes || new Float32Array());
   cena.add(noite.grupo);
 
@@ -731,6 +736,10 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
     // mantém o alvo dentro do campus
     controles.target.x = THREE.MathUtils.clamp(controles.target.x, -limite, limite);
     controles.target.z = THREE.MathUtils.clamp(controles.target.z, -limite, limite);
+    if (bichos) {
+      bichos.atualizar(ultimoBicho ? (agora - ultimoBicho) / 1000 : 0, camera.position.distanceTo(controles.target), REDUZIDO || encoberto());
+      ultimoBicho = agora;
+    }
     const ativo = agora - mexendo < 600;
     // ocioso: vento e nuvens a ~24 fps (se a GPU aguenta); com movimento reduzido: nada
     const vivo = vidaAtiva();
@@ -743,6 +752,10 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
       const distancia = camera.position.distanceTo(controles.target);
       interno.atualizar(camera, paraLngLat(controles.target.x, controles.target.z), zoomDaDistancia(distancia, container.clientHeight), comInterior, distancia, !voo);
       posicionarMarcadores();
+      // Plano próximo acompanha a distância: com near fixo em 2 m e a câmera a 1,8 km, o
+      // depth buffer não separava as camadas do chão (1 a 2 cm umas das outras) e o chão piscava.
+      const perto = THREE.MathUtils.clamp(distancia * .05, 2, 90);
+      if (Math.abs(perto - camera.near) > camera.near * .08) { camera.near = perto; camera.updateProjectionMatrix(); }
       if (!sombraPronta) { renderer.shadowMap.needsUpdate = true; sombraPronta = true; }
       renderer.render(cena, camera);
       ultimo = agora;
@@ -856,7 +869,7 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
     petRota.pet.gesto(gesto || 'andar');
     acordar();
   }
-  const vidaAtiva = () => !REDUZIDO && !encoberto() && (pino3d.visible || Boolean(halo) || cometa.visible || controles.autoRotate || Boolean(petRota && !petRota.el.hidden));
+  const vidaAtiva = () => !REDUZIDO && !encoberto() && (Boolean(bichos?.ativos()) || pino3d.visible || Boolean(halo) || cometa.visible || controles.autoRotate || Boolean(petRota && !petRota.el.hidden));
   function atualizarVida(agora: number) {
     if (petRota && !petRota.el.hidden) {
       if (miltonAlvo) petRota.pos.lerp(miltonAlvo, .25);

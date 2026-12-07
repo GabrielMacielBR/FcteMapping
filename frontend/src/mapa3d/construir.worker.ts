@@ -338,6 +338,22 @@ self.onmessage = async ({data}) => {
   const t1 = performance.now();
 
   const solo = new Malha(), marcas = new Malha(), predios = new Malha(), linhas: number[] = [];
+  /* Passeios dos bichos (cachorros e gatos do campus): gramados a céu aberto (as calçadas do
+     miolo ficam sob as pérgolas solares e os bichos sumiam de vista), em coordenadas
+     locais. Formato: [n, y, x0, z0, ..., x(n-1), z(n-1)] por área, em sequência. */
+  const passeios: number[] = [];
+  const guardarPasseio = (anel: Anel, y: number) => {
+    const pts = anel.map(paraLocal);
+    let area = 0;
+    for (let i = 0; i < pts.length; i++) { const [a, b] = pts[i], [c, d] = pts[(i + 1) % pts.length]; area += a * d - c * b; }
+    area = Math.abs(area) / 2;
+    if (area < 80) return;
+    passeios.push(pts.length, y, ...pts.flat());
+  };
+  // Onde bicho e flor não entram: prédios (mais abaixo), vias, calçadas, pérgolas e barro.
+  const BLOQUEIA_BICHO = new Set(['asfalto', 'calcada', 'pergola_solar', 'barro', 'brita', 'area_obra', 'canteiro', 'canteiro_ponta']);
+  const obstaculos: number[] = [];
+  const guardarBloqueio = (anel: Anel) => { const pts = anel.map(paraLocal); obstaculos.push(pts.length, 0, ...pts.flat()); };
   const arvores: number[] = [], carros: number[] = [], postes: number[] = [];
   const nomesPredios: {id: string; nome: string}[] = [{id: '', nome: ''}];
   const idDoPredio = new Map<string, number>();
@@ -371,6 +387,8 @@ self.onmessage = async ({data}) => {
     const cor = COR_CHAO[tipo];
     if (!cor) continue;
     for (const pol of aneis(f.geometry)) {
+      if ((tipo === 'grama' || tipo === 'lote') && pol[0]?.length > 3) guardarPasseio(pol[0], NIVEL_CHAO[tipo]);
+      else if (BLOQUEIA_BICHO.has(tipo) && pol[0]?.length > 3) guardarBloqueio(pol[0]);
       if ((tipo === 'canteiro' || tipo === 'canteiro_ponta') && p.altura_m) prisma(solo, [], pol, 0, Number(p.altura_m), rgb('#b9a98a'), rgb(cor), 0, false);
       else plano(solo, pol, NIVEL_CHAO[tipo] ?? .05, rgb(cor));
     }
@@ -484,8 +502,16 @@ self.onmessage = async ({data}) => {
     const q = f.properties, [x, z] = paraLocal(f.geometry.coordinates as LngLat), [r, g, b] = rgb(String(q.cor));
     luzes.push(x, z, Number(q.raio), Number(q.forca), r, g, b, q.nucleo ? 1 : 0, q.pisca ? 1 : 0, Number(q.altura) || 0);
   }
-  const lz = new Float32Array(luzes);
-  const transferir = [s, m, pr].flatMap((x) => [x.pos.buffer, x.nor.buffer, x.cor.buffer, x.idx.buffer, x.id.buffer, x.luz.buffer]).concat([ln.buffer, ar.buffer, ca.buffer, po.buffer, lz.buffer]);
-  (self as unknown as Worker).postMessage({solo: s, marcas: m, predios: pr, linhas: ln, arvores: ar, carros: ca, postes: po, luzes: lz, nomesPredios, caixa, edificios, faixas,
+  // Contorno dos prédios: os bichos não entram (há calçada desenhada por baixo de alguns).
+  for (const f of campus?.features || []) {
+    if (!['predio', 'estacionamento'].includes(String(f.properties.tipo))) continue;
+    for (const pol of aneis(f.geometry)) {
+      const pts = pol[0].map(paraLocal);
+      if (pts.length > 2) obstaculos.push(pts.length, 0, ...pts.flat());
+    }
+  }
+  const lz = new Float32Array(luzes), pa = new Float32Array(passeios), ob = new Float32Array(obstaculos);
+  const transferir = [s, m, pr].flatMap((x) => [x.pos.buffer, x.nor.buffer, x.cor.buffer, x.idx.buffer, x.id.buffer, x.luz.buffer]).concat([ln.buffer, ar.buffer, ca.buffer, po.buffer, lz.buffer, pa.buffer, ob.buffer]);
+  (self as unknown as Worker).postMessage({solo: s, marcas: m, predios: pr, linhas: ln, arvores: ar, carros: ca, postes: po, luzes: lz, passeios: pa, obstaculos: ob, nomesPredios, caixa, edificios, faixas,
     tempos: {baixar: Math.round(t1 - t0), montar: Math.round(t2 - t1)}}, transferir as Transferable[]);
 };

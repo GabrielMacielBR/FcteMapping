@@ -35,6 +35,8 @@ preencherGuia();
 const parametros = new URLSearchParams(location.search);
 const perguntaDireta = parametros.has('pergunta');
 let mapaSolicitado = false;
+function abrirMapa3D() { return import('../mapa3d/main.ts'); }
+function abrirMapa2D() { return import('./campus.ts'); }
 
 function iniciarMapaVisivel() {
   // O chat também consulta o mapa para localizar salas e calcular rotas.
@@ -42,8 +44,9 @@ function iniciarMapaVisivel() {
     || document.body.dataset.aba === 'milton' || perguntaDireta;
   if (mapaSolicitado || !usaMapa) return;
   mapaSolicitado = true;
-  if (motorMapa === 'three') void import('../mapa3d/main.ts');
-  else void import('./campus.ts');
+  // Cada motor num import próprio: num `if/else` de uma linha o build juntava as duas chamadas
+  // e o pré-carregamento baixava o MapLibre (700 KB) mesmo com o mapa em Three.js.
+  void (motorMapa === 'three' ? abrirMapa3D() : abrirMapa2D());
 
   const agendar = window.requestIdleCallback || ((f: () => void) => setTimeout(f, 1000));
   agendar(() => {
