@@ -306,10 +306,10 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
     void marcarEventos();
   }
 
-  /* Eventos no mapa (28/11, "Publicado + pin no mapa" do Figma 06): os da semana com local num
-     prédio ganham um pino flutuante sobre ele; tocar abre o evento. */
+  /* Eventos da semana com local num prédio do campus: vão para o cartão do topo (revezando com
+     o RU); tocar abre o evento. */
   async function marcarEventos() {
-    const eventos: {id: string; titulo: string; local: string; inicio?: string}[] = [];
+    const eventos: {id: string; titulo: string; local: string; inicio?: string; sigaa?: {semHora?: boolean; turno?: string | null}}[] = [];
     try {
       const conta = await import('../app/conta.ts');
       eventos.push(...(await conta.listarEventos()));   // alunos (se houver Supabase) + SIGAA
@@ -328,19 +328,11 @@ export function instalarNavegacao(mapa: Mapa3D, focarSala: (predio: string, codi
       const it = indice.find((x) => x.alvo.tipo === 'predio' && (semAcento(x.rotulo).startsWith(lugar) || x.chave.includes(lugar)));
       if (it) porPredio.set(it, [...(porPredio.get(it) || []), e]);
     }
-    for (const [it, lista] of porPredio) {
-      lista.sort((a, b) => (a.inicio || '').localeCompare(b.inicio || ''));
-      const e = lista[0], mais = lista.length - 1;
-      const el = document.createElement('button');
-      el.type = 'button';
-      el.className = 'tres-evento';
-      el.innerHTML = `${imgFigma('badges/evento', 26)}<span></span>`;
-      const curto = e.titulo.length > 22 ? `${e.titulo.slice(0, 20)}…` : e.titulo;
-      el.querySelector('span')!.textContent = mais ? `${curto} +${mais}` : curto;
-      el.setAttribute('aria-label', mais ? `${lista.length} eventos em ${it.rotulo}: ${lista.map((x) => x.titulo).join('; ')}` : `Evento: ${e.titulo}`);
-      el.addEventListener('click', (ev) => { ev.stopPropagation(); dispatchEvent(new CustomEvent('fcte-ir', {detail: mais ? 'eventos' : `eventos/${e.id}`})); });
-      mapa.marcador(`evento-${it.rotulo}`, [it.centro[0], it.centro[1], 16], el);
-    }
+    // Sem pino flutuando sobre o mapa (cobria prédios e nomes): os eventos da semana revezam
+    // com o RU no cartão do topo, com o local escrito por extenso.
+    const {mostrarEventosNoTopo} = await import('../shared/hoje-rodizio.ts');
+    mostrarEventosNoTopo([...porPredio.entries()].flatMap(([it, lista]) => lista.map((e) => ({...e, local: e.local || it.rotulo}))),
+      (destino) => dispatchEvent(new CustomEvent('fcte-ir', {detail: destino})));
   }
 
   /* O Milton (chat.tsx) pergunta ao mapa e pede para mostrar a rota: mesma ponte do campus.ts. */
