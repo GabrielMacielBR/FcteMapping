@@ -54,6 +54,99 @@ html:not([data-avancado]) :is(.tecnico, .fonte, .as-fontes, .as-trace, .as-cita,
   .as-painel { width:min(500px, calc(100vw - 24px)) !important; }
 }
 
+/* ---------------------------------------------------------------- 5. carregamento
+   Frase do Milton que troca sozinha + o esboço da resposta brilhando, para a espera parecer viva. */
+.as-pensando--vivo { display:grid; gap:10px; min-width:220px; }
+.as-pensando-linha { display:flex; align-items:center; gap:10px; }
+.as-pensando-frase { animation:milton-entra .35s var(--mola, cubic-bezier(.3,1.35,.5,1)) both; }
+.as-esboco { display:grid; gap:6px; }
+.as-esboco i { display:block; height:10px; border-radius:6px;
+  background:linear-gradient(90deg, rgb(143 95 58 / .10) 25%, rgb(143 95 58 / .22) 50%, rgb(143 95 58 / .10) 75%);
+  background-size:200% 100%; animation:milton-brilho 1.3s linear infinite; }
+.as-esboco i:nth-child(1) { width:90%; }
+.as-esboco i:nth-child(2) { width:60%; }
+:root[data-theme=dark] .as-esboco i { background-image:linear-gradient(90deg, rgb(255 255 255 / .06) 25%, rgb(255 255 255 / .16) 50%, rgb(255 255 255 / .06) 75%); }
+@keyframes milton-brilho { from { background-position:200% 0; } to { background-position:-200% 0; } }
+
+/* O botão de dentro do prato repete o "Ver no prato" da resposta. */
+html:not([data-avancado]) .as-prato-btn { display:none !important; }
+html:not([data-avancado]) .as-prato { margin-bottom:4px; }
+
 @media (prefers-reduced-motion: reduce) {
-  .entra, .entra-escada > *, .as-msg.bot .as-respostas > *, .sugestao-milton.entra .dica > :first-child { animation:none !important; }
+  .entra, .entra-escada > *, .as-msg.bot .as-respostas > *, .sugestao-milton.entra .dica > :first-child, .as-pensando-frase, .as-esboco i { animation:none !important; }
 }
+
+/* ---------------------------------------------------------------- 6. visual do chat (07/12)
+   Uma camada só por cima de chat.css e conversa.css, com os tokens do app (claro e escuro).
+   Cartões sem contorno, balões redondos, topo limpo, botões macios e caixa de texto em pílula.
+   "html:root .as-painel" ganha das regras antigas, inclusive das do tema escuro. */
+html:root .as-painel {
+  --ch-fundo:var(--cor-fundo-pagina);
+  --ch-cartao:var(--cor-fundo-superficie);
+  --ch-sutil:var(--cor-fundo-sutil);
+  --ch-texto:var(--cor-texto-primario);
+  --ch-suave:var(--cor-texto-secundario);
+  --ch-acao:var(--acao-milton, #8a5a3b);
+  --ch-acao-texto:#fff8ee;
+  --ch-sombra:0 1px 2px rgb(60 36 18 / .06), 0 6px 18px rgb(60 36 18 / .06);
+  background:var(--ch-fundo); color:var(--ch-texto);
+}
+:root[data-theme=dark] .as-painel { --ch-acao-texto:#1d1406; --ch-sombra:0 1px 2px rgb(0 0 0 / .25); }
+
+/* topo: sem faixa nem borda, só o Milton, o nome e a luz de status */
+html:root .as-painel .as-topo { background:var(--ch-fundo); border-bottom:0; color:var(--ch-texto);
+  padding-bottom:6px; gap:10px; }
+html:root .as-painel .as-topo-av { width:38px !important; height:38px !important; border-radius:50%; box-shadow:none; background:none; }
+html:root .as-painel .as-titulo h2 { font-size:19px; line-height:24px; color:var(--ch-texto); }
+html:root .as-painel .as-titulo small { color:var(--ch-suave); }
+html:root .as-painel .as-icone { width:36px; height:36px; background:transparent; border:0; color:var(--ch-suave); }
+html:root .as-painel .as-icone:hover { background:var(--ch-sutil); color:var(--ch-texto); }
+
+/* conversa */
+html:root .as-painel .as-log { gap:14px; }
+html:root .as-painel .as-respostas { gap:8px; }
+html:root .as-painel :is(.as-bolha-bot, .as-parte, .as-pensando, .as-sem-ia) {
+  background:var(--ch-cartao); color:var(--ch-texto); border:0; box-shadow:var(--ch-sombra);
+  border-radius:22px 22px 22px 8px; padding:14px 16px;
+}
+html:root .as-painel .as-fala { background:var(--ch-cartao); }
+html:root .as-painel .as-bolha {
+  background:var(--ch-acao); color:var(--ch-acao-texto); border-radius:22px 22px 8px 22px;
+  padding:10px 16px; font-size:15px; line-height:21px; box-shadow:none; max-width:80%;
+}
+html:root .as-painel .as-texto ul { padding-left:18px; }
+html:root .as-painel .as-texto li::marker { color:var(--ch-acao); }
+html:root .as-painel .as-erro { border-radius:22px 22px 22px 8px; }
+
+/* botões das respostas: o principal cheio, os outros macios, sem contorno */
+html:root .as-painel .as-acoes { gap:8px; margin-top:12px; }
+html:root .as-painel :is(.as-acoes, .as-localizacao) .u-btn {
+  min-height:40px; padding:0 16px; border:0; border-radius:999px; background:var(--ch-sutil); color:var(--ch-texto);
+  font:600 14px/20px var(--fonte-titulo, inherit); box-shadow:none;
+}
+html:root .as-painel :is(.as-acoes, .as-localizacao) .u-btn--principal { background:var(--ch-acao); color:var(--ch-acao-texto); }
+html:root .as-painel :is(.as-acoes, .as-localizacao) .u-btn:hover { filter:brightness(.96); }
+html:root .as-painel .as-sem-ia-acoes > * { background:var(--ch-sutil); border:0; font-weight:600; }
+html:root .as-painel .as-sem-ia-acoes > :first-child { background:var(--ch-acao); color:var(--ch-acao-texto); }
+html:root .as-painel .as-ver-mais { color:var(--ch-acao); padding-left:0; }
+
+/* prato do RU: sem moldura dentro do cartão */
+html:root .as-painel .as-prato { background:transparent; border:0; padding:0; margin:2px 0 4px; }
+html:root .as-painel .as-prato figcaption strong { color:var(--ch-texto); }
+
+/* carregamento */
+html:root .as-painel .as-pontos i { background:var(--ch-acao); }
+html:root .as-painel .as-pensando { color:var(--ch-suave); }
+
+/* rodapé: sugestões e caixa de texto */
+html:root .as-painel .as-rodape { background:var(--ch-fundo); border-top:0; padding-top:6px; }
+html:root .as-painel .as-sugestoes button { background:var(--ch-cartao); color:var(--ch-texto); border:0; box-shadow:var(--ch-sombra); }
+html:root .as-painel .as-form {
+  background:var(--ch-cartao); border:1px solid transparent; border-radius:999px; box-shadow:var(--ch-sombra);
+  padding:4px 4px 4px 18px; align-items:center;
+}
+html:root .as-painel .as-form:focus-within { border-color:var(--ch-acao); box-shadow:0 0 0 3px color-mix(in srgb, var(--ch-acao) 18%, transparent); }
+html:root .as-painel .as-form textarea { color:var(--ch-texto); padding:9px 0; min-height:40px; font-size:15px; }
+html:root .as-painel .as-form textarea::placeholder { color:var(--ch-suave); }
+html:root .as-painel .as-enviar { width:42px; height:42px; background:var(--ch-acao); color:var(--ch-acao-texto); }
+html:root .as-painel .as-enviar:disabled { opacity:.35; }

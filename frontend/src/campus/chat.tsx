@@ -245,7 +245,8 @@ function CartaoParte({p: inicial, fala}: {p: Parte; fala?: string}) {
   const [p, setParte] = useState(inicial);
   const [escolha, setEscolha] = useState('');
   const [calculando, setCalculando] = useState(false);
-  const longa = !modoAvancado() && String(inicial.resposta || '').length > 160;
+  const soPrato = !modoAvancado() && Boolean(inicial.prato?.itens?.length);
+  const longa = !soPrato && !modoAvancado() && String(inicial.resposta || '').length > 160;
   const [inteira, setInteira] = useState(false);
   const [usandoGps, setUsandoGps] = useState(false);
   useEffect(() => { setParte(inicial); setEscolha(''); }, [inicial]);
@@ -289,7 +290,7 @@ function CartaoParte({p: inicial, fala}: {p: Parte; fala?: string}) {
       ) : null}
       {fala ? <p className="as-fala-dentro">{inline(fala, [])}</p> : null}
       {p.prato ? <PratoNoChat prato={p.prato} /> : null}
-      <div className={`as-texto${longa && !inteira ? ' as-texto--curto' : ''}`}><Blocos texto={p.resposta} fontes={fontes} /></div>
+      {soPrato ? null : <div className={`as-texto${longa && !inteira ? ' as-texto--curto' : ''}`}><Blocos texto={p.resposta} fontes={fontes} /></div>}
       {longa && !inteira ? <button type="button" className="as-ver-mais" onClick={() => setInteira(true)}>Ver mais</button> : null}
       {p.navegacao_pendente ? (
         <form className="as-localizacao" onSubmit={(e) => {
@@ -314,7 +315,7 @@ function CartaoParte({p: inicial, fala}: {p: Parte; fala?: string}) {
       ) : null}
       {acoes.length ? (
         <div className="as-acoes">
-          {acoes.map((a, i) => <Link key={i} url={a.url} className={i === 0 ? 'u-btn u-btn--principal' : 'u-btn'}>{a.rotulo}</Link>)}
+          {acoes.map((a, i) => <Link key={i} url={a.url} className={i === 0 ? 'u-btn u-btn--principal' : 'u-btn'}>{modoAvancado() ? a.rotulo : a.rotulo.replace(/^Ver .+ no mapa$/, 'Ver no mapa')}</Link>)}
         </div>
       ) : null}
       {p.navegacao && ['rota', 'proximidade'].includes(p.navegacao.operacao) && !p.navegacao_pendente ? (
@@ -376,6 +377,38 @@ function MsgResposta({resposta, pergunta}: {resposta: Resposta; pergunta?: strin
           <p className="as-erro">{resposta.erro}</p>
         )) : (resposta.partes || []).map((p, i) => <CartaoParte key={i} p={p} fala={i === 0 && !modoAvancado() ? resposta.milton?.fala : undefined} />)}
       </div>
+    </div>
+  );
+}
+
+/* ---------- carregamento ---------- */
+
+// Frases do Milton enquanto procura (docs/MILTON_PERSONA.md, humor "pensando"), pelo assunto da pergunta.
+const FRASES_PENSANDO: [RegExp, string[]][] = [
+  [/almo[cç]o|jantar|caf[eé]|card[aá]pio|\bru\b|comida|prato/i, ['Espiando a cozinha do RU…', 'Conferindo o cardápio…', 'Hmm, tá cheirando bem…']],
+  [/onde|sala|lab|banheiro|pr[eé]dio|andar|chegar|rota|perto/i, ['Procurando no mapa…', 'Andando pelos corredores…', 'Achando o melhor caminho…']],
+  [/[oô]nibus|busão|brt|transporte/i, ['Olhando as linhas…', 'Preparando sua viagem…']],
+  [/disciplina|mat[eé]ria|pr[eé]-?requisito|matr[ií]cula|turma/i, ['Folheando o fluxo do curso…', 'Conferindo as disciplinas…']],
+];
+const FRASES_PADRAO = ['Deixa eu ver…', 'Pensando aqui…', 'Juntando as peças…'];
+const FRASES_DEMORA = ['Só mais um pouquinho…', 'Tá quase, prometo!', 'Essa tá dando trabalho, mas eu acho!'];
+
+function Pensando({pergunta, demorando}: {pergunta: string; demorando: boolean}) {
+  const frases = demorando ? FRASES_DEMORA : (FRASES_PENSANDO.find(([re]) => re.test(pergunta))?.[1] || FRASES_PADRAO);
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    setI(0);
+    const t = setInterval(() => setI((x) => x + 1), 2400);
+    return () => clearInterval(t);
+  }, [frases]);
+  const frase = frases[i % frases.length];
+  return (
+    <div className="as-pensando as-pensando--vivo">
+      <div className="as-pensando-linha">
+        <span className="as-pontos" aria-hidden="true"><i /><i /><i /></span>
+        <span id="pensando-texto" key={frase} className="as-pensando-frase" role="status">{frase}</span>
+      </div>
+      <span className="as-esboco" aria-hidden="true"><i /><i /></span>
     </div>
   );
 }
@@ -570,10 +603,7 @@ function Assistente() {
               <div className="as-msg usuario"><div className="as-bolha">{pendente}</div></div>
               <div className="as-msg bot" id="pensando">
                 <Avatar />
-                <div className="as-pensando">
-                  <span className="as-pontos" aria-hidden="true"><i /><i /><i /></span>
-                  <span id="pensando-texto">{demorando ? 'Só mais um pouquinho… tô procurando aqui.' : 'Deixa eu ver…'}</span>
-                </div>
+                <Pensando pergunta={pendente} demorando={demorando} />
               </div>
             </>
           ) : null}

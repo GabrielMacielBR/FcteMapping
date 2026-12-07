@@ -56,8 +56,9 @@ def fala(partes: list[dict], sorteio: random.Random | None = None) -> dict:
     O Milton só apresenta e liga as partes: nunca repete nem resume o conteúdo de outro
     sistema (combinado com o mentor). Montada por regras, sem LLM, para não inventar nada.
     """
-    achou = [p for p in partes if p.get('encontrou_base') and not p.get('indisponivel')]
-    fora = [p for p in partes if p.get('indisponivel')]
+    # Com o prato do RU desenhado, a pergunta foi respondida mesmo com o RUmo fora (cardápio local).
+    achou = [p for p in partes if p.get('prato') or (p.get('encontrou_base') and not p.get('indisponivel'))]
+    fora = [p for p in partes if p.get('indisponivel') and not p.get('prato')]
     frases: list[str] = []
     if any(p.get('grupo') == 'transporte' for p in partes):
         frases.append(abertura('onibus', sorteio))
