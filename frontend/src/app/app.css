@@ -694,26 +694,8 @@ a.botao { text-decoration:none; justify-content:center; }
 .montar-opcao span { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 
 /* ---------------------------------------------------------------- Milton na barra (07/12)
-   Cinco lugares iguais; o do meio é o Milton, numa bola creme suave que sobe um
-   pouco acima da pílula. Com a conversa aberta, a bola ganha anel marrom e o Milton sorri. */
-.barra-abas--milton .aba-indicador { width:calc((100% - 16px - 16px) / 5); }
-.aba-milton { overflow:visible; color:var(--cor-texto-primario); }
-.aba-milton .aba-rotulo { font-weight:700; }
-.aba-milton-bola {
-  display:grid; place-items:center; width:56px; height:56px; margin-top:-30px; border-radius:50%;
-  background:#f3e9d8;
-  box-shadow:0 4px 12px rgb(60 36 18 / .16), 0 0 0 4px var(--cor-fundo-superficie);
-  transition:transform .3s var(--mola, cubic-bezier(.3,1.35,.5,1)), box-shadow .2s;
-}
-.aba-milton-bola .milton { pointer-events:none; }
-.aba-milton:hover .aba-milton-bola { transform:translateY(-2px) scale(1.04); }
-.aba-milton:active .aba-milton-bola { transform:scale(.94); }
-.aba-milton.ativa .aba-milton-bola { box-shadow:0 4px 12px rgb(60 36 18 / .16), 0 0 0 4px var(--cor-fundo-superficie), 0 0 0 6px var(--acao-milton, #8a5a3b); }
-:root[data-theme=dark] .aba-milton-bola { background:var(--cor-fundo-sutil); }
-.aba-milton-bola[data-humor=thinking] { animation:aba-milton-pensa 1.2s ease-in-out infinite; }
-@keyframes aba-milton-pensa { 0%, 100% { transform:translateY(0); } 50% { transform:translateY(-4px); } }
-.barra-abas .aba.aba-milton.ativa { background:none; }
-.barra-abas .aba.aba-milton.ativa .icone { animation:none; }
-@media (prefers-reduced-motion: reduce) { .aba-milton-bola { animation:none !important; transition:none; } }
-/* O botão flutuante antigo do Milton sai: o da barra faz o mesmo. */
-body:has(.barra-abas--milton) .mi-fab-area { display:none !important; }
+   Cinco abas iguais (Mapa · RU · Milton · Eventos · Perfil): o fundo deslizante divide por cinco. */
+.barra-abas--cinco .aba-indicador { width:calc((100% - 16px - 16px) / 5); }
+.aba-milton { --cor-aba:var(--aba-milton); }
+/* O botão flutuante antigo do Milton sai: a aba faz o mesmo. */
+body:has(.barra-abas--cinco) .mi-fab-area { display:none !important; }

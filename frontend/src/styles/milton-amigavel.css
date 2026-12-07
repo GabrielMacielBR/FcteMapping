@@ -189,63 +189,79 @@ html:root .as-painel .as-carregando {
   .as-carregando-barra i { left:0; width:60%; }
 }
 
-/* ---------------------------------------------------------------- 8. paleta do Milton (07/12)
-   Tons calmos (o amarelo chamava atenção demais): fundo creme bem claro, cartões brancos com
-   linha fina, marrom do Milton no balão da pessoa e nos botões principais, creme suave nos
-   círculos. No escuro, os tokens do app com um bege quente no lugar do marrom. */
+/* ---------------------------------------------------------------- 8. igual às telas do app (07/12)
+   O chat usa o mesmo desenho da tela do RU: fundo e cartões dos tokens do app, título grande
+   com o Milton à direita, cartões como .cartao--grande, botões como .botao (primário na cor
+   da aba do Milton) e a caixa de texto como a "Peça qualquer coisa" (.caixa-milton). */
 html:root .as-painel {
-  --ch-fundo:#fbf7f0; --ch-cartao:#ffffff; --ch-sutil:#f3ece0; --ch-linha:#ebe2d3;
-  --ch-texto:#33261b; --ch-suave:#85735f;
-  --ch-acao:#5b3a24; --ch-acao-texto:#fffaf1;
-  --ch-destaque:#5b3a24; --ch-destaque-texto:#fffaf1; --ch-circulo:#f3e9d8;
-  --ch-sombra:0 1px 2px rgb(60 36 18 / .04), 0 4px 12px rgb(60 36 18 / .05);
+  --ch-fundo:var(--cor-fundo-pagina); --ch-cartao:var(--cor-fundo-superficie); --ch-sutil:var(--cor-fundo-sutil);
+  --ch-linha:var(--cor-borda-suave); --ch-texto:var(--cor-texto-primario); --ch-suave:var(--cor-texto-secundario);
+  --ch-acao:var(--cor-acao-fundo, var(--aba-milton)); --ch-acao-texto:var(--cor-acao-texto);
+  --ch-destaque:var(--ch-acao); --ch-destaque-texto:var(--ch-acao-texto); --ch-circulo:var(--cor-fundo-sutil);
+  --ch-sombra:0 4px 14px rgb(74 51 38 / .08);
 }
-:root[data-theme=dark] .as-painel {
-  --ch-fundo:var(--cor-fundo-pagina); --ch-cartao:var(--cor-fundo-superficie); --ch-sutil:var(--cor-fundo-sutil); --ch-linha:var(--cor-borda-suave);
-  --ch-texto:var(--cor-texto-primario); --ch-suave:var(--cor-texto-secundario);
-  --ch-acao:#d9b48a; --ch-acao-texto:#1d1406; --ch-destaque:#d9b48a; --ch-destaque-texto:#1d1406; --ch-circulo:var(--cor-fundo-sutil);
-}
+:root[data-theme=dark] .as-painel { --ch-sombra:0 4px 14px rgb(0 0 0 / .25); }
 
-/* topo discreto: mesma cor do fundo, uma linha fina embaixo */
-html:root .as-painel .as-topo { background:var(--ch-fundo); color:var(--ch-texto); padding-bottom:10px; border-bottom:1px solid var(--ch-linha); box-shadow:none; }
-html:root .as-painel .as-topo .as-titulo h2 { color:inherit; }
-html:root .as-painel .as-topo .as-titulo small { color:var(--ch-suave); }
-html:root .as-painel .as-topo .as-icone { color:var(--ch-suave); }
-html:root .as-painel .as-topo .as-icone:hover { background:var(--ch-sutil); color:var(--ch-texto); }
-html:root .as-painel .as-topo-av { background:var(--ch-circulo) !important; border-radius:50%; padding:2px !important; }
+/* topo como .topo das telas: título 26 px, subtítulo, Milton 48 px à direita, botões redondos */
+html:root .as-painel .as-topo { background:var(--ch-fundo); color:var(--ch-texto); border-bottom:0; box-shadow:none;
+  padding:calc(20px + env(safe-area-inset-top, 0px)) var(--margem, 16px) 8px; gap:10px; align-items:center; }
+html:root .as-painel .as-titulo h2 { font:600 26px/30px var(--fonte-titulo); color:var(--ch-texto); }
+html:root .as-painel .as-titulo small { font:400 14px/20px var(--fonte); color:var(--ch-suave); }
+html:root .as-painel .as-titulo small::before { display:none; }
+html:root .as-painel .as-topo[data-humor=thinking] .as-titulo small { color:var(--ch-texto); }
+html:root .as-painel .as-topo-av { width:48px !important; height:48px !important; padding:0 !important; border-radius:0 !important; background:none !important; box-shadow:none !important; }
+html:root .as-painel .as-topo .as-icone { width:40px; height:40px; border-radius:50%; background:var(--ch-sutil); border:1px solid var(--ch-linha); color:var(--ch-texto); }
+html:root .as-painel .as-topo .as-icone:hover { background:var(--ch-linha); }
+html:root .as-painel .as-corpo { padding-left:var(--margem, 16px) !important; padding-right:var(--margem, 16px) !important; }
 
-/* abertura */
-.as-inicio { display:grid; justify-items:center; text-align:center; gap:6px; padding:28px 8px 12px; }
+/* abertura: o Milton, um oi e três atalhos como as opções das telas (.opcao) */
+.as-inicio { display:grid; justify-items:center; text-align:center; gap:6px; padding:12px 0; }
 .as-inicio[hidden] { display:none; }
-.as-inicio-milton { width:112px; height:112px; border-radius:50%; background:var(--ch-circulo);
-  display:grid; place-items:center; overflow:hidden; animation:milton-entra .5s var(--mola, cubic-bezier(.3,1.35,.5,1)) both, milton-flutua 3s 0.6s ease-in-out infinite; }
+.as-inicio-milton { width:104px; height:104px; border-radius:50%; background:var(--ch-circulo);
+  display:grid; place-items:center; overflow:hidden; animation:milton-entra .5s var(--mola, cubic-bezier(.3,1.35,.5,1)) both, milton-flutua 3s .6s ease-in-out infinite; }
 .as-inicio-milton svg { width:100%; height:100%; }
-.as-inicio-titulo { margin:10px 0 0; font:700 21px/28px var(--fonte-titulo, inherit); color:var(--ch-texto); }
-.as-inicio-texto { margin:0 0 14px; font:400 15px/22px var(--fonte, inherit); color:var(--ch-suave); }
-.as-inicio-sugestoes { display:grid; gap:10px; width:100%; max-width:360px; }
+.as-inicio-titulo { margin:10px 0 0; font:600 22px/28px var(--fonte-titulo); color:var(--ch-texto); }
+.as-inicio-texto { margin:0 0 14px; font:400 14px/20px var(--fonte); color:var(--ch-suave); }
+.as-inicio-sugestoes { display:grid; gap:8px; width:100%; }
 .as-inicio-sugestoes button {
-  display:flex; align-items:center; gap:12px; width:100%; padding:12px 14px; border:1px solid var(--ch-linha); border-radius:18px;
-  background:var(--ch-cartao); color:var(--ch-texto); font:600 15px/20px var(--fonte-titulo, inherit); text-align:left; cursor:pointer;
-  box-shadow:var(--ch-sombra);
+  display:flex; align-items:center; gap:14px; width:100%; padding:12px 14px; border:1px solid var(--ch-linha); border-radius:20px;
+  background:var(--ch-cartao); color:var(--ch-texto); text-align:left; cursor:pointer;
 }
-.as-inicio-sugestoes button:hover { border-color:color-mix(in srgb, var(--ch-acao) 40%, var(--ch-linha)); }
-.as-inicio-icone { display:grid; place-items:center; flex:none; width:36px; height:36px; border-radius:12px; font-size:19px; background:var(--ch-circulo); }
+.as-inicio-sugestoes button:hover { border-color:var(--ch-acao); }
+.as-inicio-linha { display:grid; gap:2px; min-width:0; }
+.as-inicio-linha strong { font:600 16px/22px var(--fonte-titulo); }
+.as-inicio-linha small { font:400 13px/18px var(--fonte); color:var(--ch-suave); }
 
-/* conversa: cartões brancos com linha fina, botão principal marrom, os outros creme */
-html:root .as-painel :is(.as-bolha-bot, .as-parte, .as-sem-ia, .as-carregando) { border:1px solid var(--ch-linha); }
+/* conversa: cartões como .cartao--grande, balão da pessoa na cor da aba */
+html:root .as-painel :is(.as-bolha-bot, .as-parte, .as-sem-ia, .as-carregando) {
+  background:var(--ch-cartao); border:1px solid var(--ch-linha); border-radius:24px; box-shadow:var(--ch-sombra); padding:14px 16px;
+}
+html:root .as-painel .as-bolha { background:var(--ch-acao); color:var(--ch-acao-texto); border-radius:20px; }
+html:root .as-painel .as-texto, html:root .as-painel .as-texto p { font:400 15px/22px var(--fonte); color:var(--ch-texto); }
+html:root .as-painel .as-fala-dentro { font:600 16px/22px var(--fonte-titulo); color:var(--ch-texto); }
+html:root .as-painel .as-ver-mais { color:var(--ch-acao); text-decoration:none; padding-left:0; }
+
+/* botões como .botao: primário na cor da aba, secundário no fundo sutil */
+html:root .as-painel :is(.as-acoes, .as-localizacao) .u-btn {
+  min-height:44px; padding:0 20px; border:0; border-radius:var(--raio-pill); font:600 15px/20px var(--fonte-titulo);
+  background:var(--ch-sutil); color:var(--ch-texto);
+}
 html:root .as-painel :is(.as-acoes, .as-localizacao) .u-btn--principal,
-html:root .as-painel .as-sem-ia-acoes > :first-child { background:var(--ch-destaque); color:var(--ch-destaque-texto); }
-html:root .as-painel :is(.as-acoes, .as-localizacao) .u-btn:not(.u-btn--principal) { background:var(--ch-sutil); color:var(--ch-texto); }
-html:root .as-painel .as-texto strong { color:var(--ch-texto); }
-html:root .as-painel .as-ver-mais { color:var(--ch-texto); text-decoration:underline; text-underline-offset:3px; }
-html:root .as-painel .as-carregando-icone { background:var(--ch-circulo); }
-html:root .as-painel .as-carregando-barra { background:var(--ch-sutil); }
-html:root .as-painel .as-carregando-barra i { background:color-mix(in srgb, var(--ch-acao) 70%, transparent); }
+html:root .as-painel .as-sem-ia-acoes > :first-child { background:var(--ch-acao); color:var(--ch-acao-texto); }
 
-/* rodapé: só a caixa de texto */
-html:root .as-painel .as-rodape { padding-top:8px; }
-html:root .as-painel .as-form { border-color:var(--ch-linha); }
-html:root .as-painel .as-form:focus-within { border-color:color-mix(in srgb, var(--ch-acao) 50%, var(--ch-linha)); box-shadow:0 0 0 3px color-mix(in srgb, var(--ch-acao) 12%, transparent); }
+/* carregamento */
+html:root .as-painel .as-carregando-icone { background:none; width:40px; height:40px; }
+html:root .as-painel .as-carregando-icone::after { border-color:color-mix(in srgb, var(--ch-acao) 40%, transparent); }
+html:root .as-painel .as-carregando-barra { background:var(--ch-sutil); }
+html:root .as-painel .as-carregando-barra i { background:var(--ch-acao); }
+
+/* caixa de texto como .caixa-milton */
+html:root .as-painel .as-rodape { background:var(--ch-fundo); border-top:0; padding:8px var(--margem, 16px) 12px; }
+html:root .as-painel .as-form { background:var(--ch-cartao); border:1px solid var(--ch-linha); border-radius:20px;
+  box-shadow:0 4px 14px rgb(74 51 38 / .1); padding:6px 6px 6px 16px; }
+html:root .as-painel .as-form:focus-within { border-color:var(--ch-acao); box-shadow:0 4px 14px rgb(74 51 38 / .1); }
+html:root .as-painel .as-form textarea { font:400 16px/24px var(--fonte); color:var(--ch-texto); }
+html:root .as-painel .as-enviar { width:42px; height:42px; background:var(--ch-acao); color:var(--ch-acao-texto); }
 html:root .as-painel .as-estado:empty { display:none; }
 @media (prefers-reduced-motion: reduce) { .as-inicio-milton { animation:none !important; } }
 html:root .as-painel .as-form textarea { scrollbar-width:none; }

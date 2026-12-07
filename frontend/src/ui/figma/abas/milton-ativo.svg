@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none"><g data-parte="Estado=Ativo">
+<g data-parte="borda" stroke="#F2EAD8" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 9C11 5.6 9.4 4 7 3.4M20 9C21 5.6 22.6 4 25 3.4"/>
+<path d="M11 9H21A7 7 0 0 1 28 16V18A7 7 0 0 1 21 25H14L8.5 29V24A7 7 0 0 1 4 18V16A7 7 0 0 1 11 9Z"/>
+</g>
+<path data-parte="antenas" d="M12 9C11 5.6 9.4 4 7 3.4M20 9C21 5.6 22.6 4 25 3.4" stroke="#4A3426" stroke-width="2.2" stroke-linecap="round"/>
+<path data-parte="balão / luz" d="M11 9H21A7 7 0 0 1 28 16V18A7 7 0 0 1 21 25H14L8.5 29V24A7 7 0 0 1 4 18V16A7 7 0 0 1 11 9Z" fill="#C98F5F"/>
+<path data-parte="balão / sombra" d="M26.2 12.4A7 7 0 0 1 28 17V18A7 7 0 0 1 21 25H14L8.5 29V27L13 23.6H20.5A6 6 0 0 0 26.5 17.6V16A6.9 6.9 0 0 0 26.2 12.4Z" fill="#A86F45"/>
+<path data-parte="balão / contorno" d="M11 9H21A7 7 0 0 1 28 16V18A7 7 0 0 1 21 25H14L8.5 29V24A7 7 0 0 1 4 18V16A7 7 0 0 1 11 9Z" stroke="#4A3426" stroke-width="2.2" stroke-linejoin="round"/>
+<g data-parte="olhos">
+<circle cx="12.4" cy="16.6" r="2.7" fill="#FFFDF7" stroke="#4A3426" stroke-width="1.4"/>
+<circle cx="19.6" cy="16.6" r="2.7" fill="#FFFDF7" stroke="#4A3426" stroke-width="1.4"/>
+<circle cx="12.9" cy="17" r="1.2" fill="#2A1A10"/>
+<circle cx="20.1" cy="17" r="1.2" fill="#2A1A10"/>
+</g>
+</g></svg>

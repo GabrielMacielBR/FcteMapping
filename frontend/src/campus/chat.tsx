@@ -15,6 +15,7 @@ import {EXTRAS as EXTRAS_RU, GRUPOS_DESJEJUM, GRUPOS_PRATO, NOME_GRUPO, desenhar
 import {Loja, useLoja} from './loja.ts';
 import {$} from '../shared/dom.ts';
 import {modoAvancado} from '../shared/modo.ts';
+import {Icone} from '../ui/Icone.tsx';
 import {guia} from '../pets/guia.ts';
 import {useGuia} from '../pets/usarGuia.ts';
 import {ORIGEM_GPS, resolverNavegacao, limparOrigemNavegacaoChat, type PlanoNavegacao, type EscolhasNavegacao, type ResolucaoNavegacao} from './navegacao_chat.ts';
@@ -81,10 +82,10 @@ interface Turno {pergunta: string; resposta: Resposta | null}
 const STATUS: Record<string, string> = {thinking: 'pensando…', offline: 'sem internet', comemorando: 'chegamos!'};
 
 // Três sugestões só (docs/MILTON_PERSONA.md), na tela de abertura: o resto a pessoa descobre conversando.
-const SUGESTOES: {icone: string; titulo: string; pergunta: string}[] = [
-  {icone: '🍽️', titulo: 'O que tem no almoço?', pergunta: 'O que tem no almoço hoje?'},
-  {icone: '🗺️', titulo: 'Onde fica uma sala', pergunta: 'Onde fica o Lab. de Hardware?'},
-  {icone: '🚌', titulo: 'Ônibus pra FCTE', pergunta: 'Qual ônibus pego para a FCTE?'},
+const SUGESTOES: {icone: string; titulo: string; texto: string; pergunta: string}[] = [
+  {icone: 'badges/ru', titulo: 'O que tem no almoço?', texto: 'O cardápio de hoje no prato', pergunta: 'O que tem no almoço hoje?'},
+  {icone: 'abas/mapa-ativo', titulo: 'Onde fica uma sala', texto: 'Eu te levo até a porta', pergunta: 'Onde fica o Lab. de Hardware?'},
+  {icone: 'badges/onibus', titulo: 'Ônibus pra FCTE', texto: 'Linhas e horários no mapa', pergunta: 'Qual ônibus pego para a FCTE?'},
 ];
 
 /* ---------- estado compartilhado com o resto da página ---------- */
@@ -386,12 +387,12 @@ function MsgResposta({resposta, pergunta}: {resposta: Resposta; pergunta?: strin
 // Carregamento (docs/MILTON_PERSONA.md, humor "pensando"): um ícone do assunto com um anel pulsando,
 // a frase do Milton brilhando e trocando sozinha, e uma barrinha de progresso. Sem os três pontinhos.
 const ASSUNTOS: {re: RegExp; icone: string; frases: string[]}[] = [
-  {re: /almo[cç]o|jantar|caf[eé]|card[aá]pio|\bru\b|comida|prato|refei[cç]/i, icone: '🍽️', frases: ['Espiando a cozinha do RU…', 'Conferindo o cardápio…', 'Hmm, tá cheirando bem…']},
-  {re: /onde|sala|lab|banheiro|pr[eé]dio|andar|chegar|rota|perto/i, icone: '🗺️', frases: ['Procurando no mapa…', 'Andando pelos corredores…', 'Achando o melhor caminho…']},
-  {re: /[oô]nibus|bus[aã]o|brt|transporte/i, icone: '🚌', frases: ['Olhando as linhas…', 'Preparando sua viagem…']},
-  {re: /disciplina|mat[eé]ria|pr[eé]-?requisito|matr[ií]cula|turma|fluxo/i, icone: '📚', frases: ['Folheando o fluxo do curso…', 'Conferindo as disciplinas…']},
+  {re: /almo[cç]o|jantar|caf[eé]|card[aá]pio|\bru\b|comida|prato|refei[cç]/i, icone: 'badges/ru', frases: ['Espiando a cozinha do RU…', 'Conferindo o cardápio…', 'Hmm, tá cheirando bem…']},
+  {re: /onde|sala|lab|banheiro|pr[eé]dio|andar|chegar|rota|perto/i, icone: 'abas/mapa-ativo', frases: ['Procurando no mapa…', 'Andando pelos corredores…', 'Achando o melhor caminho…']},
+  {re: /[oô]nibus|bus[aã]o|brt|transporte/i, icone: 'badges/onibus', frases: ['Olhando as linhas…', 'Preparando sua viagem…']},
+  {re: /disciplina|mat[eé]ria|pr[eé]-?requisito|matr[ií]cula|turma|fluxo/i, icone: 'sistema/grade', frases: ['Folheando o fluxo do curso…', 'Conferindo as disciplinas…']},
 ];
-const PADRAO = {icone: '✨', frases: ['Pensando aqui…', 'Juntando as peças…', 'Já já te respondo…']};
+const PADRAO = {icone: 'abas/milton-ativo', frases: ['Pensando aqui…', 'Juntando as peças…', 'Já já te respondo…']};
 const FRASES_DEMORA = ['Só mais um pouquinho…', 'Tá quase, prometo!', 'Essa tá dando trabalho, mas eu acho!'];
 
 function Pensando({pergunta, demorando}: {pergunta: string; demorando: boolean}) {
@@ -406,7 +407,7 @@ function Pensando({pergunta, demorando}: {pergunta: string; demorando: boolean})
   const frase = frases[i % frases.length];
   return (
     <div className="as-carregando" role="status" aria-live="polite">
-      <span className="as-carregando-icone" aria-hidden="true">{assunto.icone}</span>
+      <span className="as-carregando-icone" aria-hidden="true"><Icone nome={assunto.icone} tamanho={30} /></span>
       <div className="as-carregando-meio">
         <span id="pensando-texto" key={frase} className="as-carregando-frase">{frase}</span>
         <span className="as-carregando-barra" aria-hidden="true"><i /></span>
@@ -569,11 +570,11 @@ function Assistente() {
   const conversando = turnos.length > 0 || pendente !== null;
 
   return (
-    <section id="assistente" className="as-painel" role="dialog" aria-modal="false" aria-labelledby="as-titulo" hidden={!aberto}
+    <section id="assistente" className="as-painel" data-aba="milton" role="dialog" aria-modal="false" aria-labelledby="as-titulo" hidden={!aberto}
              onKeyDown={(e) => { if (e.key === 'Escape') fechar(); }} onClick={aoClicar}>
       <header className="as-topo" data-humor={humorAtual}>
+        <div className="as-titulo topo-texto"><h2 id="as-titulo">{g.nome}</h2><small id="as-status">{STATUS[humorAtual] || 'Seu amigo no campus'}</small></div>
         <span id="milton-topo" ref={topo} className="mi-avatar as-topo-av" aria-hidden="true" />
-        <div className="as-titulo"><h2 id="as-titulo">{g.nome}</h2><small id="as-status">{STATUS[humorAtual] || 'online'}</small></div>
         <button id="nova" className="as-icone" type="button" aria-label="Começar de novo" title="Começar de novo" hidden={turnos.length === 0}
                 onClick={() => { limparOrigemNavegacaoChat(); setTurnos([]); salvar([]); caixa.current?.focus(); }}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5"/><path d="M4 4v4.5h4.5"/></svg>
@@ -592,8 +593,8 @@ function Assistente() {
           <div className="as-inicio-sugestoes entra-escada" role="list" aria-label="Sugestões">
             {SUGESTOES.map((s) => (
               <button key={s.pergunta} type="button" role="listitem" onClick={() => perguntar(s.pergunta)}>
-                <span className="as-inicio-icone" aria-hidden="true">{s.icone}</span>
-                <span>{s.titulo}</span>
+                <Icone nome={s.icone} tamanho={36} />
+                <span className="as-inicio-linha"><strong>{s.titulo}</strong><small>{s.texto}</small></span>
               </button>
             ))}
           </div>
