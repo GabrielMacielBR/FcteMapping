@@ -22,6 +22,8 @@ import {ORIGEM_GPS, resolverNavegacao, limparOrigemNavegacaoChat, type PlanoNave
 import {duracao, interpretarPedidoDia, type Bloco, type PlanoDia, type Sugestao} from '../app/dia.ts';
 import {falaDoDia, prepararDia} from './dia_chat.ts';
 import {montarHashRota} from './rotavista.ts';
+import {CHAVES, ler} from '../app/armazem.ts';
+import {lerGrade} from '../app/grade.ts';
 
 const CHAVE = 'campus-fcte-chat-v1';
 const MAX_TURNOS = 30;
@@ -557,6 +559,43 @@ function historicoPara(turnos: Turno[]) {
   return h;
 }
 
+const DIAS_RUMO = ['', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'];
+
+function contextoLocal(previousRequestId?: string): Record<string, unknown> {
+  const ctx: Record<string, unknown> = {};
+  if (previousRequestId) ctx.previous_request_id = previousRequestId;
+  const curso = ler<{nome?: string} | null>(CHAVES.curso, null);
+  if (curso?.nome) ctx.curso = curso.nome;
+  const grade = lerGrade() || [];
+  const aulas = grade.flatMap((a) =>
+    (a.dias || [])
+      .filter((d) => d >= 1 && d <= 6)
+      .map((d) => ({
+        dia: DIAS_RUMO[d],
+        horario: a.inicio && a.fim ? `${a.inicio}-${a.fim}` : a.inicio || '',
+        codigo: a.codigo || '',
+        turma: (a.turma || '').replace(/\D/g, '').padStart(2, '0') || '',
+        nome: a.nome || '',
+        sala: a.local || a.sala || '',
+      })),
+  );
+  const turmas = grade
+    .filter((a) => a.codigo && !(a.dias && a.dias.length && a.inicio))
+    .map((a) => ({codigo: a.codigo!, turma: (a.turma || '').replace(/\D/g, '').padStart(2, '0') || '01'}));
+  if (aulas.length || turmas.length || curso?.nome) {
+    ctx.perfil = {
+      ...(curso?.nome ? {curso: curso.nome} : {}),
+      ...(turmas.length ? {turmas} : {}),
+      ...(aulas.length ? {aulas} : {}),
+    };
+  }
+  const fluxo = ler<{aprovadas?: string[]} | null>('fcte-fluxo', null);
+  if (Array.isArray(fluxo?.aprovadas) && fluxo.aprovadas.length) {
+    ctx.aprovadas = fluxo.aprovadas.slice(0, 120);
+  }
+  return ctx;
+}
+
 async function consultar(texto: string, turnos: Turno[]): Promise<Resposta> {
   const controller = new AbortController();
   const limite = setTimeout(() => controller.abort(), 180000);
@@ -571,7 +610,7 @@ async function consultar(texto: string, turnos: Turno[]): Promise<Resposta> {
       headers: {'Content-Type': 'application/json'},
       // guia: o pet que conversa (o backend responde com o nome dele, "Eu sou a Capitu").
       body: JSON.stringify({mensagem: texto, historico: historicoPara(turnos), guia: guia().id,
-        contexto: anterior ? {previous_request_id: anterior.request_id} : {}}),
+        contexto: contextoLocal(anterior?.request_id)}),
     });
     const dados = await r.json().catch(() => ({}));
     if (r.ok && Array.isArray(dados.partes)) {

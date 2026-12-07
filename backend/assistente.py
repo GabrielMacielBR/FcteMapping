@@ -56,7 +56,7 @@ def tokens(texto: str) -> list[str]:
 RU = r'\b(ru|restaurante|refeic\w*|almoc\w*|jantar?|janta|cafe da manha|desjejum|cardapio\w*|comida|vegetarian\w*|vegan\w*|bandejao|prato\w*|gratuidade|refeitorio)\b'
 # Pergunta sobre o que se come (não preço nem gratuidade): ganha o atalho para a tela /ru.
 CARDAPIO = r'\b(cardapio\w*|almoc\w*|jantar?|janta|cafe da manha|desjejum|comida|comer|prato\w*|vegetarian\w*|vegan\w*|sobremesa|o que tem)\b'
-FLUXO = (r'\b(disciplinas?|materias?|pre.?requisitos?|prerequisitos?|co.?requisitos?|fluxos?|fluxogramas?|semestres?|creditos?|'
+FLUXO = (r'\b(disciplinas?|materias?|aulas?|grades?|agendas?|pre.?requisitos?|prerequisitos?|co.?requisitos?|fluxos?|fluxogramas?|semestres?|creditos?|'
          r'matricula\w*|ementas?|optativas?|obrigatorias?|tcc|estagio\w*|calendario|trancamento|curriculo|ppc|'
          r'cursar|reprova\w*|[a-z]{3}\d{4})\b')
 MAPA = (r'\b(salas?|onde fica|onde e|onde tem|onde ficam|como chego|chegar|predios?|andar|terreo|superior|banheiros?|'
@@ -437,12 +437,37 @@ class Mensagem(BaseModel):
     texto: str = Field(max_length=4000)
 
 
+class TurmaPerfilChat(BaseModel):
+    model_config = ConfigDict(extra='ignore')
+    codigo: str = Field(min_length=1, max_length=20)
+    turma: str = Field(default='', max_length=10)
+
+
+class AulaPerfilChat(BaseModel):
+    model_config = ConfigDict(extra='ignore')
+    dia: str = Field(default='', max_length=20)
+    horario: str = Field(default='', max_length=40)
+    codigo: str = Field(default='', max_length=20)
+    turma: str = Field(default='', max_length=10)
+    nome: str = Field(default='', max_length=120)
+    sala: str = Field(default='', max_length=80)
+
+
+class PerfilChat(BaseModel):
+    model_config = ConfigDict(extra='ignore')
+    curso: str | None = Field(default=None, max_length=80)
+    turmas: list[TurmaPerfilChat] = Field(default_factory=list, max_length=30)
+    aulas: list[AulaPerfilChat] = Field(default_factory=list, max_length=120)
+
+
 class ContextoChat(BaseModel):
     model_config = ConfigDict(extra='ignore')
     campus: Literal['gama'] = 'gama'
     data: date | None = None
     curso: str | None = Field(default=None, max_length=60)
     previous_request_id: UUID | None = None
+    aprovadas: list[str] | None = Field(default=None, max_length=120)
+    perfil: PerfilChat | None = None
 
 
 class ChatInput(BaseModel):
