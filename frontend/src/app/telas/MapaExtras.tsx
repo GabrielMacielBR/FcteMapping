@@ -9,7 +9,7 @@
    - cartão de sugestão do Milton sob a busca (protótipo). */
 import {useEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
-import {Botao, CaixaMilton, Folha, Milton} from '../../ui/componentes.tsx';
+import {Botao, Folha, Milton} from '../../ui/componentes.tsx';
 import {Icone} from '../../ui/Icone.tsx';
 import {EVENTOS} from '../dados.ts';
 import {useGuardado} from '../armazem.ts';
@@ -23,7 +23,7 @@ import {tipoDoLugar} from './AvaliarLugar.tsx';
 import {MANOBRA} from '../../shared/manobra.ts';
 import {useGuia} from '../../pets/usarGuia.ts';
 import {guia} from '../../pets/guia.ts';
-import {cartaoProativo, dispensarCartao, fonteCurta, semCitacoes, telaDaAcao} from '../proativo.ts';
+import {cartaoProativo, dispensarCartao, semCitacoes, telaDaAcao} from '../proativo.ts';
 
 const el = (id: string) => document.getElementById(id);
 
@@ -81,6 +81,12 @@ const diaLocal = (d: Date) => d.toLocaleDateString('sv-SE', {timeZone: ZONA});
 const horaLocal = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', {timeZone: ZONA, hour: '2-digit', minute: '2-digit'});
 const minDoDia = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); return (h || 0) * 60 + (m || 0); };
 
+/** Primeira frase, até ~110 caracteres (corta na palavra). */
+function resumoDoCartao(t: string): string {
+  const frase = (t.match(/^.+?[.!?](?=\s|$)/)?.[0] || t).trim();
+  return frase.length <= 110 ? frase : `${frase.slice(0, 107).replace(/\s+\S*$/, '')}…`;
+}
+
 function useRecomendacao(): Recomendacao {
   const [rec, setRec] = useState<Recomendacao | null>(null);
   useEffect(() => {
@@ -91,7 +97,8 @@ function useRecomendacao(): Recomendacao {
       const cartao = await cartaoProativo();
       if (cartao && vivo) {
         const tela = telaDaAcao(cartao.acao_sugerida?.rota);
-        setRec({rotulo: `Recomendação ${guia().do}`, titulo: cartao.titulo, texto: `${semCitacoes(cartao.mensagem)}${fonteCurta(cartao) ? ` Fonte: ${fonteCurta(cartao)}.` : ''}`,
+        // No cartão vai só a primeira frase (a fonte e o resto ficam na conversa): o cartão não pode cobrir o mapa.
+        setRec({rotulo: `Recomendação ${guia().do}`, titulo: cartao.titulo, texto: resumoDoCartao(semCitacoes(cartao.mensagem)),
           ir: tela && cartao.acao_sugerida ? {rotulo: cartao.acao_sugerida.rotulo, tela} : undefined, chave: cartao.chave_dispensa});
         return;
       }
@@ -125,18 +132,6 @@ function useRecomendacao(): Recomendacao {
   }, []);
   const h = new Date().getHours();
   return rec || {rotulo: h < 5 ? 'Boa noite!' : h < 12 ? 'Bom dia!' : h < 18 ? 'Boa tarde!' : 'Boa noite!', titulo: 'Pode me perguntar qualquer coisa', texto: 'Lugares, cardápio do RU, eventos, disciplinas e ônibus.'};
-}
-
-/* (29/11) Na recomendação do Milton, a mesma caixa da tela do RU ("Peça qualquer coisa ao
-   Milton…", com o microfone): a pergunta vai direto para a conversa. Enquanto ela está à vista,
-   a busca de cima some (o cartão do tempo e RU sobe). */
-const perguntar = (t: string) => { void import('../../campus/chat.tsx').then(() => window.milton?.perguntar(t)); };
-function BuscaEmbaixo() {
-  useEffect(() => {
-    document.body.classList.add('com-busca-embaixo');
-    return () => document.body.classList.remove('com-busca-embaixo');
-  }, []);
-  return <CaixaMilton aoEnviar={perguntar} aoFalar={() => irPara('milton/ouvindo')} />;
 }
 
 function MiltonRecados() {
@@ -208,7 +203,7 @@ function MiltonRecados() {
       <div className="milton-cartao-balao">
         <small className="milton-cartao-rotulo">{atual.rotulo}</small>
         <strong>{atual.titulo}</strong>
-        <small>{atual.texto}</small>
+        <small className="milton-cartao-texto">{atual.texto}</small>
         {atual.id === 'recomenda' ? (
           atual.acoes && <div className="milton-cartao-acoes">{atual.acoes}</div>
         ) : (
@@ -221,7 +216,6 @@ function MiltonRecados() {
       {(!atual.fixo || atual.fechavel) && <button type="button" className="milton-cartao-fechar" aria-label="Fechar recado" onClick={() => tirar(atual.id, atual.id === 'instalar')}>
         <Icone nome="acoes/fechar" tamanho={18} />
       </button>}
-      {atual.id === 'recomenda' && <BuscaEmbaixo />}
       {!atual.fixo && <span className="milton-cartao-tempo" style={{animationDuration: `${DURA}ms`}} aria-hidden="true" />}
       {fila.length > 1 && <span className="milton-cartao-pontos" aria-hidden="true">{fila.map((r, i) => <i key={r.id} className={i === 0 ? 'agora' : ''} />)}</span>}
     </section>
