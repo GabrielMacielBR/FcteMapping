@@ -65,11 +65,11 @@ export function interpretarPedidoDia(texto: string, agora = new Date()): {data: 
 const perto = <T extends Lugar>(lista: readonly T[], predio: string) => lista.find((l) => l.predio === predio) || lista[0];
 
 /** Sugestões para um buraco [ini, fim) antes da aula em `proxima` (prédio). */
-export function sugerir(ini: number, fim: number, proxima: string, refeicoes: RefeicaoDia[], prato: string, eventos: EventoDia[], data: string): Sugestao[] {
+export function sugerir(ini: number, fim: number, proxima: string, refeicoes: RefeicaoDia[], pratos: Record<string, string>, eventos: EventoDia[], data: string): Sugestao[] {
   const s: Sugestao[] = [];
   const livre = fim - ini;
   const ref = refeicoes.find((r) => r.servida && r.id !== 'desjejum' && Math.min(fim, min(r.fim)) - Math.max(ini, min(r.inicio)) >= 35);
-  if (ref) s.push({tipo: 'ru', titulo: `${ref.nome} no RU`, detalhe: `${ref.inicio}–${ref.fim}${prato ? ` · ${prato}` : ''}`, lugar: LUGARES.ru});
+  if (ref) s.push({tipo: 'ru', titulo: `${ref.nome} no RU`, detalhe: `${ref.inicio}–${ref.fim}${pratos[ref.id] ? ` · ${pratos[ref.id]}` : ''}`, lugar: LUGARES.ru});
   if (livre >= 50) s.push({tipo: 'estudo', titulo: 'Estudar na biblioteca', detalhe: 'Cabines individuais e mesas para grupo', lugar: LUGARES.biblioteca});
   if (!ref && livre >= 30) { const c = perto(LUGARES.cantinas, proxima); s.push({tipo: 'lanche', titulo: 'Lanchar na cantina', detalhe: c.nome, lugar: c}); }
   if (livre >= 30) { const d = perto(LUGARES.descansos, proxima); s.push({tipo: 'descanso', titulo: 'Descansar ao ar livre', detalhe: d.nome, lugar: d}); }
@@ -81,9 +81,9 @@ export function sugerir(ini: number, fim: number, proxima: string, refeicoes: Re
   return s.slice(0, 5);
 }
 
-export function montarDia(opcoes: {grade: AulaDia[]; pedido: {data: string; rotulo: string; dia: number}; refeicoes?: RefeicaoDia[]; prato?: string; eventos?: EventoDia[]}): PlanoDia {
+export function montarDia(opcoes: {grade: AulaDia[]; pedido: {data: string; rotulo: string; dia: number}; refeicoes?: RefeicaoDia[]; pratos?: Record<string, string>; eventos?: EventoDia[]}): PlanoDia {
   const {grade, pedido} = opcoes;
-  const refeicoes = opcoes.refeicoes || [], eventos = opcoes.eventos || [], prato = opcoes.prato || '';
+  const refeicoes = opcoes.refeicoes || [], eventos = opcoes.eventos || [], pratos = opcoes.pratos || {};
   const diaSemana = DIAS[pedido.dia];
   const aulas = grade.filter((a) => a.dias.includes(pedido.dia) && a.inicio)
     .map((a) => ({...a, fim: a.fim || hm(min(a.inicio) + 110)}))
@@ -91,7 +91,7 @@ export function montarDia(opcoes: {grade: AulaDia[]; pedido: {data: string; rotu
     .filter((a, i, l) => i === 0 || !(a.inicio === l[i - 1].inicio && a.nome === l[i - 1].nome));
   const base = {data: pedido.data, rotulo: pedido.rotulo, diaSemana, aulas: aulas.length, semGrade: !grade.length};
   if (!aulas.length) {
-    const extras = sugerir(7 * 60, 22 * 60, 'uac', refeicoes, prato, eventos, pedido.data).filter((s) => s.tipo === 'ru' || s.tipo === 'evento');
+    const extras = sugerir(7 * 60, 22 * 60, 'uac', refeicoes, pratos, eventos, pedido.data).filter((s) => s.tipo === 'ru' || s.tipo === 'evento');
     const fala = !grade.length
       ? 'Ainda não tenho sua grade. Manda o comprovante de matrícula na aba Grade que eu monto seu dia rapidinho!'
       : `${cap(pedido.rotulo)} (${diaSemana}) você não tem aula. Dia livre!${extras.some((e) => e.tipo === 'evento') ? ' Separei uns eventos que estão rolando.' : ''}`;
@@ -108,7 +108,7 @@ export function montarDia(opcoes: {grade: AulaDia[]; pedido: {data: string; rotu
     const ini = min(a.fim), fim = min(prox.inicio), livre = fim - ini;
     if (livre >= 30) {
       buracos++; maior = Math.max(maior, livre);
-      blocos.push({tipo: 'buraco', inicio: a.fim, fim: prox.inicio, minutos: livre, sugestoes: sugerir(ini, fim, prox.predio, refeicoes, prato, eventos, pedido.data)});
+      blocos.push({tipo: 'buraco', inicio: a.fim, fim: prox.inicio, minutos: livre, sugestoes: sugerir(ini, fim, prox.predio, refeicoes, pratos, eventos, pedido.data)});
     }
     if (a.predio && prox.predio && (a.predio !== prox.predio || a.sala !== prox.sala)) {
       blocos.push({tipo: 'trajeto', de: a.local, para: prox.local, origem: a.sala ? `${a.predio}/${a.sala}` : a.predio,

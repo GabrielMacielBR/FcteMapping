@@ -240,90 +240,117 @@ function PratoNoChat({prato}: {prato: PratoRU}) {
   );
 }
 
-/* ---------- seu dia (app/dia.ts): aulas, trajetos, buracos e o que fazer neles ---------- */
+/* ---------- seu dia (app/dia.ts): aulas, trajetos, buracos e o que fazer neles ----------
+   Cada linha é um toque só (a aula abre no mapa, a sugestão e o trajeto abrem a rota, chegada e saída
+   abrem o ônibus). As linhas entram com a mola do app (app/movimento.css) quando aparecem ao rolar. */
 
 const ICONE_SUGESTAO: Record<Sugestao['tipo'], string> = {ru: '🍽️', estudo: '📚', lanche: '🥪', descanso: '🌳', evento: '🎟️'};
-const aPe = (m?: number | null) => (typeof m === 'number' ? `${m} min a pé` : '');
+const aPe = (m?: number | null) => (typeof m === 'number' ? `🚶 ${m} min` : '');
 const salaChave = (predio: string, sala: string) => (sala ? `${predio}/${sala}` : predio);
+const Seta = ({externa}: {externa?: boolean}) => <span className="as-dia-seta" aria-hidden="true">{externa ? '↗' : '›'}</span>;
+
+/** Revela as linhas do cartão ao entrarem na área visível da conversa, em cascata. */
+function useRevelar() {
+  const raiz = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = raiz.current;
+    if (!el) return;
+    const alvos = [...el.querySelectorAll<HTMLElement>('[data-revela]')];
+    let obs: IntersectionObserver | null = null;
+    const revelar = (lista: HTMLElement[]) => lista.forEach((a, k) => { a.style.setProperty('--k', String(k)); a.classList.add('revelado'); });
+    if (!('IntersectionObserver' in window)) { revelar(alvos); return; }
+    // Espera a rolagem até o início do cartão terminar: senão tudo passaria pela tela de uma vez.
+    const espera = setTimeout(() => {
+      obs = new IntersectionObserver((entradas) => {
+        const vistos = entradas.filter((e) => e.isIntersecting).map((e) => e.target as HTMLElement)
+          .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
+        vistos.forEach((a) => obs?.unobserve(a));
+        revelar(vistos);
+      }, {root: el.closest('.as-corpo'), threshold: 0.15, rootMargin: '0px 0px -6% 0px'});
+      alvos.forEach((a) => obs?.observe(a));
+    }, 550);
+    return () => { clearTimeout(espera); obs?.disconnect(); };
+  }, []);
+  return raiz;
+}
 
 function SugestaoDia({s, de}: {s: Sugestao; de: string}) {
-  const rota = s.lugar ? `/#${montarHashRota(de, salaChave(s.lugar.predio, s.lugar.sala))}` : s.url || '';
+  const url = s.lugar ? `/#${montarHashRota(de, salaChave(s.lugar.predio, s.lugar.sala))}` : s.url || undefined;
   return (
-    <li className={`as-dia-sug as-dia-sug--${s.tipo}`}>
-      <span className="as-dia-sug-ico" aria-hidden="true">{ICONE_SUGESTAO[s.tipo]}</span>
-      <span className="as-dia-sug-txt"><strong>{s.titulo}</strong><small>{[s.detalhe, aPe(s.minutos)].filter(Boolean).join(' · ')}</small></span>
-      {rota ? <Link url={rota} className="as-dia-ir">{s.lugar ? 'Me leva' : 'Ver'}</Link> : null}
+    <li data-revela="">
+      <Link url={url} className={`as-dia-sug as-dia-sug--${s.tipo}`}>
+        <span className="as-dia-sug-ico" aria-hidden="true">{ICONE_SUGESTAO[s.tipo]}</span>
+        <span className="as-dia-txt"><strong>{s.titulo}</strong><small>{[s.detalhe, aPe(s.minutos)].filter(Boolean).join(' · ')}</small></span>
+        {url ? <Seta externa={!url.startsWith('/')} /> : null}
+      </Link>
     </li>
   );
 }
 
 function DiaNoChat({plano}: {plano: PlanoDia}) {
+  const raiz = useRevelar();
   const [, mes, dia] = plano.data.split('-');
   let anterior = '';
-  const itens = plano.blocos.map((b: Bloco, i) => {
+  const linhas = plano.blocos.map((b: Bloco, i) => {
     if (b.tipo === 'aula') {
       anterior = salaChave(b.predio, b.sala);
       return (
-        <li key={i} className="as-dia-aula">
+        <li key={i} className="as-dia-aula" data-revela="">
           <span className="as-dia-hora">{b.inicio}<small>{b.fim}</small></span>
-          <span className="as-dia-card"><strong>{b.nome}</strong><small>{b.local}</small></span>
-          {b.predio ? <Link url={`/#${salaChave(b.predio, b.sala)}`} className="as-dia-ir">Mapa</Link> : null}
+          <Link url={b.predio ? `/#${anterior}` : undefined} className="as-dia-cartao">
+            <span className="as-dia-txt"><strong>{b.nome}</strong><small>{b.local}</small></span>
+            {b.predio ? <Seta /> : null}
+          </Link>
         </li>
       );
     }
     if (b.tipo === 'trajeto') {
       return (
-        <li key={i} className="as-dia-trajeto">
+        <li key={i} className="as-dia-trajeto" data-revela="">
           <span className="as-dia-hora" aria-hidden="true" />
-          <span>🚶 {typeof b.minutos === 'number' ? `${b.minutos} min` : 'Caminho'} até {b.para}</span>
-          <Link url={`/#${montarHashRota(b.origem, b.destino)}`} className="as-dia-ir">Me leva</Link>
+          <Link url={`/#${montarHashRota(b.origem, b.destino)}`} className="as-dia-caminho">
+            {`🚶 ${typeof b.minutos === 'number' ? `${b.minutos} min` : 'Caminho'} até ${b.para}`}<Seta />
+          </Link>
         </li>
       );
     }
     if (b.tipo === 'buraco') {
       const de = anterior;
       return (
-        <li key={i} className="as-dia-buraco">
+        <li key={i} className="as-dia-buraco" data-revela="">
           <span className="as-dia-hora">{b.inicio}<small>{b.fim}</small></span>
-          <div className="as-dia-card">
+          <div className="as-dia-livre">
             <strong>{`Buraco de ${duracao(b.minutos)}`}</strong>
             {b.sugestoes.length ? <ul>{b.sugestoes.map((s, k) => <SugestaoDia key={k} s={s} de={de} />)}</ul> : <small>Dá uma respirada!</small>}
           </div>
         </li>
       );
     }
-    if (b.tipo === 'chegada') {
-      const primeira = plano.blocos.find((x): x is Extract<Bloco, {tipo: 'aula'}> => x.tipo === 'aula');
-      return (
-        <li key={i} className="as-dia-ponta">
-          <span className="as-dia-hora">🚌</span>
-          <span className="as-dia-card"><strong>Chegada</strong>
-            <small>{b.minutos ? `Da ${b.parada} até a 1ª aula: ${b.minutos} min a pé` : 'Chegue alguns minutos antes da 1ª aula'}</small></span>
-          <span className="as-dia-botoes">
-            <Link url={b.onibus} className="as-dia-ir">Ônibus</Link>
-            {primeira?.predio ? <Link url={`/#${montarHashRota('', salaChave(primeira.predio, primeira.sala))}`} className="as-dia-ir">Me leva</Link> : null}
-          </span>
-        </li>
-      );
-    }
+    const chegada = b.tipo === 'chegada';
     return (
-      <li key={i} className="as-dia-ponta">
-        <span className="as-dia-hora">🏠</span>
-        <span className="as-dia-card"><strong>{`Saída às ${b.hora}`}</strong>
-          <small>{b.minutos ? `${b.minutos} min a pé até a ${b.parada}` : 'Fim das aulas'}</small></span>
-        <Link url={b.onibus} className="as-dia-ir">Ônibus</Link>
+      <li key={i} className="as-dia-ponta" data-revela="">
+        <span className="as-dia-hora" aria-hidden="true">{chegada ? '🚌' : '🏠'}</span>
+        <Link url={b.onibus} className="as-dia-cartao as-dia-cartao--leve">
+          <span className="as-dia-txt">
+            <strong>{chegada ? 'Chegada' : `Saída às ${b.hora}`}</strong>
+            <small>{chegada
+              ? (b.minutos ? `Da ${b.parada} até a 1ª aula: ${b.minutos} min a pé · ônibus` : 'Chegue uns minutinhos antes · ver ônibus')
+              : (b.minutos ? `${b.minutos} min a pé até a ${b.parada} · ônibus pra casa` : 'Ver ônibus pra casa')}</small>
+          </span>
+          <Seta externa />
+        </Link>
       </li>
     );
   });
   return (
-    <figure className="as-dia">
-      <figcaption>
-        <strong>{`Seu dia · ${plano.rotulo.charAt(0).toUpperCase()}${plano.rotulo.slice(1)}`}</strong>
-        <span>{`${plano.diaSemana}, ${dia}/${mes}`}</span>
+    <figure className="as-dia" ref={raiz as React.RefObject<HTMLElement & HTMLDivElement>}>
+      <figcaption data-revela="">
+        <span><strong>{`Seu dia · ${plano.rotulo.charAt(0).toUpperCase()}${plano.rotulo.slice(1)}`}</strong>
+          {plano.aulas ? <small>{`${plano.aulas} aula${plano.aulas > 1 ? 's' : ''} · ${plano.buracos ? `${plano.buracos} buraco${plano.buracos > 1 ? 's' : ''}` : 'sem buracos'}`}</small> : null}</span>
+        <span className="as-dia-data">{`${plano.diaSemana}, ${dia}/${mes}`}</span>
       </figcaption>
-      {plano.aulas ? <p className="as-dia-resumo">{`${plano.aulas} aula${plano.aulas > 1 ? 's' : ''}${plano.buracos ? ` · ${plano.buracos} buraco${plano.buracos > 1 ? 's' : ''}` : ' · sem buracos'}`}</p> : null}
-      {itens.length ? <ol className="as-dia-linha">{itens}</ol> : null}
-      {plano.extrasLivre.length ? <ul className="as-dia-livre">{plano.extrasLivre.map((s, k) => <SugestaoDia key={k} s={s} de="" />)}</ul> : null}
+      {linhas.length ? <ol className="as-dia-linha" data-revela="">{linhas}</ol> : null}
+      {plano.extrasLivre.length ? <ul className="as-dia-extras">{plano.extrasLivre.map((s, k) => <SugestaoDia key={k} s={s} de="" />)}</ul> : null}
       {plano.semGrade ? <Link url="/?tela=grade" className="u-btn u-btn--principal as-prato-btn">Enviar minha grade</Link> : null}
     </figure>
   );
@@ -341,7 +368,7 @@ function CartaoParte({p: inicial, fala}: {p: Parte; fala?: string}) {
   const [escolha, setEscolha] = useState('');
   const [calculando, setCalculando] = useState(false);
   const soPrato = !modoAvancado() && Boolean(inicial.prato?.itens?.length);
-  const longa = !soPrato && !modoAvancado() && String(inicial.resposta || '').length > 160;
+  const longa = !soPrato && !inicial.dia && !modoAvancado() && String(inicial.resposta || '').length > 160;
   const [inteira, setInteira] = useState(false);
   const [usandoGps, setUsandoGps] = useState(false);
   useEffect(() => { setParte(inicial); setEscolha(''); }, [inicial]);
@@ -385,8 +412,8 @@ function CartaoParte({p: inicial, fala}: {p: Parte; fala?: string}) {
       ) : null}
       {fala ? <p className="as-fala-dentro">{inline(fala, [])}</p> : null}
       {p.prato ? <PratoNoChat prato={p.prato} /> : null}
-      {p.dia ? <DiaNoChat plano={p.dia} /> : null}
-      {soPrato ? null : <div className={`as-texto${longa && !inteira ? ' as-texto--curto' : ''}`}><Blocos texto={p.resposta} fontes={fontes} /></div>}
+      {p.dia ? <><div className="as-texto as-dia-fala"><Blocos texto={p.resposta} fontes={fontes} /></div><DiaNoChat plano={p.dia} /></> : null}
+      {soPrato || p.dia ? null : <div className={`as-texto${longa && !inteira ? ' as-texto--curto' : ''}`}><Blocos texto={p.resposta} fontes={fontes} /></div>}
       {longa && !inteira ? <button type="button" className="as-ver-mais" onClick={() => setInteira(true)}>Ver mais</button> : null}
       {p.navegacao_pendente ? (
         <form className="as-localizacao" onSubmit={(e) => {
@@ -579,6 +606,15 @@ function Assistente() {
   const rolarFim = useCallback(() => {
     requestAnimationFrame(() => corpo.current?.scrollTo({top: corpo.current.scrollHeight, behavior: 'smooth'}));
   }, []);
+  // Resposta longa (cartão do dia): mostra o começo dela, e o resto aparece conforme a pessoa rola.
+  const rolarInicioDaResposta = useCallback(() => {
+    requestAnimationFrame(() => {
+      const c = corpo.current, msgs = c?.querySelectorAll('.as-msg.bot');
+      const ultima = msgs?.[msgs.length - 1] as HTMLElement | undefined;
+      if (!c || !ultima) return;
+      c.scrollTo({top: c.scrollTop + ultima.getBoundingClientRect().top - c.getBoundingClientRect().top - 56, behavior: 'smooth'});
+    });
+  }, []);
 
   const perguntar = useCallback(async (bruto: string) => {
     const pergunta = bruto.trim();
@@ -609,7 +645,7 @@ function Assistente() {
       setPendente(null);
       ocupado.current = false;
       humor(plano ? 'happy' : 'confuso', 2600);
-      rolarFim();
+      if (plano) rolarInicioDaResposta(); else rolarFim();
       // A fala do guia vem do Gemini, com a personalidade do chat; enquanto isso vale o texto por regras.
       if (plano && !plano.semGrade) {
         const fala = await falaDoDia(plano);
@@ -637,7 +673,7 @@ function Assistente() {
     setPendente(null);
     ocupado.current = false;
     rolarFim();
-  }, [rolarFim]);
+  }, [rolarFim, rolarInicioDaResposta]);
 
   useEffect(() => {
     ponte.perguntar = (t) => { perguntar(t); };

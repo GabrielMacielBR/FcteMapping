@@ -10,13 +10,17 @@ import {guia} from '../pets/guia.ts';
 const sala = (chave: string): Alvo => { const [predio, id] = chave.split('/'); return id ? {tipo: 'sala', predio, id} : {tipo: 'sala', predio, id: ''}; };
 const paradas: Alvo[] = PARADAS.map((p) => ({tipo: 'ponto', lngLat: p.lngLat, nome: p.nome}));
 
-async function ru(data: string): Promise<{refeicoes: RefeicaoDia[]; prato: string}> {
-  try {
-    const r = await fetch(`/api/ru/cardapio?data=${data}&refeicao=almoco`, {credentials: 'same-origin'});
-    if (!r.ok) return {refeicoes: [], prato: ''};
-    const d = await r.json() as {refeicoes?: RefeicaoDia[]; cardapio?: {itens?: {categoria: string; nome: string}[]}};
-    return {refeicoes: d.refeicoes || [], prato: d.cardapio?.itens?.find((i) => i.categoria === 'principal')?.nome || ''};
-  } catch { return {refeicoes: [], prato: ''}; }
+async function ru(data: string): Promise<{refeicoes: RefeicaoDia[]; pratos: Record<string, string>}> {
+  // Almoço e jantar têm cardápios próprios: cada sugestão mostra o prato da sua refeição.
+  const uma = async (refeicao: string) => {
+    try {
+      const r = await fetch(`/api/ru/cardapio?data=${data}&refeicao=${refeicao}`, {credentials: 'same-origin'});
+      return r.ok ? await r.json() as {refeicoes?: RefeicaoDia[]; cardapio?: {itens?: {categoria: string; nome: string}[]}} : null;
+    } catch { return null; }
+  };
+  const [almoco, jantar] = await Promise.all([uma('almoco'), uma('jantar')]);
+  const principal = (d: typeof almoco) => d?.cardapio?.itens?.find((i) => i.categoria === 'principal')?.nome || '';
+  return {refeicoes: almoco?.refeicoes || jantar?.refeicoes || [], pratos: {almoco: principal(almoco), jantar: principal(jantar)}};
 }
 
 async function eventos(): Promise<EventoDia[]> {
@@ -62,7 +66,7 @@ async function tempos(plano: PlanoDia): Promise<void> {
 
 export async function prepararDia(pedido: {data: string; rotulo: string; dia: number}): Promise<PlanoDia> {
   const [cardapio, lista] = await Promise.all([ru(pedido.data), eventos()]);
-  const plano = montarDia({grade: lerGrade(), pedido, refeicoes: cardapio.refeicoes, prato: cardapio.prato, eventos: lista});
+  const plano = montarDia({grade: lerGrade(), pedido, refeicoes: cardapio.refeicoes, pratos: cardapio.pratos, eventos: lista});
   // Os lugares das sugestões existem nas plantas atuais? Se o mapa mudar, a sugestão fica sem rota.
   await tempos(plano);
   return plano;

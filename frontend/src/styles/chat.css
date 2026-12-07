@@ -546,37 +546,55 @@ body.mi-offline .mi-avatar { filter:grayscale(1) opacity(.65); }
 .as-prato-ico svg { width:100%; height:100%; }
 .as-prato-btn { width:100%; }
 
-/* Seu dia (app/dia.ts): linha do tempo com aulas, trajetos, buracos e sugestões. */
-.as-dia { margin:4px 0 10px; padding:12px 12px 10px; border-radius:var(--r-lg); background:var(--superficie-2); border:1px solid var(--linha); }
-.as-dia figcaption { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+/* Seu dia (app/dia.ts): linha do tempo com aulas, trajetos, buracos e sugestões. Mesmos cartões e
+   tokens do prato do RU; cada linha é um toque só; tudo entra com a mola do app ao rolar (useRevelar). */
+.as-dia { margin:4px 0 10px; padding:12px 12px 8px; border-radius:var(--r-lg); background:var(--superficie-2); border:1px solid var(--linha); }
+.as-dia figcaption { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; margin-bottom:8px; }
+.as-dia figcaption > span:first-child { display:flex; flex-direction:column; gap:1px; }
 .as-dia figcaption strong { font-size:var(--t-md); }
-.as-dia figcaption span { color:var(--suave); font-size:var(--t-xs); text-transform:capitalize; }
-.as-dia-resumo { margin:2px 0 8px; color:var(--suave); font-size:var(--t-xs); font-weight:var(--peso-forte); }
+.as-dia figcaption small { color:var(--suave); font-size:var(--t-xs); font-weight:var(--peso-forte); }
+.as-dia-data { color:var(--suave); font-size:var(--t-xs); text-transform:capitalize; }
 .as-dia-linha { list-style:none; margin:0; padding:0; position:relative; }
-.as-dia-linha::before { content:''; position:absolute; left:46px; top:8px; bottom:8px; width:2px; border-radius:2px; background:var(--linha); }
-.as-dia-linha > li { position:relative; display:grid; grid-template-columns:40px minmax(0,1fr) auto; gap:4px 14px; align-items:center; padding:5px 0; }
-.as-dia-linha > li::before { content:''; position:absolute; left:42px; top:50%; width:10px; height:10px; margin-top:-5px; border-radius:50%; background:var(--superficie); border:2px solid var(--linha); }
+.as-dia-linha::before { content:''; position:absolute; left:46px; top:10px; bottom:10px; width:2px; border-radius:2px; background:var(--linha);
+  transform:scaleY(0); transform-origin:top; transition:transform 1.2s var(--curva, ease-out); }
+.as-dia-linha.revelado::before { transform:none; }
+.as-dia-linha > li { position:relative; display:grid; grid-template-columns:40px minmax(0,1fr); gap:0 14px; align-items:center; padding:4px 0; }
+.as-dia-linha > li::before { content:''; position:absolute; left:42px; top:50%; width:10px; height:10px; margin-top:-5px; border-radius:50%;
+  background:var(--superficie); border:2px solid var(--linha); box-sizing:border-box; }
+.as-dia-linha > li.as-dia-aula::before { background:var(--azul-700); border-color:var(--azul-700); }
+.as-dia-linha > li.as-dia-buraco::before { border-style:dashed; border-color:var(--verde-700); }
+.as-dia-linha > li.as-dia-trajeto::before { width:6px; height:6px; margin-top:-3px; left:44px; background:var(--linha); border:0; }
+.as-dia-linha > li.as-dia-ponta::before { display:none; }
 .as-dia-hora { display:flex; flex-direction:column; align-items:flex-end; font-size:var(--t-sm); font-weight:var(--peso-forte); font-variant-numeric:tabular-nums; line-height:1.1; }
 .as-dia-hora small { color:var(--suave); font-size:10px; font-weight:var(--peso-medio); }
-.as-dia-card { display:flex; flex-direction:column; min-width:0; gap:1px; }
-.as-dia-card > strong { font-size:var(--t-sm); line-height:1.25; }
-.as-dia-card > small { color:var(--suave); font-size:var(--t-xs); line-height:1.3; }
-.as-dia-aula > li::before, .as-dia-linha > li.as-dia-aula::before { background:var(--azul-700); border-color:var(--azul-700); }
-.as-dia-aula .as-dia-card { padding:7px 10px; border-radius:var(--r-md, 10px); background:var(--superficie); border:1px solid var(--linha); border-left:4px solid var(--azul-700); }
-.as-dia-linha > li.as-dia-trajeto { padding:0; font-size:var(--t-xs); color:var(--suave); }
-.as-dia-linha > li.as-dia-trajeto::before { width:6px; height:6px; margin-top:-3px; left:44px; background:var(--linha); border:0; }
-.as-dia-linha > li.as-dia-buraco::before { border-style:dashed; border-color:var(--verde-700); }
-.as-dia-buraco .as-dia-card { grid-column:2 / span 2; padding:7px 10px; border-radius:var(--r-md, 10px); border:1.5px dashed color-mix(in srgb, var(--verde-700) 45%, transparent); background:color-mix(in srgb, var(--verde-700) 6%, var(--superficie)); }
-.as-dia-buraco .as-dia-card > strong { color:var(--verde-700); }
-.as-dia-buraco ul, .as-dia-livre { list-style:none; margin:4px 0 0; padding:0; display:flex; flex-direction:column; gap:4px; }
-.as-dia-livre { margin:6px 0 8px; }
-.as-dia-sug { display:grid; grid-template-columns:24px minmax(0,1fr) auto; gap:8px; align-items:center; }
-.as-dia-sug-ico { font-size:17px; text-align:center; }
-.as-dia-sug-txt { display:flex; flex-direction:column; min-width:0; }
-.as-dia-sug-txt strong { font-size:var(--t-sm); line-height:1.2; }
-.as-dia-sug-txt small { color:var(--suave); font-size:var(--t-xs); line-height:1.25; }
 .as-dia-ponta .as-dia-hora { align-items:center; font-size:18px; }
-.as-dia-botoes { display:flex; gap:6px; }
-.as-dia-ir { padding:5px 10px; border-radius:var(--r-pill); background:var(--superficie); border:1px solid var(--linha); color:var(--azul-700); font-size:var(--t-xs); font-weight:var(--peso-forte); text-decoration:none; white-space:nowrap; }
-.as-dia-ir:hover { background:var(--azul-50); }
-.as-dia-linha > li.as-dia-ponta::before { display:none; }
+.as-dia-txt { display:flex; flex-direction:column; min-width:0; gap:1px; flex:1; }
+.as-dia-txt strong { font-size:var(--t-sm); line-height:1.25; }
+.as-dia-txt small { color:var(--suave); font-size:var(--t-xs); line-height:1.3; }
+.as-dia-seta { flex:none; color:var(--suave); font-size:18px; line-height:1; transition:transform .25s var(--mola); }
+/* cartão de uma linha (aula, chegada, saída): toque único, sem botões ao lado */
+.as-dia-cartao, .as-dia-sug { display:flex; align-items:center; gap:10px; min-width:0; padding:8px 10px; border-radius:var(--r-md, 12px);
+  color:inherit; text-decoration:none; transition:background-color .2s, box-shadow .2s; }
+.as-dia-cartao { background:var(--superficie); border:1px solid var(--linha); }
+.as-dia-cartao--leve { background:transparent; border-color:transparent; padding-left:4px; }
+a.as-dia-cartao:hover, a.as-dia-sug:hover { background:var(--superficie); box-shadow:var(--sombra-1, 0 1px 3px rgba(0,0,0,.08)); }
+a.as-dia-cartao:hover .as-dia-seta, a.as-dia-sug:hover .as-dia-seta, a.as-dia-caminho:hover .as-dia-seta { transform:translateX(3px); }
+.as-dia-caminho { display:inline-flex; align-items:center; gap:6px; padding:2px 0; color:var(--suave); font-size:var(--t-xs); font-weight:var(--peso-medio); text-decoration:none; }
+.as-dia-caminho .as-dia-seta { font-size:14px; }
+.as-dia-linha > li.as-dia-trajeto { padding:0; }
+/* buraco: um cartão tracejado com as ideias, cada uma tocável */
+.as-dia-livre { padding:8px 6px 4px; border-radius:var(--r-md, 12px); border:1.5px dashed color-mix(in srgb, var(--verde-700) 40%, transparent);
+  background:color-mix(in srgb, var(--verde-700) 5%, var(--superficie)); }
+.as-dia-livre > strong { display:block; padding:0 6px 4px; color:var(--verde-700); font-size:var(--t-sm); }
+.as-dia-livre > small { display:block; padding:0 6px 4px; color:var(--suave); font-size:var(--t-xs); }
+.as-dia-livre ul, .as-dia-extras { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:2px; }
+.as-dia-extras { margin:4px 0 8px; }
+.as-dia-sug { padding:6px; }
+.as-dia-sug-ico { flex:none; width:24px; font-size:17px; text-align:center; }
+/* entrada ao rolar: sobe com a mola, em cascata; o ponto da linha surge com a mola das etiquetas */
+.as-dia [data-revela] { opacity:0; }
+.as-dia [data-revela].revelado { animation:dia-entra .55s var(--mola) both; animation-delay:calc(var(--k, 0) * 70ms); }
+.as-dia ol[data-revela].revelado { animation:none; opacity:1; }
+.as-dia-linha > li.revelado::before { animation:etiqueta-entra .45s var(--mola) both; animation-delay:calc(var(--k, 0) * 70ms + .12s); }
+.as-dia-fala { margin-bottom:8px; animation:conteudo-entra .4s var(--mola) both; }
+@keyframes dia-entra { from { opacity:0; transform:translateY(14px) scale(.98); } to { opacity:1; transform:none; } }

@@ -33,7 +33,7 @@ def dia(pedido_texto, grade=GRADE, eventos=()):
     return run(f'''
 const agora = new Date(2026, 11, 7, 20, 0);   // segunda, 07/12/2026, à noite
 const pedido = m.interpretarPedidoDia({json.dumps(pedido_texto)}, agora);
-const plano = pedido && m.montarDia({{grade: {json.dumps(grade)}, pedido, refeicoes: {json.dumps(RU)}, prato: 'Lasanha de frango', eventos: {json.dumps(list(eventos))}}});
+const plano = pedido && m.montarDia({{grade: {json.dumps(grade)}, pedido, refeicoes: {json.dumps(RU)}, pratos: {{almoco: 'Lasanha de frango', jantar: 'Strogonoff'}}, eventos: {json.dumps(list(eventos))}}});
 console.log(JSON.stringify({{pedido, plano, resumo: plano && m.resumoParaFala(plano)}}));
 ''')
 
@@ -91,3 +91,10 @@ def test_resumo_para_a_fala_leva_so_o_que_o_cartao_mostra():
     assert set(r) == {'rotulo', 'dia_semana', 'livre', 'sem_grade', 'aulas', 'buracos', 'extras'}
     assert r['aulas'][0] == {'nome': 'Cálculo 1', 'inicio': '08:00', 'fim': '09:50', 'local': 'UED · S10'}
     assert r['buracos'][0]['inicio'] == '09:50' and 'predio' not in json.dumps(r)
+
+
+def test_jantar_mostra_o_prato_do_jantar_e_nao_o_do_almoco():
+    grade = [dict(GRADE[0], inicio='14:00', fim='15:50'), dict(GRADE[1], inicio='19:00', fim='20:40')]
+    buraco = next(b for b in dia('como vai ser meu dia amanhã', grade=grade)['plano']['blocos'] if b['tipo'] == 'buraco')
+    ru = buraco['sugestoes'][0]
+    assert ru['titulo'] == 'Jantar no RU' and 'Strogonoff' in ru['detalhe'] and 'Lasanha' not in ru['detalhe']
