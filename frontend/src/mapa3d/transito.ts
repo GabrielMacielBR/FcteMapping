@@ -6,6 +6,7 @@
    Com "movimento reduzido" ficam parados onde estão. */
 import * as THREE from 'three';
 import {alturaEm} from './relevo.ts';
+import {geometriaCarro} from './carro.ts';
 import {TIPO_ROTA} from './transito-rotas.ts';
 
 type V3 = THREE.Vector3;
@@ -111,8 +112,10 @@ export function criarTransito(cena: THREE.Scene, rotasF?: Float32Array, corredor
   }
 
   // Malhas
-  const corpoCarro = juntar([caixa(1.8, .75, 4.3, .55), caixa(1.55, .55, 2.2, 1.18, -.2)]);
-  const mCarros = new THREE.InstancedMesh(corpoCarro, toon('#ffffff'), Math.max(1, carros.length));
+  // mesmo modelo dos estacionados (carro.ts): frente para +z, que o lookAt aponta no sentido do tráfego
+  const matCarro = toon('#ffffff');
+  matCarro.vertexColors = true;
+  const mCarros = new THREE.InstancedMesh(geometriaCarro(), matCarro, Math.max(1, carros.length));
   carros.forEach((c, i) => mCarros.setColorAt(i, new THREE.Color(CORES[c.cor])));
   mCarros.count = carros.length;
   mCarros.castShadow = true;

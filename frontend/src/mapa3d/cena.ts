@@ -17,6 +17,8 @@ import {MapControls} from 'three/examples/jsm/controls/MapControls.js';
 import {interiores} from './interiores.ts';
 import {criarBichos, criarFlores} from './bichos.ts';
 import {criarTransito} from './transito.ts';
+import {geometriaCarro} from './carro.ts';
+import {criarFordKa, type FordKa} from './fordka.ts';
 import {montarPet, type PetMontado} from '../pets/mascote.ts';
 import type {Edificio, Faixa} from './plantas.ts';
 import {CAMPO_DE_VISAO, distanciaDoZoom, paraLngLat, paraLocal, zoomDaDistancia, type LngLat} from './geo.ts';
@@ -215,23 +217,39 @@ function arvores(dados: Float32Array): THREE.InstancedMesh | null {
   return im;
 }
 
-function carros(dados: Float32Array): THREE.InstancedMesh | null {
+// Vaga do easter egg (fordka.ts): ponta de fileira ao lado de uma árvore, no estacionamento grande.
+const VAGA_KA: LngLat = [-48.0437633, -15.9889853];
+
+/** Índice do carro estacionado que dá lugar ao Ford Ka (o mais perto da vaga, até 4 m). */
+function vagaDoKa(dados: Float32Array): number {
+  const [vx, vz] = paraLocal(VAGA_KA);
+  let melhor = -1, dist = 16;
+  for (let i = 0; i < dados.length / 3; i++) {
+    const d = (dados[i * 3] - vx) ** 2 + (dados[i * 3 + 1] - vz) ** 2;
+    if (d < dist) { dist = d; melhor = i; }
+  }
+  return melhor;
+}
+
+/** Carros estacionados: o modelo de carro.ts, com ~40% das vagas livres (o estacionamento lotado
+    pesava e ficava artificial). As vagas que ficam ocupadas são sempre as mesmas. */
+function carros(dados: Float32Array, pular: number): THREE.InstancedMesh | null {
   const n = dados.length / 3;
   if (!n) return null;
-  const corpo = new THREE.BoxGeometry(1.8, .75, 4.3).translate(0, .55, 0);
-  const cabine = new THREE.BoxGeometry(1.55, .55, 2.2).translate(0, 1.18, -.2);
-  const g = mesclar([corpo.toNonIndexed(), cabine.toNonIndexed()]);
-  const im = new THREE.InstancedMesh(g, toon({}), n);
-  const cores = ['#f3d27a', '#eda9a6', '#9ccbe3', '#f4efe6', '#b9aedc', '#e79a76', '#a9c98f', '#5e6a7a'].map((c) => new THREE.Color(c));
+  const ocupadas: number[] = [];
+  for (let i = 0; i < n; i++) if (i !== pular && (i * 7 + 3) % 5 > 1) ocupadas.push(i);
+  const im = new THREE.InstancedMesh(geometriaCarro(), toon({vertexColors: true}, {escala: .03, forca: .08, tracos: .02}), Math.max(1, ocupadas.length));
+  const cores = ['#f3d27a', '#eda9a6', '#9ccbe3', '#f4efe6', '#b9aedc', '#e79a76', '#a9c98f', '#7d8794', '#d9dde2', '#c4ccd6'].map((c) => new THREE.Color(c));
   const o = new THREE.Object3D();
-  for (let i = 0; i < n; i++) {
+  ocupadas.forEach((i, k) => {
     o.position.set(dados[i * 3], alturaEm(dados[i * 3], dados[i * 3 + 1]), dados[i * 3 + 1]);
-    o.rotation.set(0, -dados[i * 3 + 2] * Math.PI / 180, 0);
+    o.rotation.set(0, -dados[i * 3 + 2] * Math.PI / 180 + ((i * 13) % 2 ? Math.PI : 0), 0);   // uns entram de ré
     o.updateMatrix();
-    im.setMatrixAt(i, o.matrix);
-    im.setColorAt(i, cores[i % cores.length]);
-  }
-  im.castShadow = true;
+    im.setMatrixAt(k, o.matrix);
+    im.setColorAt(k, cores[(i * 7 + (i >> 3) * 3) % cores.length]);
+  });
+  im.count = ocupadas.length;
+  im.castShadow = true; im.receiveShadow = true;
   return im;
 }
 
@@ -503,7 +521,16 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
   const linhas: THREE.LineSegments = new THREE.LineSegments(gLinhas, materialLinha);
   cena.add(linhas);
 
-  for (const extra of [arvores(geo.arvores), carros(geo.carros), postes(geo.postes)]) if (extra) cena.add(extra);
+  const vagaKa = vagaDoKa(geo.carros);
+  for (const extra of [arvores(geo.arvores), carros(geo.carros, vagaKa), postes(geo.postes)]) if (extra) cena.add(extra);
+  // Easter egg: o Ford Ka 2015 prata na vaga dele (fordka.ts). A tinta do clima vale para ele também.
+  let ka: FordKa | null = null;
+  if (vagaKa >= 0) {
+    ka = criarFordKa(renderer, (mat) => { mat.onBeforeCompile = (s) => comTinta(s); });
+    ka.grupo.position.set(geo.carros[vagaKa * 3], alturaEm(geo.carros[vagaKa * 3], geo.carros[vagaKa * 3 + 1]), geo.carros[vagaKa * 3 + 1]);
+    ka.grupo.rotation.y = -geo.carros[vagaKa * 3 + 2] * Math.PI / 180;
+    cena.add(ka.grupo);
+  }
   // Cachorros e gatos andando pelas calçadas e gramados (fora do modo leve).
   const bichos = LEVE ? null : criarBichos(cena, geo.passeios, geo.obstaculos, GRADIENTE);
   if (!LEVE) criarFlores(cena, geo.passeios, geo.obstaculos, GRADIENTE);
@@ -789,6 +816,7 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
     if (ativo || ((ventoParado || vivo) && agora - ultimo > (vivo ? 30 : 41))) {
       if (ativo && ultimo) medir(agora - ultimo);
       uniformes.uTempo.value = REDUZIDO ? 0 : agora / 1000;
+      ka?.atualizar(REDUZIDO ? 0 : agora / 1000, camera);
       grupoNuvens.rotation.y = REDUZIDO ? 0 : agora / 900000;
       camera.updateMatrixWorld();
       const distancia = camera.position.distanceTo(controles.target);
@@ -911,7 +939,7 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
     petRota.pet.gesto(gesto || 'andar');
     acordar();
   }
-  const vidaAtiva = () => !REDUZIDO && !encoberto() && (Boolean(bichos?.ativos()) || Boolean(transito?.ativos()) || pino3d.visible || Boolean(halo) || cometa.visible || controles.autoRotate || Boolean(petRota && !petRota.el.hidden));
+  const vidaAtiva = () => !REDUZIDO && !encoberto() && (Boolean(bichos?.ativos()) || Boolean(transito?.ativos()) || pino3d.visible || Boolean(halo) || cometa.visible || controles.autoRotate || Boolean(petRota && !petRota.el.hidden) || Boolean(ka?.perto));
   function atualizarVida(agora: number) {
     if (petRota && !petRota.el.hidden) {
       if (miltonAlvo) petRota.pos.lerp(miltonAlvo, .25);
@@ -1076,6 +1104,7 @@ export function criarMapa(container: HTMLElement, geo: Geometria): Mapa3D {
       TINTA.uJanelas.value = janelas;
       TINTA.uLampadas.value = postesAcesos;
       noite.definir(postesAcesos);
+      ka?.noite(postesAcesos);
       acordar();
     },
     pisca(valor) { noite.piscar(valor); acordar(); },
