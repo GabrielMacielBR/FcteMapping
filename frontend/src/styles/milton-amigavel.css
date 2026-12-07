@@ -188,3 +188,65 @@ html:root .as-painel .as-carregando {
   .as-carregando-frase { animation:none !important; color:var(--ch-suave); background:none; }
   .as-carregando-barra i { left:0; width:60%; }
 }
+
+/* ---------------------------------------------------------------- 8. paleta do Milton (07/12)
+   Tons calmos (o amarelo chamava atenção demais): fundo creme bem claro, cartões brancos com
+   linha fina, marrom do Milton no balão da pessoa e nos botões principais, creme suave nos
+   círculos. No escuro, os tokens do app com um bege quente no lugar do marrom. */
+html:root .as-painel {
+  --ch-fundo:#fbf7f0; --ch-cartao:#ffffff; --ch-sutil:#f3ece0; --ch-linha:#ebe2d3;
+  --ch-texto:#33261b; --ch-suave:#85735f;
+  --ch-acao:#5b3a24; --ch-acao-texto:#fffaf1;
+  --ch-destaque:#5b3a24; --ch-destaque-texto:#fffaf1; --ch-circulo:#f3e9d8;
+  --ch-sombra:0 1px 2px rgb(60 36 18 / .04), 0 4px 12px rgb(60 36 18 / .05);
+}
+:root[data-theme=dark] .as-painel {
+  --ch-fundo:var(--cor-fundo-pagina); --ch-cartao:var(--cor-fundo-superficie); --ch-sutil:var(--cor-fundo-sutil); --ch-linha:var(--cor-borda-suave);
+  --ch-texto:var(--cor-texto-primario); --ch-suave:var(--cor-texto-secundario);
+  --ch-acao:#d9b48a; --ch-acao-texto:#1d1406; --ch-destaque:#d9b48a; --ch-destaque-texto:#1d1406; --ch-circulo:var(--cor-fundo-sutil);
+}
+
+/* topo discreto: mesma cor do fundo, uma linha fina embaixo */
+html:root .as-painel .as-topo { background:var(--ch-fundo); color:var(--ch-texto); padding-bottom:10px; border-bottom:1px solid var(--ch-linha); box-shadow:none; }
+html:root .as-painel .as-topo .as-titulo h2 { color:inherit; }
+html:root .as-painel .as-topo .as-titulo small { color:var(--ch-suave); }
+html:root .as-painel .as-topo .as-icone { color:var(--ch-suave); }
+html:root .as-painel .as-topo .as-icone:hover { background:var(--ch-sutil); color:var(--ch-texto); }
+html:root .as-painel .as-topo-av { background:var(--ch-circulo) !important; border-radius:50%; padding:2px !important; }
+
+/* abertura */
+.as-inicio { display:grid; justify-items:center; text-align:center; gap:6px; padding:28px 8px 12px; }
+.as-inicio[hidden] { display:none; }
+.as-inicio-milton { width:112px; height:112px; border-radius:50%; background:var(--ch-circulo);
+  display:grid; place-items:center; overflow:hidden; animation:milton-entra .5s var(--mola, cubic-bezier(.3,1.35,.5,1)) both, milton-flutua 3s 0.6s ease-in-out infinite; }
+.as-inicio-milton svg { width:100%; height:100%; }
+.as-inicio-titulo { margin:10px 0 0; font:700 21px/28px var(--fonte-titulo, inherit); color:var(--ch-texto); }
+.as-inicio-texto { margin:0 0 14px; font:400 15px/22px var(--fonte, inherit); color:var(--ch-suave); }
+.as-inicio-sugestoes { display:grid; gap:10px; width:100%; max-width:360px; }
+.as-inicio-sugestoes button {
+  display:flex; align-items:center; gap:12px; width:100%; padding:12px 14px; border:1px solid var(--ch-linha); border-radius:18px;
+  background:var(--ch-cartao); color:var(--ch-texto); font:600 15px/20px var(--fonte-titulo, inherit); text-align:left; cursor:pointer;
+  box-shadow:var(--ch-sombra);
+}
+.as-inicio-sugestoes button:hover { border-color:color-mix(in srgb, var(--ch-acao) 40%, var(--ch-linha)); }
+.as-inicio-icone { display:grid; place-items:center; flex:none; width:36px; height:36px; border-radius:12px; font-size:19px; background:var(--ch-circulo); }
+
+/* conversa: cartões brancos com linha fina, botão principal marrom, os outros creme */
+html:root .as-painel :is(.as-bolha-bot, .as-parte, .as-sem-ia, .as-carregando) { border:1px solid var(--ch-linha); }
+html:root .as-painel :is(.as-acoes, .as-localizacao) .u-btn--principal,
+html:root .as-painel .as-sem-ia-acoes > :first-child { background:var(--ch-destaque); color:var(--ch-destaque-texto); }
+html:root .as-painel :is(.as-acoes, .as-localizacao) .u-btn:not(.u-btn--principal) { background:var(--ch-sutil); color:var(--ch-texto); }
+html:root .as-painel .as-texto strong { color:var(--ch-texto); }
+html:root .as-painel .as-ver-mais { color:var(--ch-texto); text-decoration:underline; text-underline-offset:3px; }
+html:root .as-painel .as-carregando-icone { background:var(--ch-circulo); }
+html:root .as-painel .as-carregando-barra { background:var(--ch-sutil); }
+html:root .as-painel .as-carregando-barra i { background:color-mix(in srgb, var(--ch-acao) 70%, transparent); }
+
+/* rodapé: só a caixa de texto */
+html:root .as-painel .as-rodape { padding-top:8px; }
+html:root .as-painel .as-form { border-color:var(--ch-linha); }
+html:root .as-painel .as-form:focus-within { border-color:color-mix(in srgb, var(--ch-acao) 50%, var(--ch-linha)); box-shadow:0 0 0 3px color-mix(in srgb, var(--ch-acao) 12%, transparent); }
+html:root .as-painel .as-estado:empty { display:none; }
+@media (prefers-reduced-motion: reduce) { .as-inicio-milton { animation:none !important; } }
+html:root .as-painel .as-form textarea { scrollbar-width:none; }
+html:root .as-painel .as-form textarea::-webkit-scrollbar { display:none; }

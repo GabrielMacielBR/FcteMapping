@@ -78,13 +78,13 @@ interface PratoRU {data: string; dia_semana: string; refeicao: {id: string; nome
 interface Resposta {partes?: Parte[]; milton?: {fala: string; humor: string}; erro?: string; offline?: boolean}
 interface Turno {pergunta: string; resposta: Resposta | null}
 
-const STATUS: Record<string, string> = {thinking: 'pensando…', confuso: 'hmm…', offline: 'sem internet', comemorando: 'chegamos!'};
+const STATUS: Record<string, string> = {thinking: 'pensando…', offline: 'sem internet', comemorando: 'chegamos!'};
 
-// Três sugestões só (docs/MILTON_PERSONA.md): o resto a pessoa descobre conversando.
-const SUGESTOES = [
-  'Onde fica o Lab. de Hardware?',
-  'O que tem no almoço hoje?',
-  'Qual ônibus pego para a FCTE?',
+// Três sugestões só (docs/MILTON_PERSONA.md), na tela de abertura: o resto a pessoa descobre conversando.
+const SUGESTOES: {icone: string; titulo: string; pergunta: string}[] = [
+  {icone: '🍽️', titulo: 'O que tem no almoço?', pergunta: 'O que tem no almoço hoje?'},
+  {icone: '🗺️', titulo: 'Onde fica uma sala', pergunta: 'Onde fica o Lab. de Hardware?'},
+  {icone: '🚌', titulo: 'Ônibus pra FCTE', pergunta: 'Qual ônibus pego para a FCTE?'},
 ];
 
 /* ---------- estado compartilhado com o resto da página ---------- */
@@ -573,7 +573,7 @@ function Assistente() {
              onKeyDown={(e) => { if (e.key === 'Escape') fechar(); }} onClick={aoClicar}>
       <header className="as-topo" data-humor={humorAtual}>
         <span id="milton-topo" ref={topo} className="mi-avatar as-topo-av" aria-hidden="true" />
-        <div className="as-titulo"><h2 id="as-titulo">{g.nome}</h2><small id="as-status">{STATUS[humorAtual] || 'Seu guia no campus'}</small></div>
+        <div className="as-titulo"><h2 id="as-titulo">{g.nome}</h2><small id="as-status">{STATUS[humorAtual] || 'online'}</small></div>
         <button id="nova" className="as-icone" type="button" aria-label="Começar de novo" title="Começar de novo" hidden={turnos.length === 0}
                 onClick={() => { limparOrigemNavegacaoChat(); setTurnos([]); salvar([]); caixa.current?.focus(); }}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5"/><path d="M4 4v4.5h4.5"/></svg>
@@ -584,13 +584,18 @@ function Assistente() {
       </header>
 
       <div id="as-corpo" className="as-corpo" ref={corpo}>
-        <section id="boas-vindas" className="as-boas-vindas entra" aria-label="Como usar" hidden={conversando}>
-          <div className="as-msg bot">
-            <Avatar />
-            <div className="as-bolha-bot">
-              <p><strong>E aí! Eu sou {g.o}.</strong> Conheço cada cantinho do campus.</p>
-              <p>Pergunta do seu jeito que eu te ajudo!</p>
-            </div>
+        {/* Abertura: o Milton grande, um oi e três atalhos. Some quando a conversa começa. */}
+        <section id="boas-vindas" className="as-inicio" aria-label="Como usar" hidden={conversando}>
+          <span key={g.id} className="as-inicio-milton" aria-hidden="true" dangerouslySetInnerHTML={{__html: miltonSvg(120)}} />
+          <h3 className="as-inicio-titulo">{`Oi! Eu sou ${g.o} 👋`}</h3>
+          <p className="as-inicio-texto">Em que posso te ajudar hoje?</p>
+          <div className="as-inicio-sugestoes entra-escada" role="list" aria-label="Sugestões">
+            {SUGESTOES.map((s) => (
+              <button key={s.pergunta} type="button" role="listitem" onClick={() => perguntar(s.pergunta)}>
+                <span className="as-inicio-icone" aria-hidden="true">{s.icone}</span>
+                <span>{s.titulo}</span>
+              </button>
+            ))}
           </div>
         </section>
         <div id="conversa" className="as-log" role="log" aria-live="polite" aria-label={`Conversa ${g.com}`}>
@@ -612,9 +617,6 @@ function Assistente() {
       </div>
 
       <footer className="as-rodape">
-        <div className="as-sugestoes entra-escada" role="list" aria-label="Sugestões" hidden={conversando}>
-          {SUGESTOES.map((s) => <button key={s} type="button" role="listitem" onClick={() => perguntar(s)}>{s}</button>)}
-        </div>
         <form id="form" className="as-form" autoComplete="off" onSubmit={(e) => { e.preventDefault(); enviar(); }}>
           <label htmlFor="mensagem" className="as-sr">Sua pergunta {g.pro}</label>
           <textarea id="mensagem" ref={caixa} rows={1} maxLength={1000} placeholder={`Pergunte ${g.pro}…`} enterKeyHint="send" required
@@ -626,7 +628,7 @@ function Assistente() {
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4l17.5-7.5a1 1 0 000-1.8L3.4 3.6a1 1 0 00-1.4 1.1L4 11l9 1-9 1-2 6.3a1 1 0 001.4 1.1z"/></svg>
           </button>
         </form>
-        <p id="estado" className="as-estado" role="status">{aviso}</p>
+        <p id="estado" className="as-estado tecnico" role="status">{aviso}</p>
       </footer>
     </section>
   );
