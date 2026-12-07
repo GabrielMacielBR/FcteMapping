@@ -383,18 +383,20 @@ function MsgResposta({resposta, pergunta}: {resposta: Resposta; pergunta?: strin
 
 /* ---------- carregamento ---------- */
 
-// Frases do Milton enquanto procura (docs/MILTON_PERSONA.md, humor "pensando"), pelo assunto da pergunta.
-const FRASES_PENSANDO: [RegExp, string[]][] = [
-  [/almo[cç]o|jantar|caf[eé]|card[aá]pio|\bru\b|comida|prato/i, ['Espiando a cozinha do RU…', 'Conferindo o cardápio…', 'Hmm, tá cheirando bem…']],
-  [/onde|sala|lab|banheiro|pr[eé]dio|andar|chegar|rota|perto/i, ['Procurando no mapa…', 'Andando pelos corredores…', 'Achando o melhor caminho…']],
-  [/[oô]nibus|busão|brt|transporte/i, ['Olhando as linhas…', 'Preparando sua viagem…']],
-  [/disciplina|mat[eé]ria|pr[eé]-?requisito|matr[ií]cula|turma/i, ['Folheando o fluxo do curso…', 'Conferindo as disciplinas…']],
+// Carregamento (docs/MILTON_PERSONA.md, humor "pensando"): um ícone do assunto com um anel pulsando,
+// a frase do Milton brilhando e trocando sozinha, e uma barrinha de progresso. Sem os três pontinhos.
+const ASSUNTOS: {re: RegExp; icone: string; frases: string[]}[] = [
+  {re: /almo[cç]o|jantar|caf[eé]|card[aá]pio|\bru\b|comida|prato|refei[cç]/i, icone: '🍽️', frases: ['Espiando a cozinha do RU…', 'Conferindo o cardápio…', 'Hmm, tá cheirando bem…']},
+  {re: /onde|sala|lab|banheiro|pr[eé]dio|andar|chegar|rota|perto/i, icone: '🗺️', frases: ['Procurando no mapa…', 'Andando pelos corredores…', 'Achando o melhor caminho…']},
+  {re: /[oô]nibus|bus[aã]o|brt|transporte/i, icone: '🚌', frases: ['Olhando as linhas…', 'Preparando sua viagem…']},
+  {re: /disciplina|mat[eé]ria|pr[eé]-?requisito|matr[ií]cula|turma|fluxo/i, icone: '📚', frases: ['Folheando o fluxo do curso…', 'Conferindo as disciplinas…']},
 ];
-const FRASES_PADRAO = ['Deixa eu ver…', 'Pensando aqui…', 'Juntando as peças…'];
+const PADRAO = {icone: '✨', frases: ['Pensando aqui…', 'Juntando as peças…', 'Já já te respondo…']};
 const FRASES_DEMORA = ['Só mais um pouquinho…', 'Tá quase, prometo!', 'Essa tá dando trabalho, mas eu acho!'];
 
 function Pensando({pergunta, demorando}: {pergunta: string; demorando: boolean}) {
-  const frases = demorando ? FRASES_DEMORA : (FRASES_PENSANDO.find(([re]) => re.test(pergunta))?.[1] || FRASES_PADRAO);
+  const assunto = ASSUNTOS.find((a) => a.re.test(pergunta)) || PADRAO;
+  const frases = demorando ? FRASES_DEMORA : assunto.frases;
   const [i, setI] = useState(0);
   useEffect(() => {
     setI(0);
@@ -403,12 +405,12 @@ function Pensando({pergunta, demorando}: {pergunta: string; demorando: boolean})
   }, [frases]);
   const frase = frases[i % frases.length];
   return (
-    <div className="as-pensando as-pensando--vivo">
-      <div className="as-pensando-linha">
-        <span className="as-pontos" aria-hidden="true"><i /><i /><i /></span>
-        <span id="pensando-texto" key={frase} className="as-pensando-frase" role="status">{frase}</span>
+    <div className="as-carregando" role="status" aria-live="polite">
+      <span className="as-carregando-icone" aria-hidden="true">{assunto.icone}</span>
+      <div className="as-carregando-meio">
+        <span id="pensando-texto" key={frase} className="as-carregando-frase">{frase}</span>
+        <span className="as-carregando-barra" aria-hidden="true"><i /></span>
       </div>
-      <span className="as-esboco" aria-hidden="true"><i /><i /></span>
     </div>
   );
 }
@@ -602,7 +604,6 @@ function Assistente() {
             <>
               <div className="as-msg usuario"><div className="as-bolha">{pendente}</div></div>
               <div className="as-msg bot" id="pensando">
-                <Avatar />
                 <Pensando pergunta={pendente} demorando={demorando} />
               </div>
             </>

@@ -150,3 +150,41 @@ html:root .as-painel .as-form textarea { color:var(--ch-texto); padding:9px 0; m
 html:root .as-painel .as-form textarea::placeholder { color:var(--ch-suave); }
 html:root .as-painel .as-enviar { width:42px; height:42px; background:var(--ch-acao); color:var(--ch-acao-texto); }
 html:root .as-painel .as-enviar:disabled { opacity:.35; }
+
+/* ---------------------------------------------------------------- 7. carregamento (v2)
+   Ícone do assunto com anel pulsando + frase brilhando + barrinha de progresso. */
+html:root .as-painel .as-carregando {
+  display:flex; align-items:center; gap:14px; width:100%; padding:14px 16px;
+  border-radius:22px 22px 22px 8px; background:var(--ch-cartao); box-shadow:var(--ch-sombra);
+  animation:milton-entra .35s var(--mola, cubic-bezier(.3,1.35,.5,1)) both;
+}
+.as-carregando-icone {
+  position:relative; flex:none; display:grid; place-items:center; width:42px; height:42px; border-radius:50%;
+  font-size:21px; background:color-mix(in srgb, var(--ch-acao, #8a5a3b) 12%, transparent);
+  animation:milton-flutua 1.6s ease-in-out infinite;
+}
+.as-carregando-icone::after {
+  content:""; position:absolute; inset:-2px; border-radius:50%;
+  border:2px solid color-mix(in srgb, var(--ch-acao, #8a5a3b) 45%, transparent);
+  animation:milton-anel 1.6s ease-out infinite;
+}
+.as-carregando-meio { flex:1; min-width:0; display:grid; gap:9px; }
+.as-carregando-frase {
+  font:600 15px/20px var(--fonte-titulo, inherit); width:max-content; max-width:100%;
+  background:linear-gradient(90deg, var(--ch-suave) 0%, var(--ch-suave) 35%, var(--ch-acao) 50%, var(--ch-suave) 65%, var(--ch-suave) 100%);
+  background-size:250% 100%; -webkit-background-clip:text; background-clip:text; color:transparent;
+  animation:milton-entra .35s var(--mola, cubic-bezier(.3,1.35,.5,1)) both, milton-brilho-texto 1.8s linear infinite;
+}
+.as-carregando-barra { position:relative; display:block; height:4px; border-radius:4px; overflow:hidden;
+  background:color-mix(in srgb, var(--ch-acao, #8a5a3b) 12%, transparent); }
+.as-carregando-barra i { position:absolute; top:0; bottom:0; left:-40%; width:40%; border-radius:4px; background:var(--ch-acao, #8a5a3b);
+  animation:milton-barra 1.4s cubic-bezier(.45,0,.25,1) infinite; }
+@keyframes milton-flutua { 0%, 100% { transform:translateY(0); } 50% { transform:translateY(-3px); } }
+@keyframes milton-anel { from { transform:scale(.9); opacity:1; } to { transform:scale(1.45); opacity:0; } }
+@keyframes milton-brilho-texto { from { background-position:100% 0; } to { background-position:-150% 0; } }
+@keyframes milton-barra { from { left:-40%; } to { left:100%; } }
+@media (prefers-reduced-motion: reduce) {
+  .as-carregando-icone, .as-carregando-icone::after, .as-carregando-barra i, html:root .as-painel .as-carregando { animation:none !important; }
+  .as-carregando-frase { animation:none !important; color:var(--ch-suave); background:none; }
+  .as-carregando-barra i { left:0; width:60%; }
+}
