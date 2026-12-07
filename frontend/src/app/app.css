@@ -686,3 +686,9 @@ a.botao { text-decoration:none; justify-content:center; }
 /* Alertas do RUmo na semana (telas/Grade.tsx, #64) e aviso antes do arquivo (#132) */
 .alerta-semana { margin:4px 0 8px; }
 .aviso-privacidade { margin-bottom:8px; }
+
+/* RU · Montar do meu jeito (Grupo 04, #58/#63): um item por compartimento. */
+.montar-grupo { border: 0; margin: 0 0 12px; padding: 0; display: grid; gap: 4px; }
+.montar-grupo legend { font-weight: 600; margin-bottom: 4px; }
+.montar-opcao { display: flex; gap: 8px; align-items: center; min-height: 40px; }
+.montar-opcao span { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }

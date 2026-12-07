@@ -4,7 +4,7 @@
    vegetariana quando a pessoa não come carne. Fila e tempo a pé ainda não têm fonte: só no
    protótipo. */
 import {useEffect, useMemo, useState} from 'react';
-import {Botao, BotaoRedondo, CaixaMilton, Chip, Etiqueta, Milton, Progresso} from '../../ui/componentes.tsx';
+import {Botao, BotaoRedondo, CaixaMilton, Chip, Etiqueta, Folha, Milton, Progresso} from '../../ui/componentes.tsx';
 import {Icone, urlIcone} from '../../ui/Icone.tsx';
 import {EXTRAS, GRUPOS_DESJEJUM, GRUPOS_PRATO, NOME_GRUPO, desenharPrato, grupoDe, type Item} from '../../ru/prato.ts';
 import {abrirNoMapa, irPara, voltar} from '../navegacao.ts';
@@ -85,6 +85,86 @@ export function montarPrato(itens: Item[], desjejum: boolean, p: PerfilRu) {
   return {grupos, escolha, extras, tirados};
 }
 
+/* ---------- montar do meu jeito (Grupo 04, #58 e #63) ---------- */
+
+// Um item por compartimento da bandeja (radio) e no máximo 2 extras: os limites da bandeja do RU.
+export const MAX_EXTRAS = 2;
+const CHAVE_MANUAL = 'fcte-ru-prato-manual';
+interface Manual {chave: string; escolha: Record<string, string | null>; extras: string[] | null}
+
+/** Troca manual por cima do prato sugerido; só vale para a mesma refeição do mesmo dia. */
+export function aplicarManual(prato: ReturnType<typeof montarPrato>, itens: Item[], m: Manual | null, chave: string) {
+  if (!m || m.chave !== chave) return {...prato, extras: prato.extras.slice(0, MAX_EXTRAS), manual: false};
+  const porNome = (n: string | null | undefined) => (n ? itens.find((i) => i.nome === n) || null : null);
+  const escolha = {...prato.escolha};
+  for (const g of prato.grupos) if (g in m.escolha) escolha[g] = porNome(m.escolha[g]);
+  const extras = m.extras ? m.extras.map(porNome).filter((i): i is Item => !!i).slice(0, MAX_EXTRAS) : prato.extras.slice(0, MAX_EXTRAS);
+  return {...prato, escolha, extras, manual: true};
+}
+
+/** O que o leitor de tela lê: compartimento por compartimento. */
+export function descreverPrato(grupos: string[], escolha: Record<string, Item | null>, extras: Item[]) {
+  const partes = grupos.map((g) => `${NOME_GRUPO[g] || g}: ${escolha[g]?.nome || 'vazio'}`);
+  if (extras.length) partes.push(`Extras: ${extras.map((i) => i.nome).join(', ')}`);
+  return partes.join('; ');
+}
+
+function MontarPrato({aberta, aoFechar, grupos, itens, escolha, extras, perfil, aoSalvar, aoRestaurar}: {
+  aberta: boolean; aoFechar: () => void; grupos: string[]; itens: Item[]; escolha: Record<string, Item | null>; extras: Item[];
+  perfil: PerfilRu; aoSalvar: (escolha: Record<string, string | null>, extras: string[]) => void; aoRestaurar: () => void;
+}) {
+  const [sel, setSel] = useState<Record<string, string | null>>({});
+  const [ext, setExt] = useState<string[]>([]);
+  useEffect(() => {
+    if (!aberta) return;
+    setSel(Object.fromEntries(grupos.map((g) => [g, escolha[g]?.nome || null])));
+    setExt(extras.map((i) => i.nome));
+  }, [aberta]);
+  const alerta = (i: Item) => (i.tags || []).find((t) => perfil.alergias.some((a) => (ALERGENO[a] || a).toLowerCase() === t.toLowerCase()));
+  const opcoesExtras = itens.filter((i) => EXTRAS.includes(i.categoria));
+  const rotuloItem = (i: Item) => <>{i.nome}{alerta(i) && <Etiqueta tom="alerta">tem {alerta(i)}</Etiqueta>}</>;
+  return (
+    <Folha aberta={aberta} aoFechar={aoFechar} rotulo="Montar meu prato">
+      <h2 className="t-h2">Montar meu prato</h2>
+      <p className="t-pequeno">Um item por compartimento, como na bandeja do RU. Só aparece o que está no cardápio de hoje.</p>
+      {grupos.map((g) => {
+        const opcoes = itens.filter((i) => grupoDe(i.categoria) === g);
+        if (!opcoes.length) return null;
+        return (
+          <fieldset key={g} className="montar-grupo">
+            <legend>{NOME_GRUPO[g] || g}</legend>
+            {opcoes.map((i) => (
+              <label key={i.nome} className="montar-opcao">
+                <input type="radio" name={`prato-${g}`} checked={sel[g] === i.nome} onChange={() => setSel({...sel, [g]: i.nome})} />
+                <span>{rotuloItem(i)}</span>
+              </label>
+            ))}
+            <label className="montar-opcao"><input type="radio" name={`prato-${g}`} checked={!sel[g]} onChange={() => setSel({...sel, [g]: null})} /><span>Sem {(NOME_GRUPO[g] || g).toLowerCase()}</span></label>
+          </fieldset>
+        );
+      })}
+      {opcoesExtras.length > 0 && (
+        <fieldset className="montar-grupo">
+          <legend>Extras (até {MAX_EXTRAS})</legend>
+          {opcoesExtras.map((i) => {
+            const marcado = ext.includes(i.nome);
+            return (
+              <label key={i.nome} className="montar-opcao">
+                <input type="checkbox" checked={marcado} disabled={!marcado && ext.length >= MAX_EXTRAS}
+                       onChange={() => setExt(marcado ? ext.filter((n) => n !== i.nome) : [...ext, i.nome])} />
+                <span>{rotuloItem(i)}</span>
+              </label>
+            );
+          })}
+        </fieldset>
+      )}
+      <p className="t-legenda">As trilhas vegetarianas não são sem lactose nem sem glúten: confira as etiquetas de cada item.</p>
+      <Botao bloco onClick={() => { aoSalvar(sel, ext); aoFechar(); }}>Usar este prato</Botao>
+      <Botao tipo="texto" onClick={() => { aoRestaurar(); aoFechar(); }}>Voltar para o prato sugerido</Botao>
+    </Folha>
+  );
+}
+
 /* ---------- telas ---------- */
 
 function Abas({refeicoes, atual, aoEscolher}: {refeicoes: Refeicao[]; atual: string; aoEscolher: (id: string) => void}) {
@@ -124,7 +204,12 @@ function RuHoje() {
   const {dados, erro, carregando} = useCardapio(refeicao);
   const itens = useMemo(() => (dados?.cardapio.itens || []).filter((i) => i && typeof i.nome === 'string'), [dados]);
   const desjejum = dados?.refeicao.id === 'desjejum';
-  const prato = useMemo(() => montarPrato(itens, desjejum, perfil), [itens, desjejum, perfil]);
+  const sugerido = useMemo(() => montarPrato(itens, desjejum, perfil), [itens, desjejum, perfil]);
+  const chaveManual = dados ? `${dados.data}|${dados.refeicao.id}` : '';
+  const [manual, setManual] = useGuardado<Manual | null>(CHAVE_MANUAL, null);
+  const prato = useMemo(() => aplicarManual(sugerido, itens, manual, chaveManual), [sugerido, itens, manual, chaveManual]);
+  const [montando, setMontando] = useState(false);
+  const descricao = descreverPrato(prato.grupos, prato.escolha, prato.extras);
   const nomes = ['proteina', 'feijao', 'legume', 'salada', 'arroz', 'pao', 'complemento', 'fruta']
     .map((g) => prato.escolha[g]?.nome).filter(Boolean).slice(0, 3) as string[];
   const titulo = nomes.map((n, i) => (i ? n.toLowerCase() : n).split(/ (ao|à|com|de|e) /)[0]).join(', ').replace(/, ([^,]*)$/, ' e $1');
@@ -132,6 +217,7 @@ function RuHoje() {
   const combina = perfil.feito && itens.length > 0 && Object.values(prato.escolha).some(Boolean);
   const nota = prato.tirados.length
     ? `Tirei ${prato.tirados.map((i) => `${i.nome.split(' ')[0].toLowerCase()} (${(i.tags || []).find((t) => perfil.alergias.some((a) => (ALERGENO[a] || a) === t)) || 'você marcou'})`).join(', ')} do seu prato.`
+    : prato.manual ? 'Prato montado por você.'
     : perfil.feito ? 'Montei o prato com o que você me contou.' : 'Me conta como você come que eu monto o prato pra você.';
 
   return (
@@ -149,11 +235,11 @@ function RuHoje() {
         <div className="cartao cartao--grande vazio-pequeno"><p className="t-pequeno">{erro}</p><Botao tipo="secundario" onClick={() => setRefeicao(refeicao === null ? '' : null)}>Tentar de novo</Botao></div>
       ) : (
         // Figma 19:1308: o cartão do prato abre o cardápio completo (52:2490).
-        <article className="cartao cartao--grande prato-do-dia" aria-busy={carregando} role="link" tabIndex={0} aria-label="Ver o cardápio completo"
+        <article className="cartao cartao--grande prato-do-dia" aria-busy={carregando} role="link" tabIndex={0} aria-label={itens.length ? `Seu prato. ${descricao}. Abrir o cardápio completo` : 'Ver o cardápio completo'}
                  onClick={() => irPara(`ru/cardapio${refeicao ? `/${refeicao}` : ''}`)}
                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); irPara(`ru/cardapio${refeicao ? `/${refeicao}` : ''}`); } }}>
           {itens.length > 0
-            ? <div className="prato-imagem" aria-hidden="true" dangerouslySetInnerHTML={{__html: desenharPrato({grupos: prato.grupos, escolha: prato.escolha, extras: prato.extras.slice(0, 2)})}} />
+            ? <div className="prato-imagem" aria-hidden="true" dangerouslySetInnerHTML={{__html: desenharPrato({grupos: prato.grupos, escolha: prato.escolha, extras: prato.extras})}} />
             : <div className="prato-imagem prato-imagem--vazio" aria-hidden="true">{carregando ? <span className="prato-carregando" /> : <Milton tamanho={72} humor="pensando" seguir={false} />}</div>}
           <div className="prato-conteudo">
             {itens.length > 0 ? (
@@ -173,6 +259,15 @@ function RuHoje() {
             )}
           </div>
         </article>
+      )}
+
+      {itens.length > 0 && !erro && (
+        <>
+          <Botao tipo="secundario" onClick={() => setMontando(true)}>Montar do meu jeito</Botao>
+          <MontarPrato aberta={montando} aoFechar={() => setMontando(false)} grupos={prato.grupos} itens={itens}
+            escolha={prato.escolha} extras={prato.extras} perfil={perfil}
+            aoSalvar={(escolha, extras) => setManual({chave: chaveManual, escolha, extras})} aoRestaurar={() => setManual(null)} />
+        </>
       )}
 
       {!perfil.feito && (
