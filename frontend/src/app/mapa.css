@@ -641,3 +641,10 @@ body.app-tela-aberta .hoje-cartao, .cp-top:has(#dentro:not([hidden])) .hoje-cart
 /* o respiro embaixo do cartão vem da folha (folha-inicio.ts), igual ao da tela do RU */
 .inicio-trilho { padding-bottom:0; }
 .milton-cartao--recomenda { padding-bottom:0; }
+
+/* RU e eventos revezando no cartão do topo (shared/hoje-rodizio.ts) */
+.hoje-cartao .ru-cartao.hoje-troca { animation:hoje-troca .35s ease-out; }
+@keyframes hoje-troca { from { opacity:0; transform:translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .hoje-cartao .ru-cartao.hoje-troca { animation:none; } }
+.hoje-cartao .evento-cartao .ru-cartao-prato img { width:30px; height:30px; }
+.hoje-cartao .ru-cartao[hidden] { display:none; }
