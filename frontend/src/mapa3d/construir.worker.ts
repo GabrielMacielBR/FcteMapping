@@ -10,6 +10,7 @@ import {visivelNaBorda} from './borda.ts';
 import {infoDe} from '../shared/ambientes.ts';
 import {pecasDoChao} from '../campus/chao3d.ts';
 import {pontosDeLuz} from '../campus/luzes.ts';
+import {montarTransito} from './transito-rotas.ts';
 import type {Colecao as ColecaoMapa} from '../shared/tipos.ts';
 
 type Anel = LngLat[];
@@ -70,9 +71,9 @@ const aneis = (g: Feicao['geometry']): Anel[][] => {
 // densas na mata, longe de prédios, vias, calçadas, obras, viaduto e das árvores que já existem.
 const BLOQUEIA_ARVORE = new Set(['asfalto', 'calcada', 'pergola_solar', 'barro', 'brita', 'area_obra', 'canteiro', 'canteiro_ponta', 'marca']);
 const LARGURA_VIA: Record<string, number> = {rodovia: 14, via: 8, caminho: 3};
-const MAX_NOVAS = 1400;
+const MAX_NOVAS = 3600;
 
-function espalharArvores(arvores: number[], chao: Colecao | null, campus: Colecao | null, viaduto: Colecao | null, exteriores: Colecao | null) {
+function espalharArvores(arvores: number[], chao: Colecao | null, campus: Colecao | null, viaduto: Colecao | null, exteriores: Colecao | null, outros: LngLat[][] = []) {
   const local = (pol: Anel[]) => pol.map((anel) => anel.map((p) => paraLocal(p) as LngLat));
   const caixaDe = (anel: LngLat[]) => {
     let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
@@ -89,7 +90,7 @@ function espalharArvores(arvores: number[], chao: Colecao | null, campus: Coleca
     if (f.geometry.type === 'Point') continue;
     if (tipo === 'grama' || tipo === 'lote' || tipo === 'mata') {
       // árvores por m²: lote é o chão de tudo, então bem ralo; mata bem cheia
-      const densidade = tipo === 'mata' ? 1 / 260 : tipo === 'grama' ? 1 / 700 : 1 / 2600;
+      const densidade = tipo === 'mata' ? 1 / 150 : tipo === 'grama' ? 1 / 380 : 1 / 1100;
       for (const pol of aneis(f.geometry)) { const l = local(pol); areas.push({pol: l, cx: caixaDe(l[0]), densidade}); }
     } else if (BLOQUEIA_ARVORE.has(tipo)) bloquear(f.geometry);
   }
@@ -103,6 +104,7 @@ function espalharArvores(arvores: number[], chao: Colecao | null, campus: Coleca
     }
   }
   for (const f of [...(viaduto?.features || []), ...(exteriores?.features || [])]) bloquear(f.geometry);
+  for (const anel of outros) bloqueios.push({anel, cx: caixaDe(anel)});   // corredor do BRT (já em metros)
 
   // grade de 8 m com as árvores (antigas e novas) para manter distância entre elas
   const CEL = 8, grade = new Map<string, number[]>();
@@ -411,6 +413,49 @@ async function carregarInterior(id: string) {
   (self as unknown as Worker).postMessage({pisos}, pisos.flatMap(p => Object.values(p.buffers).map(a => a.buffer)));
 }
 
+/* Corredor do BRT (satélite): faixas de concreto cinza-claro no canteiro central, diferentes do
+   asfalto das pistas, com o terminal do BRT Gama no meio (plataforma e cobertura branca). */
+const COR_CONCRETO = '#cfccc4', COR_PLATAFORMA = '#e4e0d6', COR_COBERTURA = '#f6f4ee', MEIA_CORREDOR = 8;
+function desenharCorredor(solo: Malha, marcas: Malha, predios: Malha, linhas: number[], eixo: [number, number][], terminal: number): LngLat[][] {
+  if (eixo.length < 2) return [];
+  const aneis: LngLat[][] = [];
+  const normal = (i: number): [number, number] => {
+    const a = eixo[Math.max(0, i - 1)], b = eixo[Math.min(eixo.length - 1, i + 1)];
+    const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
+    return [-dz / l, dx / l];
+  };
+  const lado = (i: number, o: number): [number, number] => { const [nx, nz] = normal(i); return [eixo[i][0] + nx * o, eixo[i][1] + nz * o]; };
+  const ll = (q: [number, number]) => paraLngLat(q[0], q[1]);
+  const s: number[] = [0];
+  for (let i = 1; i < eixo.length; i++) s.push(s[i - 1] + Math.hypot(eixo[i][0] - eixo[i - 1][0], eixo[i][1] - eixo[i - 1][1]));
+  const concreto = rgb(COR_CONCRETO), branca = rgb(COR_MARCA.branca);
+  for (let i = 1; i < eixo.length; i++) {
+    const anel = [lado(i - 1, MEIA_CORREDOR), lado(i, MEIA_CORREDOR), lado(i, -MEIA_CORREDOR), lado(i - 1, -MEIA_CORREDOR)];
+    aneis.push(anel as LngLat[]);
+    plano(solo, [anel.map(ll)], .1, concreto);
+    // tracejado no meio (fora do terminal) e as bordas contínuas
+    const noTerminal = terminal >= 0 && Math.abs(s[i] - terminal) < 62;
+    if (!noTerminal && Math.floor(s[i] / 6) % 2 === 0) plano(marcas, [[lado(i - 1, .12), lado(i, .12), lado(i, -.12), lado(i - 1, -.12)].map(ll)], .13, branca);
+    for (const o of [MEIA_CORREDOR - .4, -(MEIA_CORREDOR - .4)]) plano(marcas, [[lado(i - 1, o + .12), lado(i, o + .12), lado(i, o - .12), lado(i - 1, o - .12)].map(ll)], .13, branca);
+  }
+  if (terminal >= 0) {
+    const faixa = eixo.map((_, i) => i).filter((i) => Math.abs(s[i] - terminal) < 55);
+    if (faixa.length > 1) {
+      const ilha = (o: number) => [...faixa.map((i) => lado(i, o)), ...[...faixa].reverse().map((i) => lado(i, -o))].map(ll);
+      prisma(predios, linhas, [ilha(3)], 0, .45, rgb('#bdb8ad'), rgb(COR_PLATAFORMA), 0, false);
+      prisma(predios, linhas, [ilha(4.3)], 4.2, 4.5, rgb('#d8d5cc'), rgb(COR_COBERTURA), 0, true);
+      let ultimo = -Infinity;
+      for (const i of faixa) {
+        if (s[i] - ultimo < 14) continue;
+        ultimo = s[i];
+        const [x, z] = eixo[i];
+        prisma(predios, linhas, [[[x - .25, z - .25], [x + .25, z - .25], [x + .25, z + .25], [x - .25, z + .25]].map((q) => paraLngLat(q[0], q[1]))], .45, 4.2, rgb('#9aa0a8'), rgb('#9aa0a8'), 0, false);
+      }
+    }
+  }
+  return aneis;
+}
+
 self.onmessage = async ({data}) => {
   if (data?.planta) {
     try { await carregarInterior(data.planta); }
@@ -536,7 +581,8 @@ self.onmessage = async ({data}) => {
     // O aterro é grama: o mesmo verde do chão em volta (sem o tom de papel), lado um pouco mais escuro.
     const aterro = p.tipo === 'aterro', grama = rgb(COR_CHAO.grama);
     const parede = aterro ? [grama[0] * .8, grama[1] * .8, grama[2] * .8] as [number, number, number] : pintado(String(p.cor_hex || '#8a8f98'), .2);
-    const topo = aterro ? grama : pintado(String(p.cor_hex || '#8a8f98'), .15);
+    // O tabuleiro é pista: o mesmo asfalto do chão (sem o tom de papel), para emendar com as vias.
+    const topo = aterro ? grama : p.tipo === 'tabuleiro' ? rgb(COR_CHAO.asfalto) : pintado(String(p.cor_hex || '#8a8f98'), .15);
     // Peças com altura por canto (scripts/modelos_viaduto.py): rampa e talude contínuos.
     if (Array.isArray(p.bases_m) && Array.isArray(p.topos_m) && f.geometry.type === 'Polygon') {
       prismaInclinado(predios, linhas, (f.geometry.coordinates as Anel[])[0], p.bases_m as number[], p.topos_m as number[], parede, topo, p.tipo === 'tabuleiro');
@@ -576,7 +622,10 @@ self.onmessage = async ({data}) => {
       caixa[0] = Math.min(caixa[0], x); caixa[1] = Math.min(caixa[1], z); caixa[2] = Math.max(caixa[2], x); caixa[3] = Math.max(caixa[3], z);
     }
   }
-  espalharArvores(arvores, chao, campus, viaduto, exteriores);
+  // Trânsito: rotas dos carros e do BRT, e o corredor de concreto do BRT no canteiro central.
+  const transito = montarTransito(campus, viaduto);
+  const corredorAneis = desenharCorredor(solo, marcas, predios, linhas, transito.corredor, transito.terminal);
+  espalharArvores(arvores, chao, campus, viaduto, exteriores, corredorAneis);
   const t2 = performance.now();
   faixas.at(-1)!.fim = predios.idx.length;
   faixas.at(-1)!.linhaFim = linhas.length / 3;
@@ -598,7 +647,8 @@ self.onmessage = async ({data}) => {
     }
   }
   const lz = new Float32Array(luzes), pa = new Float32Array(passeios), ob = new Float32Array(obstaculos);
-  const transferir = [s, m, pr].flatMap((x) => [x.pos.buffer, x.nor.buffer, x.cor.buffer, x.idx.buffer, x.id.buffer, x.luz.buffer]).concat([ln.buffer, ar.buffer, ca.buffer, po.buffer, lz.buffer, pa.buffer, ob.buffer]);
-  (self as unknown as Worker).postMessage({solo: s, marcas: m, predios: pr, linhas: ln, arvores: ar, carros: ca, postes: po, luzes: lz, passeios: pa, obstaculos: ob, nomesPredios, caixa, edificios, faixas,
+  const ro = new Float32Array(transito.rotas), co = new Float32Array([transito.terminal, ...transito.corredor.flat()]);
+  const transferir = [s, m, pr].flatMap((x) => [x.pos.buffer, x.nor.buffer, x.cor.buffer, x.idx.buffer, x.id.buffer, x.luz.buffer]).concat([ln.buffer, ar.buffer, ca.buffer, po.buffer, lz.buffer, pa.buffer, ob.buffer, ro.buffer, co.buffer]);
+  (self as unknown as Worker).postMessage({solo: s, marcas: m, predios: pr, linhas: ln, arvores: ar, carros: ca, postes: po, luzes: lz, passeios: pa, obstaculos: ob, rotas: ro, corredor: co, nomesPredios, caixa, edificios, faixas,
     tempos: {baixar: Math.round(t1 - t0), montar: Math.round(t2 - t1)}}, transferir as Transferable[]);
 };
